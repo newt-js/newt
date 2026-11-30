@@ -200,10 +200,10 @@ BACKOFFICE_HOST=backoffice.midominio.com
 - Dos contextos en la misma ruta de un host paran el backend antes de arrancar.
 - Apunta el DNS del host al mismo servidor. Detrás de un proxy, define `trustProxy`: newt lee el host de `X-Forwarded-Host`.
 - Con ficheros locales, sus enlaces se firman en su host, con el protocolo de `PUBLIC_URL`, o si no en `PUBLIC_URL`.
-- Las páginas de su app dicen dónde está y dónde está su API, en `<meta name="newt:app">` y `<meta name="newt:api">`. El `app/base.ts` generado las lee con `siteOfPage()`, de `@newt-js/client`.
+- Las páginas de su app dicen dónde está y dónde está su API, en `<meta name="newt:app">` y `<meta name="newt:api">`.
 
 Dónde responde está en su código, así lo ve su agente: el `<contexto>.site.ts` generado devuelve `siteOf('backoffice')`, y ahí se da lo que `.env` no debe mover, `siteOf('backoffice', { app: '/', api: '/api' })`. Su `<contexto>.context.ts` monta su router en `site.api` y `site.host`, y le da el sitio a la ejecución, junto a su router.
 
 ## Apps
 
-Un backend sirve las apps de sus contextos desde el mismo proceso. Cómo se construye y se sirve cada uno está en [Añadir una app](/es/guides/app/).
+Un backend sirve las apps de sus contextos desde el mismo proceso. Cada una la construyes con tus propias herramientas; cómo la sirve newt está en [Servir una app](/es/guides/app/). Sus páginas HTML llevan la Content-Security-Policy de newt y `X-Frame-Options: DENY`: si la app carga scripts, estilos o fuentes de otro origen, añádelos con la opción `csp` del servidor.

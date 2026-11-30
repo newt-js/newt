@@ -1,67 +1,20 @@
 ---
-title: Añadir una app
-description: Da a un contexto una aplicación React, servida por el mismo backend en la ruta del propio contexto.
+title: Servir una app
+description: Sirve la app web de un contexto, hecha con cualquier herramienta, desde el mismo backend y origen que su API.
 sidebar:
   order: 5
 ---
 
-La app de un contexto es una aplicación web que el backend sirve junto a la API del contexto. `newt add app` da a un contexto una aplicación React, empaquetada por Bun y servida en `/<contexto>`, sin un servidor aparte ni un paso de build.
+newt es un backend: no escribe ningún frontend. La app de un contexto la haces con lo que quieras, Vite, Bun o cualquier otra cosa, y newt la sirve junto a la API del contexto, en el mismo origen.
 
-## Añade uno
+La app es o la carpeta donde se construyó o, mientras desarrollas, la dirección de su servidor de desarrollo.
 
-```sh
-newt add app tasks
-```
+## Dásela a run
 
-```txt
-  created  src/contexts/tasks/app/index.html
-  created  src/contexts/tasks/app/main.tsx
-  created  src/contexts/tasks/app/app.tsx
-  created  src/contexts/tasks/app/base.ts
-  created  src/contexts/tasks/app/tsconfig.json
-  updated  package.json
-  updated  tsconfig.json
-  updated  src/contexts/tasks/tasks.context.ts
-  updated  src/backend.test.ts
-
-Next steps:
-  bun install
-  bun run dev, and open /tasks
-```
-
-Ejecuta `bun install` para instalar React, luego `bun run dev`, y abre http://localhost:3000/tasks.
-
-El contexto tiene que existir antes. Cada contexto tiene como mucho una app, en `/<contexto>`.
-
-## Lo que escribe
-
-| Fichero | Para qué sirve |
-|---|---|
-| `app/index.html` | la página; carga `main.tsx` |
-| `app/main.tsx` | monta la aplicación React en `#root` |
-| `app/app.tsx` | tu aplicación |
-| `app/base.ts` | dónde se sirve la app, `/tasks`, y su API, `/tasks/api`, como dice su página |
-| `app/tsconfig.json` | TypeScript para el navegador, con JSX, el DOM y los schemas del contexto |
-
-También cambia cuatro ficheros:
-
-- `package.json`: añade `react`, `react-dom` y sus tipos.
-- `tsconfig.json`: deja fuera `src/contexts/*/app` y referencia el `tsconfig.json` propio de la app, para que `bun run typecheck` compruebe los dos.
-- `src/contexts/tasks/tasks.context.ts`: entrega su app para ejecutarla, junto a su router.
-- `src/backend.test.ts`: comprueba que se sirve la página de la app.
-
-```ts title="src/contexts/tasks/app/app.tsx"
-export function App() {
-  return <h1>Tasks</h1>
-}
-```
-
-## Cómo se sirve
-
-El contexto entrega su app para ejecutarla, junto a su router:
+El contexto le da su app a run, junto a su router:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-import { default as app } from './app/index.html'
+import { join } from 'node:path'
 
   static async open(
     platform: Platform,
@@ -69,101 +22,54 @@ import { default as app } from './app/index.html'
   ): Promise<ContextToRun> {
     // …
     const context = Tasks_Context.initialize(base, router)
-    return { context, router, host, app }
+    const app = Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist')
+    return { context, router, site, app }
   }
 ```
 
-`app` es un import de HTML o la carpeta de una aplicación ya compilada. Al importar un fichero `.html`, Bun obtiene un HTML bundle: empaqueta la página con sus scripts y estilos y sirve el resultado.
+- Una carpeta se sirve tal cual. Construye la app para su camino, como `vite build --base=/tasks/`, o sus ficheros darán 404.
+- Una dirección `http://` o `https://` es un servidor de desarrollo: newt le reenvía cada petición bajo el camino de la app.
 
-- `/tasks` y cualquier ruta por debajo, como `/tasks/board/12`, responden con la página, así que tu aplicación puede tener sus propias rutas en el cliente.
-- `/tasks/api/…` sigue siendo la API del contexto, y `/tasks/health-check` su salud: una ruta ahí que no coge ninguna ruta da 404, nunca la página.
-- Las apps de dos contextos nunca se pisan: cada una está bajo su contexto.
+La carpeta no puede ser una que contenga el backend, porque se serviría todo lo que hay en ella, `.env` incluido.
+
+## Cómo se sirve
+
+La app responde en el camino de app de su sitio, `/tasks` por defecto, y la API en `/tasks/api`. Mira [Desplegar](/es/guides/deploy/) para dar a un contexto un host propio.
+
+- Los ficheros que existen se sirven tal cual. Cualquier otro camino bajo `/tasks`, como `/tasks/board/12`, recibe `index.html`, así que tu app puede tener sus propias rutas de cliente.
+- Mientras la carpeta no tenga `index.html`, `/tasks` responde 503. Los ficheros que empiezan por punto nunca se sirven.
+- `/tasks/api/…` sigue siendo la API del contexto, y `/tasks/health-check` su salud: un camino ahí que no coge ninguna ruta da 404, nunca la página.
+- Cada fichero se envía con `Cache-Control: no-cache` y un `ETag`: el navegador pregunta cada vez y recibe un `304` mientras el fichero no cambie.
+- Las páginas HTML de una carpeta compilada llevan una Content-Security-Policy y `X-Frame-Options: DENY`. Cambia la política con la opción `csp` del servidor: mira [Frontends](/es/reference/http/#frontends).
+- Sus páginas HTML, de una carpeta o de un servidor de desarrollo, dicen dónde está la app y dónde está su API, en `<meta name="newt:app">` y `<meta name="newt:api">`. Léelas en la app en vez de escribir los caminos a mano.
 
 ## Mientras desarrollas
 
-`bun run dev` reinicia el backend cuando cambias código del servidor. El backend generado no activa el modo de desarrollo de Bun, así que la página se empaqueta una vez: después de cambiar la app, reinicia `bun run dev` para verlo.
+Arranca el servidor de desarrollo de tu app y da su dirección como app:
 
-Para tener recarga en caliente en el navegador, activa `development` en `src/backend.ts`:
-
-```ts title="src/backend.ts"
-return runContexts(contexts, {
-  platformWithoutContexts: platform,
-  serve: {
-    port,
-    development: Bun.env.NODE_ENV !== 'production',
-  },
-})
+```sh
+TASKS_DEV_SERVER=http://localhost:5173 bun run dev
 ```
 
-Así Bun vuelve a empaquetar la página cada vez que guardas y la recarga en el navegador.
+La página se sigue abriendo en el backend, http://localhost:3000/tasks, así que la app y la API comparten origen. Arranca el servidor de desarrollo con la misma base, como `vite --base=/tasks/`.
 
-:::caution
-Deja `development` desactivado en producción. En modo de desarrollo, Bun sirve el código sin minificar y muestra su propia página ante errores inesperados.
+:::note
+La recarga en caliente habla con el servidor de desarrollo por un WebSocket, que newt no reenvía. Apúntala al propio servidor de desarrollo, como `server.hmr.clientPort: 5173` en Vite.
 :::
 
 ## Llama a la API
 
-La página y la API comparten origen, así que llama a la API por su ruta. `base.ts` la guarda, y la app importa los tipos de los schemas de su contexto, así nunca copia un DTO a mano:
+La página y la API comparten origen, así que llama a la API por su camino:
 
-```tsx title="src/contexts/tasks/app/app.tsx"
-import { useEffect, useState } from 'react'
-import type { TaskDTO } from '../modules/task/task.schema'
-import { API } from './base'
-
-export function App() {
-  const [tasks, setTasks] = useState<TaskDTO[]>([])
-
-  useEffect(() => {
-    fetch(`${API}/tasks`)
-      .then(response => response.json())
-      .then(page => setTasks(page.items))
-  }, [])
-
-  return (
-    <ul>
-      {tasks.map(task => <li key={task.id}>{task.name}</li>)}
-    </ul>
-  )
-}
+```ts
+const api = document.querySelector('meta[name="newt:api"]')?.getAttribute('content') ?? '/tasks/api'
+const page = await fetch(`${api}/tasks`).then(response => response.json())
 ```
 
-- El navegador envía las cookies del backend con estas peticiones, así que una cookie de sesión las identifica. Consulta [autenticación](/es/guides/authentication/).
-- Mientras `src/auth.ts` no identifique a nadie, la API también responde 401 a la página.
-- Un `POST`, `PUT`, `PATCH` o `DELETE` desde la página pasa la comprobación de origen, porque sale del propio origen del backend.
+- El navegador envía las cookies del backend con estas peticiones, así que una cookie de sesión las autentica. Mira [autenticación](/es/guides/authentication/).
+- Un `POST`, `PUT`, `PATCH` o `DELETE` desde la página pasa la comprobación de origen cruzado, porque viene del propio origen del backend.
+- Importa los tipos de los schemas del contexto con `import type`, para que la app nunca copie un DTO a mano ni importe código del servidor.
 
 :::tip
-Lee el `code` de una respuesta de error, como `task.not_found`, para decidir qué muestra la página. Consulta [errores](/es/concepts/errors/).
+Lee el `code` de una respuesta de error, como `task.not_found`, para decidir qué muestra la página. Mira [errores](/es/concepts/errors/).
 :::
-
-- La app importa sus propios ficheros y, con `import type`, los schemas de su contexto: nunca el código del servidor. Lo comprueba la regla [`app-imports`](/es/reference/lint/#newtapp-imports).
-- Dale `BASE` como base a un router de cliente, como el `basename` de React Router.
-
-## Una app compilada aparte
-
-Si compilas tu app con otra herramienta, el contexto puede servir la carpeta compilada:
-
-```sh
-newt add app tasks --built web/dist
-```
-
-- `--built` recibe la carpeta que contiene el `index.html` compilado.
-- Compílalo para `/<contexto>/`, como `vite build --base=/tasks/`, o sus recursos responderán 404.
-- Mientras esa carpeta no tenga `index.html`, `/tasks` responde 503.
-- Los ficheros que existen se sirven tal cual. Cualquier otra ruta bajo `/tasks` recibe `index.html`.
-- El contexto la entrega como `app: join(import.meta.dir, '../../../web/dist')`, desde su propia carpeta.
-- Sus páginas HTML llevan una Content-Security-Policy y `X-Frame-Options: DENY`. Cambia la política con la opción `csp` del servidor.
-
-La carpeta no puede contener el backend, porque se serviría todo lo que hay dentro, `.env` incluido.
-
-## Opciones
-
-```sh
-newt add app <context> [--built <folder>] [--backend <folder>]
-```
-
-| Opción | Qué hace |
-|---|---|
-| `--built` | sirve una carpeta compilada aparte, en vez de escribir una aplicación React |
-| `--backend` | qué backend, en un monorepo con varios |
-
-Consulta la [referencia de `newt add app`](/es/reference/cli/add-app/).

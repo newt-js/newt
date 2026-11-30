@@ -15,7 +15,8 @@ export type ContextToRun = {
   context: Pick<BoundedContext, 'name' | 'base' | 'start' | 'stopWorker' | 'close'>
   /** Its API: its prefix is where the site says. */
   router?: HttpRouter
-  app?: string | Bun.HTMLBundle
+  /** Its app, built elsewhere: the folder it was built into, or the address of its dev server. */
+  app?: string
   /** Where it answers; without one, at /<context> and /<context>/api, at any host. */
   site?: Site
 }

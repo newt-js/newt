@@ -17,6 +17,9 @@ import { HttpRouter }         from '../../router/http-router/http-router'
 import type { ContextToRun }  from '../run-contexts-options'
 import { runContexts }        from './run-contexts'
 
+/** A built app: its page, and the script it loads. */
+const BUILT = join(import.meta.dir, '..', '..', 'frontend', 'fixtures', 'frontend')
+
 const platform = new Platform({ cluster: new MemoryCluster() })
 
 let captured: CapturedLines[] = []
@@ -183,7 +186,7 @@ describe('runContexts, one server for every context', () => {
     const log: string[] = []
     const built = await mkdtemp(join(tmpdir(), 'newt-app-'))
     await Bun.write(join(built, 'index.html'), '<p>the boards app</p>')
-    const { default: notes } = await import('../../frontend/fixtures/frontend/index.html')
+    const notes = BUILT
     const app = runContexts([
       { context: context('notes', log), router: routerOf('notes', '/folders', '/notes/api'), app: notes },
       { context: context('boards', log), router: routerOf('boards', '/boards', '/boards/api'), app: built },
@@ -207,26 +210,24 @@ describe('runContexts, one server for every context', () => {
     await rm(built, { recursive: true })
   })
 
-  test("a context's HTML-import app is built and served as a built app: under its CSP, never in a frame, its scripts at its base", async () => {
+  test("a context's app is served under its CSP, never in a frame, its files at its base", async () => {
     const log: string[] = []
-    const { default: notes } = await import('../../frontend/fixtures/frontend/index.html')
+    const notes = BUILT
     const app = runContexts([
       { context: context('notes', log), router: routerOf('notes', '/folders', '/notes/api'), app: notes },
     ], { signals: false, serve: { port: 0 } })
     const at = (path: string) => fetch(new URL(path, app.server!.url))
 
     const page = await at('/notes/folders/12')
-    const script = /src="(\/notes\/[^"]+\.js)"/.exec(await page.text())?.[1]
     expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
     expect(page.headers.get('x-frame-options')).toBe('DENY')
-    expect(await (await at(script!)).text()).toContain('ready')
+    expect(await (await at('/notes/main.js')).text()).toContain('ready')
 
     await app.stop()
   })
-
   test('a context with a host answers there alone, at the paths of its site, and never at another host', async () => {
     const log: string[] = []
-    const { default: notes } = await import('../../frontend/fixtures/frontend/index.html')
+    const notes = BUILT
     const app = runContexts([
       { context: context('notes', log), router: routerOf('notes', '/folders', '/api'), app: notes, site: { host: 'notes.test', app: '', api: '/api' } },
       { context: context('auth', log), router: routerOf('auth', '/session', '/api'), site: { host: 'auth.test', app: '', api: '/api' } },
@@ -255,7 +256,7 @@ describe('runContexts, one server for every context', () => {
 
   test('contexts share an origin at paths of their own: an app at the root answers what no longer path does', async () => {
     const log: string[] = []
-    const { default: panel } = await import('../../frontend/fixtures/frontend/index.html')
+    const panel = BUILT
     const app = runContexts([
       { context: context('panel', log), router: routerOf('panel', '/who', '/api'), app: panel, site: { app: '', api: '/api' } },
       { context: context('auth', log), router: routerOf('auth', '/who', '/auth'), site: { app: '/auth', api: '/auth' } },
@@ -276,45 +277,43 @@ describe('runContexts, one server for every context', () => {
     await app.stop()
   })
 
-  test('in development, an HTML-import app at the root is Bun\'s, with its hot reload, and leaves the APIs beside it', async () => {
+  test('an app at an address is its dev server\'s, asked for every page and file, and leaves the APIs beside it', async () => {
     const log: string[] = []
-    const { default: panel } = await import('../../frontend/fixtures/frontend/index.html')
+    const dev = Bun.serve({ port: 0, fetch: request => new URL(request.url).pathname === '/main.js'
+      ? new Response('ready', { headers: { 'content-type': 'text/javascript' } })
+      : new Response('<html><head></head><body>the dev server</body></html>', { headers: { 'content-type': 'text/html' } }) })
     const app = runContexts([
-      { context: context('panel', log), router: routerOf('panel', '/who', '/api'), app: panel, site: { app: '', api: '/api' } },
+      { context: context('panel', log), router: routerOf('panel', '/who', '/api'), app: dev.url.href, site: { app: '', api: '/api' } },
       { context: context('auth', log), router: routerOf('auth', '/who', '/auth'), site: { app: '/auth', api: '/auth' } },
-    ], { signals: false, serve: { port: 0, development: true } })
+    ], { signals: false, serve: { port: 0 } })
     const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { 'accept': 'text/html', 'accept-encoding': 'gzip' } })
 
     const page = await (await at('/workspaces/12')).text()
-    expect(page).toContain('A frontend for serve\'s test')
+    expect(page).toContain('the dev server')
     expect(page).toContain('<meta name="newt:app" content=""><meta name="newt:api" content="/api">')
+    expect(await (await at('/main.js')).text()).toBe('ready')
     expect(await (await at('/api/who')).json()).toBe('panel')
     expect(await (await at('/auth/who')).json()).toBe('auth')
-    const script = /src="([^"]+\.js)"/.exec(page)?.[1]
-    expect((await at(script!)).status).toBe(200)
 
     await app.stop()
+    await dev.stop(true)
   })
-
-  test('a built app says in its pages where it and its API are, and is built for its path', async () => {
+  test('a built app says in its pages where it and its API are, and its files go gzipped', async () => {
     const log: string[] = []
-    const { default: notes } = await import('../../frontend/fixtures/frontend/index.html')
+    const notes = BUILT
     const app = runContexts([
       { context: context('notes', log), router: routerOf('notes', '/folders', '/api'), app: notes, site: { app: '', api: '/api' } },
     ], { signals: false, serve: { port: 0 } })
     const at = (path: string, accept = 'text/html') => fetch(new URL(path, app.server!.url), { headers: { accept, 'accept-encoding': 'gzip' } })
 
     const page = await (await at('/folders/12')).text()
-    const script = /src="(\/[^"]+\.js)"/.exec(page)?.[1]
     expect(page).toContain('<meta name="newt:app" content=""><meta name="newt:api" content="/api">')
-    expect(script).toMatch(/^\/chunk-/)
-    const asset = await at(script!, '*/*')
+    const asset = await at('/main.js', '*/*')
     expect(asset.headers.get('content-encoding')).toBe('gzip')
     expect(await asset.text()).toContain('ready')
 
     await app.stop()
   })
-
   test('a built app at its host answers the paths it was built for', async () => {
     const log: string[] = []
     const built = await mkdtemp(join(tmpdir(), 'newt-app-'))

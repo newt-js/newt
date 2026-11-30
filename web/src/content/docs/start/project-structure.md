@@ -160,12 +160,11 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 | `<context>.site.ts` | where the context answers: its app, its API, its host |
 | `<context>-modules.ts` | creates the modules and hands each the ones it uses |
 | `migrations/` | SQL files that create and change the tables |
-| `app/` | the context's React app, if it has one, served at `/<context>` |
 | `modules/` | one folder per module |
 | `scopes/` | the context's [scopes](/concepts/actor-and-scope/#scope), such as the current workspace; no command writes it |
 
 - Migrations come in pairs: `<number>_<table>_up.sql` makes the change, `<number>_<table>_down.sql` undoes it. The backend runs the pending ones when it opens the database. See [database and migrations](/concepts/database/).
-- The context's routes live under `/<context>/api/`, and its app at `/<context>`.
+- The context's routes live under `/<context>/api/`, and its app, if you [give it one](/guides/app/), at `/<context>`.
 
 ## A module: `modules/<module>/`
 

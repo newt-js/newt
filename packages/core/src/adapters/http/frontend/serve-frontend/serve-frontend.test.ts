@@ -72,13 +72,19 @@ describe('serveFrontend', () => {
     expect((await get('/')).headers.get('cache-control')).toBe('no-cache')
   })
 
-  test('a browser keeps for good the files named by their content, and no other', async () => {
-    await Bun.write(join(folder, 'chunk-ab12cd34.js'), 'console.log(2)')
-    const serveIt = serveFrontend(folder, undefined, '', /^chunk-[a-z0-9]+\.js$/)
-    const at = (path: string) => serveIt(new Request(`http://app.test${path}`))
+  test('every file is asked again, and a 304 says it did not change until it does', async () => {
+    const serveIt = serveFrontend(folder)
+    const at = (path: string, etag?: string) => serveIt(new Request(`http://app.test${path}`, { headers: etag ? { 'if-none-match': etag } : {} }))
+    const first = await at('/assets/app.js')
+    const etag = first.headers.get('etag')!
 
-    expect((await at('/chunk-ab12cd34.js')).headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
-    expect((await at('/assets/app.js')).headers.get('cache-control')).toBeNull()
+    expect(first.headers.get('cache-control')).toBe('no-cache')
+    expect((await at('/assets/app.js', etag)).status).toBe(304)
+    await Bun.sleep(5)
+    await Bun.write(join(folder, 'assets/app.js'), 'console.log(2)')
+    const changed = await at('/assets/app.js', etag)
+    expect([changed.status, await changed.text()]).toEqual([200, 'console.log(2)'])
+    await Bun.write(join(folder, 'assets/app.js'), 'console.log(1)')
   })
 
   test('under a prefix, a path names the file at what follows it', async () => {
