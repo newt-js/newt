@@ -172,6 +172,14 @@ async paginateInFolder(
 }
 ```
 
+Un hijo también expone su grupo, sacado del de su padre, y sus propios hijos cuelgan de él. Así, los comentarios de una nota cuelgan de `deps.note.routes.one`:
+
+```ts title="src/contexts/notes/modules/note/note.routes.ts"
+return { one: deps.folder.routes.one.group('/notes/:noteId') }
+```
+
+La regla [`route-parent`](/es/reference/lint/#newtroute-parent) comprueba que ningún módulo escribe el camino de otro.
+
 ### Quién puede entrar en el padre
 
 Supón que solo los miembros de una carpeta pueden ver lo que hay dentro, y que los miembros son un módulo, `folderMember`, que usa `folder`. `folder` no puede preguntarle, y ningún hijo debería comprobarlo por los demás. Quién puede entrar lo dice el contexto, con un [guard](/es/concepts/http/#guards):
@@ -199,20 +207,25 @@ export function registerNoteWorkers(
 
 ### Los hijos cambian, el padre lleva la cuenta
 
-Supón que una carpeta muestra cuántas notas tiene. `folder` no puede escuchar a `note`, que no usa. Así que `note` se lo cuenta: un worker de `note` sigue su propio `note.created` y llama a un caso de uso de `folder` a través de sus deps:
-
-```ts title="src/contexts/notes/modules/note/note.workers.ts"
-notes.on(notes.events.created, 'countInFolder', created => [created.folderId])
-```
+Supón que una carpeta muestra cuántas notas tiene. `folder` no puede escuchar a `note`, que no usa, y `note` nunca escucha sus propios eventos. Así que el guardado de una nota aplaza un [flujo](/es/concepts/flows/) que cuenta las notas de la carpeta y se lo dice a `folder`, cada cosa en un paso:
 
 ```ts title="src/contexts/notes/modules/note/note.module.ts"
-@UseCase()
-async countInFolder(folderId: FolderId): Promise<void> {
-  await this.deps.folder.countNote({ id: folderId })
+private async save(note: Note): Promise<void> {
+  const { folderId } = note.toDTO()
+  await this.repository.persist(note, {
+    defer: [this.flow(this.countInFolder, { folderId }, { key: `folder:${folderId}` })],
+  })
+}
+
+/** Le dice a su carpeta cuántas notas tiene. */
+@Flow()
+private async countInFolder(step: Step, { folderId }: { folderId: string }): Promise<void> {
+  const notes = await step('count', () => this.repository.count({ folderId }))
+  await step('folder', () => this.deps.folder.countNotes({ id: folderId, notes }))
 }
 ```
 
-Componer casos de uso de varios módulos es cosa de los workers: una ruta solo lee y llama.
+La clave hace que muchas notas guardadas a la vez cuenten una sola vez. Componer casos de uso de varios módulos es cosa de los workers y los flujos: una ruta solo lee y llama.
 
 ## Con el CLI
 

@@ -40,7 +40,7 @@ The context must exist first. Each context has at most one app, at `/<context>`.
 | `app/index.html` | the page; it loads `main.tsx` |
 | `app/main.tsx` | mounts the React app on `#root` |
 | `app/app.tsx` | your app |
-| `app/base.ts` | where the app is served, `/tasks`, and its API, `/tasks/api` |
+| `app/base.ts` | where the app is served, `/tasks`, and its API, `/tasks/api`, as its page says |
 | `app/tsconfig.json` | TypeScript for the browser, with JSX, the DOM and the context's schemas |
 
 It also changes four files:

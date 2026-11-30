@@ -1,4 +1,4 @@
-import { defineScope } from '../../../domain/scope/define-scope'
-import { Platform }    from '../platform/platform'
+import { runtimeScope } from '../../../domain/scope/runtime-scope/runtime-scope'
+import { Platform }     from '../platform/platform'
 
-export const platformScope = defineScope<Platform>('platform')
+export const platformScope = runtimeScope<Platform>('platform')

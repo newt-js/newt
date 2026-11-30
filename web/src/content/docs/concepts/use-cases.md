@@ -230,9 +230,9 @@ A use case reads any module, but saves only its own. If `task.completeTask` call
 [write rule] task.completeTask writes to tasks.project outside a worker: write it from a worker reacting to an event
 ```
 
-To change a project when a task is completed, publish an event from the task and let `project` react to it in a worker (see [Events and subscriptions](/concepts/events/)). Each module then saves in its own transaction, and a failure in one does not undo the other.
+To change a project when a task is completed, either `project` reacts to the task's event in a worker of its own (see [Events and subscriptions](/concepts/events/)), or, when `project` cannot use `task`, the task's save defers a [flow](/concepts/flows/) whose step calls a use case of `project`. Each module then saves in its own transaction, and a failure in one does not undo the other.
 
-A second check holds even inside workers: one transaction saves one module. Saving two modules in one transaction throws `[write rule] … one module per transaction`.
+A second check holds even inside workers and the steps of flows: one transaction saves one module. Saving two modules in one transaction throws `[write rule] … one module per transaction`.
 
 The context's `writeRule` option sets what a broken rule does:
 

@@ -275,8 +275,8 @@ It takes a list of contexts (each a `BoundedContext` or a `ContextBase`) and ret
     {
       "event": "tasks/task.completed",
       "strategy": "handler",
-      "queue": "task.notifyAssignee.on.task.completed",
-      "handler": "task.notifyAssignee",
+      "queue": "notification.notifyAssignee_on_task.completed",
+      "handler": "notification.notifyAssignee",
       "attempts": null,
       "filtered": false
     }

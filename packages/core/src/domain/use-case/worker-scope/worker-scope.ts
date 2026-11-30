@@ -1,3 +1,3 @@
-import { defineScope } from '../../scope/define-scope'
+import { runtimeScope } from '../../scope/runtime-scope/runtime-scope'
 
-export const workerScope = defineScope<true>('worker')
+export const workerScope = runtimeScope<true>('worker')

@@ -46,6 +46,23 @@ export class Task extends Entity<typeof TaskSchema> {
 
 Un módulo guarda exactamente una entidad, en `<módulo>.ts`. La regla del lint `module-entity` rechaza una segunda: es un módulo aparte, al que este se refiere por su id.
 
+## Dónde acaba una entidad
+
+Una entidad guarda lo que sus reglas necesitan en el mismo instante, y nada más. En otros sitios se llama *agregado*. Pregúntate por cada cosa que guarda tu app:
+
+| Pregunta | Si es que sí |
+|---|---|
+| ¿Crece con el uso, sin límite, como las tareas de un proyecto o un historial? | Un módulo aparte, con el id de la otra. |
+| ¿Se lista, se busca o se cambia por su cuenta? | Un módulo aparte. |
+| ¿Una regla tiene que verlas todas en cada cambio, y son pocas, como las líneas de un pedido? | Un array en la entidad, con su `.max()` en el schema. |
+| ¿Es un límite o un valor único entre muchas? | Un [guard](/es/concepts/repositories/#hooks-de-guardado-y-guards) o un índice único. |
+
+Querer guardar dos cosas a la vez no es motivo para meter una dentro de la otra. Pregúntate qué pasa si la segunda llega un momento después. Si no se rompe nada, guarda la primera y deja que un worker cambie la otra cuando llegue su [evento](/es/concepts/events/). Si no puede llegar tarde nunca, guarda en la entidad lo poco que necesita su regla, como un estado o un recuento, y no la lista entera.
+
+:::caution
+Un array se escribe entero en cada cambio y se lee entero en cada lista, y dos personas que añaden a la vez chocan. Uno sin `.max()` es casi siempre un módulo que falta.
+:::
+
 ## Crear una
 
 Hay dos entradas, las dos estáticas:
@@ -174,7 +191,7 @@ export const OrderSchema = z.object({
   lines: z.array(z.object({
     productId: ProductId.schema,
     quantity: z.number().int().positive(),
-  })).min(1),
+  })).min(1).max(200),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

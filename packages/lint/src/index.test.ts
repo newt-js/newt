@@ -103,14 +103,13 @@ describe('the preset of newt', () => {
   test("judges a handler's callback by the types TypeScript gives, not by names", async () => {
     const workers = (calls: string) => [
       'class Order_Module {',
-      '  events = { placed: { subscribe: (fn: (o: { id: string }) => unknown, s: object) => fn } }',
       '  fulfil(id: string) {',
       '    return id',
       '  }',
       '}',
-      'type Order_Deps = { orders: { fulfil(id: string): void } }',
+      'type Order_Deps = { orders: { fulfil(id: string): void }, customer: { events: { created: { subscribe: (fn: (c: { id: string }) => unknown, s: object) => unknown } } } }',
       'export function register(orders: Order_Module, deps: Order_Deps, untyped: any) {',
-      `  orders.events.placed.subscribe(o => ${calls}, { strategy: 'handler', queue: 'order.fulfil_on_order.placed' })`,
+      `  deps.customer.events.created.subscribe(o => ${calls}, { strategy: 'handler', queue: 'order.fulfil_on_customer.created' })`,
       '}',
     ].join('\n')
     const file = 'src/contexts/ws/modules/order/order.workers.ts'

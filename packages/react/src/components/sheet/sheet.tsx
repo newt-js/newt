@@ -24,11 +24,11 @@ export function Sheet({ open, onOpenChange, title, description, side = 'right', 
   return (
     <ShadcnSheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side={side} {...(description === undefined ? { 'aria-describedby': undefined } : {})}>
-        <SheetHeader>
+        <SheetHeader className={children === undefined ? undefined : 'border-b'}>
           <SheetTitle>{title}</SheetTitle>
           {description !== undefined && <SheetDescription>{description}</SheetDescription>}
         </SheetHeader>
-        {children !== undefined && <div className="min-h-0 flex-1 overflow-y-auto px-4">{children}</div>}
+        {children !== undefined && <div className="min-h-0 flex-1 overflow-y-auto p-4">{children}</div>}
         {footer !== undefined && <SheetFooter>{footer}</SheetFooter>}
       </SheetContent>
     </ShadcnSheet>

@@ -212,7 +212,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 
 `ReadOptions<Row>` es `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` lee más allá del scope.
 
-`SaveHooks` es `{ before?, after?, guard? }`. `guard` nombra las claves que se bloquean mientras se guarda (en Postgres y MySQL). `after` necesita un `guard`.
+`SaveHooks` es `{ before?, after?, guard?, defer? }`. `guard` nombra las claves que se bloquean mientras se guarda (en Postgres y MySQL). `after` necesita un `guard`. `defer` recibe los [flujos](/es/concepts/flows/) del módulo que se ejecutan cuando el guardado confirma, guardados en su transacción: `this.flow(this.countDone, input, { key })`.
 
 ### `BaseRepository<E, D>`
 
@@ -369,7 +369,7 @@ Lo habitual es suscribirse con `Module.on`; mira [Módulos](#módulos).
 |---|---|
 | `strategy: 'fire-and-forget'` | Se ejecuta en memoria tras el commit. Se pierde si el proceso se para. |
 | `strategy: 'handler'` | Un job en el outbox, la cola de jobs que vive en tu base de datos. Necesita `queue`. |
-| `queue` | `<módulo>.<caso de uso>.on.<nombre del evento>`. |
+| `queue` | `<módulo>.<caso de uso>_on_<nombre del evento>`. |
 | `attempts` | Intentos antes de que el job quede muerto. Por defecto `5`. |
 | `when(payload)` | Solo los eventos para los que devuelve `true`. |
 
@@ -458,7 +458,7 @@ Mira [Actor y scope](/es/concepts/actor-and-scope/).
 
 | Export | Firma | Significado |
 |---|---|---|
-| `defineScope<T>(name)` | `=> Scope<T>` | Un valor que acompaña a las llamadas asíncronas, como hace el actor. |
+| `defineScope<T>(name)` | `=> Scope<T>` | Un valor que acompaña a las llamadas asíncronas, como hace el actor. Un flujo aplazado dentro de él se ejecuta dentro de él. Su nombre es de la aplicación: un segundo scope con el mismo nombre lanza un error. |
 | `Scope<T>` | `{ run(value, fn), get(): T \| undefined }` | |
 
 ```ts
@@ -530,22 +530,35 @@ La clase base de un módulo: un nombre, sus casos de uso y sus suscripciones.
 | `constructor(name, useCaseRunner, deps?)` | Registra el módulo en su contexto. `deps` son los otros módulos que usa. |
 | `name` | El nombre del módulo. |
 | `useCaseRunner` | El runner que usan sus métodos `@UseCase`. |
-| `on(event, useCase, args?, options?)` | Ejecuta `useCase` como job cuando ocurre `event`. `args(payload, meta)` devuelve los argumentos del caso de uso; puedes omitirlo si el caso de uso no recibe ninguno. |
+| `on(event, useCase, args?, options?)` | Ejecuta `useCase` como job cuando ocurre `event`: un evento de otro módulo, o una tarea programada propia, nunca uno de sus propios eventos. `args(payload, meta)` devuelve los argumentos del caso de uso; puedes omitirlo si el caso de uso no recibe ninguno. |
+| `flow(method, input, { key? })` | `protected`. Un `FlowCall` de uno de sus métodos `@Flow()`, para que un guardado lo pase en `defer`. La clave no lleva puntos ni espacios. |
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-tasks.on(tasks.events.completed, 'notifyAssignee', completed => [
+```ts title="src/contexts/tasks/modules/notification/notification.workers.ts"
+notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
   { id: completed.id },
 ])
-tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
+notifications.on(notifications.digestSchedule, 'sendDigest')
 ```
 
 | Opción (`ReactionOptions`) | Por defecto | Significado |
 |---|---|---|
-| `queue` | `<módulo>.<casoDeUso>.on.<evento>` | El nombre de la cola de jobs. |
+| `queue` | `<módulo>.<casoDeUso>_on_<evento>` | El nombre de la cola de jobs. |
 | `attempts` | `5` | Intentos antes de que el job quede muerto. |
 | `when(payload)` | — | Solo los eventos para los que devuelve `true`. |
 
 `Reaction` es el tipo de los `args` y `options` de `on`.
+
+### Flujos
+
+Mira [Flujos](/es/concepts/flows/).
+
+| Export | Firma | Significado |
+|---|---|---|
+| `@Flow()` | decorador de método | Convierte un método privado de un módulo, `(step: Step, input: Json) => Promise<void>`, en el flujo `<módulo>.<método>`. El código entre sus pasos hace lo mismo cada vez que se ejecuta (lint `flow-steps`). |
+| `Step` | `<T extends Json \| void>(name, fn: () => Promise<T>) => Promise<T>` | Ejecuta `fn` una vez como el caso de uso `<módulo>.<flujo>.<nombre>`, y guarda lo que da: si se ejecuta otra vez, devuelve eso. |
+| `FlowCall` | `{ flow, input, key, scopes }` | Lo que da `this.flow(…)` y recibe `defer`: el flujo, su entrada, su clave y los scopes en los que se pidió. |
+
+El job de un flujo se intenta hasta los `attempts` del worker; si se abandona, el flujo queda `failed` y se ejecuta el siguiente que espera con su clave. Un `AgentModule` aplaza flujos en cada turno respondido sobrescribiendo `protected answered(turn): FlowCall[]`.
 
 ### Referencias a otros módulos
 

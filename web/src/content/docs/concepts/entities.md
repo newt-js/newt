@@ -46,6 +46,23 @@ export class Task extends Entity<typeof TaskSchema> {
 
 A module keeps exactly one entity, in `<module>.ts`. The lint rule `module-entity` refuses a second one: it is a module of its own, which this one refers to by its id.
 
+## Where an entity ends
+
+An entity holds what its rules need at the same instant, and no more. Elsewhere this is called an *aggregate*. Ask of each thing your app keeps:
+
+| Ask | If yes |
+|---|---|
+| Does it grow with use, with no limit, like a project's tasks or a history? | A module of its own, with the id of the other. |
+| Is it listed, searched or changed on its own? | A module of its own. |
+| Must a rule see all of them on every change, and are they few, like an order's lines? | An array in the entity, with a `.max()` in its schema. |
+| Is it a limit or a unique value among many? | A [guard](/concepts/repositories/#save-hooks-and-guards) or a unique index. |
+
+Wanting to save two things at once is no reason to put one inside the other. Ask what happens if the second comes a moment later. If nothing breaks, save the first and let a worker change the other when its [event](/concepts/events/) arrives. If it can never be late, keep in the entity the little its rule needs, such as a state or a count, and not the whole list.
+
+:::caution
+An array is written whole on every change and read whole in every list, and two people who add to it at once collide. One without a `.max()` is nearly always a module that is missing.
+:::
+
 ## Making one
 
 There are two ways in, both static:
@@ -174,7 +191,7 @@ export const OrderSchema = z.object({
   lines: z.array(z.object({
     productId: ProductId.schema,
     quantity: z.number().int().positive(),
-  })).min(1),
+  })).min(1).max(200),
   createdAt: z.string(),
   updatedAt: z.string(),
 })

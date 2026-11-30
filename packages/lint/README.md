@@ -50,7 +50,7 @@ Everything else is its own: its schemas as values (another module never parses, 
 
 | Rule | Checks |
 |---|---|
-| `newt/module-files` | A module has only its own files, named after it: `.module`, `.ts` (the entity), `.schema`, `.repository`, `.routes`, `.workers`, `.deps`, `-options`, its tests, and the folders `events/`, `errors/`, `value-objects/` and `services/`. |
+| `newt/module-files` | A module has only its own files, named after it: `.module`, `.ts` (the entity), `.schema`, `.repository`, `.routes`, `.workers`, `.deps`, `-options`, its tests, and the folders `events/`, `errors/`, `value-objects/`, `services/` and `clients/`: what it talks to outside through, a folder each, `clients/git/git-client.ts`, the interface, with an adapter of it in each folder of `adapters/`. |
 | `newt/module-entity` | A module keeps one entity, the root of its aggregate: only its `<m>.ts` declares a class that extends `Entity`, and only one, however many base classes of its own it goes through. Another entity is a module of its own, referenced by its id. |
 | `newt/module-imports` | A module reaches another of its context only through its API: its use cases, through the dependency `newt add deps` gives it, and, as imports, only the types (`import type`) of its module, its schema (the DTOs) and its events, and its errors. Never its schemas as values, entity, value objects, repository, routes, workers or services. A file of the context outside the modules re-exports only that API. The modules of a context never use each other in a cycle, as their `<m>.deps.ts` say. |
 | `newt/module-names` | A module is named after its folder, in camelCase (`oauth-signing-key` is `oauthSigningKey`): in `super`, and at the start of its events', schedules' and rate limits' names. |
@@ -83,6 +83,7 @@ The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is
 | `newt/use-case-batched` | Another module's use case is called once for a batch, never once per item: never inside a loop or a `map`, `forEach`, `flatMap`, `filter`, `reduce`… |
 | `newt/use-case-resolved` | A use case returns the entities its ids reference, as its entity's DTO shows them, never the ids it keeps (`projectId`). |
 | `newt/use-case-files` | What a module does with its files is done by `uploadStart`, `uploadConfirm` and `downloadUrl`. |
+| `newt/flow-steps` | In a `@Flow()` of a module, `this.deps`, `this.repository` and `this.base` are used only inside a step, which a flow that resumes gives back; each step is named with a string, once, and none is inside another. |
 
 ### Entity, repository, routes and reactions
 
@@ -91,9 +92,11 @@ The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is
 | `newt/entity-method-params` | An entity takes its own `Props`, never a DTO nor an object written in place. |
 | `newt/repository-public-methods` | A repository declares no public method of its own: `persist`, `find`, `count`, `paginate` and `purge` are all it has. |
 | `newt/route-context` | No route a context's files register, on its router or a group of it, starts with the context: the router already serves them under `/<context>/api`, so `/shop/orders` would answer at `/shop/api/shop/orders`. Paths are read through consts, templates and a group's prefix; one it cannot read is let be. |
+| `newt/route-parent` | A route under one thing of another module (`/folders/:id/notes`) hangs from that module's group, `deps.folder.routes.one`, instead of writing its path again. |
 | `newt/route-body-unchecked` | A route passes the body to a use case as it came, never asserting its type. |
 | `newt/route-public-rate-limit` | A public route that writes (POST, PUT, PATCH, DELETE) takes a `rateLimit`. |
 | `newt/reaction-queue` | A reaction's queue names the module that reacts, the use case it calls and the event: `<module>.<use case>_on_<event>`, the event by its whole name (`delivery.prepare_on_order.placed`). |
+| `newt/reaction-own-events` | A module never reacts to its own events, with `on` or a handler's `subscribe`: they are for the others. What its own save should also do, it defers in that save as a flow. Its schedules are not its events. |
 | `newt/module-transactions` | A module never runs a transaction of its own from its base's `transactions`: it writes through its repository's `persist`. A field of its own named `transactions` is no transaction. |
 | `newt/framework-tables` | An application never names a table `newt_…`, to `records('…')` or in SQL. |
 

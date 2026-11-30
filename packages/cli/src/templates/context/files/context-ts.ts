@@ -5,7 +5,7 @@ import type { FilesKind }    from '../../stores/store-files'
 import { STORE_FILES }       from '../../stores/store-files'
 
 /** The line of <ctx>.context.ts that hands the context to run. */
-export const CONTEXT_TO_RUN = 'return { context, router, host }'
+export const CONTEXT_TO_RUN = 'return { context, router, site }'
 
 export type ContextStores = { database: DatabaseKind, files: FilesKind }
 
@@ -31,7 +31,7 @@ export const contextUsesHead = ({ type }: ContextNames) => `export type ${type}_
 export const contextClassHead = ({ type }: ContextNames) => `export class ${type}_Context extends BoundedContext {`
 
 export function contextTs(names: ContextNames, stores: ContextStores): string {
-  const { folder, type, camel, env } = names
+  const { folder, type, camel } = names
   const database = STORE_DATABASES[stores.database]
   const files = STORE_FILES[stores.files]
   return `import { join } from 'node:path'
@@ -40,6 +40,7 @@ import { ${database.adapter} } from '${database.from}'
 import { ${files.adapter} } from '${files.from}'
 import { HttpRouter, openData, type ContextToRun } from '@newt-js/core/http'
 import { authenticate } from '../../auth'
+import { ${camel}Site } from './${folder}.site'
 
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
@@ -56,8 +57,8 @@ ${contextInitializeHead(names, false)}
   }
 
 ${contextOpenHead(names, false)}
-    const host = Bun.env.${env}_HOST
-    const router = new HttpRouter({ prefix: '/${folder}/api', host })
+    const site = ${camel}Site()
+    const router = new HttpRouter({ prefix: site.api, host: site.host })
     router.authenticateWith(authenticate)
     const { database, storage } = await openData('${folder}', {
       database: { adapter: ${database.adapter}(), migrations: MIGRATIONS_FOLDER },

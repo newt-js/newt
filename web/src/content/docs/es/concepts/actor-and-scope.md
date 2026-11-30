@@ -124,7 +124,7 @@ Llamar a `currentActor()` en un caso de uso que ejecuta una suscripción es un e
 
 Un scope lleva un valor a todo lo que llama una función, también a través de los `await`, sin pasarlo como argumento. El actor es en sí un scope. Puedes crear los tuyos con `defineScope`:
 
-```ts title="src/contexts/tasks/team.ts"
+```ts title="src/contexts/tasks/scopes/team.ts"
 import { defineScope } from '@newt-js/core'
 
 export const team = defineScope<string>('team')
@@ -171,6 +171,8 @@ Un scope solo filtra por el valor que le das. Si el middleware no comprueba que 
 
 Un repositorio puede ceñirse a un scope: solo lee las filas del equipo actual y se niega a guardar las de otro. Así aíslas a distintos clientes, equipos o espacios de trabajo que comparten una base de datos.
 
+Da un scope a todo repositorio cuyas filas sean todas de una sola cuenta. Un filtro por `teamId` en cada caso de uso hace lo mismo hasta que alguien lo olvida; con un scope el filtro no se puede olvidar, y una lectura fuera de cualquier equipo falla. Una lectura entre cuentas, como los equipos en los que está un usuario, lo dice con `everyScope`. Deja `'none'` para las filas que no son de ninguna cuenta, o que casi siempre se buscan desde fuera de ella, como una invitación por su enlace.
+
 Todo repositorio pasa sus opciones como tercer argumento. El generado no tiene scope:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
@@ -180,7 +182,7 @@ super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
 Para darle uno, indica el campo y cómo leer su valor actual:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-import { team } from '../../team'
+import { team } from '../../scopes/team'
 
 export class Task_Repository extends Repository<Task, TaskRow> {
 
@@ -229,7 +231,7 @@ No hay `everyScope` para guardar.
 
 ### Scopes en jobs
 
-Igual que el actor, un scope no viaja a un job. Un worker se ejecuta sin scope, así que un repositorio con scope no tiene ahí equipo actual. Pon el equipo en el payload del evento y fija el scope en el caso de uso:
+Igual que el actor, un scope no viaja al job de una suscripción. Su worker se ejecuta sin scope, así que un repositorio con scope no tiene ahí equipo actual. Pon el equipo en el payload del evento y fija el scope en el caso de uso:
 
 ```ts
 @UseCase()
@@ -241,6 +243,8 @@ async notifyAssignee(input: TaskNotifyAssigneeDTO): Promise<void> {
   })
 }
 ```
+
+Un [flujo](/es/concepts/flows/) es distinto: todo scope hecho con `defineScope` se captura cuando un guardado lo aplaza, y se vuelve a entrar en él alrededor de sus pasos. Un flujo aplazado dentro de `team.run(…)` se ejecuta dentro de ese equipo; el actor no viaja con él. Por eso dos scopes no pueden compartir nombre: `defineScope` lanza un error cuando un segundo lo toma.
 
 ## Con el CLI
 

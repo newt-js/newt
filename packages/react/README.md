@@ -21,7 +21,8 @@
   - **Data**: `Table`, `Card`, `Item`, `Badge`, `Avatar`, `Alert`, `Empty`, `Skeleton`, `Spinner`, `Progress`,
     `Separator`, `Kbd`, `AspectRatio`, `Chart` (bars, lines or areas, in the theme's colors).
   - **Layers**: `Dialog`, `ConfirmDialog`, `Sheet`, `Drawer`, `Popover`, `HoverCard`, `Tooltip`, `Menu`,
-    `ContextMenu`, `Menubar`, `CommandPalette`; `toast` and its `Toaster`.
+    `DropdownMenu` (one option of a few, with actions under them), `ContextMenu`, `Menubar`, `CommandPalette`;
+    `toast` and its `Toaster`.
   - **Navigation**: `Tabs`, which keeps the open tab in the address; `Breadcrumb`,
     `NavigationMenu` (a public site's top), `SidebarLayout` (an app's frame, in its shell).
   - **Content**: `Accordion`, `Collapsible`, `Carousel`, `Resizable`, `ButtonGroup`, `Button`, `Marker`,
@@ -49,7 +50,7 @@
   ```
 
   Every page is made of these: an app never needs a class name to lay something out.
-- Text: `Heading` (`level` 1 to 4) and `Text` (`tone`, `size`, `strong`, `as`). An app writes no `h1` nor `p` of its own.
+- Text: `Heading` (`level` 1 to 4) and `Text` (`tone`, `size`, `strong`, `as`, `truncate`). An app writes no `h1` nor `p` of its own.
 - The theme, `@newt-js/react/theme.css`: an app's stylesheet imports it and Tailwind builds it.
 
 ```css

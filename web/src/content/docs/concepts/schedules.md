@@ -43,7 +43,7 @@ export function registerTaskWorkers(tasks: Task_Module): void {
 
 - A schedule is named `<module>.<name>`, in camelCase: `task.remindOverdue`.
 - Each name is defined once per context. Defining it twice throws.
-- The subscription's queue is `task.remindOverdue.on.task.remindOverdue`.
+- The subscription's queue is `task.remindOverdue_on_task.remindOverdue`.
 
 ### What the use case gets
 
@@ -146,7 +146,7 @@ test('remindOverdue runs at 0 9 * * *', async () => {
   const queued = await context.base.database.outbox.list()
   expect(
     queued.find(
-      each => each.queue === 'task.remindOverdue.on.task.remindOverdue',
+      each => each.queue === 'task.remindOverdue_on_task.remindOverdue',
     )?.status,
   ).toBe('done')
 })

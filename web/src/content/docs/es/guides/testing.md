@@ -263,7 +263,7 @@ Cuando un caso de uso registra un [evento](/es/concepts/events/), cada suscripci
 
 Cuando `completeTask` registre el evento `completed`, esto comprueba que `notifyAssignee` se ejecutó:
 
-```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
+```ts title="src/contexts/tasks/modules/notification/notification.module.test.ts"
 test('notifies the assignee once a task is completed', async () => {
   const created = await tasks.create({ name: 'First' })
   await tasks.completeTask({ id: created.id })
@@ -273,7 +273,7 @@ test('notifies the assignee once a task is completed', async () => {
   const jobs = await context.base.database.outbox.list()
   expect(
     jobs.find(
-      job => job.queue === 'task.notifyAssignee.on.task.completed',
+      job => job.queue === 'notification.notifyAssignee_on_task.completed',
     )?.status,
   ).toBe('done')
 })
@@ -281,7 +281,7 @@ test('notifies the assignee once a task is completed', async () => {
 
 ## Revisar los jobs del outbox
 
-`context.base.database.outbox.list(query?)` devuelve los jobs. Cada job tiene una `queue` con el nombre `<module>.<use case>.on.<event>`, un `status` (`pending`, `running`, `done` o `dead`), sus `attempts` y su `lastError`.
+`context.base.database.outbox.list(query?)` devuelve los jobs. Cada job tiene una `queue` con el nombre `<module>.<use case>_on_<event>`, un `status` (`pending`, `running`, `done` o `dead`), sus `attempts` y su `lastError`.
 
 La consulta es opcional:
 
@@ -317,7 +317,7 @@ test('remindOverdue runs at 0 9 * * *', async () => {
   const queued = await context.base.database.outbox.list()
   expect(
     queued.find(
-      each => each.queue === 'task.remindOverdue.on.task.remindOverdue',
+      each => each.queue === 'task.remindOverdue_on_task.remindOverdue',
     )?.status,
   ).toBe('done')
 })

@@ -170,7 +170,7 @@ router.post(
 
 ### Una sesión para los hosts de todos los contextos
 
-Cuando los contextos responden en [sus propios hosts](/es/guides/deploy/#un-contexto-en-su-propio-host), como `backoffice.midominio.com` y `hr.midominio.com`, una cookie puesta sin `domain` solo va al host que la puso: pasar de uno a otro cierra la sesión. Dale a la cookie el dominio compartido, y todos los subdominios la reciben:
+Cuando los contextos responden en [sus propios hosts](/es/guides/deploy/#dónde-responde-un-contexto), como `backoffice.midominio.com` y `hr.midominio.com`, una cookie puesta sin `domain` solo va al host que la puso: pasar de uno a otro cierra la sesión. Dale a la cookie el dominio compartido, y todos los subdominios la reciben:
 
 ```ts
 setSessionCookie(request, SESSION_COOKIE, session, {

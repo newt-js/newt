@@ -43,7 +43,7 @@ export function registerTaskWorkers(tasks: Task_Module): void {
 
 - Una tarea programada se llama `<módulo>.<nombre>`, en camelCase: `task.remindOverdue`.
 - Cada nombre se define una vez por contexto. Definirlo dos veces lanza un error.
-- La cola de la suscripción es `task.remindOverdue.on.task.remindOverdue`.
+- La cola de la suscripción es `task.remindOverdue_on_task.remindOverdue`.
 
 ### Qué recibe el caso de uso
 
@@ -146,7 +146,7 @@ test('remindOverdue runs at 0 9 * * *', async () => {
   const queued = await context.base.database.outbox.list()
   expect(
     queued.find(
-      each => each.queue === 'task.remindOverdue.on.task.remindOverdue',
+      each => each.queue === 'task.remindOverdue_on_task.remindOverdue',
     )?.status,
   ).toBe('done')
 })

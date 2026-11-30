@@ -175,32 +175,34 @@ return runContexts(contexts, {
 Set `trustProxy` only to the number of proxies you really have. Too high, and a caller can fake their IP with their own `X-Forwarded-For` header.
 :::
 
-## A context on its own host
+## Where a context answers
 
-Each context answers under its name on the backend's address: `https://midominio.com/backoffice/api/…`. Give a context a host, and it answers there instead, at its own paths:
+Each context answers under its name on the backend's address: its app at `/<context>`, its API at `/<context>/api`. Three variables move it, each one alone:
 
 ```sh
+PANEL_APP=/                       # its app at the root
+PANEL_API=/api                    # its API beside it
 BACKOFFICE_HOST=backoffice.midominio.com
 ```
 
 | URL | Answered by |
 |---|---|
-| `https://backoffice.midominio.com/api/orders` | `backoffice`'s API |
-| `https://backoffice.midominio.com/orders/12` | `backoffice`'s app |
-| `https://backoffice.midominio.com/health-check` | `backoffice`'s health |
-| `https://backoffice.midominio.com/backoffice/api/orders` | `backoffice`'s API too |
-| `https://midominio.com/shop/api/products` | `shop`, which has no host |
+| `https://midominio.com/workspaces/12` | `panel`'s app, at `/` |
+| `https://midominio.com/api/workspaces` | `panel`'s API, at `/api` |
+| `https://midominio.com/shop/api/products` | `shop`, which says nothing |
+| `https://backoffice.midominio.com/orders/12` | `backoffice`'s app, at the root of its host |
+| `https://backoffice.midominio.com/backoffice/api/orders` | `backoffice`'s API |
+| `https://backoffice.midominio.com/health-check` | the health |
 | `https://midominio.com/backoffice/api/orders` | nothing: `404` |
-| `https://midominio.com/health-check` | the whole backend's health |
 
-- At its host, a path that starts with its name keeps working, so a link built for `/backoffice` still lands. On any other host, its name is a `404`, however the path is written.
+- A context with a host answers there alone, and at no other host. At a host of its own its app is at the root, unless `<CONTEXT>_APP` says otherwise.
+- Contexts share a host, or the backend's own address, at paths of their own. The longest path answers first, so an app at `/` takes only what no API or app under a longer path does. To a `POST` it never answers.
+- Two contexts at one path of one host stop the backend before it starts.
 - Point the host's DNS at the same server. Behind a proxy, set `trustProxy`: newt reads the host from `X-Forwarded-Host`.
-- Two contexts at one host stop the backend before it starts.
-- With local files, its file links are signed at its host, with the protocol of `PUBLIC_URL`.
-- Its generated app (`app/base.ts`) finds its base by itself, and an app built elsewhere for `/<context>/` works as it is.
-- Point the load balancer's health check at an address that is not a context's host, such as the server's own.
+- With local files, its file links are signed at its host, with the protocol of `PUBLIC_URL`, or else at `PUBLIC_URL`.
+- Its app's pages say where it is and where its API is, in `<meta name="newt:app">` and `<meta name="newt:api">`. The generated `app/base.ts` reads them with `siteOfPage()`, from `@newt-js/client`.
 
-The generated `<context>.context.ts` reads the variable once, `const host = Bun.env.BACKOFFICE_HOST`, and hands it to its files and to run, next to its router.
+Where it answers is in its code, so its agent sees it: the generated `<context>.site.ts` returns `siteOf('backoffice')`, and gives there what `.env` should not move, `siteOf('backoffice', { app: '/', api: '/api' })`. Its `<context>.context.ts` builds its router at `site.api` and `site.host`, and hands the site to run, next to its router.
 
 ## Apps
 

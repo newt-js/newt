@@ -1,7 +1,18 @@
+import { HttpRouter } from '../router/http-router/http-router'
+
+/** Where serve answers one of runContexts's contexts. */
+export type ServedSite = {
+  name: string
+  /** The hosts it answers at, lower case, `*.<host>` for every subdomain of one; none, at any host no site has. */
+  hosts: string[]
+  /** Its app's prefix and its API's, '' for the root. */
+  app: string
+  api: string
+  router?: HttpRouter
+  frontend?: string | Bun.HTMLBundle
+}
+
 /** What runContexts tells serve of its contexts. */
 export type ServedContexts = {
-  /** The contexts with a router, each answering its own /<context>/health-check. */
-  health: string[]
-  /** Each context's host, the context it is of; `*.<host>` for every subdomain of it. */
-  hosts: Record<string, string>
+  sites: ServedSite[]
 }

@@ -1025,7 +1025,7 @@ describe('the worker', () => {
   })
 
   test('runs a job with no actor nor scope, even when the queue was made inside them', async () => {
-    const workspace = defineScope<string>('workspace')
+    const workspace = defineScope<string>('worker-workspace')
     const outbox = await outboxOf()
     const queue = await runAsActor({ userId: 'ana' }, () => workspace.run('w1', async () => new Worker(outbox, new UseCaseRunner(), platform)))
     let seen: unknown[] = []

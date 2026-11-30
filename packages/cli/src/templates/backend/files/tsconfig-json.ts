@@ -9,6 +9,9 @@ export const TSCONFIG_JSON = `${JSON.stringify({
     allowImportingTsExtensions: true,
     verbatimModuleSyntax: true,
     noEmit: true,
+    // Where tsc -b keeps what it checked: out of sight.
+    incremental: true,
+    tsBuildInfoFile: 'node_modules/.cache/tsc/tsconfig.tsbuildinfo',
     strict: true,
     skipLibCheck: true,
     noFallthroughCasesInSwitch: true,

@@ -20,6 +20,7 @@ import { assertUsesTree }          from './rules/context-imports/context-imports
 import { contextImports }          from './rules/context-imports/context-imports'
 import { entityMethodParams }      from './rules/entity-method-params/entity-method-params'
 import { entityUpdated }           from './rules/entity-updated/entity-updated'
+import { flowSteps }               from './rules/flow-steps/flow-steps'
 import { frameworkTables }         from './rules/framework-tables/framework-tables'
 import { importsAndExports }       from './rules/imports-and-exports/imports-and-exports'
 import { moduleEntity }            from './rules/module-entity/module-entity'
@@ -32,10 +33,12 @@ import { moduleTransactions }      from './rules/module-transactions/module-tran
 import { keepNoDisable }           from './rules/no-disable/keep-no-disable'
 import { noDisable }               from './rules/no-disable/no-disable'
 import { publishedModules }        from './rules/published-modules/published-modules'
+import { reactionOwnEvents }       from './rules/reaction-own-events/reaction-own-events'
 import { reactionQueue }           from './rules/reaction-queue/reaction-queue'
 import { repositoryPublicMethods } from './rules/repository-public-methods/repository-public-methods'
 import { routeBodyUnchecked }      from './rules/route-body-unchecked/route-body-unchecked'
 import { routeContext }            from './rules/route-context/route-context'
+import { routeParent }             from './rules/route-parent/route-parent'
 import { routePublicRateLimit }    from './rules/route-public-rate-limit/route-public-rate-limit'
 import { schemaImports }           from './rules/schema-imports/schema-imports'
 import { useCaseBatched }          from './rules/use-case-batched/use-case-batched'
@@ -52,6 +55,7 @@ export const plugin = {
   rules: {
     'context-imports': contextImports,
     'entity-method-params': entityMethodParams,
+    'flow-steps': flowSteps,
     'module-place': modulePlace,
     'framework-tables': frameworkTables,
     'imports-and-exports': importsAndExports,
@@ -70,11 +74,13 @@ export const plugin = {
     'module-transactions': moduleTransactions,
     'no-disable': noDisable,
     'published-modules': publishedModules,
+    'reaction-own-events': reactionOwnEvents,
     'reaction-queue': reactionQueue,
     'repository-public-methods': repositoryPublicMethods,
     'route-body-unchecked': routeBodyUnchecked,
     'route-public-rate-limit': routePublicRateLimit,
     'route-context': routeContext,
+    'route-parent': routeParent,
     'schema-imports': schemaImports,
     'use-case-files': useCaseFiles,
     'use-case-params': useCaseParams,
@@ -216,6 +222,7 @@ export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOption
         'newt/entity-updated': 'error',
         'newt/use-case-batched': 'error',
         'newt/worker-one-write': 'error',
+        'newt/flow-steps': 'error',
         'newt/route-body-unchecked': 'error',
         'newt/route-public-rate-limit': 'error',
         'newt/framework-tables': 'error',
@@ -235,7 +242,9 @@ export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOption
         'newt/module-index': 'error',
         'newt/module-names': 'error',
         'newt/entity-method-params': 'error',
+        'newt/reaction-own-events': 'error',
         'newt/reaction-queue': 'error',
+        'newt/route-parent': 'error',
         'newt/schema-imports': 'error',
         'newt/use-case-files': 'error',
         'newt/module-transactions': 'error',

@@ -98,7 +98,7 @@ Any error thrown along the way becomes a response through the route's `onError`.
 
 ### HttpGroup
 
-`router.group(prefix, options?)` returns an `HttpGroup` with `get`, `post`, `put`, `patch` and `delete`, same signatures as the router. Each path is the group's prefix plus its own. Its options are its routes' [options](#route-options) plus `middleware`, which runs after sign-in and before the route:
+`router.group(prefix, options?)` returns an `HttpGroup` with `get`, `post`, `put`, `patch`, `delete` and `group`, same signatures as the router. Each path is the group's prefix plus its own. Its options are its routes' [options](#route-options) plus `middleware`, which runs after sign-in and before the route:
 
 ```ts
 const reports = router.group('/reports', {
@@ -110,6 +110,8 @@ const reports = router.group('/reports', {
 })
 reports.get('/overdue', async () => Response.json({ items: [] }))
 ```
+
+A group of a group is under it: its path is both, its middleware runs after the outer one's, and it takes the outer one's options unless it says otherwise.
 
 `Middleware<Prefix> = (request: HttpRequest<Prefix>, next: () => Promise<Response>) => Response | Promise<Response>`.
 

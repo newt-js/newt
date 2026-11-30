@@ -4,11 +4,18 @@ import type { EventMeta }     from '../../events/event/event-meta'
 import type { Json }          from '../../events/event/json'
 import type { HandlerQueue }  from '../../events/subscription/subscription'
 import type { Subscription }  from '../../events/subscription/subscription'
+import type { FlowCall }      from '../../flow/flow-call'
+import { flowNameOf }         from '../../flow/flow-name/flow-name'
+import type { Step }          from '../../flow/step'
+import { captureScopes }      from '../../scope/capture-scopes/capture-scopes'
 import { UseCaseRunner }      from '../../use-case/use-case-runner/use-case-runner'
 import { MODULE_BRAND }       from '../is-module/is-module'
 import { MODULE_NAME }        from '../module-name/module-name'
 import { moduleNameError }    from '../module-name/module-name'
 import type { Reaction }      from '../reaction/reaction'
+
+/** A key of flows says whose wait for each other, as `proposal:42`: it ends a guard's name, so it has no dots or spaces. */
+const FLOW_KEY = /^[^.\s]+$/
 
 export abstract class Module {
 
@@ -44,6 +51,22 @@ export abstract class Module {
       ...(options?.when === undefined ? {} : { when: options.when }),
     }
     return event.subscribe<TSeen>((payload, meta: EventMeta) => run.apply(this, args ? args(payload, meta) : []), subscription)
+  }
+
+  /**
+   * One of its flows, to defer in a save (`persist(entity, { defer: [...] })`): it runs nothing, it says what is to run,
+   * in the scopes it is asked in. Those of a key wait for each other, and one waiting already takes in another.
+   */
+  protected flow<Input extends Json>(method: (step: Step, input: Input) => Promise<void>, input: Input, options: { key?: string | undefined } = {}): FlowCall {
+    const flow = flowNameOf(method)
+    if (flow === undefined) {
+      throw new Error(`${this.name}.flow is given a method that is not a @Flow()`)
+    }
+    const { key } = options
+    if (key !== undefined && !FLOW_KEY.test(key)) {
+      throw new Error(`The key of a flow has no dots or spaces, as proposal:42, not '${key}'`)
+    }
+    return { flow: `${this.name}.${flow}`, input, key: key ?? null, scopes: captureScopes() }
   }
 }
 

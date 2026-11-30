@@ -1,6 +1,7 @@
 import type { LayeredOptions } from '../../layers/layering'
 import { addLimits }           from '../../rate-limits/add-limits/add-limits'
 import type { HttpRequest }    from '../../request/http-request'
+import type { GroupOptions }   from '../group-options'
 import type { HttpMethod }     from '../http-route'
 import type { HttpRoute }      from '../http-route'
 import type { Middleware }     from '../middleware'
@@ -35,6 +36,12 @@ export class HttpGroup<Prefix extends string> {
 
   delete<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`>, options?: RouteOptions): void {
     this.register('DELETE', `${this.prefix}${path}`, this.around(route), this.with(options))
+  }
+
+  /** A group under this one: behind its middleware first, with its options and, over them, its own. */
+  group<Own extends string>(prefix: Own, { middleware, ...options }: GroupOptions<`${Prefix}${Own}`> = {}): HttpGroup<`${Prefix}${Own}`> {
+    const both: Middleware<`${Prefix}${Own}`> = (request, next) => this.around<Own>(async () => middleware ? middleware(request, next) : next())(request)
+    return new HttpGroup(this.register, `${this.prefix}${prefix}`, both, this.with(options))
   }
 
   private with(options: RouteOptions = {}): LayeredOptions {

@@ -1,3 +1,4 @@
+export * from './agent/agent-module/agent-module'
 export * from './cluster/cluster'
 export * from './context/bounded-context/bounded-context'
 export * from './context/context-base/context-base'

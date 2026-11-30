@@ -55,6 +55,25 @@ describe('Requester', () => {
     expect(calls[0]!.url).toBe('/backoffice/api/notes')
   })
 
+  test('starts at the base a subclass gives, whatever the app sets', async () => {
+    abstract class AuthRequester extends Requester {
+      static override baseUrl = '/auth/api'
+    }
+    class SessionsApi extends AuthRequester {
+      protected readonly path = '/sessions'
+
+      current() {
+        return this.get<unknown>('/current')
+      }
+    }
+    answer(Response.json({}))
+    await new SessionsApi().current()
+    answer(Response.json({ items: [] }))
+    await new NotesApi().list()
+
+    expect(calls.map(each => each.url)).toEqual(['/auth/api/sessions/current', '/api/notes'])
+  })
+
   test('sends and reads JSON', async () => {
     answer(Response.json({ id: 'n-1' }))
 

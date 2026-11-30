@@ -40,7 +40,7 @@ El contexto tiene que existir antes. Cada contexto tiene como mucho una app, en 
 | `app/index.html` | la página; carga `main.tsx` |
 | `app/main.tsx` | monta la aplicación React en `#root` |
 | `app/app.tsx` | tu aplicación |
-| `app/base.ts` | dónde se sirve la app, `/tasks`, y su API, `/tasks/api` |
+| `app/base.ts` | dónde se sirve la app, `/tasks`, y su API, `/tasks/api`, como dice su página |
 | `app/tsconfig.json` | TypeScript para el navegador, con JSX, el DOM y los schemas del contexto |
 
 También cambia cuatro ficheros:

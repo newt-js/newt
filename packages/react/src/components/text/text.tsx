@@ -23,10 +23,13 @@ type TextProps = {
   strong?: boolean
   /** A paragraph by default; `span` sits inside a line. */
   as?: 'p' | 'span'
+  /** In one line, cut with an ellipsis where the room around it ends: a name in a bar or a row. */
+  truncate?: boolean
   children: ReactNode
 }
 
 /** Running text, in the theme's colors and sizes. */
-export function Text({ tone = 'default', size = 'md', strong = false, as: Element = 'p', children }: TextProps) {
-  return <Element className={cn(toneClass[tone], sizeClass[size], strong && 'font-semibold')}>{children}</Element>
+export function Text({ tone = 'default', size = 'md', strong = false, as: Element = 'p', truncate = false, children }: TextProps) {
+  const cut = truncate && cn('min-w-0 max-w-full truncate', Element === 'span' && 'inline-block align-bottom')
+  return <Element className={cn(toneClass[tone], sizeClass[size], strong && 'font-semibold', cut)}>{children}</Element>
 }
