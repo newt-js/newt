@@ -140,7 +140,8 @@ export const BASE = site.app
 export const API = site.api
 `
 
-export const APP_TSCONFIG_JSON = `${JSON.stringify({
+/** The app's tsconfig: what tsc -b keeps of it goes to the backend's node_modules/.cache, out of sight. */
+export const appTsconfigJson = (folder: string) => `${JSON.stringify({
   compilerOptions: {
     lib: ['ESNext', 'DOM', 'DOM.Iterable'],
     target: 'ESNext',
@@ -154,7 +155,7 @@ export const APP_TSCONFIG_JSON = `${JSON.stringify({
     composite: true,
     emitDeclarationOnly: true,
     rootDir: '..',
-    outDir: 'dist',
+    outDir: `../../../../node_modules/.cache/tsc/${folder}-app`,
     strict: true,
     skipLibCheck: true,
     noUncheckedIndexedAccess: true,
