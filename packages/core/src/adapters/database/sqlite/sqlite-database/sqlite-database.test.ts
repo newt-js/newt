@@ -7,6 +7,7 @@ import { rmSync }                      from 'node:fs'
 import { tmpdir }                      from 'node:os'
 import { join }                        from 'node:path'
 // --------------------------------------------------------
+import { describeFlowsContract }       from '../../../../application/database/contract/describe-flows-contract/describe-flows-contract'
 import { describeInboxContract }       from '../../../../application/database/contract/describe-inbox-contract/describe-inbox-contract'
 import { describeOutboxContract }      from '../../../../application/database/contract/describe-outbox-contract/describe-outbox-contract'
 import { describeRecordsContract }     from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
@@ -38,6 +39,11 @@ describeOutboxContract('SqliteDatabase', {
 })
 
 describeInboxContract('SqliteDatabase', {
+  open: () => SqliteDatabase.open({ path: ':memory:', migrations }),
+  close: database => (database as SqliteDatabase).close(),
+})
+
+describeFlowsContract('SqliteDatabase', {
   open: () => SqliteDatabase.open({ path: ':memory:', migrations }),
   close: database => (database as SqliteDatabase).close(),
 })

@@ -9,7 +9,7 @@ Un job es un trabajo pendiente en la cola: "llama a `notifyAssignee` para la tar
 
 ## El outbox
 
-El outbox es una tabla, `newt_job`, en la base de datos del contexto. Cuando un caso de uso guarda una entidad que emitió un [evento](/es/concepts/events/), newt escribe un job por cada [suscripción](/es/concepts/events/#suscripciones) a ese evento, en la misma transacción que el cambio.
+El outbox es una tabla, `newt_job`, en la base de datos del contexto. Cuando un caso de uso guarda una entidad que emitió un [evento](/es/concepts/events/), newt escribe un job por cada [suscripción](/es/concepts/events/#suscripciones) a ese evento, en la misma transacción que el cambio. Un guardado que aplaza un [flujo](/es/concepts/flows/) escribe ahí también su job, junto a la fila del flujo en `newt_flow`.
 
 Así se guardan los dos o ninguno:
 
@@ -25,7 +25,7 @@ Un job guarda el evento como JSON y la cola a la que pertenece. Sus campos:
 | Campo | Qué es |
 |---|---|
 | `id` | el id del job |
-| `queue` | `<módulo>.<caso de uso>.on.<evento>` |
+| `queue` | `<módulo>.<caso de uso>_on_<evento>` |
 | `event` | el evento, como JSON |
 | `status` | `pending`, `running`, `done` o `dead` |
 | `attempts` | cuántas veces se ha cogido |
@@ -36,7 +36,7 @@ Un job guarda el evento como JSON y la cola a la que pertenece. Sus campos:
 
 ### Colas
 
-Cada suscripción tiene su propia cola, llamada `<módulo>.<caso de uso>.on.<evento>`: `task.notifyAssignee.on.task.completed`. Dos suscripciones al mismo evento generan dos jobs, uno en cada cola, que fallan o salen bien por separado.
+Cada suscripción tiene su propia cola, llamada `<módulo>.<caso de uso>_on_<evento>`: `notification.notifyAssignee_on_task.completed`. Dos suscripciones al mismo evento generan dos jobs, uno en cada cola, que fallan o salen bien por separado.
 
 Los workers apuntan las colas que atienden en `newt_job_queue`, con la última vez que vieron cada una.
 
@@ -177,10 +177,10 @@ Consulta [Base de datos y migraciones](/es/concepts/database/#las-tablas-de-newt
 
 ## Con el CLI
 
-No hay un comando para jobs: los obtienes al suscribir un caso de uso a un evento o a una tarea programada.
+No hay un comando para jobs: los obtienes al suscribir un caso de uso a un evento de otro módulo o a una tarea programada, y al aplazar un [flujo](/es/concepts/flows/) en un guardado.
 
 ```sh
-newt add subscription tasks/task notify-assignee --on completed
+newt add subscription tasks/notification notify-assignee --on task/completed
 newt add schedule tasks/task remind-overdue --cron "0 9 * * *"
 ```
 

@@ -92,7 +92,7 @@ await context.settle()
 const queued = await context.base.database.outbox.list()
 expect(
   queued.find(
-    each => each.queue === 'task.remindOverdue.on.task.remindOverdue',
+    each => each.queue === 'task.remindOverdue_on_task.remindOverdue',
   )?.status,
 ).toBe('done')
 ```

@@ -65,7 +65,8 @@ use case has to remember. A module whose rows are all of one account keeps that 
 - The group of routes under the account enters it, with its middleware: \`router.group('/workspaces/:workspaceId',
   { middleware: (request, next) => workspaceScope.run(request.params.workspaceId, next) })\`. Who may enter is the guard's, which
   runs before, and enters it only to ask: a scope checks no one.
-- Its use cases and filters take no \`workspaceId\`. A scope does not reach a worker: it enters the one its event says, with \`run\`.
+- Its use cases and filters take no \`workspaceId\`. A scope does not reach a subscription's worker: it enters the one its event says, with \`run\`.
+  A flow carries every scope it was deferred in.
 - A read across accounts says so (the workspaces I am in): \`{ everyScope: true }\`. \`{ scope: 'none' }\` is for what is of no
   account, or is nearly always found from outside it (an invitation, by its link).
 
@@ -73,9 +74,18 @@ use case has to remember. A module whose rows are all of one account keeps that 
 
 newt's lint holds the rules of the code: run it after every change and fix what it says.
 An entity holds only what its rules need at the same instant. What grows with use, or is listed on its own, is a module
-of its own with the id of the other, never an array inside it, even when a rule relates them: the one acted on is saved
-and says its event, and a worker changes the other. An array is for few parts, with its \`.max()\`.
+of its own with the id of the other, never an array inside it, even when a rule relates them: the one acted on is saved,
+and the other follows by a worker or a flow. An array is for few parts, with its \`.max()\`.
 ${migrationsRule(database)}
+## Modules working together
+
+- A module reads another through its use cases (\`this.deps.folder.get(id)\`).
+- It reacts to what another did with a subscription in its own workers: \`notes.on(deps.folder.events.deleted, 'deleteInFolder', …)\`.
+- It never reacts to its own events: they are for the others. What its own save should also do, to itself or to a
+  module that cannot use it, it defers in that save as a flow, each step a use case (one module saved per step):
+  \`persist(note, { defer: [this.flow(this.countInFolder, { folderId }, { key })] })\`, with a
+  private \`@Flow()\` method that reads and writes only inside its steps, each named once. A key makes the saves of one
+  thing made together run it once: for a flow that reads what it needs, as a count.
 ## Commands
 
 - \`bun run dev\`: the backend, restarted on every change.

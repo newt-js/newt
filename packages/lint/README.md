@@ -83,6 +83,7 @@ The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is
 | `newt/use-case-batched` | Another module's use case is called once for a batch, never once per item: never inside a loop or a `map`, `forEach`, `flatMap`, `filter`, `reduce`… |
 | `newt/use-case-resolved` | A use case returns the entities its ids reference, as its entity's DTO shows them, never the ids it keeps (`projectId`). |
 | `newt/use-case-files` | What a module does with its files is done by `uploadStart`, `uploadConfirm` and `downloadUrl`. |
+| `newt/flow-steps` | In a `@Flow()` of a module, `this.deps`, `this.repository` and `this.base` are used only inside a step, which a flow that resumes gives back; each step is named with a string, once, and none is inside another. |
 
 ### Entity, repository, routes and reactions
 
@@ -95,6 +96,7 @@ The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is
 | `newt/route-body-unchecked` | A route passes the body to a use case as it came, never asserting its type. |
 | `newt/route-public-rate-limit` | A public route that writes (POST, PUT, PATCH, DELETE) takes a `rateLimit`. |
 | `newt/reaction-queue` | A reaction's queue names the module that reacts, the use case it calls and the event: `<module>.<use case>_on_<event>`, the event by its whole name (`delivery.prepare_on_order.placed`). |
+| `newt/reaction-own-events` | A module never reacts to its own events, with `on` or a handler's `subscribe`: they are for the others. What its own save should also do, it defers in that save as a flow. Its schedules are not its events. |
 | `newt/module-transactions` | A module never runs a transaction of its own from its base's `transactions`: it writes through its repository's `persist`. A field of its own named `transactions` is no transaction. |
 | `newt/framework-tables` | An application never names a table `newt_…`, to `records('…')` or in SQL. |
 

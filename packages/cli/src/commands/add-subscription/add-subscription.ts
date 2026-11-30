@@ -16,9 +16,13 @@ import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
 import { CommandError }     from '../command-error/command-error'
 
-const USAGE = 'newt add subscription takes the module, its use case and --on the event, as in newt add subscription sales/order mark-paid --on created, --on customer/created for an event of another module of its context, or --on auth/user/created for one of a module another context publishes'
+const USAGE = 'newt add subscription takes the module, its use case and --on the event of another module, as in newt add subscription sales/order mark-paid --on customer/created for one of its context, or --on auth/user/created for one of a module another context publishes'
 
-/** Where the event comes from: the module's own, or a module it is given. */
+/** Why a module never runs on its own events, and what it does instead. */
+const OWN = (module: string) => `${module}'s own events are for other modules, and ${module} never runs on them: what a save of ${module} should also do, `
+  + 'it defers in that save as a flow, persist(entity, { defer: [this.flow(this.<flow>, input)] }), with a private @Flow() method whose steps call use cases'
+
+/** Where the event comes from: a module it is given. */
 type Emitter = {
   /** What emits the event, as the reaction reads it: `orders`, `deps.customer`, `deps.auth.user`. */
   from: string
@@ -29,11 +33,6 @@ type Emitter = {
   module: string
   /** How the module's test reaches it, to make it emit `created`; `null` when the test cannot. */
   creator: string | null
-}
-
-/** The module's own event: `--on created`. */
-function ownEmitter({ folder, module }: FoundModule): Emitter {
-  return { from: module.plural, name: module.name, folder, module: module.folder, creator: module.plural }
 }
 
 /** That the module's <m>.deps.ts gives it `key`. */
@@ -49,7 +48,7 @@ async function siblingEmitter(found: FoundModule, moduleFolder: string, given: s
     throw new CommandError(`${context.folder} has no module ${moduleFolder}: --on takes a module of its context and the event, as in --on customer/created`)
   }
   if (moduleFolder === module.folder) {
-    throw new CommandError(`${module.folder}'s own events go by their name alone: --on <event>`)
+    throw new CommandError(OWN(module.folder))
   }
   const emitter = moduleNames(moduleFolder)
   if (!await isGiven(found, emitter.module, cwd)) {
@@ -87,10 +86,10 @@ async function publishedEmitter(found: FoundModule, contextFolder: string, modul
 
 export const ADD_SUBSCRIPTION = defineCommand({
   name: 'add subscription',
-  summary: 'Runs a use case of a module on an event, its own or of a module it uses, in its workers',
+  summary: 'Runs a use case of a module on an event of a module it uses, in its workers',
   args: '<context>/<module> <use-case>',
   options: {
-    on: { type: 'string', value: 'event', description: 'The event it runs on: of the module, created, of a module of its context it uses, customer/created, or of a module another context publishes, auth/user/created' },
+    on: { type: 'string', value: 'event', description: 'The event it runs on: of a module of its context it uses, customer/created, or of a module another context publishes, auth/user/created' },
     backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
   },
   run: async ({ args, cwd, options }) => {
@@ -108,32 +107,27 @@ export const ADD_SUBSCRIPTION = defineCommand({
     if (!useCaseFound) {
       throw new CommandError(`${module.type}_Module has no use case ${useCase.camel}: add it with newt add use-case ${given} ${name}`)
     }
-    const emitter = on.length === 1 ? ownEmitter(found)
-      : on.length === 2 ? await siblingEmitter(found, on[0]!, given!, cwd)
-        : await publishedEmitter(found, on[0]!, on[1]!, given!, cwd)
-    const own = on.length === 1
+    if (on.length === 1) {
+      throw new CommandError(OWN(module.folder))
+    }
+    const emitter = on.length === 2 ? await siblingEmitter(found, on[0]!, given!, cwd) : await publishedEmitter(found, on[0]!, on[1]!, given!, cwd)
     if (!await Bun.file(join(cwd, emitter.folder, 'events', `${emitter.module}-${event.folder}.ts`)).exists()) {
-      throw new CommandError(own
-        ? `${module.folder} has no event ${event.folder}: if ${module.folder} emits it, add it with newt add event ${given} ${event.folder}`
-        : `${emitter.module} has no event ${event.folder}`)
+      throw new CommandError(`${emitter.module} has no event ${event.folder}`)
     }
     const takesInput = useCaseFound.inputs > 0
     const reaction = reactionLine(module, useCase, event, takesInput, emitter.from, useCaseFound.input === 'string')
-    const workers = await workersChanges(cwd, folder, module, !own)
+    const workers = await workersChanges(cwd, folder, module, true)
     const creator = emitter.creator
-    const tested = event.folder === 'created' && creator !== null && (own || !takesInput)
+    const tested = event.folder === 'created' && creator !== null && !takesInput
     const changes: FileChange[] = [
       ...workers.changes,
       { action: 'insert-lines', path: file('.workers.ts'), anchor: workers.head, position: 'after', lines: [reaction], imports: [] },
-      ...own
-        ? [{ action: 'add-object-property' as const, path: file('.module.ts'), call: 'eventsOf', argument: 1, key: event.camel, value: `${module.type}_${event.type}`, imports: [`import { ${module.type}_${event.type} } from './events/${module.folder}-${event.folder}'`] }]
-        : [],
       ...tested ? [{ action: 'append-block' as const, path: file('.module.test.ts'), block: subscriptionTest(module, useCase, event, emitter.name, creator!), imports: [] }] : [],
     ]
     const subscribed = indexOfTokens(codeTokens(await Bun.file(join(cwd, file('.workers.ts'))).text().catch(() => '')), codeTokens(reaction)) !== -1
     const warnings = subscribed ? [] : [
-      ...tested ? [] : [`newt cannot tell how to make ${event.folder} happen${own ? '' : ` for ${useCase.camel}`}, so it wrote no test of ${useCase.camel} on it: write one in ${module.folder}.module.test.ts`],
-      ...!own && takesInput ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in ${module.folder}.workers.ts`] : [],
+      ...tested ? [] : [`newt cannot tell how to make ${event.folder} happen for ${useCase.camel}, so it wrote no test of ${useCase.camel} on it: write one in ${module.folder}.module.test.ts`],
+      ...takesInput ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in ${module.folder}.workers.ts`] : [],
     ]
     const nextSteps = [`bun test ${folder}`]
     return { changes, warnings, nextSteps }

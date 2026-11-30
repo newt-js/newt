@@ -6,7 +6,9 @@ import type { RepositoryDeps }     from '../../../domain/repository/repository-d
 import type { Transactions }       from '../../../domain/repository/transactions/transactions'
 import { UseCaseRunner }           from '../../../domain/use-case/use-case-runner/use-case-runner'
 import type { Database }           from '../../database/database'
+import { DatabaseFlows }           from '../../database/flows/database-flows/database-flows'
 import { DatabaseInbox }           from '../../database/inbox/database-inbox/database-inbox'
+import { log }                     from '../../platform/log/log'
 import { observedBy }              from '../../platform/observed-by/observed-by'
 import { Platform }                from '../../platform/platform/platform'
 import { RateLimits }              from '../../runtime/rate-limits/rate-limits/rate-limits'
@@ -43,6 +45,7 @@ export class ContextBase implements RepositoryDeps {
     this.platform = options.platform
     this.database = options.database
     this.transactions = options.database
+    const flows = new DatabaseFlows(options.database, clock, options.name, () => this.told())
     this.useCaseRunner = new UseCaseRunner({
       context: options.name,
       observability: observedBy(this.platform),
@@ -51,14 +54,24 @@ export class ContextBase implements RepositoryDeps {
       clock,
       conflictRetries: options.conflictRetries,
       inbox: new DatabaseInbox(options.database, clock),
+      flows,
     })
     this.worker = new Worker(this.database.outbox, this.useCaseRunner, this.platform, options.worker, clock)
+    flows.serve(this.worker, this.useCaseRunner)
     this.unwatch = this.platform.cluster.subscribe(jobsChannel(this.name), () => this.worker.wake())
     this.bus = new ContextBus({ name: this.name, database: this.database, worker: this.worker, registry: this.useCaseRunner.registry, platform: this.platform, clock })
     this.schedules = new Schedules(this.database, this.bus, this.useCaseRunner, this.platform, clock)
     this.storage = contextStorage(options.storage, options.name)
     this.email = contextEmail(options.email, options.name)
     this.rateLimits = new RateLimits(this.platform.cluster, options.name, clock)
+  }
+
+  /** New jobs: the worker here takes them, and the instances are told. */
+  private told(): void {
+    this.worker.wake()
+    this.platform.cluster.publish(jobsChannel(this.name)).catch((error: unknown) => {
+      log.error('[Flows] could not tell the instances of new jobs', { error })
+    })
   }
 
   async close(): Promise<void> {

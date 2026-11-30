@@ -9,6 +9,7 @@ import { AgentTurnAlreadyWorking } from '../../../domain/agent/errors/agent-turn
 import { AgentTurnNotFound }       from '../../../domain/agent/errors/agent-turn-not-found/agent-turn-not-found'
 import type { Json }               from '../../../domain/events/event/json'
 import { eventsOf }                from '../../../domain/events/events-of/events-of'
+import type { FlowCall }           from '../../../domain/flow/flow-call'
 import { Module }                  from '../../../domain/module/module/module'
 import { mapPage }                 from '../../../domain/pagination/map-page/map-page'
 import type { Page }               from '../../../domain/pagination/page'
@@ -78,6 +79,11 @@ export abstract class AgentModule<Input extends Json, Output extends Json> exten
     return this.agent
   }
 
+  /** The flows of its module a turn answered defers, kept with it in its save: none, unless its module says them. */
+  protected answered(_turn: AgentTurnDTO<Input, Output>): FlowCall[] {
+    return []
+  }
+
   /** What a turn does, with the agent it is to use: whatever it throws fails it as `agent`, and it is not tried again on its own. */
   protected abstract work(turn: AgentTurnDTO<Input, Output>, agent: Agent): Promise<AgentWork<Output>>
 
@@ -118,7 +124,7 @@ export abstract class AgentModule<Input extends Json, Output extends Json> exten
       turn.answer({ ...ended, output: outcome.output })
     }
     log.info(`[${this.name}] a turn`, { id, key: turn.as().key, state: turn.state, ...record.usage, tools: record.calls.length })
-    await this.turns.persist(turn)
+    await this.turns.persist(turn, { defer: 'failure' in outcome ? [] : this.answered(turn.as<Input, Output>()) })
   }
 
   /** One for a key, which waits for those before it: what it is asked is kept, to be given to `work`. */

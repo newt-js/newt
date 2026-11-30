@@ -11,6 +11,9 @@ import type { AgentTurnDTO }       from '../../../domain/agent/agent-turn/agent-
 import type { Agent }              from '../../../domain/agent/agent/agent'
 import { AgentTurnNotFailed }      from '../../../domain/agent/errors/agent-turn-not-failed/agent-turn-not-failed'
 import { NotFoundError }           from '../../../domain/errors/not-found-error/not-found-error'
+import type { FlowCall }           from '../../../domain/flow/flow-call'
+import { Flow }                    from '../../../domain/flow/flow/flow'
+import type { Step }               from '../../../domain/flow/step'
 import { UseCase }                 from '../../../domain/use-case/use-case/use-case'
 import { MemoryCluster }           from '../../cluster/memory-cluster/memory-cluster'
 import type { ContextBase }        from '../../context/context-base/context-base'
@@ -104,6 +107,27 @@ class Shops extends Echo {
 
 }
 
+/** What each turn answered said, told by a flow it defers. */
+class Teller extends Echo {
+
+  readonly told: string[] = []
+
+  constructor(base: ContextBase) {
+    super(base, { agent })
+  }
+
+  protected override answered({ id }: AgentTurnDTO<Asked, Said>): FlowCall[] {
+    return [this.flow(this.tell, { id })]
+  }
+
+  @Flow()
+  private async tell(step: Step, { id }: { id: string }): Promise<void> {
+    const said = await step('turn', async () => (await this.turn(id)).output?.said ?? null)
+    this.told.push(said ?? 'nothing')
+  }
+
+}
+
 let context: TestContext
 let agent: ScriptedAgent
 
@@ -188,6 +212,18 @@ test('what keeps its agent from answering fails it, as what its module says, and
   await context.settle()
   expect((await module.read('shelf:1'))[0]).toMatchObject({ state: 'answered', failure: null, output: { said: 'Hi' } })
   await expect(module.again(lost.id)).rejects.toThrow(AgentTurnNotFailed)
+})
+
+test('a turn answered defers the flows its module says, in its save, and one failed defers none', async () => {
+  const module = new Teller(context.base)
+  agent.next(async () => 'Hi')
+
+  await module.say('shelf:1', 'Hello')
+  await module.say('shelf:2', 'moved')
+  await context.settle()
+
+  expect(module.told).toEqual(['Hi'])
+  expect(await context.base.database.records('newt_flow').find()).toEqual([expect.objectContaining({ name: 'echo.tell', state: 'done' })])
 })
 
 test('a key has no dots or spaces, which its guard is named with', async () => {

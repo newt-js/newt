@@ -2,6 +2,7 @@ import type { Clock }           from '../../clock/clock'
 import { clockScope }           from '../../clock/clock-scope/clock-scope'
 import { ConcurrencyConflict }  from '../../errors/concurrency-conflict/concurrency-conflict'
 import { DuplicateValue }       from '../../errors/duplicate-value/duplicate-value'
+import type { Flows }           from '../../flow/flows'
 import { noObservability }      from '../../observability/no-observability/no-observability'
 import type { Observability }   from '../../observability/observability'
 import type { UseCaseAttempt }  from '../../observability/use-case-attempt'
@@ -27,6 +28,7 @@ export type UseCaseRunnerOptions = {
   clock?: Clock | undefined
   conflictRetries?: Partial<ConflictRetries> | undefined
   inbox?: Inbox | undefined
+  flows?: Flows | undefined
 }
 
 export class UseCaseRunner {
@@ -34,6 +36,7 @@ export class UseCaseRunner {
   readonly registry: ContextRegistry
   readonly context: string
   readonly inbox: Inbox | undefined
+  readonly flows: Flows | undefined
   private readonly observability: Observability
   private readonly writeRule: WriteRule
   private readonly guardRule: GuardRule
@@ -49,6 +52,7 @@ export class UseCaseRunner {
     this.clock = options.clock
     this.retries = conflictRetries(options.conflictRetries)
     this.inbox = options.inbox
+    this.flows = options.flows
     this.registry = new ContextRegistry(this.context)
   }
 

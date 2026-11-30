@@ -74,7 +74,7 @@ describe('a handler in memory', () => {
   })
 
   test('inherits no actor nor scope of whatever made the bus, as a context opened inside a request', async () => {
-    const workspace = defineScope<string>('workspace')
+    const workspace = defineScope<string>('bus-workspace')
     const { bus } = await busOf(fn => runAsActor({ userId: 'ana' }, () => workspace.run('w1', fn)))
     const seen: unknown[] = []
     bus.subscribe('test.happened', () => {

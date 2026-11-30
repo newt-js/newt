@@ -9,7 +9,6 @@ import { ORDER_MODULE }     from '../../testing/module-project/module-project'
 import { moduleProject }    from '../../testing/module-project/module-project'
 import { ADD_CONTEXT }      from '../add-context/add-context'
 import { ADD_DEPS }         from '../add-deps/add-deps'
-import { ADD_EVENT }        from '../add-event/add-event'
 import { ADD_MODULE }       from '../add-module/add-module'
 import { ADD_SCHEDULE }     from '../add-schedule/add-schedule'
 import { ADD_USE_CASE }     from '../add-use-case/add-use-case'
@@ -22,42 +21,36 @@ const run = (command: Command, args: string[], cwd: string) => runCommand(comman
 const read = (backend: string, file: string) => Bun.file(join(backend, ORDER_MODULE, file)).text()
 
 describe('newt add subscription', () => {
-  test('a use case that runs on an event, whose job the test sees done, and whose lint, types and tests pass', async () => {
+  test('refuses its own events, which are for other modules: what its save should also do is a flow it defers', async () => {
     const backend = await moduleProject()
     await run(ADD_USE_CASE, ['sales/order', 'mark-paid'], backend)
-    expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'mark-paid', '--on', 'created'], backend)).code).toBe(0)
-    expect(await read(backend, 'order.workers.ts')).toContain("  orders.on(orders.events.created, 'markPaid', created => [{ id: created.id }])")
-    expect(await read(backend, 'order.module.ts')).toContain('    registerOrderWorkers(module)\n    return module')
-    expect(await read(backend, 'order.module.test.ts')).toContain("const queue = 'order.markPaid_on_order.created'")
-    expect(await checkGenerated(backend)).toEqual([])
-  }, 30_000)
-
-  test("on an event added later, it joins the module's events", async () => {
-    const backend = await moduleProject()
-    await run(ADD_USE_CASE, ['sales/order', 'mark-paid'], backend)
-    await run(ADD_EVENT, ['sales/order', 'shipped'], backend)
-    const output = JSON.parse((await run(ADD_SUBSCRIPTION, ['sales/order', 'mark-paid', '--on', 'shipped', '--json'], backend)).text) as { warnings: string[] }
-    expect(output.warnings).toEqual(['newt cannot tell how to make shipped happen, so it wrote no test of markPaid on it: write one in order.module.test.ts'])
-    expect(await read(backend, 'order.module.ts')).toContain('eventsOf(base.bus, {\n      created: Order_Created,\n      shipped: Order_Shipped,\n    })')
-    expect(await checkGenerated(backend)).toEqual([])
-  }, 30_000)
+    const own = "order's own events are for other modules, and order never runs on them: what a save of order should also do, it defers in that save as a flow, "
+      + 'persist(entity, { defer: [this.flow(this.<flow>, input)] }), with a private @Flow() method whose steps call use cases'
+    expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'mark-paid', '--on', 'created'], backend)).text).toBe(own)
+    expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'mark-paid', '--on', 'order/created'], backend)).text).toBe(own)
+    expect(await Bun.file(join(backend, ORDER_MODULE, 'order.workers.ts')).exists()).toBe(false)
+  })
 
   test('two subscriptions share the workers', async () => {
     const backend = await moduleProject()
-    await run(ADD_USE_CASE, ['sales/order', 'mark-paid'], backend)
-    await run(ADD_USE_CASE, ['sales/order', 'notify'], backend)
-    await run(ADD_SUBSCRIPTION, ['sales/order', 'mark-paid', '--on', 'created'], backend)
-    await run(ADD_SUBSCRIPTION, ['sales/order', 'notify', '--on', 'created'], backend)
-    expect((await read(backend, 'order.module.ts')).match(/registerOrderWorkers\(module\)/g)).toHaveLength(1)
-    expect(await read(backend, 'order.workers.ts')).toContain("'notify'")
+    await run(ADD_MODULE, ['sales/customer'], backend)
+    await run(ADD_DEPS, ['sales/order', 'customer'], backend)
+    await run(ADD_SCHEDULE, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
+    await run(ADD_SCHEDULE, ['sales/order', 'archive', '--cron', '0 4 * * *'], backend)
+    await run(ADD_SUBSCRIPTION, ['sales/order', 'purge', '--on', 'customer/created'], backend)
+    await run(ADD_SUBSCRIPTION, ['sales/order', 'archive', '--on', 'customer/created'], backend)
+    expect((await read(backend, 'order.module.ts')).match(/registerOrderWorkers\(module, deps\)/g)).toHaveLength(1)
+    expect(await read(backend, 'order.workers.ts')).toContain("orders.on(deps.customer.events.created, 'archive')")
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
 
-  test('refuses a use case or an event the module has not', async () => {
+  test('refuses a use case the module has not, or an event the other has not', async () => {
     const backend = await moduleProject()
-    expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'notify', '--on', 'created'], backend)).text).toBe('Order_Module has no use case notify: add it with newt add use-case sales/order notify')
+    await run(ADD_MODULE, ['sales/customer'], backend)
+    await run(ADD_DEPS, ['sales/order', 'customer'], backend)
+    expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'notify', '--on', 'customer/created'], backend)).text).toBe('Order_Module has no use case notify: add it with newt add use-case sales/order notify')
     await run(ADD_USE_CASE, ['sales/order', 'notify'], backend)
-    expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'notify', '--on', 'paid'], backend)).text).toBe("order has no event paid: if order emits it, add it with newt add event sales/order paid")
+    expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'notify', '--on', 'customer/paid'], backend)).text).toBe('customer has no event paid')
   })
 
   test("a use case that runs on an event of other modules of its context, given to its workers, whose lint, types and tests pass", async () => {
@@ -92,7 +85,6 @@ describe('newt add subscription', () => {
     expect(await read(backend, 'order.workers.ts')).toContain("  orders.on(\n    deps.auth.user.events.created,\n    'welcome',\n    created => [{ id: created.id }],\n  )")
     expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'welcome', '--on', 'auth/user/paid'], backend)).text).toBe('user has no event paid')
     expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'welcome', '--on', 'payment/created'], backend)).text).toStartWith('sales has no module payment')
-    expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'welcome', '--on', 'order/created'], backend)).text).toBe("order's own events go by their name alone: --on <event>")
     expect(await checkGenerated(backend)).toEqual([])
   }, 60_000)
 })

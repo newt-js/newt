@@ -56,8 +56,8 @@ Si pasas `uses`, lista todos los contextos, también los que no usan ninguno (`[
 
 | Ficheros | Reglas |
 |---|---|
-| Todos los ficheros revisados | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `route-body-unchecked`, `framework-tables`, `repository-public-methods`, `no-disable` y las reglas de otros plugins |
-| Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
+| Todos los ficheros revisados | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `flow-steps`, `route-body-unchecked`, `framework-tables`, `repository-public-methods`, `no-disable` y las reglas de otros plugins |
+| Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
 | Ficheros en la carpeta de contextos (con `contexts`) | `context-imports`, `route-context`; `module-imports` para los ficheros fuera de los módulos |
 | La app de un contexto (`<contexto>/app/**/*.{ts,tsx}`, con `contexts`) | `app-imports`, `no-disable` |
 
@@ -362,21 +362,59 @@ Por qué: el caso de uso valida el cuerpo con su schema; un cast escondería que
 
 ### newt/reaction-queue
 
-La cola de una suscripción es `<módulo>.<casoDeUso>.on.<módulo>.<evento>`. En los ficheros de un módulo, empieza por ese módulo, su callback llama a ese caso de uso del módulo y acaba con el evento al que se suscribe. `Module.on` se llama sobre el módulo en cuyos ficheros está.
+La cola de una suscripción es `<módulo>.<casoDeUso>_on_<módulo>.<evento>`. En los ficheros de un módulo, empieza por ese módulo, su callback llama a ese caso de uso del módulo y acaba con el evento al que se suscribe. `Module.on` se llama sobre el módulo en cuyos ficheros está.
 
 ```ts
-// modules/task/task.workers.ts
-tasks.events.completed.subscribe(
-  c => tasks.notifyAssignee({ id: c.id }),
-  { strategy: 'handler', queue: 'project.notify.on.task.completed' },
+// modules/notification/notification.workers.ts
+deps.task.events.completed.subscribe(
+  c => notifications.notifyAssignee({ id: c.id }),
+  { strategy: 'handler', queue: 'project.notify_on_task.completed' },
 ) // mal
 
-tasks.on(tasks.events.completed, 'notifyAssignee', completed => [
+notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
   { id: completed.id },
 ]) // bien
 ```
 
 Por qué: el nombre de la cola dice quién reacciona a qué, y no puede mentir. `Module.on` lo pone por ti.
+
+### newt/reaction-own-events
+
+Un módulo nunca reacciona a sus propios eventos, ni con `on` ni con el `subscribe` de un handler que llama a uno de sus casos de uso. Sus tareas programadas no son eventos suyos: `this.on(this.nightly, 'purge')` está bien.
+
+```ts
+// modules/task/task.workers.ts
+tasks.on(tasks.events.completed, 'countDone', completed => [completed.id]) // mal
+```
+
+```ts
+// modules/task/task.module.ts
+await this.repository.persist(task, {
+  defer: [this.flow(this.countDone, { projectId }, { key: `project:${projectId}` })],
+}) // bien
+```
+
+Por qué: los eventos de un módulo son para los otros módulos. Lo que su propio guardado debe hacer además se dice en ese guardado, como un [flujo](/es/concepts/flows/) cuyos pasos son casos de uso: guardado con el guardado, ejecutado en orden, cada paso una vez.
+
+### newt/flow-steps
+
+En un método `@Flow()` de un `*.module.ts`, `this.deps`, `this.repository` y `this.base` solo se usan dentro de un paso; cada paso se nombra con un string, una sola vez; y ningún paso va dentro de otro.
+
+```ts
+@Flow()
+private async countDone(step: Step, { projectId }: { projectId: string }): Promise<void> {
+  const done = await this.repository.count({ projectId, state: 'done' })      // mal: entre pasos
+  await step('project', () => this.deps.project.setDone({ id: projectId, done }))
+}
+
+@Flow()
+private async countDone(step: Step, { projectId }: { projectId: string }): Promise<void> {
+  const done = await step('count', () => this.repository.count({ projectId, state: 'done' }))
+  await step('project', () => this.deps.project.setDone({ id: projectId, done })) // bien
+}
+```
+
+Por qué: un flujo que se reanuda vuelve a ejecutar su método desde el principio, y solo un paso devuelve lo que dio. Una lectura entre pasos podría ver otra cosa la segunda vez; un paso se guarda por su nombre, así que dos con el mismo nombre mezclarían sus resultados.
 
 ### newt/module-transactions
 

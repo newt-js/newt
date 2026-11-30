@@ -117,23 +117,31 @@ Cada clave pasa a ser algo a lo que suscribirse: `tasks.events.completed`.
 
 ## Suscripciones
 
-Una suscripción ejecuta un caso de uso cada vez que ocurre un evento. La escribes con `module.on(evento, 'casoDeUso', map)` en el `*.workers.ts` del módulo:
+Una suscripción ejecuta un caso de uso de un módulo cada vez que ocurre un evento de otro módulo. La escribes con `module.on(evento, 'casoDeUso', map)` en el `*.workers.ts` del módulo que reacciona. Aquí `notification`, que usa `task`, avisa a la persona asignada cuando se completa una tarea:
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-import type { Task_Module } from './task.module'
+```ts title="src/contexts/tasks/modules/notification/notification.workers.ts"
+import type { Notification_Deps }   from './notification.deps'
+import type { Notification_Module } from './notification.module'
 
-export function registerTaskWorkers(tasks: Task_Module): void {
-  tasks.on(tasks.events.completed, 'notifyAssignee', completed => [
+export function registerNotificationWorkers(
+  notifications: Notification_Module,
+  deps: Notification_Deps,
+): void {
+  notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
     { id: completed.id },
   ])
 }
 ```
 
-- El primer argumento es el evento, sacado de `events`.
+- El primer argumento es el evento, sacado de los `events` de un módulo que recibe.
 - El segundo es el nombre de un caso de uso de este módulo. TypeScript lo comprueba.
 - El tercero convierte el payload en los argumentos del caso de uso, como array. Omítelo si el caso de uso no recibe ninguno.
 
-El `initialize` del módulo llama a `registerTaskWorkers(module)` una vez, al abrir el contexto.
+El `initialize` del módulo llama a `registerNotificationWorkers(module, deps)` una vez, al abrir el contexto.
+
+:::note[Nunca sus propios eventos]
+Un módulo no se suscribe a sus propios eventos: son para los demás. Lo que su propio guardado debe hacer además, lo aplaza en ese guardado como un [flujo](/es/concepts/flows/). La regla del lint `reaction-own-events` rechaza `tasks.on(tasks.events.completed, …)`.
+:::
 
 ### El segundo argumento del map
 
@@ -148,8 +156,8 @@ El map recibe también `meta`, con lo que newt sabe del evento:
 | `signal` | un `AbortSignal`, que se aborta cuando el worker se para |
 
 ```ts
-tasks.on(
-  tasks.events.completed,
+notifications.on(
+  deps.task.events.completed,
   'notifyAssignee',
   (completed, meta) => [{ id: completed.id, completedBy: meta.actor }],
 )
@@ -167,11 +175,11 @@ Un cuarto argumento recibe opciones:
 |---|---|---|
 | `when` | una función del payload; el caso de uso solo se ejecuta si devuelve `true` | siempre |
 | `attempts` | cuántas veces se intenta antes de marcar el job como muerto | `5` |
-| `queue` | el nombre de la cola | `<módulo>.<casoDeUso>.on.<evento>` |
+| `queue` | el nombre de la cola | `<módulo>.<casoDeUso>_on_<evento>` |
 
 ```ts
-tasks.on(
-  tasks.events.completed,
+notifications.on(
+  deps.task.events.completed,
   'notifyAssignee',
   completed => [{ id: completed.id }],
   { attempts: 3 },
@@ -180,7 +188,7 @@ tasks.on(
 
 `when` se comprueba al emitir el evento: si devuelve `false`, no se encola ningún job.
 
-El nombre de la cola es como newt encuentra los jobs de una suscripción. Una `queue` propia debe seguir la forma `<módulo>.<caso de uso>.on.<nombre del evento>`. Dos suscripciones no pueden compartir cola.
+El nombre de la cola es como newt encuentra los jobs de una suscripción. Una `queue` propia debe seguir la forma `<módulo>.<caso de uso>_on_<nombre del evento>` (lint `reaction-queue`). Dos suscripciones no pueden compartir cola.
 
 ## Qué pasa al emitir un evento
 
@@ -192,7 +200,7 @@ sequenceDiagram
   participant R as Repositorio
   participant D as Base de datos
   participant W as Worker
-  participant S as notifyAssignee
+  participant S as notification.notifyAssignee
   U->>R: persist(task)
   R->>D: actualiza la fila
   R->>D: un job por suscripción
@@ -228,11 +236,11 @@ tasks.on(project.events.created, 'addFirstTask', created => [
 ])
 ```
 
-Su cola es `task.addFirstTask.on.project.created`.
+Su cola es `task.addFirstTask_on_project.created`.
 
 `project` es el módulo que `task` recibe como dependencia (mira [Servicios y dependencias](/es/concepts/services-and-deps/)): un módulo alcanza los eventos de otro a través de él, sin importarlos. Para nombrar el tipo de un evento, impórtalo solo como tipo, `import type { Project_Created } from '../project/events/project-created'`; la regla del lint `module-imports` lo rechaza como valor, porque solo `project` publica sus eventos.
 
-Así es como un módulo cambia los datos de otro. Un caso de uso solo puede escribir en su propio módulo; para cambiar otro, emite un evento y deja que ese módulo reaccione. Consulta [la regla de escritura](/es/concepts/use-cases/#la-regla-de-escritura).
+Así es como un módulo cambia sus datos por lo que hizo otro: el otro emite un evento, y este reacciona a él en sus propios workers. Cuando es al revés, y el propio guardado de un módulo debe cambiar otro módulo que no puede usarlo, el módulo que guarda aplaza un [flujo](/es/concepts/flows/) cuyos pasos llaman a los casos de uso del otro. Consulta [la regla de escritura](/es/concepts/use-cases/#la-regla-de-escritura).
 
 :::note
 Aquí no se explica cómo suscribirse a eventos de un módulo de otro contexto, porque el CLI todavía no conecta contextos entre sí. Consulta [Contextos y módulos](/es/concepts/contexts-and-modules/#cómo-hablan-los-contextos-entre-sí).
@@ -263,7 +271,7 @@ test('notifyAssignee runs on task.created', async () => {
   const queued = await context.base.database.outbox.list()
   expect(
     queued.find(
-      each => each.queue === 'task.notifyAssignee.on.task.created',
+      each => each.queue === 'notification.notifyAssignee_on_task.created',
     )?.status,
   ).toBe('done')
 })
@@ -281,10 +289,10 @@ newt add event tasks/task completed
 
 Crea `events/task-completed.ts` con el id de la entidad como payload. El `trackEvent` desde un método de la entidad lo escribes tú. Consulta [newt add event](/es/reference/cli/add-event/).
 
-`newt add subscription` ejecuta un caso de uso existente con uno de los eventos del propio módulo:
+`newt add subscription` ejecuta un caso de uso existente con un evento de un módulo que usa:
 
 ```sh
-newt add subscription tasks/task notify-assignee --on completed
+newt add subscription tasks/notification notify-assignee --on task/completed
 ```
 
-Escribe la línea en `task.workers.ts`, añade el evento a `eventsOf` y llama a `registerTaskWorkers` desde `initialize`. Para un evento `created` escribe también un test. Consulta [newt add subscription](/es/reference/cli/add-subscription/).
+Escribe la línea en `notification.workers.ts` y llama a `registerNotificationWorkers` desde `initialize`. Para un evento `created` escribe también un test. Rechaza los eventos del propio módulo: mira [Flujos](/es/concepts/flows/). Consulta [newt add subscription](/es/reference/cli/add-subscription/).

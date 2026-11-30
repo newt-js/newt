@@ -230,9 +230,9 @@ Un caso de uso lee cualquier módulo, pero solo guarda el suyo. Si `task.complet
 [write rule] task.completeTask writes to tasks.project outside a worker: write it from a worker reacting to an event
 ```
 
-Para cambiar un proyecto cuando se completa una tarea, publica un evento desde la tarea y deja que `project` reaccione en un worker (ver [Eventos y suscripciones](/es/concepts/events/)). Así cada módulo guarda en su propia transacción, y un fallo en uno no deshace el otro.
+Para cambiar un proyecto cuando se completa una tarea, o bien `project` reacciona al evento de la tarea en un worker propio (ver [Eventos y suscripciones](/es/concepts/events/)), o bien, cuando `project` no puede usar `task`, el guardado de la tarea aplaza un [flujo](/es/concepts/flows/) cuyo paso llama a un caso de uso de `project`. Así cada módulo guarda en su propia transacción, y un fallo en uno no deshace el otro.
 
-Hay una segunda comprobación que vale también dentro de los workers: una transacción guarda un solo módulo. Guardar dos módulos en una transacción lanza `[write rule] … one module per transaction`.
+Hay una segunda comprobación que vale también dentro de los workers y los pasos de los flujos: una transacción guarda un solo módulo. Guardar dos módulos en una transacción lanza `[write rule] … one module per transaction`.
 
 La opción `writeRule` del contexto dice qué pasa cuando se rompe la regla:
 

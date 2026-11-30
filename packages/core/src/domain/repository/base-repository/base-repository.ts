@@ -1,6 +1,8 @@
 import type { EntitySchema }   from '../../entity/entity-schema'
 import { Entity }              from '../../entity/entity/entity'
 import { forRepository }       from '../../entity/for-repository/for-repository'
+import type { FlowCall }       from '../../flow/flow-call'
+import type { Flows }          from '../../flow/flows'
 import type { RepositoryDeps } from '../repository-deps'
 import type { SaveHooks }      from '../save-hooks'
 
@@ -20,7 +22,7 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
       entity[forRepository].assertSavable()
     }
     const changed = new Set(entities.filter(entity => entity.hasPendingChanges))
-    await this.saving(hooks.guard, async () => {
+    await this.saving(hooks.guard, hooks.defer, async () => {
       const saved = entities.map(entity => ({ entity, state: entity[forRepository].savedState() }))
       this.deps.transactions.afterRollback(() => {
         for (const { entity, state } of saved) {
@@ -47,10 +49,12 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
 
   protected async saveRows(write: () => void | Promise<void>, options: { guard?: string[] | undefined } = {}): Promise<void> {
     this.deps.useCaseRunner?.checkWriteRule()
-    await this.saving(options.guard, write)
+    await this.saving(options.guard, undefined, write)
   }
 
-  private async saving(guard: string[] = [], fn: () => void | Promise<void>): Promise<void> {
+  private async saving(guarded: string[] = [], defer: readonly FlowCall[] = [], fn: () => void | Promise<void>): Promise<void> {
+    const flows = defer.length > 0 ? this.flows() : undefined
+    const guard = flows ? [...guarded, ...flows.guardsOf(defer)] : guarded
     const misnamed = guard.find(key => !GUARD_KEY.test(key))
     if (misnamed !== undefined) {
       throw new Error(`A guard is named <context>.<module>.<name>, as auth.user.setup: ${misnamed}`)
@@ -62,9 +66,18 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
         await this.deps.transactions.guard(guard)
       }
       await fn()
+      await flows?.defer(defer)
       if (guard.length === 0 && save.read.size > 0) {
         this.deps.useCaseRunner?.checkGuardRule([...save.read])
       }
     })
+  }
+
+  private flows(): Flows {
+    const flows = this.deps.useCaseRunner?.flows
+    if (!flows) {
+      throw new Error('A save defers flows in a context, which keeps them')
+    }
+    return flows
   }
 }

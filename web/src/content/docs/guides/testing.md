@@ -263,7 +263,7 @@ When a use case records an [event](/concepts/events/), each subscription becomes
 
 Once `completeTask` records the `completed` event, this checks that `notifyAssignee` ran:
 
-```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
+```ts title="src/contexts/tasks/modules/notification/notification.module.test.ts"
 test('notifies the assignee once a task is completed', async () => {
   const created = await tasks.create({ name: 'First' })
   await tasks.completeTask({ id: created.id })
@@ -273,7 +273,7 @@ test('notifies the assignee once a task is completed', async () => {
   const jobs = await context.base.database.outbox.list()
   expect(
     jobs.find(
-      job => job.queue === 'task.notifyAssignee.on.task.completed',
+      job => job.queue === 'notification.notifyAssignee_on_task.completed',
     )?.status,
   ).toBe('done')
 })
@@ -281,7 +281,7 @@ test('notifies the assignee once a task is completed', async () => {
 
 ## Check jobs in the outbox
 
-`context.base.database.outbox.list(query?)` returns the jobs. Each job has a `queue` named `<module>.<use case>.on.<event>`, a `status` (`pending`, `running`, `done` or `dead`), its `attempts` and its `lastError`.
+`context.base.database.outbox.list(query?)` returns the jobs. Each job has a `queue` named `<module>.<use case>_on_<event>`, a `status` (`pending`, `running`, `done` or `dead`), its `attempts` and its `lastError`.
 
 The query is optional:
 
@@ -317,7 +317,7 @@ test('remindOverdue runs at 0 9 * * *', async () => {
   const queued = await context.base.database.outbox.list()
   expect(
     queued.find(
-      each => each.queue === 'task.remindOverdue.on.task.remindOverdue',
+      each => each.queue === 'task.remindOverdue_on_task.remindOverdue',
     )?.status,
   ).toBe('done')
 })

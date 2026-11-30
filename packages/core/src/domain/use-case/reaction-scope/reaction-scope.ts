@@ -1,4 +1,4 @@
-import { defineScope }      from '../../scope/define-scope'
+import { runtimeScope }     from '../../scope/runtime-scope/runtime-scope'
 import type { ReactionRun } from '../reaction-run'
 
-export const reactionScope = defineScope<ReactionRun>('reaction')
+export const reactionScope = runtimeScope<ReactionRun>('reaction')

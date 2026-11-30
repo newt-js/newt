@@ -231,7 +231,7 @@ No hay `everyScope` para guardar.
 
 ### Scopes en jobs
 
-Igual que el actor, un scope no viaja a un job. Un worker se ejecuta sin scope, así que un repositorio con scope no tiene ahí equipo actual. Pon el equipo en el payload del evento y fija el scope en el caso de uso:
+Igual que el actor, un scope no viaja al job de una suscripción. Su worker se ejecuta sin scope, así que un repositorio con scope no tiene ahí equipo actual. Pon el equipo en el payload del evento y fija el scope en el caso de uso:
 
 ```ts
 @UseCase()
@@ -243,6 +243,8 @@ async notifyAssignee(input: TaskNotifyAssigneeDTO): Promise<void> {
   })
 }
 ```
+
+Un [flujo](/es/concepts/flows/) es distinto: todo scope hecho con `defineScope` se captura cuando un guardado lo aplaza, y se vuelve a entrar en él alrededor de sus pasos. Un flujo aplazado dentro de `team.run(…)` se ejecuta dentro de ese equipo; el actor no viaja con él. Por eso dos scopes no pueden compartir nombre: `defineScope` lanza un error cuando un segundo lo toma.
 
 ## Con el CLI
 

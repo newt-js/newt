@@ -212,7 +212,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 
 `ReadOptions<Row>` is `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` reads past the scope.
 
-`SaveHooks` is `{ before?, after?, guard? }`. `guard` names the keys to lock while saving (on Postgres and MySQL). `after` needs a `guard`.
+`SaveHooks` is `{ before?, after?, guard?, defer? }`. `guard` names the keys to lock while saving (on Postgres and MySQL). `after` needs a `guard`. `defer` takes the [flows](/concepts/flows/) of the module to run once the save commits, kept in its transaction: `this.flow(this.countDone, input, { key })`.
 
 ### `BaseRepository<E, D>`
 
@@ -369,7 +369,7 @@ this.events = eventsOf(base.bus, {
 |---|---|
 | `strategy: 'fire-and-forget'` | Runs in memory after the commit. Lost if the process stops. |
 | `strategy: 'handler'` | A job in the outbox, the queue of jobs that lives in your database. Needs `queue`. |
-| `queue` | `<module>.<use case>.on.<event name>`. |
+| `queue` | `<module>.<use case>_on_<event name>`. |
 | `attempts` | Tries before the job is dead. Default `5`. |
 | `when(payload)` | Only events it returns `true` for. |
 
@@ -458,7 +458,7 @@ See [Actor and scope](/concepts/actor-and-scope/).
 
 | Export | Signature | Meaning |
 |---|---|---|
-| `defineScope<T>(name)` | `=> Scope<T>` | A value that follows async calls, like the actor does. |
+| `defineScope<T>(name)` | `=> Scope<T>` | A value that follows async calls, like the actor does. A flow deferred inside it runs inside it. Its name is the application's own: a second scope of one name throws. |
 | `Scope<T>` | `{ run(value, fn), get(): T \| undefined }` | |
 
 ```ts
@@ -530,22 +530,35 @@ The base class of a module: a name, its use cases and its subscriptions.
 | `constructor(name, useCaseRunner, deps?)` | Registers the module in its context. `deps` are the other modules it uses. |
 | `name` | The module's name. |
 | `useCaseRunner` | The runner its `@UseCase` methods use. |
-| `on(event, useCase, args?, options?)` | Runs `useCase` as a job when `event` happens. `args(payload, meta)` returns the use case's arguments; it can be left out when the use case takes none. |
+| `on(event, useCase, args?, options?)` | Runs `useCase` as a job when `event` happens: an event of another module, or a schedule of its own, never one of its own events. `args(payload, meta)` returns the use case's arguments; it can be left out when the use case takes none. |
+| `flow(method, input, { key? })` | `protected`. A `FlowCall` of one of its `@Flow()` methods, for a save to `defer`. The key has no dots or spaces. |
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-tasks.on(tasks.events.completed, 'notifyAssignee', completed => [
+```ts title="src/contexts/tasks/modules/notification/notification.workers.ts"
+notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
   { id: completed.id },
 ])
-tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
+notifications.on(notifications.digestSchedule, 'sendDigest')
 ```
 
 | Option (`ReactionOptions`) | Default | Meaning |
 |---|---|---|
-| `queue` | `<module>.<useCase>.on.<event>` | The job queue's name. |
+| `queue` | `<module>.<useCase>_on_<event>` | The job queue's name. |
 | `attempts` | `5` | Tries before the job is dead. |
 | `when(payload)` | — | Only events it returns `true` for. |
 
 `Reaction` is the type of `on`'s `args` and `options`.
+
+### Flows
+
+See [Flows](/concepts/flows/).
+
+| Export | Signature | Meaning |
+|---|---|---|
+| `@Flow()` | method decorator | Makes a private method of a module, `(step: Step, input: Json) => Promise<void>`, the flow `<module>.<method>`. Code between its steps does the same each time it runs (lint `flow-steps`). |
+| `Step` | `<T extends Json \| void>(name, fn: () => Promise<T>) => Promise<T>` | Runs `fn` once as the use case `<module>.<flow>.<name>`, and keeps what it gives: run again, it gives that back. |
+| `FlowCall` | `{ flow, input, key, scopes }` | What `this.flow(…)` gives and `defer` takes: the flow, its input, its key, and the scopes it was asked in. |
+
+A flow's job is tried up to the worker's `attempts`; given up on, the flow is `failed` and the next one waiting on its key runs. An `AgentModule` defers flows on each turn answered by overriding `protected answered(turn): FlowCall[]`.
 
 ### References to other modules
 

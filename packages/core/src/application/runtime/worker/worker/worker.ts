@@ -23,6 +23,7 @@ import { eventNameMatches }        from '../../event-name-matches/event-name-mat
 import { PollLoop }                from '../../poll-loop/poll-loop'
 import type { DeadJob }            from '../dead-job'
 import { eventNameOf }             from '../event-name-of/event-name-of'
+import type { FlowHandler }        from '../flow-handler'
 import type { JobFlow }            from '../job-flow'
 import type { QueueState }         from '../queue-state'
 import { settlesWithin }           from '../settles-within/settles-within'
@@ -31,7 +32,10 @@ import type { WorkerOptions }      from '../worker-options'
 import type { WorkerOptionsGiven } from '../worker-options'
 import { WorkerStopped }           from '../worker-stopped/worker-stopped'
 
-type Registration = { pattern: string, handler: EventHandler, attempts: number, when?: ((payload: Json) => boolean) | undefined }
+type Registration = { pattern: string, handler: EventHandler, attempts: number, when?: ((payload: Json) => boolean) | undefined, flow?: FlowHandler | undefined }
+
+/** A flow's queue: `<module>.<flow>`. */
+const FLOW_QUEUE = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/
 
 const DEFAULTS: Omit<WorkerOptions, 'orphansCheckEveryMs'> = {
   concurrency: 10,
@@ -99,6 +103,20 @@ export class Worker {
     }
   }
 
+  /** The jobs of a flow, each of one of its runs, `{ name, flow: <its id> }`: they react to no event. */
+  registerFlow(name: string, flow: FlowHandler, attempts = DEFAULT_ATTEMPTS): () => void {
+    if (!FLOW_QUEUE.test(name)) {
+      throw new Error(`A flow is named '<module>.<flow>', not '${name}'`)
+    }
+    if (this.registrations.has(name)) {
+      throw new Error(`A flow named '${name}' is registered already`)
+    }
+    this.registrations.set(name, { pattern: name, handler: () => {}, attempts, flow })
+    return () => {
+      this.registrations.delete(name)
+    }
+  }
+
   onFlow(listener: (step: JobFlow) => void): () => void {
     const each = (step: JobFlow) => listener(step)
     this.flows.add(each)
@@ -110,7 +128,7 @@ export class Worker {
   async enqueue(event: PublishedEvent): Promise<string[]> {
     const now = this.clock.now().toISOString()
     const jobs: Job[] = [...this.registrations]
-      .filter(([, registration]) => eventNameMatches(registration.pattern, event.name) && (registration.when?.(event.payload) ?? true))
+      .filter(([, registration]) => !registration.flow && eventNameMatches(registration.pattern, event.name) && (registration.when?.(event.payload) ?? true))
       .map(([queue]) => ({ id: uuidV7(), queue, event: JSON.stringify(event), status: 'pending', attempts: 0, runAfter: now, lockedBy: null, lockedUntil: null, lastError: null, createdAt: now, updatedAt: now }))
     if (jobs.length > 0) {
       await this.outbox.add(jobs)
@@ -254,6 +272,7 @@ export class Worker {
       return
     }
     if (claimed.attempts > registration.attempts) {
+      await this.failFlow(registration, claimed)
       if (await this.close(claimed, { status: 'dead', lastError: claimed.lastError ?? 'Its worker stopped before it finished, on every attempt' })) {
         told('dead')
       }
@@ -264,8 +283,11 @@ export class Worker {
     const lease = this.keepLease(claimed, controller)
     this.running.set(controller, epoch)
     try {
-      const event = JSON.parse(claimed.event) as PublishedEvent
-      await this.react(registration.handler, event, claimed.queue, controller.signal)
+      if (registration.flow) {
+        await this.runFlow(registration.flow, claimed, controller.signal)
+      } else {
+        await this.react(registration.handler, JSON.parse(claimed.event) as PublishedEvent, claimed.queue, controller.signal)
+      }
       lease.end()
       if (await this.close(claimed, { status: 'done', lastError: null })) {
         told('delivered')
@@ -283,6 +305,9 @@ export class Worker {
       }
       const lastError = error instanceof Error ? error.stack ?? error.message : String(error)
       const dead = claimed.attempts >= registration.attempts
+      if (dead) {
+        await this.failFlow(registration, claimed)
+      }
       const closed = await (dead
         ? this.close(claimed, { status: 'dead', lastError })
         : this.close(claimed, { status: 'pending', lastError, runAfter: this.later(this.backoff(claimed.attempts)) }))
@@ -305,6 +330,23 @@ export class Worker {
       if (!(error instanceof AlreadyReceived)) {
         throw error
       }
+    }
+  }
+
+  private runFlow(flow: FlowHandler, claimed: Job, signal: AbortSignal): Promise<void> {
+    const { flow: id } = JSON.parse(claimed.event) as { flow: string }
+    return detached(() => platformScope.run(this.platform, () => clockScope.run(this.clock, () => workerScope.run(true, () => flow.run(id, signal)))))
+  }
+
+  private async failFlow(registration: Registration, claimed: Job): Promise<void> {
+    if (!registration.flow) {
+      return
+    }
+    const { flow: id } = JSON.parse(claimed.event) as { flow: string }
+    try {
+      await detached(() => platformScope.run(this.platform, () => clockScope.run(this.clock, () => workerScope.run(true, () => registration.flow!.fail(id)))))
+    } catch (error) {
+      log.error(`[Worker] the flow ${id} of ${claimed.queue} could not be ended failed`, { flowId: id, queue: claimed.queue, error })
     }
   }
 
@@ -418,9 +460,12 @@ export class Worker {
     this.purgedAt = this.time()
     const before = this.later(-this.options.keepDoneMs)
     await this.useCaseRunner.run('job.purge', () => this.outbox.purge(before))
-    const { inbox } = this.useCaseRunner
+    const { inbox, flows } = this.useCaseRunner
     if (inbox) {
       await this.useCaseRunner.run('inbox.purge', () => inbox.purge(before))
+    }
+    if (flows) {
+      await this.useCaseRunner.run('flow.purge', () => flows.purge(before))
     }
   }
 

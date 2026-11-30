@@ -56,8 +56,8 @@ If you pass `uses`, list every context, even those that use none (`[]`). A missi
 
 | Files | Rules |
 |---|---|
-| Every linted file | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `route-body-unchecked`, `framework-tables`, `repository-public-methods`, `no-disable`, and the rules from other plugins |
-| A module's files (`**/modules/<module>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
+| Every linted file | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `flow-steps`, `route-body-unchecked`, `framework-tables`, `repository-public-methods`, `no-disable`, and the rules from other plugins |
+| A module's files (`**/modules/<module>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
 | Files in the contexts folder (with `contexts`) | `context-imports`, `route-context`; `module-imports` for files outside the modules |
 | A context's app (`<context>/app/**/*.{ts,tsx}`, with `contexts`) | `app-imports`, `no-disable` |
 
@@ -362,21 +362,59 @@ Why: the use case parses the body with its schema; a cast would hide a missing p
 
 ### newt/reaction-queue
 
-A subscription's queue is `<module>.<useCase>.on.<module>.<event>`. In a module's files, it starts with that module, its callback calls that use case on the module, and it ends with the event it subscribes to. `Module.on` must be called on the module whose files it is in.
+A subscription's queue is `<module>.<useCase>_on_<module>.<event>`. In a module's files, it starts with that module, its callback calls that use case on the module, and it ends with the event it subscribes to. `Module.on` must be called on the module whose files it is in.
 
 ```ts
-// modules/task/task.workers.ts
-tasks.events.completed.subscribe(
-  c => tasks.notifyAssignee({ id: c.id }),
-  { strategy: 'handler', queue: 'project.notify.on.task.completed' },
+// modules/notification/notification.workers.ts
+deps.task.events.completed.subscribe(
+  c => notifications.notifyAssignee({ id: c.id }),
+  { strategy: 'handler', queue: 'project.notify_on_task.completed' },
 ) // wrong
 
-tasks.on(tasks.events.completed, 'notifyAssignee', completed => [
+notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
   { id: completed.id },
 ]) // right
 ```
 
 Why: the queue's name says who reacts to what, and must not lie. `Module.on` names it for you.
+
+### newt/reaction-own-events
+
+A module never reacts to its own events, with `on` or with a handler's `subscribe` that calls one of its use cases. Its schedules are not its events: `this.on(this.nightly, 'purge')` is fine.
+
+```ts
+// modules/task/task.workers.ts
+tasks.on(tasks.events.completed, 'countDone', completed => [completed.id]) // wrong
+```
+
+```ts
+// modules/task/task.module.ts
+await this.repository.persist(task, {
+  defer: [this.flow(this.countDone, { projectId }, { key: `project:${projectId}` })],
+}) // right
+```
+
+Why: a module's events are for the other modules. What its own save should also do is said in that save, as a [flow](/concepts/flows/) whose steps are use cases: kept with the save, run in order, each step once.
+
+### newt/flow-steps
+
+In a `@Flow()` method of a `*.module.ts`, `this.deps`, `this.repository` and `this.base` are used only inside a step; each step is named with a string, once; and no step is inside another.
+
+```ts
+@Flow()
+private async countDone(step: Step, { projectId }: { projectId: string }): Promise<void> {
+  const done = await this.repository.count({ projectId, state: 'done' })      // wrong: between steps
+  await step('project', () => this.deps.project.setDone({ id: projectId, done }))
+}
+
+@Flow()
+private async countDone(step: Step, { projectId }: { projectId: string }): Promise<void> {
+  const done = await step('count', () => this.repository.count({ projectId, state: 'done' }))
+  await step('project', () => this.deps.project.setDone({ id: projectId, done })) // right
+}
+```
+
+Why: a flow that resumes runs its method again from the start, and only a step gives back what it gave. A read between steps could see something else the second time; a step is kept by its name, so two of one name would mix up their results.
 
 ### newt/module-transactions
 

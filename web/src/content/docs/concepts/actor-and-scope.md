@@ -231,7 +231,7 @@ There is no `everyScope` for saving.
 
 ### Scopes in jobs
 
-Like the actor, a scope does not travel into a job. A worker runs with no scope, so a scoped repository there has no current team. Put the team in the event's payload and set the scope in the use case:
+Like the actor, a scope does not travel into a subscription's job. Its worker runs with no scope, so a scoped repository there has no current team. Put the team in the event's payload and set the scope in the use case:
 
 ```ts
 @UseCase()
@@ -243,6 +243,8 @@ async notifyAssignee(input: TaskNotifyAssigneeDTO): Promise<void> {
   })
 }
 ```
+
+A [flow](/concepts/flows/) is different: every scope made with `defineScope` is captured when a save defers it, and entered again around its steps. A flow deferred inside `team.run(…)` runs inside that team; the actor does not travel with it. So two scopes cannot share a name: `defineScope` throws when a second one takes it.
 
 ## With the CLI
 

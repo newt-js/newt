@@ -9,7 +9,7 @@ A job is a piece of work waiting to run: "call `notifyAssignee` for task 42". Jo
 
 ## The outbox
 
-The outbox is a table, `newt_job`, in the context's database. When a use case saves an entity that emitted an [event](/concepts/events/), newt writes one job per [subscription](/concepts/events/#subscriptions) to that event in the same transaction as the change.
+The outbox is a table, `newt_job`, in the context's database. When a use case saves an entity that emitted an [event](/concepts/events/), newt writes one job per [subscription](/concepts/events/#subscriptions) to that event in the same transaction as the change. A save that defers a [flow](/concepts/flows/) writes its job there too, beside the flow's row in `newt_flow`.
 
 So either both are saved or neither is:
 
@@ -25,7 +25,7 @@ A job holds the event as JSON and the queue it belongs to. Its fields:
 | Field | What it is |
 |---|---|
 | `id` | the job's id |
-| `queue` | `<module>.<use case>.on.<event>` |
+| `queue` | `<module>.<use case>_on_<event>` |
 | `event` | the event, as JSON |
 | `status` | `pending`, `running`, `done` or `dead` |
 | `attempts` | how many times it has been taken |
@@ -36,7 +36,7 @@ A job holds the event as JSON and the queue it belongs to. Its fields:
 
 ### Queues
 
-Each subscription has its own queue, named `<module>.<use case>.on.<event>`: `task.notifyAssignee.on.task.completed`. Two subscriptions to the same event get two jobs, one in each queue, and fail or succeed apart.
+Each subscription has its own queue, named `<module>.<use case>_on_<event>`: `notification.notifyAssignee_on_task.completed`. Two subscriptions to the same event get two jobs, one in each queue, and fail or succeed apart.
 
 Workers record the queues they serve in `newt_job_queue`, with the time they last saw each one.
 
@@ -177,10 +177,10 @@ See [Database and migrations](/concepts/database/#the-tables-newt-owns) for the 
 
 ## With the CLI
 
-There is no command for jobs: you get them by subscribing a use case to an event or a schedule.
+There is no command for jobs: you get them by subscribing a use case to an event of another module or to a schedule, and by deferring a [flow](/concepts/flows/) in a save.
 
 ```sh
-newt add subscription tasks/task notify-assignee --on completed
+newt add subscription tasks/notification notify-assignee --on task/completed
 newt add schedule tasks/task remind-overdue --cron "0 9 * * *"
 ```
 

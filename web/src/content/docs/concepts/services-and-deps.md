@@ -207,20 +207,25 @@ export function registerNoteWorkers(
 
 ### The children change, the parent keeps track
 
-Say a folder shows how many notes it has. `folder` cannot listen to `note`, which it does not use. So `note` tells it: a worker of `note` follows its own `note.created` and calls a use case of `folder` through its deps:
-
-```ts title="src/contexts/notes/modules/note/note.workers.ts"
-notes.on(notes.events.created, 'countInFolder', created => [created.folderId])
-```
+Say a folder shows how many notes it has. `folder` cannot listen to `note`, which it does not use, and `note` never listens to its own events. So the save of a note defers a [flow](/concepts/flows/) that counts the folder's notes and tells `folder`, each in a step:
 
 ```ts title="src/contexts/notes/modules/note/note.module.ts"
-@UseCase()
-async countInFolder(folderId: FolderId): Promise<void> {
-  await this.deps.folder.countNote({ id: folderId })
+private async save(note: Note): Promise<void> {
+  const { folderId } = note.toDTO()
+  await this.repository.persist(note, {
+    defer: [this.flow(this.countInFolder, { folderId }, { key: `folder:${folderId}` })],
+  })
+}
+
+/** Tells its folder how many notes it has. */
+@Flow()
+private async countInFolder(step: Step, { folderId }: { folderId: string }): Promise<void> {
+  const notes = await step('count', () => this.repository.count({ folderId }))
+  await step('folder', () => this.deps.folder.countNotes({ id: folderId, notes }))
 }
 ```
 
-Composing use cases of several modules is the workers' job: a route only reads and calls.
+The key makes many notes saved at once count once. Composing use cases of several modules is the job of workers and flows: a route only reads and calls.
 
 ## With the CLI
 
