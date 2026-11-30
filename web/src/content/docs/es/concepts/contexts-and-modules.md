@@ -119,19 +119,19 @@ export class Tasks_Context extends BoundedContext {
       MIGRATIONS_FOLDER,
       stores,
     )
-    const router = new HttpRouter({ prefix: '/tasks/api', database })
+    const site = siteOf('tasks')
+    const router = new HttpRouter({ prefix: site.api, host: site.host, database })
     router.authenticateWith(authenticate)
-    const host = Bun.env.TASKS_HOST
     const base = new ContextBase({
       name: 'tasks',
       platform,
       database,
-      storage: await openStorage('tasks', router, stores, host),
+      storage: await openStorage('tasks', router, stores, site.host),
     })
     return {
       context: new Tasks_Context(base, tasksModules(base, router)),
       router,
-      host,
+      site,
     }
   }
 

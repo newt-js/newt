@@ -81,7 +81,9 @@ Cuando el backend arranca con `stores: 'memory'` (sus tests), no lee ninguna var
 
 | Nombre | Significado | Por defecto |
 |---|---|---|
-| `<CONTEXTO>_HOST` | El host en el que responde el contexto, en sus propias rutas, en lugar de bajo `/<contexto>`. Mira [Un contexto en su propio host](/es/guides/deploy/#un-contexto-en-su-propio-host). | ninguno |
+| `<CONTEXTO>_HOST` | El host en el que responde el contexto, solo él. Mira [Dónde responde un contexto](/es/guides/deploy/#dónde-responde-un-contexto). | ninguno |
+| `<CONTEXTO>_APP` | La ruta de su app, `/` para la raíz. | `/<contexto>`, o `/` en su host |
+| `<CONTEXTO>_API` | La ruta de su API. | `/<contexto>/api` |
 
 ### Base de datos (`--db`)
 

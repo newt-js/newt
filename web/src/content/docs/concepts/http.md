@@ -60,7 +60,7 @@ const router = new HttpRouter({ prefix: '/tasks/api', database })
 router.authenticateWith(authenticate)
 ```
 
-- **Prefix.** A context's router puts `/<context>/api` before every path: the route `/tasks` answers at `/tasks/api/tasks`. Since each context has its own prefix, two contexts never take the same path. A route never repeats its context's name (the [`route-context`](/reference/lint/#newtroute-context) rule checks it). Without a `prefix`, `HttpRouter` uses `/api`, which `runContexts` refuses for a context's router: it must be `/<context>/api`.
+- **Prefix.** A context's router puts `/<context>/api` before every path: the route `/tasks` answers at `/tasks/api/tasks`. Since each context has its own prefix, two contexts never take the same path. A route never repeats its context's name (the [`route-context`](/reference/lint/#newtroute-context) rule checks it). Without a `prefix`, `HttpRouter` uses `/api`. A context's router takes its prefix from its site, `siteOf('<context>').api`, `/<context>/api` unless `.env` moves it, and `runContexts` refuses one that is elsewhere: see [Where a context answers](/guides/deploy/#where-a-context-answers).
 - **Database.** The router needs the context's database only for [idempotency keys](#idempotency-keys).
 - **Defaults.** Any [route option](#route-options) given to the router applies to all its routes.
 

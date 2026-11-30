@@ -11,7 +11,7 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  */
 export abstract class Requester {
 
-  /** Where every client's path starts: the app sets its context's API (`/backoffice/api`) when it starts. */
+  /** Where every client's path starts: the app sets its context's API (`siteOfPage().api`) when it starts. */
   static baseUrl = '/api'
 
   /** Called when the backend says there is no session (401), wherever the request came from. */

@@ -131,17 +131,14 @@ export function Home() {
 /** Bun's bundler builds the contexts' apps with Tailwind, as the backend serves them. */
 export const BUNFIG_LINES = ['[serve.static]', 'plugins = ["bun-plugin-tailwind"]']
 
-/** Where the backend serves the app, and its API: what its client router and its fetches start with. */
-export function baseTs({ folder }: ContextNames): string {
-  return `const PATH = '/${folder}'
+/** Where the backend serves the app, and its API, as it says in the page: what its client router and its fetches start with. */
+export const BASE_TS = `import { siteOfPage } from '@newt-js/client'
 
-const atPath = location.pathname === PATH
-const underPath = location.pathname.startsWith(\`\${PATH}/\`)
+const site = siteOfPage()
 
-export const BASE = atPath || underPath ? PATH : ''
-export const API = \`\${BASE}/api\`
+export const BASE = site.app
+export const API = site.api
 `
-}
 
 export const APP_TSCONFIG_JSON = `${JSON.stringify({
   compilerOptions: {

@@ -81,7 +81,9 @@ When the backend starts with `stores: 'memory'` (its tests), it reads none of th
 
 | Name | Meaning | Default |
 |---|---|---|
-| `<CONTEXT>_HOST` | The host the context answers at, at its own paths, instead of under `/<context>`. See [A context on its own host](/guides/deploy/#a-context-on-its-own-host). | none |
+| `<CONTEXT>_HOST` | The host the context answers at, alone. See [Where a context answers](/guides/deploy/#where-a-context-answers). | none |
+| `<CONTEXT>_APP` | The path of its app, `/` for the root. | `/<context>`, or `/` at its host |
+| `<CONTEXT>_API` | The path of its API. | `/<context>/api` |
 
 ### Database (`--db`)
 

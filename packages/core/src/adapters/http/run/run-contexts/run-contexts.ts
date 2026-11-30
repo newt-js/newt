@@ -1,14 +1,13 @@
 import { log }                     from '../../../../application/platform/log/log'
 import { platformScope }           from '../../../../application/platform/platform-scope/platform-scope'
 import { ABORTED_GRACE_MS }        from '../../../../application/runtime/worker/worker/worker'
-import { mountsOf }                from '../../serve/mounts-of/mounts-of'
 import { serveContexts }           from '../../serve/serve-contexts/serve-contexts'
-import { hostsOf }                 from '../hosts-of/hosts-of'
 import { platformToRun }           from '../platform-to-run/platform-to-run'
 import { routersOf }               from '../routers-of/routers-of'
 import type { ContextToRun }       from '../run-contexts-options'
 import type { RunContextsOptions } from '../run-contexts-options'
 import type { RunningContexts }    from '../run-contexts-options'
+import { sitesOf }                 from '../sites-of/sites-of'
 import { stopServer }              from '../stop-server/stop-server'
 
 const SIGNALS = ['SIGINT', 'SIGTERM'] as const
@@ -17,13 +16,10 @@ const CLOSE_TIMEOUT_MS = 10_000
 
 export function runContexts(contexts: ContextToRun[], options: RunContextsOptions = {}): RunningContexts {
   const platform = platformToRun(contexts, options.platformWithoutContexts)
-  const routers = options.serve ? routersOf(contexts) : []
   let server: Bun.Server<undefined> | undefined
   if (options.serve) {
-    const health = contexts.filter(({ router }) => router).map(({ context }) => context.name)
-    const apps = contexts.flatMap(({ context, app }) => app ? [{ path: `/${context.name}`, app }] : [])
-    const frontend = [...mountsOf(options.serve.frontend, options.serve.publicFolder), ...apps]
-    server = serveContexts({ ...options.serve, health: options.serve.health ?? true, routers, frontend }, { health, hosts: hostsOf(contexts) })
+    routersOf(contexts)
+    server = serveContexts({ ...options.serve, health: options.serve.health ?? true }, { sites: sitesOf(contexts) })
   }
   for (const { context } of contexts) {
     context.start()

@@ -170,7 +170,7 @@ router.post(
 
 ### One sign-in for every context's host
 
-When contexts answer at [their own hosts](/guides/deploy/#a-context-on-its-own-host), such as `backoffice.midominio.com` and `hr.midominio.com`, a cookie set without `domain` goes only to the host that set it: moving from one to the other signs the user out. Give the cookie the shared domain, and every subdomain gets it:
+When contexts answer at [their own hosts](/guides/deploy/#where-a-context-answers), such as `backoffice.midominio.com` and `hr.midominio.com`, a cookie set without `domain` goes only to the host that set it: moving from one to the other signs the user out. Give the cookie the shared domain, and every subdomain gets it:
 
 ```ts
 setSessionCookie(request, SESSION_COOKIE, session, {

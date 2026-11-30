@@ -6,7 +6,7 @@ export function contextToRunWithApp(app: string): string {
   const given = app === 'app' ? 'app' : `app: ${app}`
   const line = CONTEXT_TO_RUN.replace(/ \}$/, `, ${given} }`)
   const fits = `    ${line}`.length <= 80
-  return fits ? line : `return {\n      context,\n      router,\n      host,\n      ${given},\n    }`
+  return fits ? line : `return {\n      context,\n      router,\n      site,\n      ${given},\n    }`
 }
 
 /** The test, in src/index.test.ts, that the backend serves a context's app; a built one, once it is built. */

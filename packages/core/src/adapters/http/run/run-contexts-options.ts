@@ -2,6 +2,7 @@ import { BoundedContext }    from '../../../application/context/bounded-context/
 import { Platform }          from '../../../application/platform/platform/platform'
 import { HttpRouter }        from '../router/http-router/http-router'
 import type { ServeOptions } from '../serve/serve-options'
+import type { Site }         from './site'
 
 export type RunContextsOptions = {
   signals?: boolean
@@ -12,11 +13,11 @@ export type RunContextsOptions = {
 
 export type ContextToRun = {
   context: Pick<BoundedContext, 'name' | 'base' | 'start' | 'stopWorker' | 'close'>
+  /** Its API: its prefix is where the site says. */
   router?: HttpRouter
   app?: string | Bun.HTMLBundle
-  host?: string | undefined
-  /** Whether it answers at every subdomain of its host too: auth, whose applications each have their own. */
-  subdomains?: boolean
+  /** Where it answers; without one, at /<context> and /<context>/api, at any host. */
+  site?: Site
 }
 
 export type RunningContexts = {

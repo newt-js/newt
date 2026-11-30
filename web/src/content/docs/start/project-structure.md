@@ -35,6 +35,7 @@ newthub/
     └── contexts/
         └── tasks/
             ├── tasks.context.ts
+            ├── tasks.site.ts
             ├── tasks-modules.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
@@ -156,6 +157,7 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 | Path | What it is for |
 |---|---|
 | `<context>.context.ts` | opens the context: database, router, storage, modules |
+| `<context>.site.ts` | where the context answers: its app, its API, its host |
 | `<context>-modules.ts` | creates the modules and hands each the ones it uses |
 | `migrations/` | SQL files that create and change the tables |
 | `app/` | the context's React app, if it has one, served at `/<context>` |

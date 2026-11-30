@@ -35,6 +35,7 @@ newthub/
     └── contexts/
         └── tasks/
             ├── tasks.context.ts
+            ├── tasks.site.ts
             ├── tasks-modules.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
@@ -156,6 +157,7 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 | Ruta | Para qué sirve |
 |---|---|
 | `<contexto>.context.ts` | abre el contexto: base de datos, router, ficheros, módulos |
+| `<contexto>.site.ts` | dónde responde el contexto: su app, su API, su host |
 | `<contexto>-modules.ts` | crea los módulos y da a cada uno los que usa |
 | `migrations/` | ficheros SQL que crean y cambian las tablas |
 | `app/` | la aplicación React del contexto, si tiene, servida en `/<contexto>` |
