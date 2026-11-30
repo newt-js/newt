@@ -50,7 +50,7 @@ Everything else is its own: its schemas as values (another module never parses, 
 
 | Rule | Checks |
 |---|---|
-| `newt/module-files` | A module has only its own files, named after it: `.module`, `.ts` (the entity), `.schema`, `.repository`, `.routes`, `.workers`, `.deps`, `-options`, its tests, and the folders `events/`, `errors/`, `value-objects/` and `services/`. |
+| `newt/module-files` | A module has only its own files, named after it: `.module`, `.ts` (the entity), `.schema`, `.repository`, `.routes`, `.workers`, `.deps`, `-options`, its tests, and the folders `events/`, `errors/`, `value-objects/`, `services/` and `clients/`: what it talks to outside through, a folder each, `clients/git/git-client.ts`, the interface, with an adapter of it in each folder of `adapters/`. |
 | `newt/module-entity` | A module keeps one entity, the root of its aggregate: only its `<m>.ts` declares a class that extends `Entity`, and only one, however many base classes of its own it goes through. Another entity is a module of its own, referenced by its id. |
 | `newt/module-imports` | A module reaches another of its context only through its API: its use cases, through the dependency `newt add deps` gives it, and, as imports, only the types (`import type`) of its module, its schema (the DTOs) and its events, and its errors. Never its schemas as values, entity, value objects, repository, routes, workers or services. A file of the context outside the modules re-exports only that API. The modules of a context never use each other in a cycle, as their `<m>.deps.ts` say. |
 | `newt/module-names` | A module is named after its folder, in camelCase (`oauth-signing-key` is `oauthSigningKey`): in `super`, and at the start of its events', schedules' and rate limits' names. |

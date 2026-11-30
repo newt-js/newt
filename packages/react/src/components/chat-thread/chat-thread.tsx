@@ -19,12 +19,12 @@ type ChatThreadProps = {
  */
 export function ChatThread({ label, children }: ChatThreadProps) {
   return (
-    <MessageScrollerProvider>
+    <MessageScrollerProvider autoScroll>
       <MessageScroller aria-label={label}>
         <MessageScrollerViewport>
           <MessageScrollerContent>{children}</MessageScrollerContent>
         </MessageScrollerViewport>
-        <MessageScrollerButton />
+        <MessageScrollerButton className="start-1/2" />
       </MessageScroller>
     </MessageScrollerProvider>
   )

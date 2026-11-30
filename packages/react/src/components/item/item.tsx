@@ -20,10 +20,12 @@ type ItemProps = {
   href?: string
   /** `outline` sets it apart from what is around it. */
   variant?: 'default' | 'outline' | 'muted'
+  /** `sm`, in a list of many, or where room is short. */
+  size?: 'default' | 'sm'
 }
 
 /** One thing in a list: its picture, what it is, and what can be done with it. */
-export function Item({ title, description, media, actions, href, variant = 'default' }: ItemProps) {
+export function Item({ title, description, media, actions, href, variant = 'default', size = 'default' }: ItemProps) {
   const Link = useContext(LinkComponentContext)
   const inside = (
     <>
@@ -35,6 +37,6 @@ export function Item({ title, description, media, actions, href, variant = 'defa
       {actions !== undefined && <ItemActions>{actions}</ItemActions>}
     </>
   )
-  if (href === undefined) return <ShadcnItem variant={variant}>{inside}</ShadcnItem>
-  return <ShadcnItem variant={variant} asChild><Link href={href}>{inside}</Link></ShadcnItem>
+  if (href === undefined) return <ShadcnItem variant={variant} size={size}>{inside}</ShadcnItem>
+  return <ShadcnItem variant={variant} size={size} asChild><Link href={href}>{inside}</Link></ShadcnItem>
 }

@@ -15,7 +15,7 @@ const CARD = join(mkdtempSync(join(tmpdir(), 'newt-lint-files-')), 'src/contexts
 mkdirSync(CARD, { recursive: true })
 for (const file of ['card-counter.ts', 'card-counter.repository.ts', 'card-orphan.ts']) writeFileSync(join(CARD, file), '')
 
-const FILES = ['price-change.module.ts', 'price-change.ts', 'price-change.schema.ts', 'price-change.repository.ts', 'price-change.routes.ts', 'price-change.workers.ts', 'price-change.deps.ts', 'price-change-options.ts', 'price-change.test.ts', 'events/price-change-recorded.ts', 'errors/price-not-found.ts', 'value-objects/price-change-id.ts', 'services/price-rounding.ts']
+const FILES = ['price-change.module.ts', 'price-change.ts', 'price-change.schema.ts', 'price-change.repository.ts', 'price-change.routes.ts', 'price-change.workers.ts', 'price-change.deps.ts', 'price-change-options.ts', 'price-change.test.ts', 'events/price-change-recorded.ts', 'errors/price-not-found.ts', 'value-objects/price-change-id.ts', 'services/price-rounding.ts', 'clients/rates/rates-client.ts', 'clients/rates/adapters/ecb/ecb-rates-client.ts']
 
 tester.run('module-files', asRule(moduleFiles), {
   valid: [

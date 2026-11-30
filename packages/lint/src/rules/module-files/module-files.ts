@@ -10,6 +10,7 @@ const FOLDERS: Record<string, string> = {
   'errors': 'its errors, one file each',
   'value-objects': 'its value objects, one file each',
   'services': 'the logic its use cases share, one file each',
+  'clients': 'what it talks to outside through, a folder each: `<client>/<client>-client.ts`, the interface, and an adapter of it in `adapters/<adapter>/`',
 }
 
 /** The files every module may have, named after it. */

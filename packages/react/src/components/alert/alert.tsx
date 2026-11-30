@@ -18,16 +18,18 @@ type AlertProps = {
   title: ReactNode
   /** More detail under the title. */
   children?: ReactNode
+  /** What can be done about it: buttons at its right, as shadcn's `AlertAction`; under it, where there is no room. */
+  action?: ReactNode
 }
 
 /**
  * A message about the page or an action. `warn` and `bad` are announced right
  * away (role="alert"); `info` and `ok` politely (role="status").
  */
-export function Alert({ tone = 'info', title, children }: AlertProps) {
+export function Alert({ tone = 'info', title, children, action }: AlertProps) {
   const { icon: Glyph, className, role } = look[tone]
   return (
-    <ShadcnAlert role={role} className={cn(className)}>
+    <ShadcnAlert role={role} className={cn(className, action !== undefined && 'sm:has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr_auto]')}>
       <Glyph aria-hidden />
       <ShadcnAlertTitle>{title}</ShadcnAlertTitle>
       {/*
@@ -35,6 +37,9 @@ export function Alert({ tone = 'info', title, children }: AlertProps) {
         shadcn's AlertDescription is a grid, which would put each piece on its own row.
       */}
       {children !== undefined && <div data-slot="alert-description" className="col-start-2 text-sm leading-relaxed text-foreground/80">{children}</div>}
+      {action !== undefined && (
+        <div data-slot="alert-action" className="col-start-2 mt-2 flex flex-wrap gap-2 sm:col-start-3 sm:row-span-2 sm:row-start-1 sm:mt-0 sm:ml-4 sm:self-center">{action}</div>
+      )}
     </ShadcnAlert>
   )
 }
