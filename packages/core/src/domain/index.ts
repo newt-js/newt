@@ -1,4 +1,5 @@
 export * from './actor'
+export * from './agent'
 export * from './clock'
 export * from './criteria'
 export * from './email'

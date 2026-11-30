@@ -7,7 +7,7 @@ import { allowed }   from './allowed/allowed'
 
 const ROOT = `${sep}packages${sep}core${sep}src${sep}`
 
-const PORTS = ['database', 'files', 'cluster', 'email']
+const PORTS = ['database', 'files', 'cluster', 'email', 'agent']
 
 export function layerOf(file: string): string | null {
   const at = file.lastIndexOf(ROOT)
