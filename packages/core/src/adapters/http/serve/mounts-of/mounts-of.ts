@@ -2,11 +2,11 @@ import { prefixOf }           from '../prefix-of/prefix-of'
 import type { FrontendMount } from '../serve-options'
 import type { ServeOptions }  from '../serve-options'
 
-export function mountsOf(frontend: ServeOptions['frontend'], publicFolder: string | undefined): Array<FrontendMount & { prefix: string }> {
+export function mountsOf(frontend: ServeOptions['frontend']): Array<FrontendMount & { prefix: string }> {
   if (frontend === undefined) {
     return []
   }
-  const mounts = Array.isArray(frontend) ? frontend : [{ path: '/', app: frontend, ...(publicFolder ? { publicFolder } : {}) }]
+  const mounts = Array.isArray(frontend) ? frontend : [{ path: '/', app: frontend }]
   const seen = new Set<string>()
   return mounts.map(mount => {
     const prefix = prefixOf(mount.path)

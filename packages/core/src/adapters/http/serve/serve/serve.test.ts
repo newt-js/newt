@@ -16,7 +16,6 @@ import { MAX_BODY_BYTES }    from '../../router/max-body-bytes/max-body-bytes'
 import type { ServeOptions } from '../serve-options'
 import { serve }             from './serve'
 
-const fixtures = join(import.meta.dir, '..', '..', 'frontend', 'fixtures', 'frontend')
 const servers: Bun.Server<undefined>[] = []
 let folder: string
 let web: string
@@ -220,20 +219,6 @@ describe('serve, its security headers', () => {
 })
 
 describe('serve, its frontends', () => {
-  test('one from its sources: its index.html for every address no route takes, its script and its public files', async () => {
-    const { default: frontend } = await import('../../frontend/fixtures/frontend/index.html')
-    const at = started({ routers: [api()], frontend, publicFolder: join(fixtures, 'public') })
-
-    for (const path of ['/', '/boards/1']) {
-      const page = await (await at(path)).text()
-      expect(page).toContain('A frontend for serve\'s test')
-      const script = /<script[^>]*src="([^"]+)"/.exec(page)![1]!
-      expect(await (await at(script)).text()).toContain('ready')
-    }
-    expect(await (await at('/icon.svg')).text()).toContain('<svg')
-    expect(await (await at('/api/things')).json()).toEqual(['from the router'])
-  })
-
   test('each address goes to the one with the longest prefix it is under, each with its CSP; under none, a 404', async () => {
     const at = started({ routers: [api()], frontend: [{ path: '/', app: web }, { path: '/backoffice/', app: backoffice }] })
 

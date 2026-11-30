@@ -9,7 +9,8 @@ export type ServedSite = {
   app: string
   api: string
   router?: HttpRouter
-  frontend?: string | Bun.HTMLBundle
+  /** Its app: a built folder, or a dev server's address. */
+  frontend?: string
 }
 
 /** What runContexts tells serve of its contexts. */
