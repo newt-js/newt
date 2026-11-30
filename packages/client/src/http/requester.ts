@@ -11,7 +11,10 @@ type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
  */
 export abstract class Requester {
 
-  /** Where every client's path starts: the app sets its context's API (`siteOfPage().api`) when it starts. */
+  /**
+   * Where every client's path starts: the app sets its context's API (`siteOfPage().api`) when it starts. A subclass that
+   * gives its own is read instead, for the clients of another context's API the app mounts: auth's screens.
+   */
   static baseUrl = '/api'
 
   /** Called when the backend says there is no session (401), wherever the request came from. */
@@ -74,6 +77,6 @@ export abstract class Requester {
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(params ?? {})) if (value !== undefined) query.set(key, String(value))
     const search = query.size ? `?${query}` : ''
-    return `${Requester.baseUrl}${this.path}${path}${search}`
+    return `${(this.constructor as typeof Requester).baseUrl}${this.path}${path}${search}`
   }
 }
