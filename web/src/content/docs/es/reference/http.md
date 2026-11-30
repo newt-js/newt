@@ -349,8 +349,8 @@ return runContexts(contexts, {
 |---|---|---|
 | `context` | `BoundedContext` | El contexto. |
 | `router` | `HttpRouter` | Sus rutas, servidas por el servidor compartido (`options.serve`). Su prefijo tiene que ser `/<contexto>/api`, o `runContexts` lanza un error antes de arrancar nada. |
-| `app` | `string \| Bun.HTMLBundle` | Su app, servida por el servidor compartido en `/<contexto>`: una carpeta compilada o un import de HTML. |
-| `host` | `string \| undefined` | El host en el que responde, en sus propias rutas, en lugar de bajo `/<contexto>`. Dos contextos en el mismo host lanzan un error. |
+| `app` | `string \| undefined` | Su app, construida aparte, servida en el camino de app de su sitio: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. |
+| `site` | `Site \| undefined` | Dónde responde: su host, su camino de app y su camino de API. Sin él, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos contextos en el mismo camino de un host lanzan un error. |
 
 `RunContextsOptions`:
 
@@ -378,10 +378,9 @@ return runContexts(contexts, {
 | `port` | `number` | — (obligatoria) | Puerto en el que escucha. `0` elige uno libre. |
 | `routers` | `HttpRouter[]` | `[]` | Routers a servir. `runContexts` lo rellena. |
 | `routes` | `Bun.Serve.Routes` | ninguna | Rutas de Bun adicionales. |
-| `frontend` | `string \| Bun.HTMLBundle \| FrontendMount[]` | ninguno | Una carpeta compilada, un import de HTML o varios frontends por camino. |
-| `publicFolder` | `string` | ninguna | Ficheros servidos tal cual junto a un frontend de import de HTML. |
+| `frontend` | `string \| FrontendMount[]` | ninguno | Una carpeta compilada o la dirección de un servidor de desarrollo, o varios frontends por camino. |
 | `proxy` | `Record<string, string>` | ninguno | Camino → URL a la que reenviar (por ejemplo, un servidor de desarrollo). |
-| `development` | `boolean` | `false` | Modo desarrollo de Bun (HMR para imports de HTML, errores detallados). |
+| `development` | `boolean` | `false` | Modo desarrollo de Bun (errores detallados). |
 | `health` | `boolean` | encendido en `runContexts`, apagado en `serve` | Sirve `GET /health-check` para todo el backend, y `GET /<contexto>/health-check` para cada contexto que sirve rutas. Público. Responde `{"status":"ok"}`, o 503 `{"status":"stopping"}` mientras se para. |
 | `drainMs` | `number` | `0` | Al parar, sigue respondiendo este tiempo antes (health ya dice `stopping`). |
 | `trustProxy` | `number` | `0` | Cuántos proxies delante son de confianza para `X-Forwarded-For` y `X-Forwarded-Host`. |
@@ -408,19 +407,18 @@ Cabeceras de seguridad por defecto (`SECURITY_HEADERS`):
 ```ts
 type FrontendMount = {
   path: string
-  app: string | Bun.HTMLBundle
-  publicFolder?: string
+  app: string
 }
 ```
 
-La `app` de un contexto (mira [runContexts](#runcontexts)) se sirve como un `FrontendMount` en `/<contexto>`; el `frontend` de `serve` monta otros.
+La `app` de un contexto (mira [runContexts](#runcontexts)) se sirve como un `FrontendMount` en el camino de app de su sitio; el `frontend` de `serve` monta otros.
 
 | `app` | Se sirve como |
 |---|---|
-| `Bun.HTMLBundle` (un `import x from './index.html'`) | Bun lo empaqueta. Todo camino bajo `path` recibe la página; los ficheros de `publicFolder` se sirven en su propio camino. |
-| `string` (una carpeta compilada) | Los ficheros de la carpeta. Un camino sin fichero recibe `index.html`. Los ficheros que empiezan por punto nunca se sirven. Sin `index.html` → 503. |
+| `http://…` o `https://…` (un servidor de desarrollo) | Cada petición bajo `path` se le reenvía, con `X-Forwarded-Host`, `-Proto` y `-For`. Los WebSockets no se reenvían. |
+| cualquier otro `string` (una carpeta compilada) | Los ficheros de la carpeta. Un camino sin fichero recibe `index.html`. Los ficheros que empiezan por punto nunca se sirven. Sin `index.html` → 503. Cada fichero va con `Cache-Control: no-cache` y un `ETag`; un `If-None-Match` que coincide recibe `304`. |
 
-Los caminos empiezan por `/`; dos frontends en el mismo camino lanzan un error. Las rutas de los routers ganan a los frontends, y un camino bajo el prefijo de un router que no coge ninguna ruta da 404. Mira [Añadir una app](/es/guides/app/).
+Los caminos empiezan por `/`; dos frontends en el mismo camino lanzan un error, y responde el camino más largo que contiene la petición. Las rutas de los routers ganan a los frontends, y un camino bajo el prefijo de un router que no coge ninguna ruta da 404. Mira [Servir una app](/es/guides/app/).
 
 Las páginas HTML de una carpeta compilada llevan `x-frame-options: DENY` y una Content-Security-Policy. Esta es la de por defecto (`CONTENT_SECURITY_POLICY`); `csp` añade o reemplaza directivas (`null` quita una), y los hashes de los scripts en línea se añaden a `script-src`:
 

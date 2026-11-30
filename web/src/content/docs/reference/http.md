@@ -349,8 +349,8 @@ return runContexts(contexts, {
 |---|---|---|
 | `context` | `BoundedContext` | The context. |
 | `router` | `HttpRouter` | Its routes, served by the shared server (`options.serve`). Its prefix must be `/<context>/api`, or `runContexts` throws before anything starts. |
-| `app` | `string \| Bun.HTMLBundle` | Its app, served by the shared server at `/<context>`: a built folder or an HTML import. |
-| `host` | `string \| undefined` | The host it answers at, at its own paths, instead of under `/<context>`. Two contexts at one host throw. |
+| `app` | `string \| undefined` | Its app, built elsewhere, served at its site's app path: the folder it was built into, or the address of its dev server. |
+| `site` | `Site \| undefined` | Where it answers: its host, its app path and its API path. Without one, `/<context>` and `/<context>/api` at any host. Two contexts at one path of one host throw. |
 
 `RunContextsOptions`:
 
@@ -378,10 +378,9 @@ return runContexts(contexts, {
 | `port` | `number` | — (required) | Port to listen on. `0` picks a free one. |
 | `routers` | `HttpRouter[]` | `[]` | Routers to serve. `runContexts` fills it. |
 | `routes` | `Bun.Serve.Routes` | none | Extra Bun routes. |
-| `frontend` | `string \| Bun.HTMLBundle \| FrontendMount[]` | none | A built folder, an HTML import, or several frontends by path. |
-| `publicFolder` | `string` | none | Files served as they are next to an HTML-import frontend. |
+| `frontend` | `string \| FrontendMount[]` | none | A built folder or a dev server's address, or several frontends by path. |
 | `proxy` | `Record<string, string>` | none | Path → URL to forward to (for example a dev server). |
-| `development` | `boolean` | `false` | Bun's development mode (HMR for HTML imports, detailed errors). |
+| `development` | `boolean` | `false` | Bun's development mode (detailed errors). |
 | `health` | `boolean` | on in `runContexts`, off in `serve` | Serves `GET /health-check` for the whole backend, and `GET /<context>/health-check` for each context that serves routes. Public. Answers `{"status":"ok"}`, or 503 `{"status":"stopping"}` while stopping. |
 | `drainMs` | `number` | `0` | On stop, keep answering this long first (health already says `stopping`). |
 | `trustProxy` | `number` | `0` | How many proxies in front to trust for `X-Forwarded-For` and `X-Forwarded-Host`. |
@@ -408,19 +407,18 @@ Default security headers (`SECURITY_HEADERS`):
 ```ts
 type FrontendMount = {
   path: string
-  app: string | Bun.HTMLBundle
-  publicFolder?: string
+  app: string
 }
 ```
 
-A context's `app` (see [runContexts](#runcontexts)) is served as a `FrontendMount` at `/<context>`; `serve`'s `frontend` mounts others.
+A context's `app` (see [runContexts](#runcontexts)) is served as a `FrontendMount` at its site's app path; `serve`'s `frontend` mounts others.
 
 | `app` | Served as |
 |---|---|
-| `Bun.HTMLBundle` (an `import x from './index.html'`) | Bun bundles it. Every path under `path` gets the page; `publicFolder` files are served at their own paths. |
-| `string` (a built folder) | Files of the folder. A path with no file gets `index.html`. Dotfiles are never served. No `index.html` → 503. |
+| `http://…` or `https://…` (a dev server) | Every request under `path` is forwarded to it, with `X-Forwarded-Host`, `-Proto` and `-For`. WebSockets are not forwarded. |
+| any other `string` (a built folder) | Files of the folder. A path with no file gets `index.html`. Dotfiles are never served. No `index.html` → 503. Every file goes with `Cache-Control: no-cache` and an `ETag`; a matching `If-None-Match` gets `304`. |
 
-Paths start with `/`; two frontends at the same path throw. Routes of the routers win over frontends, and a path under a router's prefix that no route takes is a 404. See [Adding an app](/guides/app/).
+Paths start with `/`; two frontends at the same path throw, and the longest path that holds a request answers it. Routes of the routers win over frontends, and a path under a router's prefix that no route takes is a 404. See [Serving an app](/guides/app/).
 
 HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-Policy. Its default (`CONTENT_SECURITY_POLICY`), to which `csp` adds or replaces directives (`null` removes one); hashes of inline scripts are added to `script-src`:
 

@@ -22,7 +22,6 @@ This page lists everything you configure in a newt project: its files, its scrip
 | `src/env.ts` | `requiredEnv(name)`: reads a variable or stops with `<NAME> is not set: see .env.example`. Only written when a store needs one. |
 | `src/contexts.ts` | Which contexts the backend opens. |
 | `src/auth.ts` | Who calls the backend: see [Authentication](/guides/authentication/). |
-| `src/contexts/<context>/app/tsconfig.json` | TypeScript for a context's app (after `newt add app`). |
 
 :::note
 When a command adds variables, it appends the missing ones to `.env` and `.env.example` and never changes a value you already have.
@@ -216,7 +215,7 @@ The `serve` options the generated project sets:
 | `port` | The port. Required. | none |
 | `health` | Answers `GET /health-check` with `{ "status": "ok" }` (`503` and `"stopping"` while stopping), and `GET /<context>/health-check` for each context that serves routes. `false` turns it off. | on |
 
-`serve` has more options (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `development`, `publicFolder`, `routes`). See [HTTP API](/reference/http/).
+`serve` has more options (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `development`, `routes`). See [HTTP API](/reference/http/).
 
 ## Context options
 
@@ -264,12 +263,9 @@ const base = new ContextBase({
     "noImplicitOverride": true
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", "src/contexts/*/app"],
-  "references": [{ "path": "./src/contexts/tasks/app" }]
+  "exclude": ["node_modules"]
 }
 ```
-
-`exclude` and `references` for the apps appear after `newt add app`. Each app has its own `tsconfig.json`, with `DOM` in `lib`, `"jsx": "react-jsx"` and `"composite": true`, so `bun check -b` checks it as a project of its own. Its `rootDir` is the context, and it includes the context's schemas with their value objects and errors, so the app type-checks the DTOs it imports.
 
 ## ESLint
 

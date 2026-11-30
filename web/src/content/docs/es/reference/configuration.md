@@ -22,7 +22,6 @@ Esta página recoge todo lo que configuras en un proyecto newt: sus ficheros, su
 | `src/env.ts` | `requiredEnv(name)`: lee una variable o se detiene con `<NAME> is not set: see .env.example`. Solo existe si algún almacén la necesita. |
 | `src/contexts.ts` | Qué contextos abre el backend. |
 | `src/auth.ts` | Quién llama al backend: mira [Autenticación](/es/guides/authentication/). |
-| `src/contexts/<contexto>/app/tsconfig.json` | TypeScript de la app de un contexto (tras `newt add app`). |
 
 :::note
 Cuando un comando añade variables, agrega las que faltan a `.env` y `.env.example` y nunca cambia un valor que ya tengas.
@@ -216,7 +215,7 @@ Las opciones de `serve` que usa el proyecto generado:
 | `port` | El puerto. Obligatoria. | ninguno |
 | `health` | Responde a `GET /health-check` con `{ "status": "ok" }` (`503` y `"stopping"` mientras se detiene), y `GET /<contexto>/health-check` para cada contexto que sirve rutas. `false` lo apaga. | activado |
 
-`serve` tiene más opciones (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `development`, `publicFolder`, `routes`). Mira [API HTTP](/es/reference/http/).
+`serve` tiene más opciones (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `development`, `routes`). Mira [API HTTP](/es/reference/http/).
 
 ## Opciones de un contexto
 
@@ -264,12 +263,9 @@ const base = new ContextBase({
     "noImplicitOverride": true
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", "src/contexts/*/app"],
-  "references": [{ "path": "./src/contexts/tasks/app" }]
+  "exclude": ["node_modules"]
 }
 ```
-
-El `exclude` y las `references` de las apps aparecen tras `newt add app`. Cada app tiene su propio `tsconfig.json`, con `DOM` en `lib`, `"jsx": "react-jsx"` y `"composite": true`, así que `bun check -b` la comprueba como un proyecto aparte. Su `rootDir` es el contexto, e incluye los schemas del contexto con sus value objects y sus errores, para que la app compruebe los tipos de los DTOs que importa.
 
 ## ESLint
 
