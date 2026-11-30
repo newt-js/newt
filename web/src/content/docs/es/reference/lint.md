@@ -57,7 +57,7 @@ Si pasas `uses`, lista todos los contextos, también los que no usan ninguno (`[
 | Ficheros | Reglas |
 |---|---|
 | Todos los ficheros revisados | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `route-body-unchecked`, `framework-tables`, `repository-public-methods`, `no-disable` y las reglas de otros plugins |
-| Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-queue`, `schema-imports`, `use-case-files`, `module-transactions` |
+| Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
 | Ficheros en la carpeta de contextos (con `contexts`) | `context-imports`, `route-context`; `module-imports` para los ficheros fuera de los módulos |
 | La app de un contexto (`<contexto>/app/**/*.{ts,tsx}`, con `contexts`) | `app-imports`, `no-disable` |
 
@@ -325,6 +325,20 @@ router.group('/reports', { middleware }).get('/overdue', handle) // bien
 Las rutas se leen a través de constantes, plantillas y el prefijo de un grupo. Una ruta que la regla no puede leer se deja pasar. Los ficheros de test no se revisan.
 
 Por qué: el prefijo del contexto ya separa dos contextos, así que su nombre en la ruta solo lo repetiría.
+
+### newt/route-parent
+
+En un `*.routes.ts`, ninguna ruta ni grupo escribe el camino de una cosa de otro módulo: cuelga del grupo que ese módulo expone.
+
+```ts
+// src/contexts/notes/modules/note/note.routes.ts
+router.get('/folders/:folderId/notes', handle)  // mal: escribe el camino de folder
+deps.folder.routes.one.get('/notes', handle)    // bien
+```
+
+El camino de un módulo es su nombre en plural. Uno que está en otro plural se deja pasar.
+
+Por qué: el camino de un módulo se escribe una vez, en él. Si se mueve, o su grupo pasa a comprobar algo, lo que cuelga de él va detrás. Ver [Recursos anidados](/es/concepts/services-and-deps/#recursos-anidados).
 
 ### newt/route-body-unchecked
 

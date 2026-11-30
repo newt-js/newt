@@ -98,7 +98,7 @@ Cualquier error lanzado por el camino se convierte en respuesta con el `onError`
 
 ### HttpGroup
 
-`router.group(prefix, options?)` devuelve un `HttpGroup` con `get`, `post`, `put`, `patch` y `delete`, con las mismas firmas que el router. Cada camino es el prefijo del grupo más el suyo. Sus opciones son las [de sus rutas](#opciones-de-ruta) más `middleware`, que se ejecuta después de identificar al usuario y antes de la ruta:
+`router.group(prefix, options?)` devuelve un `HttpGroup` con `get`, `post`, `put`, `patch`, `delete` y `group`, con las mismas firmas que el router. Cada camino es el prefijo del grupo más el suyo. Sus opciones son las [de sus rutas](#opciones-de-ruta) más `middleware`, que se ejecuta después de identificar al usuario y antes de la ruta:
 
 ```ts
 const reports = router.group('/reports', {
@@ -110,6 +110,8 @@ const reports = router.group('/reports', {
 })
 reports.get('/overdue', async () => Response.json({ items: [] }))
 ```
+
+Un grupo de un grupo va debajo de él: su camino es el de los dos, su middleware se ejecuta después del de fuera, y lleva las opciones del de fuera salvo las que diga él.
 
 `Middleware<Prefix> = (request: HttpRequest<Prefix>, next: () => Promise<Response>) => Response | Promise<Response>`.
 

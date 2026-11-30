@@ -172,6 +172,14 @@ async paginateInFolder(
 }
 ```
 
+Un hijo también expone su grupo, sacado del de su padre, y sus propios hijos cuelgan de él. Así, los comentarios de una nota cuelgan de `deps.note.routes.one`:
+
+```ts title="src/contexts/notes/modules/note/note.routes.ts"
+return { one: deps.folder.routes.one.group('/notes/:noteId') }
+```
+
+La regla [`route-parent`](/es/reference/lint/#newtroute-parent) comprueba que ningún módulo escribe el camino de otro.
+
 ### Quién puede entrar en el padre
 
 Supón que solo los miembros de una carpeta pueden ver lo que hay dentro, y que los miembros son un módulo, `folderMember`, que usa `folder`. `folder` no puede preguntarle, y ningún hijo debería comprobarlo por los demás. Quién puede entrar lo dice el contexto, con un [guard](/es/concepts/http/#guards):

@@ -57,7 +57,7 @@ If you pass `uses`, list every context, even those that use none (`[]`). A missi
 | Files | Rules |
 |---|---|
 | Every linted file | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `route-body-unchecked`, `framework-tables`, `repository-public-methods`, `no-disable`, and the rules from other plugins |
-| A module's files (`**/modules/<module>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-queue`, `schema-imports`, `use-case-files`, `module-transactions` |
+| A module's files (`**/modules/<module>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
 | Files in the contexts folder (with `contexts`) | `context-imports`, `route-context`; `module-imports` for files outside the modules |
 | A context's app (`<context>/app/**/*.{ts,tsx}`, with `contexts`) | `app-imports`, `no-disable` |
 
@@ -325,6 +325,20 @@ router.group('/reports', { middleware }).get('/overdue', handle) // right
 Paths are read through consts, templates and a group's prefix. A path the rule cannot read is let be. Test files are skipped.
 
 Why: the context's prefix already keeps two contexts apart, so its name in the route would only repeat it.
+
+### newt/route-parent
+
+In a `*.routes.ts`, no route or group writes the path of one thing of another module: it hangs from the group that module exposes.
+
+```ts
+// src/contexts/notes/modules/note/note.routes.ts
+router.get('/folders/:folderId/notes', handle)  // wrong: writes folder's path
+deps.folder.routes.one.get('/notes', handle)    // right
+```
+
+A module's path is its name in plural. One with an irregular plural is let be.
+
+Why: a module's path is written once, in it. If it moves, or its group comes to check something, what hangs from it follows. See [Nested resources](/concepts/services-and-deps/#nested-resources).
 
 ### newt/route-body-unchecked
 

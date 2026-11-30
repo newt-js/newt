@@ -162,7 +162,7 @@ export const APP_TSCONFIG_JSON = `${JSON.stringify({
     skipLibCheck: true,
     noUncheckedIndexedAccess: true,
   },
-  // A module's index.ts offers its module's type too: the app's program reads its whole module, as types alone.
-  include: ['**/*.ts', '**/*.tsx', '../modules/**/*.ts'],
-  exclude: ['../modules/**/*.test.ts'],
+  // A module's index.ts offers its module's type too: the app's program reads its whole module, as types alone, and the context's scopes it uses.
+  include: ['**/*.ts', '**/*.tsx', '../modules/**/*.ts', '../scopes/**/*.ts'],
+  exclude: ['../modules/**/*.test.ts', '../scopes/**/*.test.ts'],
 }, null, 2)}\n`

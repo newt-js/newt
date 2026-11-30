@@ -39,7 +39,7 @@ describe('setSessionCookie', () => {
   test('is read back by the name it was set with, whatever it goes by', async () => {
     const router = new HttpRouter({ public: true })
     router.get('/who', request => Response.json(readSessionCookie(request, 'app_session', { secure: true })))
-    const read = (cookie: string) => router.answer(new Request('http://shop.test/api/who', { headers: { cookie } })).then(response => response!.json())
+    const read = (cookie: string) => router.answer(new Request('http://shop.test/api/who', { headers: { cookie } }))!.then(response => response!.json())
 
     expect(await read('__Host-app_session=token-1')).toBe('token-1')
     expect(await read('app_session=planted')).toBeNull()

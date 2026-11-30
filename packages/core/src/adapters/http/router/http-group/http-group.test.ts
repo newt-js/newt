@@ -75,6 +75,43 @@ describe('HttpGroup', () => {
     }
   })
 
+  test('a group of a group is under both paths, behind both middlewares, the outer one first', async () => {
+    const ran: string[] = []
+    const router = new HttpRouter({ public: true })
+    const workspaces = router.group('/workspaces/:workspaceId', {
+      middleware: (request, next) => {
+        ran.push(`workspace ${request.params.workspaceId}`)
+        return request.params.workspaceId === 'mine' ? next() : Response.json({ error: 'not yours' }, { status: 404 })
+      },
+    })
+    const folders = workspaces.group('/folders/:folderId', {
+      middleware: (request, next) => {
+        ran.push(`folder ${request.params.folderId} of ${request.params.workspaceId}`)
+        return next()
+      },
+    })
+    folders.get('/notes/:id', request => Response.json(request.params))
+    folders.group('/labels').get('/all', request => Response.json(request.params))
+
+    expect(await (await call(router, '/api/workspaces/mine/folders/7/notes/1')).json()).toEqual({ workspaceId: 'mine', folderId: '7', id: '1' })
+    expect(await (await call(router, '/api/workspaces/mine/folders/8/labels/all')).json()).toEqual({ workspaceId: 'mine', folderId: '8' })
+    expect((await call(router, '/api/workspaces/other/folders/7/notes/1')).status).toBe(404)
+    expect(ran).toEqual(['workspace mine', 'folder 7 of mine', 'workspace mine', 'folder 8 of mine', 'workspace other'])
+  })
+
+  test('a group of a group takes its options, unless it says otherwise', async () => {
+    const limits = new RateLimits(new MemoryCluster(), 'shop', systemClock)
+    const router = new HttpRouter()
+    const shops = router.group('/shops', { public: true, rateLimit: { limit: limits.define('shops.calls', { limit: 1, windowMs: 60_000 }), by: 'ip' } })
+    shops.group('/menus').get('/today', () => Response.json('menu'))
+    shops.group('/orders', { public: false }).get('/mine', () => Response.json('order'))
+    shops.group('/free', { rateLimit: false }).get('/taste', () => Response.json('taste'))
+
+    expect([(await call(router, '/api/shops/menus/today')).status, (await call(router, '/api/shops/menus/today')).status]).toEqual([200, 429])
+    expect((await call(router, '/api/shops/orders/mine')).status).toBe(401)
+    expect([(await call(router, '/api/shops/free/taste')).status, (await call(router, '/api/shops/free/taste')).status]).toEqual([200, 200])
+  })
+
   test('rateLimit: false leaves out its router\'s limits, for its routes and the limits they add', async () => {
     const limits = new RateLimits(new MemoryCluster(), 'shop', systemClock)
     const router = new HttpRouter({ public: true, rateLimit: { limit: limits.define('api.calls', { limit: 1, windowMs: 60_000 }), by: 'ip' } })

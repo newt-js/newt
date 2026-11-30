@@ -124,7 +124,7 @@ Llamar a `currentActor()` en un caso de uso que ejecuta una suscripción es un e
 
 Un scope lleva un valor a todo lo que llama una función, también a través de los `await`, sin pasarlo como argumento. El actor es en sí un scope. Puedes crear los tuyos con `defineScope`:
 
-```ts title="src/contexts/tasks/team.ts"
+```ts title="src/contexts/tasks/scopes/team.ts"
 import { defineScope } from '@newt-js/core'
 
 export const team = defineScope<string>('team')
@@ -171,6 +171,8 @@ Un scope solo filtra por el valor que le das. Si el middleware no comprueba que 
 
 Un repositorio puede ceñirse a un scope: solo lee las filas del equipo actual y se niega a guardar las de otro. Así aíslas a distintos clientes, equipos o espacios de trabajo que comparten una base de datos.
 
+Da un scope a todo repositorio cuyas filas sean todas de una sola cuenta. Un filtro por `teamId` en cada caso de uso hace lo mismo hasta que alguien lo olvida; con un scope el filtro no se puede olvidar, y una lectura fuera de cualquier equipo falla. Una lectura entre cuentas, como los equipos en los que está un usuario, lo dice con `everyScope`. Deja `'none'` para las filas que no son de ninguna cuenta, o que casi siempre se buscan desde fuera de ella, como una invitación por su enlace.
+
 Todo repositorio pasa sus opciones como tercer argumento. El generado no tiene scope:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
@@ -180,7 +182,7 @@ super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
 Para darle uno, indica el campo y cómo leer su valor actual:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-import { team } from '../../team'
+import { team } from '../../scopes/team'
 
 export class Task_Repository extends Repository<Task, TaskRow> {
 

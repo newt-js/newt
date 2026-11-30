@@ -172,6 +172,14 @@ async paginateInFolder(
 }
 ```
 
+A child exposes its group too, made from its parent's, and its own children hang from it. So the comments of a note hang from `deps.note.routes.one`:
+
+```ts title="src/contexts/notes/modules/note/note.routes.ts"
+return { one: deps.folder.routes.one.group('/notes/:noteId') }
+```
+
+The [`route-parent`](/reference/lint/#newtroute-parent) rule checks that no module writes another's path.
+
 ### Who may enter the parent
 
 Say only the members of a folder may see what is inside it, and the members are a module, `folderMember`, that uses `folder`. `folder` cannot ask it, and no child should check for all the others. Who may enter is the context's to say, with a [guard](/concepts/http/#guards):

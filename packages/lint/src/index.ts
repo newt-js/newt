@@ -36,6 +36,7 @@ import { reactionQueue }           from './rules/reaction-queue/reaction-queue'
 import { repositoryPublicMethods } from './rules/repository-public-methods/repository-public-methods'
 import { routeBodyUnchecked }      from './rules/route-body-unchecked/route-body-unchecked'
 import { routeContext }            from './rules/route-context/route-context'
+import { routeParent }             from './rules/route-parent/route-parent'
 import { routePublicRateLimit }    from './rules/route-public-rate-limit/route-public-rate-limit'
 import { schemaImports }           from './rules/schema-imports/schema-imports'
 import { useCaseBatched }          from './rules/use-case-batched/use-case-batched'
@@ -75,6 +76,7 @@ export const plugin = {
     'route-body-unchecked': routeBodyUnchecked,
     'route-public-rate-limit': routePublicRateLimit,
     'route-context': routeContext,
+    'route-parent': routeParent,
     'schema-imports': schemaImports,
     'use-case-files': useCaseFiles,
     'use-case-params': useCaseParams,
@@ -236,6 +238,7 @@ export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOption
         'newt/module-names': 'error',
         'newt/entity-method-params': 'error',
         'newt/reaction-queue': 'error',
+        'newt/route-parent': 'error',
         'newt/schema-imports': 'error',
         'newt/use-case-files': 'error',
         'newt/module-transactions': 'error',

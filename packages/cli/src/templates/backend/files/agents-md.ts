@@ -41,6 +41,12 @@ Read a session cookie or a bearer token there and return \`{ userId }\`, or \`nu
 \`@newt-js/core/http\` has \`bearerAuthenticator\`, \`setSessionCookie\`, \`readSessionCookie\` and \`clearSessionCookie\`:
 a session cookie is \`__Host-\` when it can be, so read it with \`readSessionCookie\`, never by its name.
 
+## Nested routes
+
+A route under one thing of another module (the notes of a folder) is of the module it reads or changes, and hangs from the other's
+group, \`deps.folder.routes.one.get('/notes', …)\`: it never writes \`/folders/:folderId\` again. A module that hangs from another
+makes its own group from that one, \`return { one: deps.folder.routes.one.group('/notes/:noteId') }\`.
+
 ## Who may go on
 
 Who may enter a path, and all that hangs from it (a workspace only its members), is said once, in the context's \`initialize\`,
@@ -49,9 +55,26 @@ routes of every module there. Use it whenever one module would need another that
 never a function handed to a module, a group with the check in another module's routes, nor a check repeated route by route.
 One action's own rule (only an admin renames it) is checked in its use case.
 
+## What belongs to one account
+
+Data of different accounts (workspaces, teams, customers) in one database is kept apart by a scope, never by a filter that each
+use case has to remember. A module whose rows are all of one account keeps that account's id and has a scoped repository:
+\`{ scope: { field: 'workspaceId', current: currentWorkspaceId } }\`. Every read adds it, and a save of another's row throws.
+- The scope is the context's, next to its modules, in \`src/contexts/<context>/scopes/workspace-scope.ts\`:
+  \`defineScope<string>('workspace')\`, and a \`currentWorkspaceId()\` that throws outside any.
+- The group of routes under the account enters it, with its middleware: \`router.group('/workspaces/:workspaceId',
+  { middleware: (request, next) => workspaceScope.run(request.params.workspaceId, next) })\`. Who may enter is the guard's, which
+  runs before, and enters it only to ask: a scope checks no one.
+- Its use cases and filters take no \`workspaceId\`. A scope does not reach a worker: it enters the one its event says, with \`run\`.
+- A read across accounts says so (the workspaces I am in): \`{ everyScope: true }\`. \`{ scope: 'none' }\` is for what is of no
+  account, or is nearly always found from outside it (an invitation, by its link).
+
 ## Rules
 
 newt's lint holds the rules of the code: run it after every change and fix what it says.
+An entity holds only what its rules need at the same instant. What grows with use, or is listed on its own, is a module
+of its own with the id of the other, never an array inside it, even when a rule relates them: the one acted on is saved
+and says its event, and a worker changes the other. An array is for few parts, with its \`.max()\`.
 ${migrationsRule(database)}
 ## Commands
 
