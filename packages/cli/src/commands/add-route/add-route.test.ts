@@ -7,6 +7,9 @@ import { runCommand }     from '../../run/run-command/run-command'
 import { checkGenerated } from '../../testing/check-generated/check-generated'
 import { ORDER_MODULE }   from '../../testing/module-project/module-project'
 import { moduleProject }  from '../../testing/module-project/module-project'
+import { ADD_CONTEXT }    from '../add-context/add-context'
+import { ADD_DEPS }       from '../add-deps/add-deps'
+import { ADD_MODULE }     from '../add-module/add-module'
 import { ADD_SCHEDULE }   from '../add-schedule/add-schedule'
 import { ADD_USE_CASE }   from '../add-use-case/add-use-case'
 import type { Command }   from '../command'
@@ -25,6 +28,33 @@ describe('newt add route', () => {
     expect(await read(backend, 'order.module.test.ts')).toContain("test('POST /orders/:id/mark-paid calls markPaid'")
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
+
+  test("a path under another module's thing hangs from that module's group, once it is used, and its lint, types and tests pass", async () => {
+    const backend = await moduleProject()
+    await run(ADD_MODULE, ['sales/customer'], backend)
+    await run(ADD_USE_CASE, ['sales/order', 'mark-paid'], backend)
+    const path = ['--path', '/customers/:customerId/orders/:id/mark-paid']
+    expect((await run(ADD_ROUTE, ['sales/order', 'mark-paid', ...path], backend)).text).toBe("'/customers/:customerId/orders/:id/mark-paid' is under customer, and order does not use it: let it with newt add deps sales/order customer, and newt hangs the route from its group")
+    expect((await run(ADD_ROUTE, ['sales/order', 'mark-paid', '--path', '/customers/:customerId'], backend)).text).toBe("'/customers/:customerId' is customer's own path: give the route a path under it, as /customers/:customerId/orders")
+    await run(ADD_DEPS, ['sales/order', 'customer'], backend)
+    const result = await run(ADD_ROUTE, ['sales/order', 'mark-paid', ...path], backend)
+    expect(await read(backend, 'order.routes.ts')).toContain("  deps.customer.routes.one.post('/orders/:id/mark-paid', async request => {\n    const id = OrderId.from(request.params.id)\n")
+    expect(result.text).toContain('POST /customers/:customerId/orders/:id/mark-paid is under customer, so newt wrote no test for it')
+    expect(result.text).not.toContain(':customerId of')
+    await run(ADD_ROUTE, ['sales/order', 'mark-paid'], backend)
+    expect(await read(backend, 'order.routes.ts')).toContain("  router.post('/orders/:id/mark-paid', async request => {")
+    expect(await checkGenerated(backend)).toEqual([])
+  }, 30_000)
+
+  test('in a context named as its module\'s plural, its paths start with that plural, and its lint, types and tests pass', async () => {
+    const backend = await moduleProject()
+    await run(ADD_CONTEXT, ['tasks'], backend)
+    await run(ADD_MODULE, ['tasks/task'], backend)
+    await run(ADD_USE_CASE, ['tasks/task', 'complete'], backend)
+    expect((await run(ADD_ROUTE, ['tasks/task', 'complete'], backend)).code).toBe(0)
+    expect(await Bun.file(join(backend, 'src/contexts/tasks/modules/task/task.routes.ts')).text()).toContain("router.post('/tasks/:id/complete'")
+    expect(await checkGenerated(backend)).toEqual([])
+  }, 60_000)
 
   test('a use case that takes the id itself, as get does, is given the id of its path, and its lint, types and tests pass', async () => {
     const backend = await moduleProject()

@@ -102,15 +102,17 @@ describe('newt add module', () => {
     await run(ADD_MODULE, ['sales/order'], backend)
     expect(await read(join(backend, 'src/test-database.ts'))).toContain('return { database: new MemoryDatabase(), drop: async () => {} }')
     expect(await read(join(backend, 'src/contexts/sales/modules/order/order.module.test.ts'))).toContain('await testDatabase(MIGRATIONS)')
-    expect(await read(join(backend, 'AGENTS.md'))).toContain('with `TEST_DATABASE_URL`')
+    expect(await read(join(backend, 'docs/newt/testing.md'))).toContain('With it, a server where the tests may create and drop databases')
     expect(await Bun.file(join(await backendWithContext('sqlite'), 'src/test-database.ts')).exists()).toBe(false)
   })
 
-  test("AGENTS.md says a schema change needs a migration, and which tests run it", async () => {
-    const postgres = await read(join(await backendWithContext('postgres'), 'AGENTS.md'))
-    expect(postgres).toContain('`<number>_<module>_up.sql` and `<number>_<module>_down.sql` (the table is `<module>` in snake_case)')
-    expect(postgres).toContain('The tests run in memory and miss them, unless `TEST_DATABASE_URL` is set')
-    expect(await read(join(await backendWithContext('sqlite'), 'AGENTS.md'))).toContain('The tests run them.')
+  test("the data guide says a field needs a migration, in the backend's SQL, and which tests run it", async () => {
+    const postgres = await read(join(await backendWithContext('postgres'), 'docs/newt/data.md'))
+    expect(postgres).toContain('ALTER TABLE "note" ADD COLUMN archived_at TEXT COLLATE "C";')
+    expect(postgres).toContain('skip the migrations, unless `TEST_DATABASE_URL` is set')
+    const sqlite = await read(join(await backendWithContext('sqlite'), 'docs/newt/data.md'))
+    expect(sqlite).toContain('The tests run the migrations, so a wrong one fails them.')
+    expect(await read(join(await backendWithContext('memory'), 'docs/newt/data.md'))).toContain('with no tables and no migrations')
   })
 
   test('a module of an irregular plural, and one given with --plural, which later commands keep', async () => {

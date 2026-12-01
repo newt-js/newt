@@ -34,11 +34,12 @@ export const ADD_EVENT = defineCommand({
     const hasSchema = await schema.exists() && (await schema.text()).includes(`export const ${module.type}Schema `)
     const type = `${module.type}_${event.type}`
     return {
-      changes: [{ action: 'create', path: join(folder, 'events', `${module.folder}-${event.folder}.ts`), content: eventTs(module, event, hasSchema) }],
-      nextSteps: [
-        `emit it from a method of the entity: this.trackEvent(new ${type}(this.toDTO()))`,
-        `let other modules subscribe to it: add ${event.camel}: ${type} to eventsOf in ${module.folder}.module.ts`,
+      changes: [
+        { action: 'create', path: join(folder, 'events', `${module.folder}-${event.folder}.ts`), content: eventTs(module, event, hasSchema) },
+        // Other modules subscribe to it through the module's events.
+        { action: 'add-object-property', path: join(folder, `${module.folder}.module.ts`), call: 'eventsOf', argument: 1, key: event.camel, value: type, imports: [`import { ${type} } from './events/${module.folder}-${event.folder}'`] },
       ],
+      nextSteps: [`emit it from a method of the entity: this.trackEvent(new ${type}(this.data))`],
     }
   },
 })

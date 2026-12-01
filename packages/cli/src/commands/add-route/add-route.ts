@@ -1,5 +1,6 @@
 import { join }            from 'node:path'
 // --------------------------------------------------------
+import { moduleNames }     from '../../names/module-names/module-names'
 import { useCaseNames }    from '../../names/use-case-names/use-case-names'
 import { findModule }      from '../../project/find-module/find-module'
 import { routeFileWith }   from '../../project/route-file-with/route-file-with'
@@ -17,6 +18,13 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete']
 
 const PATH = /^\/[A-Za-z0-9/:_-]*$/
 
+/** The module of its context a path is under, `/workspaces/:workspaceId/notes` of `workspace`, with its param and what is left. */
+function parentOf(path: string, own: string, modules: string[]) {
+  const [, segment, param, rest = ''] = /^\/([^/:]+)\/(:[^/]+)(\/.*)?$/.exec(path) ?? []
+  const parent = modules.filter(each => each !== own).map(each => moduleNames(each)).find(each => each.path === segment)
+  return parent ? { names: parent, param: param!, rest } : null
+}
+
 export const ADD_ROUTE = defineCommand({
   name: 'add route',
   summary: 'Adds a route to a module that calls one of its use cases',
@@ -31,18 +39,28 @@ export const ADD_ROUTE = defineCommand({
     if (name === undefined || rest.length > 0) throw new CommandError(USAGE)
     const method = (options.method ?? 'post').toLowerCase()
     if (!METHODS.includes(method)) throw new CommandError(`'${options.method}' is not a method: ${METHODS.join(', ')}`)
-    const { backend, folder, module, context } = await findModule(given, cwd, options.backend, USAGE)
+    const { backend, folder, module, context, modules } = await findModule(given, cwd, options.backend, USAGE)
     const useCase = useCaseNames(name)
-    const path = options.path ?? `/${module.path}/:id/${useCase.folder}`
-    if (!PATH.test(path)) throw new CommandError(`'${path}' is not a path: it starts with / and has letters, digits and / : _ - alone`)
-    if (path.startsWith('/api/')) throw new CommandError(`'${path}' starts with /api, which every route is under already: give --path ${path.slice('/api'.length)}`)
-    if (path === `/${context.folder}` || path.startsWith(`/${context.folder}/`)) throw new CommandError(`'${path}' starts with /${context.folder}, which every route of the context is under already: give --path ${path.slice(context.folder.length + 1) || '/'}`)
-    if (path === '/files' || path.startsWith('/files/')) throw new CommandError(`'${path}' is where the files of ${context.folder} are served: give the route another --path`)
-    const segments = path.split('/').slice(1)
-    if (segments.some(segment => segment === '' || segment === ':')) throw new CommandError(`'${path}' has an empty segment: no // and no / at the end`)
+    const full = options.path ?? `/${module.path}/:id/${useCase.folder}`
+    if (!PATH.test(full)) throw new CommandError(`'${full}' is not a path: it starts with / and has letters, digits and / : _ - alone`)
+    if (full.startsWith('/api/')) throw new CommandError(`'${full}' starts with /api, which every route is under already: give --path ${full.slice('/api'.length)}`)
+    const repeats = module.path !== context.folder && (full === `/${context.folder}` || full.startsWith(`/${context.folder}/`))
+    if (repeats) throw new CommandError(`'${full}' starts with /${context.folder}, which every route of the context is under already: give --path ${full.slice(context.folder.length + 1) || '/'}`)
+    if (full === '/files' || full.startsWith('/files/')) throw new CommandError(`'${full}' is where the files of ${context.folder} are served: give the route another --path`)
+    const segments = full.split('/').slice(1)
+    if (segments.some(segment => segment === '' || segment === ':')) throw new CommandError(`'${full}' has an empty segment: no // and no / at the end`)
     const params = segments.filter(segment => segment.startsWith(':'))
     const twice = params.find((param, at) => params.indexOf(param) !== at)
-    if (twice) throw new CommandError(`'${path}' has ${twice} twice: name each param once`)
+    if (twice) throw new CommandError(`'${full}' has ${twice} twice: name each param once`)
+    // Under another module's thing, it hangs from that module's group, given by its deps.
+    const parent = parentOf(full, module.folder, modules)
+    if (parent && parent.rest === '') throw new CommandError(`'${full}' is ${parent.names.folder}'s own path: give the route a path under it, as ${full}/${module.path}`)
+    const deps = await Bun.file(join(cwd, folder, `${module.folder}.deps.ts`)).text().catch(() => '')
+    if (parent && !new RegExp(`^\\s*${parent.names.module}\\s*:`, 'm').test(deps)) {
+      throw new CommandError(`'${full}' is under ${parent.names.folder}, and ${module.folder} does not use it: let it with newt add deps ${given} ${parent.names.folder}, and newt hangs the route from its group`)
+    }
+    const on = parent ? `deps.${parent.names.module}.routes.one` : 'router'
+    const path = parent ? parent.rest : full
     const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const routes = await Bun.file(join(cwd, file('.routes.ts'))).text().catch(() => '')
@@ -55,14 +73,14 @@ export const ADD_ROUTE = defineCommand({
       throw new CommandError(`${useCase.camel} takes ${parameters} inputs, and a route gives one: write its route by hand in ${module.folder}.routes.ts`)
     }
     const hasId = params.includes(':id')
-    const shape = { method, path, takesInput: parameters === 1, takesId: found.input === 'string', returnsNothing: found.returnsNothing }
+    const shape = { method, path, takesInput: parameters === 1, takesId: found.input === 'string', returnsNothing: found.returnsNothing, on }
     if (shape.takesInput && !hasId && ['get', 'delete'].includes(method)) {
       throw new CommandError(`${useCase.camel} takes an input, and a ${method.toUpperCase()} has no body to give it: put :id in --path, or use post, put or patch`)
     }
-    const registered = await routeFileWith(join(cwd, backend, 'src'), method, path)
+    const registered = await routeFileWith(join(cwd, backend, 'src'), method, path, on)
     const again = registered !== null && registered.handler.includes(`.${useCase.camel}(`)
-    if (registered && !again) throw new CommandError(`${registered.file} has ${method.toUpperCase()} ${path} already: give the route another --path or --method`)
-    const testable = !shape.takesInput || hasId
+    if (registered && !again) throw new CommandError(`${registered.file} has ${method.toUpperCase()} ${full} already: give the route another --path or --method`)
+    const testable = !parent && (!shape.takesInput || hasId)
     const changes: FileChange[] = [
       ...again ? [] : [{
         action: 'insert-lines',
@@ -74,8 +92,9 @@ export const ADD_ROUTE = defineCommand({
       } satisfies FileChange],
       ...testable ? [{ action: 'append-block' as const, path: file('.module.test.ts'), block: routeTest(module, useCase, shape), imports: ["import { spyOn } from 'bun:test'"] }] : [],
     ]
-    const untested = testable ? [] : [`${method.toUpperCase()} ${path} takes a body, so newt wrote no test for it: write one in ${module.folder}.module.test.ts`]
-    const unused = params.filter(param => param !== ':id' || !shape.takesInput).map(param => `${param} of ${path} is not given to ${useCase.camel}: read it in ${module.folder}.routes.ts, request.params.${param.slice(1)}`)
+    const why = parent ? `is under ${parent.names.folder}` : 'takes a body'
+    const untested = testable ? [] : [`${method.toUpperCase()} ${full} ${why}, so newt wrote no test for it: write one in ${module.folder}.module.test.ts`]
+    const unused = params.filter(param => param !== parent?.param && (param !== ':id' || !shape.takesInput)).map(param => `${param} of ${full} is not given to ${useCase.camel}: read it in ${module.folder}.routes.ts, request.params.${param.slice(1)}`)
     return { changes, warnings: [...untested, ...unused], nextSteps: [`bun test ${folder}`] }
   },
 })

@@ -1,0 +1,86 @@
+import type { DatabaseKind } from '../../../stores/store-databases'
+import type { FilesKind }    from '../../../stores/store-files'
+import type { Stores }       from '../../../stores/stores'
+
+const DATABASE_ROWS: Record<DatabaseKind, string[]> = {
+  sqlite: ['`<CONTEXT>_DATABASE` | its SQLite file'],
+  postgres: ['`<CONTEXT>_DATABASE_URL` | its Postgres database'],
+  mysql: ['`<CONTEXT>_DATABASE_URL` | its MySQL database'],
+  memory: [],
+}
+
+const FILES_ROWS: Record<FilesKind, string[]> = {
+  local: ['`PUBLIC_URL` | the address the backend is reached at, for the links to files it signs', '`FILES_SECRET` | signs the links to files', '`<CONTEXT>_FILES` | the folder of its files'],
+  s3: ['`S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, `S3_ENDPOINT` | the S3 its files are kept in', '`<CONTEXT>_S3_BUCKET` | the bucket of its files'],
+  memory: [],
+}
+
+/** The rows of .env's table, for the backend's database, files and cluster. */
+function envRows({ database, files, cluster }: Stores): string {
+  const rows = [...DATABASE_ROWS[database], ...FILES_ROWS[files], ...cluster === 'valkey' ? ['`VALKEY_URL` | the Valkey its instances share'] : []]
+  return rows.map(row => `| ${row} |\n`).join('')
+}
+
+/** docs/newt/contexts.md: contexts, one using another, files, email and .env. */
+export function contextsMd(stores: Stores): string {
+  const parts = { envRows: envRows(stores) }
+  return `# Contexts, files, email and .env
+
+## Contexts
+
+A context is a part of the app with its own database, migrations, routes and folder: \`src/contexts/<context>/\`.
+\`bunx newt add context billing\` writes it and opens it in \`src/contexts/contexts.ts\`. Start with one; add another
+when a part has its own data and could live without the rest. A context never reads another's tables.
+
+\`<context>.context.ts\` opens its data in \`open\` and builds its modules in \`initialize\`, each given the ones it uses,
+in order. Guards go there too, after the modules (see [http.md](http.md#who-may-go-on-guards)).
+
+## One context using another
+
+A context reaches another only through the modules that one publishes, and never in a cycle.
+
+1. \`bunx newt publish work/workspace\` makes the field that holds the module in \`Work_Context\` public.
+2. \`bunx newt add deps billing/invoice work\` gives \`invoice\` the whole \`work\` context, opened before \`billing\`.
+3. A use case of \`invoice\` calls \`this.deps.work.workspace.get(id)\`.
+4. To react to its events: \`bunx newt add subscription billing/invoice <use-case> --on work/workspace/archived\`.
+
+Of a module of another context, import only what its \`index.ts\` offers.
+
+## Files
+
+A context keeps files in its storage (local folder, S3 or memory, as the backend was made). A module takes its own
+folder of it, in its constructor:
+
+\`\`\`ts
+private readonly attachments: PrivateFiles
+
+// in the constructor
+this.attachments = base.storage.private.in('note')
+\`\`\`
+
+- \`put(key, body, { contentType })\`, \`open(key)\`, \`stat(key)\` and \`delete(key)\`; a missing file is \`null\`.
+  Keys are names of letters, digits, \`.\`, \`_\` and \`-\`, joined by \`/\`: \`\${noteId}/report.pdf\`.
+- A browser uploads straight to the storage, in three use cases named after what they do (the lint holds the names):
+  \`uploadStart\` returns \`this.attachments.uploadUrl(key, { expiresIn, contentType, size, maxBytes })\`, the browser
+  \`PUT\`s the file there, and \`uploadConfirm\` calls \`this.attachments.verifyUpload(key, { contentType, maxBytes })\`
+  and records the file only when it returns \`null\`.
+- \`downloadUrl\` returns \`this.attachments.signedUrl(key, { expiresIn, contentType, filename? })\`, a link that expires.
+- Several kinds of file in one module take a prefix: \`avatarUploadStart\`, \`avatarUploadConfirm\`, \`avatarDownloadUrl\`.
+
+## Email
+
+\`this.base.email.send({ to, subject, text, html? })\`. During \`bun run dev\` without \`SMTP_URL\`, emails are written to
+the console. To send them, give the context \`email: smtpEmail()\` from \`@newt-js/core/email/smtp\` in \`openData\`, pass
+\`email\` to its \`ContextBase\`, \`bun add nodemailer\`, and set \`SMTP_URL\` and \`EMAIL_FROM\` in \`.env\`.
+
+## .env
+
+| Variable | What it is |
+|---|---|
+| \`PORT\` | where the backend listens |
+${parts.envRows}| \`<CONTEXT>_HOST\` | a host of its own for a context, if it has one |
+
+Bun loads \`.env\` by itself. Keep \`.env.example\` with the same names, without secrets. Tests read none of it:
+\`startBackend(0, { data: 'memory' })\` keeps everything in memory.
+`
+}

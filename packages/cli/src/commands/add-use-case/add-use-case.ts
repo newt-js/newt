@@ -59,6 +59,7 @@ export const ADD_USE_CASE = defineCommand({
       ],
       nextSteps: [
         `change the ${module.words} by a method of its entity, in ${module.folder}.ts, and call it before persist in ${useCase.camel}`,
+        `it reads one ${module.words} by its id: when it acts by another field (every ${module.words} of a parent), pick that field in ${module.type}${useCase.type}Schema, read them with find, persist them together, and fix its test`,
         `bun test ${folder}`,
       ],
     }

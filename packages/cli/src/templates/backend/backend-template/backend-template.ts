@@ -10,6 +10,7 @@ import { agentsMd }              from '../files/agents-md'
 import { CLAUDE_MD }             from '../files/claude-md'
 import { ESLINT_CONFIG_TS }      from '../files/eslint-config-ts'
 import { GITIGNORE }             from '../files/gitignore'
+import { guides }                from '../files/guides/guides'
 import { packageJson }           from '../files/package-json'
 import { AUTH_KEPT }             from '../files/src-auth-ts'
 import { SRC_AUTH_TS }           from '../files/src-auth-ts'
@@ -30,7 +31,8 @@ export function backendTemplate({ folder, name, port, stores, versions, inMonore
   const variables = (example: boolean) => ({ PORT: String(port), ...CLUSTERS[stores.cluster].env, ...STORE_FILES[stores.files].env(port, example) })
   const created: Record<string, string> = {
     'eslint.config.ts': ESLINT_CONFIG_TS,
-    'AGENTS.md': agentsMd(stores.database),
+    'AGENTS.md': agentsMd(stores),
+    ...guides(stores),
     'src/index.test.ts': SRC_INDEX_TEST_TS,
     'src/contexts/contexts.ts': SRC_CONTEXTS_TS,
   }

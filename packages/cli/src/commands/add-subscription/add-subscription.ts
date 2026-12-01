@@ -35,6 +35,12 @@ type Emitter = {
   creator: string | null
 }
 
+/** The fields a use case's input schema picks from the entity's: `Note<UseCase>Schema = NoteSchema.pick({ workspaceId: true })`. */
+function pickedFields(schema: string, name: string): string[] {
+  const picked = new RegExp(`\\b${name}\\s*=\\s*\\w+\\.pick\\(\\{([^}]*)\\}`).exec(schema)?.[1] ?? ''
+  return [...picked.matchAll(/(\w+)\s*:/g)].map(each => each[1]!)
+}
+
 /** That the module's <m>.deps.ts gives it `key`. */
 async function isGiven(found: FoundModule, key: string, cwd: string): Promise<boolean> {
   const deps = await Bun.file(join(cwd, found.folder, `${found.module.folder}.deps.ts`)).text().catch(() => '')
@@ -115,7 +121,10 @@ export const ADD_SUBSCRIPTION = defineCommand({
       throw new CommandError(`${emitter.module} has no event ${event.folder}`)
     }
     const takesInput = useCaseFound.inputs > 0
-    const reaction = reactionLine(module, useCase, event, takesInput, emitter.from, useCaseFound.input === 'string')
+    const schema = await Bun.file(join(cwd, file('.schema.ts'))).text().catch(() => '')
+    const emitterId = `${moduleNames(emitter.module).module}Id`
+    const byEmitter = pickedFields(schema, `${module.type}${useCase.type}Schema`).includes(emitterId)
+    const reaction = reactionLine(module, useCase, event, takesInput, emitter.from, useCaseFound.input === 'string', byEmitter ? emitterId : 'id')
     const workers = await workersChanges(cwd, folder, module, true)
     const creator = emitter.creator
     const tested = event.folder === 'created' && creator !== null && !takesInput
@@ -127,7 +136,7 @@ export const ADD_SUBSCRIPTION = defineCommand({
     const subscribed = indexOfTokens(codeTokens(await Bun.file(join(cwd, file('.workers.ts'))).text().catch(() => '')), codeTokens(reaction)) !== -1
     const warnings = subscribed ? [] : [
       ...tested ? [] : [`newt cannot tell how to make ${event.folder} happen for ${useCase.camel}, so it wrote no test of ${useCase.camel} on it: write one in ${module.folder}.module.test.ts`],
-      ...takesInput ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in ${module.folder}.workers.ts`] : [],
+      ...takesInput && !byEmitter ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in ${module.folder}.workers.ts, as { ${emitterId}: ${event.camel}.id } when ${module.type}${useCase.type}Schema picks ${emitterId}`] : [],
     ]
     const nextSteps = [`bun test ${folder}`]
     return { changes, warnings, nextSteps }

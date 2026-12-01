@@ -1,7 +1,8 @@
 export const ROOT_AGENTS_MD = `# Agents
 
-A monorepo of backends built with newt (@newt-js/core), on Bun: each backend is a workspace,
-with an AGENTS.md of its own that says how it is laid out.
+A monorepo of backends built with newt (\`@newt-js/core\`), on Bun. Each backend is a workspace with an AGENTS.md
+of its own, and its guides in \`docs/newt/\`: read the backend's before changing it.
+Run newt's commands in its folder, or from here with \`--backend <folder>\`.
 
 ## Commands
 

@@ -20,7 +20,7 @@ ${fitting(`  static fromDTO(dto: ${type}DTO & { version: number }): ${type} {`, 
 
 ${fitting(`  static create(props: ${type}CreateProps): ${type} {`, `  static create(\n    props: ${type}CreateProps,\n  ): ${type} {`)}
 ${fitting(`    const ${module} = new ${type}(props, true)`, `    const ${module} =\n      new ${type}(props, true)`)}
-${fitting(`    ${module}.trackEvent(new ${type}_Created(${module}.toDTO()))`, `${fittedCall('    ', `const created = new ${type}_Created`, [`${module}.toDTO()`])}\n    ${module}.trackEvent(created)`)}
+${fitting(`    ${module}.trackEvent(new ${type}_Created(${module}.data))`, `${fittedCall('    ', `const created = new ${type}_Created`, [`${module}.data`])}\n    ${module}.trackEvent(created)`)}
     return ${module}
   }
 }

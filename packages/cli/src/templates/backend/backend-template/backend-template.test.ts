@@ -1,6 +1,8 @@
 import { describe }         from 'bun:test'
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
+import { dirname }          from 'node:path'
+import { join }             from 'node:path'
 // --------------------------------------------------------
 import type { FileChange }  from '../../../commands/command'
 import { defineCommand }    from '../../../commands/command'
@@ -32,6 +34,13 @@ describe('backendTemplate', () => {
       'create apps/shop/tsconfig.json',
       'create apps/shop/eslint.config.ts',
       'create apps/shop/AGENTS.md',
+      'create apps/shop/docs/newt/modules.md',
+      'create apps/shop/docs/newt/data.md',
+      'create apps/shop/docs/newt/modules-together.md',
+      'create apps/shop/docs/newt/http.md',
+      'create apps/shop/docs/newt/testing.md',
+      'create apps/shop/docs/newt/contexts.md',
+      'create apps/shop/docs/newt/lint.md',
       'create apps/shop/src/index.test.ts',
       'create apps/shop/src/contexts/contexts.ts',
       'create apps/shop/src/index.ts',
@@ -80,5 +89,19 @@ describe('backendTemplate', () => {
     }
     expect(variablesOf('.env')).toEqual({ PORT: '3010', PUBLIC_URL: 'http://localhost:3010', FILES_SECRET: expect.stringMatching(/^[0-9a-f]{64}$/) })
     expect(variablesOf('.env.example')).toEqual({ PORT: '3010', PUBLIC_URL: 'http://localhost:3010', FILES_SECRET: '' })
+  })
+
+  test.each(['sqlite', 'postgres', 'mysql', 'memory'] as const)('on %s, every link of AGENTS.md and its guides leads to a file it writes, and a heading in it', database => {
+    const written = new Map(backendTemplate({ folder: '.', name: 'shop', port: 3000, stores: { ...STORES, database }, versions: VERSIONS })
+      .flatMap(change => change.action === 'create' && change.path.endsWith('.md') ? [[change.path, change.content] as const] : []))
+    const slugOf = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-')
+    const links = [...written].flatMap(([path, content]) => [...content.matchAll(/\]\(([^)#\s]+\.md)(?:#([^)]+))?\)/g)]
+      .map(([, target, anchor]) => ({ from: path, to: join(dirname(path), target!), anchor })))
+    expect(links.length).toBeGreaterThan(10)
+    for (const { from, to, anchor } of links) {
+      expect({ from, to, written: written.has(to) }).toEqual({ from, to, written: true })
+      const headings = [...written.get(to)!.matchAll(/^#+ (.+)$/gm)].map(([, heading]) => slugOf(heading!))
+      if (anchor) expect({ from, to, anchor, found: headings.includes(anchor) }).toEqual({ from, to, anchor, found: true })
+    }
   })
 })

@@ -1,0 +1,245 @@
+import type { DatabaseKind } from '../../../stores/store-databases'
+import type { Stores }       from '../../../stores/stores'
+
+const NEXT_PAIR = `3. Write the next migration pair in \`src/contexts/<context>/migrations/\`: \`<number>_<name>_up.sql\` and
+   \`<number>_<name>_down.sql\`, the number one above the highest there and the name of what it changes.
+   The table is the module's name in snake_case, and each column its field in snake_case: \`archivedAt\` is \`archived_at\`.
+`
+
+const NEVER_EDITED = `A migration that already ran is never edited: the database refuses to open. Write a new one.
+One \`newt add module\` just wrote, which no database has run yet (not even \`bun run dev\`), may still be edited.`
+
+const NOT_NULL = (column: string) => `A field that is not \`.nullable()\` is \`NOT NULL\`; one added to a table with rows needs a \`DEFAULT\` too:
+\`ADD COLUMN note_count ${column} NOT NULL DEFAULT 0\`.`
+
+type Dialect = { table: string, text: string, types: [string, string][], tests: string }
+
+const SERVER_TESTS = 'The module tests run on a database in memory and skip the migrations, unless `TEST_DATABASE_URL` is set:\nrun them with it after writing one (see [testing.md](testing.md)).'
+
+const DIALECTS: Record<Exclude<DatabaseKind, 'memory'>, Dialect> = {
+  sqlite: {
+    table: '"note"',
+    text: 'TEXT',
+    types: [['a string, an id or a date', '`TEXT`'], ['a whole number', '`INTEGER`'], ['a number with decimals', '`REAL`'], ['a boolean', '`BOOLEAN`'], ['an array or an object', '`JSON`']],
+    tests: 'The tests run the migrations, so a wrong one fails them.',
+  },
+  postgres: {
+    table: '"note"',
+    text: 'TEXT COLLATE "C"',
+    types: [['a string, an id or a date', '`TEXT COLLATE "C"`: every text column, or the database refuses to open'], ['a whole number', '`integer`, or `bigint` beyond 2^31'], ['a number with decimals', '`double precision`'], ['a boolean', '`boolean`'], ['an array or an object', '`jsonb`']],
+    tests: SERVER_TESTS,
+  },
+  mysql: {
+    table: '`note`',
+    text: 'VARCHAR(255) COLLATE utf8mb4_0900_bin',
+    types: [['a string or a date', '`VARCHAR(255) COLLATE utf8mb4_0900_bin`: every text column, or the database refuses to open'], ['an id', '`VARCHAR(64) COLLATE utf8mb4_0900_bin`'], ['a whole number', '`INT`, or `BIGINT` beyond 2^31'], ['a number with decimals', '`DOUBLE`'], ['a boolean', '`BOOLEAN`'], ['an array or an object', '`JSON`']],
+    tests: SERVER_TESTS,
+  },
+}
+
+/** Step 3 of adding a field, in the SQL of the backend's database: none on a database in memory. */
+function migrations(database: DatabaseKind): string {
+  if (database === 'memory') {
+    return '3. Nothing more: this backend keeps its data in memory, with no tables and no migrations. It is gone when it stops.\n'
+  }
+  const { table, text, types, tests } = DIALECTS[database]
+  const rows = types.map(([field, column]) => `| ${field} | ${column} |`).join('\n')
+  return `${NEXT_PAIR}
+\`\`\`sql
+-- 00003_note_archived_at_up.sql
+ALTER TABLE ${table} ADD COLUMN archived_at ${text};
+-- 00003_note_archived_at_down.sql
+ALTER TABLE ${table} DROP COLUMN archived_at;
+\`\`\`
+
+${tests} ${NEVER_EDITED}
+
+| A field that is | Is a column |
+|---|---|
+${rows}
+
+${NOT_NULL(database === 'mysql' ? 'INT' : 'INTEGER')}
+`
+}
+
+/** docs/newt/data.md: schemas, migrations, reads, saves and the ids of other modules. */
+export function dataMd({ database }: Stores): string {
+  const parts = { migrations: migrations(database) }
+  return `# Data: schemas, migrations, reads and references
+
+## The schema
+
+\`<module>.schema.ts\` says what the module's entity is and what each use case takes, with zod:
+
+\`\`\`ts
+export const NoteSchema = z.object({
+  id: NoteId.schema,
+  name: z.string().trim().min(1).max(100),
+  archivedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+})
+
+export const NoteCreateSchema = NoteSchema.pick({ name: true })
+
+export type NoteDTO = z.infer<typeof NoteSchema>
+export type NoteCreateDTO = z.input<typeof NoteCreateSchema>
+\`\`\`
+
+- The entity's schema names \`id\`, \`createdAt\` and \`updatedAt\`; dates are ISO strings (\`now().toISOString()\`).
+- It is a \`z.object\`, never \`z.looseObject\` or \`.passthrough()\`.
+- A use case's input is picked from it, so each rule is written once. Inputs are \`z.input\`, outputs \`z.infer\`.
+- It imports only \`zod\`, \`@newt-js/core\`, its own \`value-objects/\`, and DTO types of other modules from their folder:
+  \`import type { WorkspaceDTO } from '../workspace'\`.
+
+## Adding a field
+
+1. Add it to the entity's schema, and to the input schemas that take it.
+2. Give it a value in the entity's \`create\` if callers do not send it (\`archivedAt: null\`).
+${parts.migrations}
+
+## Reading
+
+A repository reads with criteria, a plain object keyed by the row's fields:
+
+\`\`\`ts
+const [note] = await this.repository.find({ id }, { limit: 1 })
+const open = await this.repository.find({ archivedAt: null }, { orderBy: [{ field: 'name' }] })
+const recent = await this.repository.find({ createdAt: { gte: since } })
+const either = await this.repository.find({ or: [{ name: 'A' }, { name: 'B' }] })
+const total = await this.repository.count({ archivedAt: null })
+const page = await this.repository.paginate({}, page, { newestFirst: true })
+\`\`\`
+
+These are the repository's criteria, inside a module. Another module's \`find\` takes its filter's shape instead
+(see below): \`{ id }\`, or \`{ field: 'id', op: 'in', value: ids }\`.
+
+Operators: \`eq\`, \`ne\`, \`in\`, \`gt\`, \`gte\`, \`lt\`, \`lte\`, \`ieq\` (equal, ignoring case). A field set to \`undefined\`
+is left out; \`{}\` matches every row. A page is \`{ items, nextCursor?, total? }\`, read with \`{ size, cursor? }\`;
+\`mapPage(page, each => each.toDTO())\` maps it.
+
+The repository has no methods of its own: \`find\`, \`count\`, \`paginate\`, \`persist\` and \`purge\` are all it offers, and
+use cases build what they need from them.
+
+### What clients may filter by
+
+The module's filter says which fields a client may read by, with which operators, and sort by:
+
+\`\`\`ts
+export const NoteFilter = defineFilter({
+  id: { field: 'id', value: NoteId.schema, ops: ['eq', 'in'] },
+  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
+  archived: { field: 'archivedAt', value: z.string().nullable(), ops: ['eq', 'ne'] },
+}, { sort: ['name', 'createdAt'] })
+\`\`\`
+
+\`NoteFilter.toCriteria(filter)\` and \`NoteFilter.toOrder(sort)\` turn what a client sent into criteria, as the
+generated \`find\` and \`paginate\` do. A client sends \`{ "name": "Todo" }\`, or
+\`{ "or": [{ "field": "name", "op": "ieq", "value": "todo" }] }\`.
+
+## Saving
+
+\`persist(entity)\` or \`persist([a, b])\` writes them in one transaction, with the events they tracked. A save checks
+each row's \`version\`: if someone saved it since it was read, the use case runs again from the start.
+
+A save whose rule reads other rows (at most 100 open notes in a workspace) reads them in a hook, and names a guard,
+so two saves of the same workspace take turns:
+
+\`\`\`ts
+await this.repository.persist(note, {
+  guard: [\`workspace:\${workspaceId}\`],
+  before: async () => {
+    if (await this.repository.count({ archivedAt: null }) >= 100) {
+      throw new WorkspaceFull()
+    }
+  },
+})
+\`\`\`
+
+A value that must be unique among many is a unique index in a migration: a taken one throws \`DuplicateValue\` (409).
+
+## Ids of other modules
+
+A note keeps the id of its workspace. That id is a value object of \`note\`'s own, with the same name as the
+workspace's, \`value-objects/workspace-id.ts\`:
+
+\`\`\`ts
+export const WorkspaceId = uuidFactory('WorkspaceId')
+export type WorkspaceId = Uuid<'WorkspaceId'>
+\`\`\`
+
+A use case never returns that id: it returns the workspace in its place. Declare the reference in the schema:
+
+\`\`\`ts
+import type { WorkspaceDTO } from '../workspace'
+
+export const NoteSchema = z.object({
+  id: NoteId.schema,
+  workspaceId: WorkspaceId.schema,
+  // …
+})
+
+export type NoteReferences = { workspaceId: WorkspaceDTO }
+
+/** { id, workspace, … }: the workspace in place of its id */
+export type NoteDTO = Resolved<z.infer<typeof NoteSchema>, NoteReferences>
+\`\`\`
+
+The entity takes it as its third type, and is given the workspace, never its id alone:
+
+\`\`\`ts
+export type NoteCreateProps = { name: string, workspace: WorkspaceDTO }
+
+export class Note extends Entity<typeof NoteSchema, typeof NoteSchema, NoteReferences> {
+  // …
+  static create(props: NoteCreateProps): Note {
+    const note = new Note({ ...props, archivedAt: null }, true)
+    note.trackEvent(new Note_Created(note.data))
+    return note
+  }
+}
+\`\`\`
+
+Events carry \`this.data\`, which keeps the id; \`toDTO()\` has the workspace in its place.
+
+The repository loads them on every read, through the other module's \`find\`, which its module gives it:
+
+\`\`\`ts
+// note.repository.ts: the references come from the entity, so it is still Repository<Note, NoteRow>
+export class Note_Repository extends Repository<Note, NoteRow> {
+
+  constructor(base: ContextBase, references: Loads<NoteReferences>) {
+    const records = base.database.records<NoteRow>('note')
+    super(base, records, { scope: 'none', references })
+  }
+
+}
+
+// note.module.ts, in initialize
+const repository = new Note_Repository(base, {
+  workspaceId: ids => deps.workspace.find({ field: 'id', op: 'in', value: ids }),
+})
+\`\`\`
+
+A use case that takes the id reads the workspace in one call and hands it with \`referenced\`, which answers 400
+when it does not exist:
+
+\`\`\`ts
+const { name, workspaceId } = NoteCreateSchema.parse(input)
+const workspaces = await this.deps.workspace.find({ id: workspaceId })
+const note = Note.create({ name, workspace: referenced(workspaces, workspaceId, 'workspace') })
+\`\`\`
+
+An id from elsewhere (a scope, a route's param) is branded first, with this module's own value object:
+\`WorkspaceId.from(currentWorkspaceId())\`.
+
+Load all the references of a list in one call (\`{ field: 'id', op: 'in', value: ids }\`), never one call per item.
+The module needs the other as a dependency first: \`bunx newt add deps work/note workspace\`.
+
+## Soft delete and scopes
+
+A repository's options: \`scope\` (required: \`'none'\`, or the account its rows belong to, see
+[http.md](http.md#data-of-one-account)), \`softDelete: true\` (a deleted entity keeps its row with a \`deleted_at\`;
+reads skip it) and \`references\`.
+`
+}

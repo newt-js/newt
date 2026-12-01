@@ -80,10 +80,15 @@ function prefixOf(checker: ts.TypeChecker, node: ts.Expression, seen = new Set<t
   return initializer ? prefixOf(checker, initializer, seen) : ''
 }
 
+/** The paths a module's own routes start with, by English's rules: `/tasks` of `task`, in a context `tasks`. */
+function pathsOf(module: string): string[] {
+  return [`${module}s`, `${module}es`, module.replace(/y$/, 'ies')]
+}
+
 export type RouteContextOptions = [{ folder?: string }]
 
 /**
- * A context's routes do not repeat its name: its router already serves them under
+ * A context's routes do not repeat its name, unless it is its module's plural: its router already serves them under
  * `/shop/api`, so `/shop/orders` would answer at `/shop/api/shop/orders`. Every route a
  * context's files register, on a router or on a group, whose prefix is followed; a path
  * is read through its consts and templates, and one that cannot be read is let be.
@@ -105,6 +110,9 @@ export const routeContext: TSESLint.RuleModule<'context', RouteContextOptions> =
     const found = folder === undefined ? modulePlace(context.filename, root)?.context : contextOf(context.physicalFilename, real(absolute(folder, root)))
     if (!found || found === '.' || found === ROOT) return {}
     const own = found
+    // A module named as its context's singular starts its paths with its plural: `/tasks` answers at /tasks/api/tasks.
+    const module = modulePlace(context.filename, root)?.module
+    const ofModule = module !== undefined && pathsOf(module).includes(own)
     const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
     const checker = services?.program?.getTypeChecker()
     const map = services?.esTreeNodeToTSNodeMap
@@ -132,7 +140,7 @@ export const routeContext: TSESLint.RuleModule<'context', RouteContextOptions> =
         if (!node.arguments[0] || !isRouter(callee.object)) return
         const path = pathOf(node, callee.object)
         const repeatsContext = path === `/${own}` || path?.startsWith(`/${own}/`)
-        if (!path || !repeatsContext) return
+        if (!path || !repeatsContext || ofModule) return
         const without = path.slice(own.length + 1) || '/'
         context.report({ node: node.arguments[0], messageId: 'context', data: { path, context: own, without } })
       },

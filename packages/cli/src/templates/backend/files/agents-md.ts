@@ -1,97 +1,123 @@
-import type { DatabaseKind } from '../../stores/store-databases'
+import type { Stores } from '../../stores/stores'
 
-const TEST_DATABASE = `- \`src/test-database.ts\`: the database of the modules' tests, in memory; with \`TEST_DATABASE_URL\`
-  (a server where they may create and drop databases), a new one there per test, with the context's migrations.
-`
+const TEST_DATABASE = "src/test-database.ts            the database of the modules' tests\n"
 
-const MIGRATIONS_RULE = `A table changes only through a migration: a change to a module's schema needs the next pair in its context's
-\`migrations/\`, \`<number>_<module>_up.sql\` and \`<number>_<module>_down.sql\` (the table is \`<module>\` in snake_case), the number one above the highest there.
-`
+/** AGENTS.md: how to work on a newt backend, and the guides in docs/newt/ to read for each task. */
+export function agentsMd({ database }: Stores): string {
+  const parts = { testDatabaseLine: database === 'postgres' || database === 'mysql' ? TEST_DATABASE : '' }
+  return `# Agents
 
-/** How a schema change reaches its table, and which tests see it. */
-const migrationsRule = (database: DatabaseKind) => {
-  if (database === 'memory') return ''
-  if (database === 'sqlite') return `${MIGRATIONS_RULE}The tests run them.\n`
-  return `${MIGRATIONS_RULE}The tests run in memory and miss them, unless \`TEST_DATABASE_URL\` is set.\n`
-}
+A backend built with newt (\`@newt-js/core\`), on Bun. newt splits it into contexts, each with its own database,
+and each context into modules: one kind of thing (a note, a workspace) with its entity, use cases, routes and table.
+Its lint, its types and its tests are the rails: when all three pass, the code is as newt wants it.
 
-export const agentsMd = (database: DatabaseKind) => `# Agents
+## How to work
 
-A backend built with newt (@newt-js/core), on Bun.
+1. **Make each piece with newt's command line**, never by hand: it writes the files, wires them in and adds their tests.
+   \`bunx newt <command> --dry-run\` shows what it would change.
+2. **Do the "Next steps" it prints.** They are part of the change, not tips: an event no entity method tracks or a
+   use case whose entity method nobody writes does nothing.
+3. **Write the rule in the entity**, in a method that checks, calls \`this.change(…)\` and tracks its events; the use case
+   reads the entity, calls that method and saves it with \`persist\`.
+4. **A field in a schema needs its column**: the next migration pair in the context's \`migrations/\`.
+5. **Run \`bun run typecheck\`, \`bun run test\` and \`bun run lint\`** after every change. All three must pass.
+   \`bun run lint --fix\` fixes imports and style. Never turn a rule off: its message says what to write instead.
+
+| To add | Run |
+|---|---|
+| A context | \`bunx newt add context <context>\` |
+| A module: entity, use cases, routes, table, test | \`bunx newt add module <context>/<module>\` |
+| A use case, its input schema and its test | \`bunx newt add use-case <context>/<module> <use-case>\` |
+| A route that calls a use case | \`bunx newt add route <context>/<module> <use-case>\` (\`--method\`, \`--path\`) |
+| An event | \`bunx newt add event <context>/<module> <event>\` |
+| An error | \`bunx newt add error <context>/<module> <error> --kind <validation, unauthorized, forbidden, not-found, conflict>\` |
+| A value object, its error and its test | \`bunx newt add value-object <context>/<module> <value-object>\` |
+| A function its use cases share | \`bunx newt add service <context>/<module> <service>\` |
+| Another module it uses | \`bunx newt add deps <context>/<module> <module>\` |
+| A use case run on another module's event | \`bunx newt add subscription <context>/<module> <use-case> --on <module>/<event>\` |
+| A use case run on a cron | \`bunx newt add schedule <context>/<module> <use-case> --cron "0 3 * * *"\` |
+| A module other contexts may use | \`bunx newt publish <context>/<module>\` |
+
+Names are kebab-case on the command line (\`archive-in-workspace\`) and camelCase in code (\`archiveInWorkspace\`).
+Before \`bun install\`, run \`bunx @newt-js/cli\`: npm's \`newt\` is another package.
 
 ## Layout
 
-- \`src/index.ts\`: the backend, \`startBackend\`: opens the contexts and serves them, with \`GET /health-check\`;
-  run as \`bun src/index.ts\`, it starts on \`PORT\` (from \`.env\`).
-  Tests start it with \`startBackend(0, { data: 'memory' })\`: databases, files and cluster in memory, sqlite with its migrations.
-- \`src/auth.ts\`: \`authenticate\`, who calls the backend, for every context's router.
-- \`src/contexts/contexts.ts\`: the list of contexts the backend opens.
-${database === 'postgres' || database === 'mysql' ? TEST_DATABASE : ''}- \`src/contexts/<context>/\`: one folder per bounded context. Its \`<context>.context.ts\` opens its own data with
-  \`openData\`, its database (\`sqlite()\`, \`postgres()\`…) and its files (\`localFiles()\`…) as \`.env\` says, and its \`initialize\`
-  builds its modules, each in \`modules/<module>/\` with its \`<module>.module.ts\`; their routes under \`/<context>/api/\`.
-  Modules that belong together share a prefix in their name: \`oauth-authorization\`, \`oauth-signing-key\`.
-  A context holds each module in a field: \`private\` by default, \`public\` once it publishes it (\`newt publish\`);
-  another context reaches only the modules it publishes.
+\`\`\`txt
+src/index.ts                    startBackend: opens the contexts and serves them, with GET /health-check
+src/auth.ts                     authenticate: who calls, for every context's router
+src/contexts/contexts.ts        the contexts the backend opens
+${parts.testDatabaseLine}src/contexts/<context>/
+  <context>.context.ts          opens its database and files, builds its modules in initialize
+  <context>.site.ts             where it answers: its API at /<context>/api
+  migrations/                   its SQL, <number>_<name>_up.sql and _down.sql
+  scopes/                       the scopes of its accounts, as workspace-scope.ts
+  modules/<module>/
+    <module>.module.ts          its use cases, the @UseCase() methods
+    <module>.ts                 its one entity
+    <module>.schema.ts          its zod schemas, DTOs and filter
+    <module>.repository.ts      how its entity is read and saved
+    <module>.routes.ts          its HTTP routes
+    <module>.workers.ts         what it runs on events and schedules
+    <module>.deps.ts            the modules it uses
+    index.ts                    what other modules may import of it
+    events/ errors/ value-objects/ services/
+\`\`\`
 
-## Sign-in
+## Designing
 
-Every route is private: without a session it answers 401, and a route takes \`{ public: true }\` to need none.
-\`src/auth.ts\` says who is calling, for every context; it signs no one in until it is written.
-Read a session cookie or a bearer token there and return \`{ userId }\`, or \`null\`:
-\`@newt-js/core/http\` has \`bearerAuthenticator\`, \`setSessionCookie\`, \`readSessionCookie\` and \`clearSessionCookie\`:
-a session cookie is \`__Host-\` when it can be, so read it with \`readSessionCookie\`, never by its name.
+newt is domain-driven design in its own words: a context is a bounded context, a module is an aggregate whose root
+is its entity, and its events leave through an outbox, saved in the same transaction as the entity. Decide where
+a thing goes before writing it:
 
-## Nested routes
+| When it is… | It is… |
+|---|---|
+| a value of one thing, checked with it (a title, a due date) | a field of its entity, or a value object if it has rules of its own |
+| a thing with a life of its own: created, listed or changed on its own, or growing with use | a module of its own, that keeps the other's id ([modules.md](docs/newt/modules.md#where-an-entity-ends)) |
+| a part of the app with its own data and words, that could live without the rest (billing) | a context of its own ([contexts.md](docs/newt/contexts.md#contexts)) |
 
-A route under one thing of another module (the notes of a folder) is of the module it reads or changes, and hangs from the other's
-group, \`deps.folder.routes.one.get('/notes', …)\`: it never writes \`/folders/:folderId\` again. A module that hangs from another
-makes its own group from that one, \`return { one: deps.folder.routes.one.group('/notes/:noteId') }\`.
+| To… | Write… |
+|---|---|
+| read another module now | a call to its use case: \`this.deps.workspace.get(id)\` |
+| change another module because something happened | an event it subscribes to, or a flow the save defers ([modules-together.md](docs/newt/modules-together.md#flows)) |
+| keep a rule over several rows of one module (at most 100 open notes) | a \`persist\` hook with a guard ([data.md](docs/newt/data.md#saving)) |
+| keep a rule that needs two modules saved at once | one module: newt never saves two in one transaction, so the others catch up by events |
 
-## Who may go on
+## Rules to keep in mind
 
-Who may enter a path, and all that hangs from it (a workspace only its members), is said once, in the context's \`initialize\`,
-after its modules: \`router.guard('/workspaces/:workspaceId', async request => { … })\`. It throws to refuse, and covers the
-routes of every module there. Use it whenever one module would need another that already uses it, only to check who calls:
-never a function handed to a module, a group with the check in another module's routes, nor a check repeated route by route.
-One action's own rule (only an admin renames it) is checked in its use case.
+- One module, one entity. What grows with use or is listed on its own (a workspace's notes) is a module of its own
+  that keeps the other's id, never an array inside it.
+- Every public method of a module is a \`@UseCase()\`; it parses its input with its schema first.
+- A use case saves only its own module. To change another, that module reacts to an event, or the save defers a flow.
+- A module never reacts to its own events. Another module is reached through \`this.deps\`, and imported only through
+  its \`index.ts\` (\`'../workspace'\`), as types and errors.
+- An entity method that calls \`this.change(…)\` also tracks its \`<Entity>_Updated\` event (\`newt add event <ctx>/<m> updated\`).
+- A use case returns entities, never the ids it keeps of other modules: \`workspace\`, not \`workspaceId\`.
+- Every route is private until it says \`{ public: true }\`. \`src/auth.ts\` signs no one in until it is written.
+- A table changes only through a new migration; one that already ran is never edited.
 
-## What belongs to one account
+## Guides
 
-Data of different accounts (workspaces, teams, customers) in one database is kept apart by a scope, never by a filter that each
-use case has to remember. A module whose rows are all of one account keeps that account's id and has a scoped repository:
-\`{ scope: { field: 'workspaceId', current: currentWorkspaceId } }\`. Every read adds it, and a save of another's row throws.
-- The scope is the context's, next to its modules, in \`src/contexts/<context>/scopes/workspace-scope.ts\`:
-  \`defineScope<string>('workspace')\`, and a \`currentWorkspaceId()\` that throws outside any.
-- The group of routes under the account enters it, with its middleware: \`router.group('/workspaces/:workspaceId',
-  { middleware: (request, next) => workspaceScope.run(request.params.workspaceId, next) })\`. Who may enter is the guard's, which
-  runs before, and enters it only to ask: a scope checks no one.
-- Its use cases and filters take no \`workspaceId\`. A scope does not reach a subscription's worker: it enters the one its event says, with \`run\`.
-  A flow carries every scope it was deferred in.
-- A read across accounts says so (the workspaces I am in): \`{ everyScope: true }\`. \`{ scope: 'none' }\` is for what is of no
-  account, or is nearly always found from outside it (an invitation, by its link).
+Read the one for what you are about to do. Each is short.
 
-## Rules
+| Guide | Read it before |
+|---|---|
+| [docs/newt/modules.md](docs/newt/modules.md) | changing an entity, a use case, an error or a value object |
+| [docs/newt/data.md](docs/newt/data.md) | adding a field, a migration, a filter, a read, or an id of another module |
+| [docs/newt/modules-together.md](docs/newt/modules-together.md) | making modules work together: deps, events, subscriptions, flows, schedules |
+| [docs/newt/http.md](docs/newt/http.md) | adding routes, sign-in, guards, or data that belongs to one account (workspaces, teams) |
+| [docs/newt/testing.md](docs/newt/testing.md) | writing or fixing a test |
+| [docs/newt/contexts.md](docs/newt/contexts.md) | adding a context, using one from another, files, email, \`.env\` |
+| [docs/newt/lint.md](docs/newt/lint.md) | a lint error whose fix is not obvious |
 
-newt's lint holds the rules of the code: run it after every change and fix what it says.
-An entity holds only what its rules need at the same instant. What grows with use, or is listed on its own, is a module
-of its own with the id of the other, never an array inside it, even when a rule relates them: the one acted on is saved,
-and the other follows by a worker or a flow. An array is for few parts, with its \`.max()\`.
-${migrationsRule(database)}
-## Modules working together
+The code of newt is in \`node_modules/@newt-js/core/src\`, with its types: read it when a guide is not enough.
 
-- A module reads another through its use cases (\`this.deps.folder.get(id)\`).
-- It reacts to what another did with a subscription in its own workers: \`notes.on(deps.folder.events.deleted, 'deleteInFolder', …)\`.
-- It never reacts to its own events: they are for the others. What its own save should also do, to itself or to a
-  module that cannot use it, it defers in that save as a flow, each step a use case (one module saved per step):
-  \`persist(note, { defer: [this.flow(this.countInFolder, { folderId }, { key })] })\`, with a
-  private \`@Flow()\` method that reads and writes only inside its steps, each named once. A key makes the saves of one
-  thing made together run it once: for a flow that reads what it needs, as a count.
 ## Commands
 
-- \`bun run dev\`: the backend, restarted on every change.
+- \`bun run dev\`: the backend on \`PORT\`, restarted on every change.
 - \`bun run test\`, \`bun run typecheck\`, \`bun run lint\`: tests, types and newt's lint. All three must pass.
-- \`bunx newt --help\`: what newt's command line can add to this backend. Before \`bun install\`, \`bunx @newt-js/cli --help\`: npm's \`newt\` is another package.
-- \`--dry-run\` says what a command would change, writing nothing. \`--json\` prints
-  \`{ dryRun, files: [{ path, status, note? }], warnings, nextSteps }\`, or \`{ error }\` with exit code 1;
-  paths are from where it runs.
+- \`bun test src/contexts/<context>/modules/<module>\`: one module's tests.
+- \`bunx newt --help\`, \`bunx newt <command> --help\`: what the command line can add.
+  \`--json\` prints \`{ dryRun, files: [{ path, status, note? }], warnings, nextSteps }\`, or \`{ error }\` with exit code 1.
 `
+}

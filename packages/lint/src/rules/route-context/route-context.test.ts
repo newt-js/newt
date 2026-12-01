@@ -24,8 +24,11 @@ tester.run('route-context', asRule(routeContext), {
     { code: "export function register(http: HttpRouter) { http.get('/price-changes', handle) }", filename: ROUTES },
     { code: "router.get('/ws/price-changes', handle)", filename: `${MODULE}/price-change.module.test.ts` },
     { code: "router.get('/ws/price-changes', handle)", filename: '/repo/src/index.ts' },
+    { code: "router.get('/tasks/:id', handle)", filename: '/repo/src/contexts/tasks/modules/task/task.routes.ts' },
+    { code: "router.get('/categories', handle)", filename: '/repo/src/contexts/categories/modules/category/category.routes.ts' },
   ],
   invalid: [
+    { code: "router.get('/tasks/notes', handle)", filename: '/repo/src/contexts/tasks/modules/note/note.routes.ts', errors: [{ messageId: 'context' }] },
     // A module of a feature is in its context, not in its feature.
     { code: "router.get('/engagement/templates', handle)", filename: `${TEMPLATE}/template.routes.ts`, errors: [{ messageId: 'context', data: { path: '/engagement/templates', context: 'engagement', without: '/templates' } }] },
     { code: "router.get('/ws/price-changes', handle)", filename: ROUTES, errors: [{ messageId: 'context', data: { path: '/ws/price-changes', context: 'ws', without: '/price-changes' } }] },

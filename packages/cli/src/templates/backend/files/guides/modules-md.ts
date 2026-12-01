@@ -1,0 +1,153 @@
+/** docs/newt/modules.md: where each thing of a module goes, its entity, use cases, errors, value objects and services. */
+export const MODULES_MD = `# Modules: entities, use cases, errors, value objects
+
+A module is one kind of thing in a context. \`bunx newt add module work/note\` writes all of it; this guide is how to
+change it. The examples are a \`work\` context with the modules \`workspace\` and \`note\`.
+
+## Where each thing goes
+
+| What | Where |
+|---|---|
+| A rule about one note, and the change it allows | a method of the entity, \`note.ts\` |
+| One thing the app does with notes | a \`@UseCase()\` method of \`Note_Module\`, \`note.module.ts\` |
+| What a note is, and what each use case takes | \`note.schema.ts\` |
+| A failure a client must tell apart | \`errors/<error>.ts\`, made with \`newt add error\` |
+| A value with its own rules (a title, an email) | \`value-objects/<value>.ts\`, made with \`newt add value-object\` |
+| Steps several use cases share | \`services/<service>.ts\`, a plain function, made with \`newt add service\` |
+| A service outside it talks to (payments, an API) | \`clients/<client>/<client>-client.ts\`, the interface, and its adapters in \`clients/<client>/adapters/<adapter>/\` |
+| Settings the module is given | \`<module>-options.ts\` |
+
+A module has only these files, \`index.ts\` (what it offers the others) and its tests; the lint refuses any other.
+
+## The entity
+
+One class per module, in \`<module>.ts\`, which extends \`Entity\`. It is built in two ways:
+
+- \`Note.create(props)\`, for a new one. Use cases call it.
+- \`Note.fromDTO(row)\`, from a saved row. Only the repository calls it.
+
+\`create\` gives every field the schema needs that the caller does not: \`new Note({ ...props, archivedAt: null }, true)\`.
+It always gets \`id\`, \`createdAt\` and \`updatedAt\` from newt.
+
+A change is a method of the entity. It checks its rule, calls \`this.change({ … })\` with the fields it changes,
+and tracks its events:
+
+\`\`\`ts
+export type NoteRenameProps = { name: string }
+
+rename({ name }: NoteRenameProps): void {
+  if (this.data.archivedAt) {
+    throw new NoteArchived()
+  }
+  this.change({ name })
+  this.trackEvent(new Note_Renamed(this.data))
+  this.trackEvent(new Note_Updated(this.data))
+}
+\`\`\`
+
+- A method takes its own \`<Entity><Method>Props\` type, declared next to the entity, never a DTO.
+- \`this.data\` is its fields, parsed; only the entity reads it. \`toDTO()\` is what use cases return.
+- \`this.change\` parses the whole entity again with its schema and moves \`updatedAt\`; it never takes \`id\`,
+  \`createdAt\` or \`updatedAt\`.
+- A method that calls \`this.change\` tracks \`<Entity>_Updated\` too, besides the event that names what happened.
+  Make it once with \`bunx newt add event work/note updated\`.
+- \`now()\` from \`@newt-js/core\` is the time: tests move it. Never \`new Date()\`.
+- To delete it, a method calls \`this.markAsDeleted()\`; the next \`persist\` deletes the row.
+- Events take \`this.data\`, the fields as kept, with the ids of other modules; \`toDTO()\` has them resolved.
+- An event needs a change: saving an entity that tracked an event and changed nothing throws \`EventWithoutChange\`.
+
+### Where an entity ends
+
+An entity holds what its rules need at the same instant, and no more. A list that grows with use (a workspace's
+notes, a history) or that is read or changed on its own is a module of its own, keeping the other's id. An array
+in the entity is for few parts that a rule checks together (an order's lines), with a \`.max()\` in its schema.
+
+## Use cases
+
+Every public method of a module is a use case, marked \`@UseCase()\`. Every other method is \`private\`.
+\`newt add use-case work/note archive\` writes one, its input schema and its test:
+
+\`\`\`ts
+@UseCase()
+async archive(input: NoteArchiveDTO): Promise<NoteDTO> {
+  const { id } = NoteArchiveSchema.parse(input)
+  const [note] = await this.repository.find({ id }, { limit: 1 })
+  if (!note) {
+    throw new NoteNotFound()
+  }
+  note.archive()
+  await this.repository.persist(note)
+  return note.toDTO()
+}
+\`\`\`
+
+It is always the same: parse the input with its schema, read the entity, call its method, \`persist\`, return \`toDTO()\`.
+The generated one reads and saves but changes nothing: the line that calls the entity's method is yours to write.
+It reads one note by its id; one that acts by another field (every note of a workspace) picks that field in its schema,
+reads them with \`find\`, and saves them with one \`persist([…])\`.
+
+- A parameter is a DTO of the module's schema (\`z.input<typeof NoteArchiveSchema>\`), parsed with that schema first;
+  or one attribute, as an id, a plain \`string\` or \`number\`. Never \`any\`, \`unknown\` or an object type written in place.
+- Its input schema is picked from the entity's: \`NoteSchema.pick({ id: true, name: true })\`. Add fields to it there.
+- Reads are \`get(id)\`, \`find(criteria, sort?)\`, \`paginate(criteria, page)\` and \`search(text, page)\`; \`newt add use-case\`
+  refuses those names. Read by another field with \`find\`.
+- One \`persist\` is one transaction. To save several entities of the module together, \`persist([a, b])\`.
+- When two saves collide, newt runs the whole use case again. Something it does outside the database (an email, a
+  call to an API) runs again too: do that in a worker (see [modules-together.md](modules-together.md)).
+- Who calls is \`currentActor()\` (its \`userId\`); it throws in workers and schedules, where nobody is signed in.
+- One use case calls another of its module on \`this\`, and of another module on \`this.deps.<module>\`.
+
+## Errors
+
+\`bunx newt add error work/note note-archived --kind conflict\` writes \`errors/note-archived.ts\`:
+
+\`\`\`ts
+export class NoteArchived extends ConflictError {
+
+  readonly code = 'note.archived'
+
+  constructor() {
+    super('The note is archived')
+  }
+
+}
+\`\`\`
+
+Throw it where it happens: \`throw new NoteArchived()\`. HTTP answers it with the status of its kind and
+\`{ error, code, params? }\`. Clients test \`code\`, never the message.
+
+| \`--kind\` | Class | HTTP | When |
+|---|---|---|---|
+| \`validation\` | \`ValidationError\` | 400 | the input breaks a rule |
+| \`unauthorized\` | \`UnauthorizedError\` | 401 | nobody is signed in |
+| \`forbidden\` | \`ForbiddenError\` | 403 | signed in, but may not do this |
+| \`not-found\` | \`NotFoundError\` | 404 | what was asked for does not exist |
+| \`conflict\` | \`ConflictError\` | 409 | valid, but the current state refuses it |
+
+An input that does not pass its schema answers 400 with code \`validation\` and zod's issues, with nothing to write.
+Any other error answers 500 and is logged; its message never reaches the client.
+Errors take details as a second argument, \`super('…', { value })\`, typed as \`ValidationError<{ value: string }>\`.
+
+## Value objects
+
+\`bunx newt add value-object work/note title\` writes \`value-objects/title.ts\`, its error and its test:
+
+\`\`\`ts
+export const Title = defineValueObject(
+  z.string().trim().min(1).max(100).brand<'Title'>(),
+  text => new InvalidTitle(text),
+)
+export type Title = z.output<typeof Title.schema>
+\`\`\`
+
+Give it its rules in the schema, use \`Title.schema\` in the module's schema, and \`Title.from(text)\` where a value comes in.
+
+Ids are value objects too, made with \`uuidFactory\`: \`NoteId.from(text)\` checks a UUID. An id of another module's
+entity that this module keeps is a value object of this module's own, with the same name:
+\`value-objects/workspace-id.ts\` holds \`uuidFactory('WorkspaceId')\`. See [data.md](data.md#ids-of-other-modules).
+
+## Services
+
+\`bunx newt add service work/note word-count\` writes \`services/word-count.ts\`, a plain function the module's use cases
+import. Write one when two use cases repeat the same steps; a rule about one note belongs in the entity instead.
+`
