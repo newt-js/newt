@@ -76,26 +76,24 @@ Con `MemoryCluster` en varias instancias no se rompe nada, pero:
 
 ### Usar Valkey
 
-Valkey es un almacén en memoria muy rápido que habla el protocolo de Redis. `--cluster valkey` escribe esto en `src/backend.ts`:
+Valkey es un almacén en memoria muy rápido que habla el protocolo de Redis. `--cluster valkey` escribe esto en `src/index.ts`:
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
 import { MemoryCluster } from '@newt-js/core/cluster/memory'
 import { ValkeyCluster } from '@newt-js/core/cluster/valkey'
 
 export async function startBackend(
   port: number,
-  { stores = 'configured' }: { stores?: Stores } = {},
+  { data = 'configured' }: { data?: DataPlace } = {},
 ): Promise<RunningContexts> {
-  const platform = new Platform({
-    cluster:
-      stores === 'memory'
-        ? new MemoryCluster()
-        : new ValkeyCluster(Bun.env.VALKEY_URL),
-  })
-  const contexts = await openContexts(platform, stores)
+  const cluster = data === 'memory'
+    ? new MemoryCluster()
+    : new ValkeyCluster(Bun.env.VALKEY_URL)
+  const platform = new Platform({ cluster })
+  const contexts = await openContexts(platform, data)
   return runContexts(contexts, {
     platformWithoutContexts: platform,
-    serve: { port },
+    serve: { port, development: DEVELOPMENT },
   })
 }
 ```
@@ -108,9 +106,9 @@ VALKEY_URL=redis://localhost:6379
 
 - `new ValkeyCluster(url?, options?)` recibe la URL del servidor y, si quieres, las opciones del cliente de Redis de Bun.
 - Si se cae la conexión, vuelve a conectar solo y deja un aviso en el log.
-- Los tests siguen con `MemoryCluster`: `stores: 'memory'` nunca necesita Valkey.
+- Los tests siguen con `MemoryCluster`: `data: 'memory'` nunca necesita Valkey.
 
-Para añadir Valkey a un backend que ya existe, cambia `src/backend.ts` como se muestra y añade `VALKEY_URL` a `.env` y a `.env.example`.
+Para añadir Valkey a un backend que ya existe, cambia `src/index.ts` como se muestra y añade `VALKEY_URL` a `.env` y a `.env.example`.
 
 :::note
 El clúster no guarda datos que necesites conservar: contadores que caducan y mensajes para despertar workers. Perder el servidor Valkey no te hace perder ningún dato.
@@ -148,4 +146,4 @@ Una tarea programada se ejecuta una sola vez solo si todas las instancias usan l
 2. Ficheros en S3, con las mismas variables del bucket en todas las instancias.
 3. `ValkeyCluster`, con el mismo `VALKEY_URL` en todas las instancias.
 4. Las mismas variables restantes y los mismos secretos en todas las instancias.
-5. Un balanceador que compruebe `/health-check` en una dirección que no sea el host de un contexto, y `trustProxy` definido en `src/backend.ts`. Consulta [Desplegar](/es/guides/deploy/#detrás-de-un-proxy-inverso).
+5. Un balanceador que compruebe `/health-check` en una dirección que no sea el host de un contexto, y `trustProxy` definido en `src/index.ts`. Consulta [Desplegar](/es/guides/deploy/#detrás-de-un-proxy-inverso).

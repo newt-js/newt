@@ -8,6 +8,7 @@ sidebar:
 `@newt-js/core/application/testing` monta un contexto para un test: base de datos real, un reloj que mueves a mano y jobs que se ejecutan cuando lo pides. Lo usas en cada test de módulo. Para cómo escribir los tests, lee [Testing](/es/guides/testing/).
 
 ```ts
+import { sentEmails }       from '@newt-js/core/application/testing'
 import { TestClock }        from '@newt-js/core/application/testing'
 import type { TestContext } from '@newt-js/core/application/testing'
 import { testContext }      from '@newt-js/core/application/testing'
@@ -29,14 +30,16 @@ beforeEach(async () => {
     database,
   })
   router = new HttpRouter({ prefix: '/tasks/api', database })
-  router.authenticateWith(async () =>
-    signedIn ? { userId: 'tester' } : null,
-  )
-  tasks = tasksModules(context.base, router).task
+  signedIn = true
+  router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
+  composed = Tasks_Context.initialize(context.base, router)
+  tasks = composed['task']
 })
 
 afterEach(() => context.close())
 ```
+
+`Tasks_Context.initialize` monta los módulos del contexto sobre la base del test, como hace `open` en producción. `composed['task']` llega al módulo que el contexto guarda en un campo privado.
 
 ### Opciones
 
@@ -45,14 +48,14 @@ afterEach(() => context.close())
 | Opción | Tipo | Por defecto | Qué es |
 |---|---|---|---|
 | `name` | `string` | — (obligatoria) | El nombre del contexto, igual que en producción (`'tasks'`). Sin `:`. |
-| `database` | `Database` | — (obligatoria) | Normalmente SQLite en memoria: `SqliteDatabase.open({ path: ':memory:', migrations })`. |
+| `database` | `Database` | — (obligatoria) | Normalmente SQLite en memoria: `SqliteDatabase.open({ path: ':memory:', migrations })`. Los tests de un backend con Postgres o MySQL la toman del `src/test-database.ts` generado: `testDatabase(migrations)` da una `MemoryDatabase`, o una base de datos nueva en el servidor de `TEST_DATABASE_URL`, con su `drop()`. |
 | `cluster` | `Cluster` | — (obligatoria) | Normalmente `new MemoryCluster()` de `@newt-js/core/cluster/memory`. |
 | `at` | `Date \| string` | `'2026-01-01T00:00:00.000Z'` | La hora con la que empieza el reloj. |
 | `worker` | `WorkerOptionsGiven` | los del worker | Ajustes del worker (`concurrency`, `leaseMs`, `backoffMs`…). |
 | `writeRule` | `WriteRule` | `'error'` | Igual que en [ContextBase](/es/reference/core/). |
 | `guardRule` | `GuardRule` | `'error'` | Igual que en ContextBase. |
 | `conflictRetries` | `Partial<ConflictRetries>` | los de ContextBase | Igual que en ContextBase. |
-| `storage` | `StorageOptions` | ninguno | Almacenamiento de ficheros, por ejemplo `{ private: new MemoryStorage() }`. |
+| `storage` | `StorageOptions` | ninguno | Almacenamiento de ficheros, por ejemplo `{ private: new MemoryStorage() }` (de `@newt-js/core/files/memory`). |
 
 No puedes pasar `platform`, `clock` ni `email`: `testContext` crea los suyos.
 
@@ -64,7 +67,7 @@ En un contexto de test los jobs nunca se ejecutan solos. Tras un caso de uso que
 
 | Miembro | Tipo | Qué es |
 |---|---|---|
-| `base` | `ContextBase` | La base del contexto: pásala a tus módulos (`tasksModules(context.base, router)`). |
+| `base` | `ContextBase` | La base del contexto: pásala a tu contexto (`Tasks_Context.initialize(context.base, router)`). |
 | `clock` | `TestClock` | El reloj de `base`. El tiempo no avanza hasta que lo mueves. |
 | `logs` | `CapturedLines` | Lo que se ha escrito en el log de este contexto, guardado para el test en vez de imprimirse. |
 | `email` | `MemoryEmail` | Lo que envía sus emails: no sale ninguno, y `sent` los tiene todos. |
@@ -111,6 +114,16 @@ expect(
 expect(context.logs.said('info')).toContain('as a job')
 ```
 
+## sentEmails
+
+`sentEmails(base: Pick<ContextBase, 'name' | 'email'>): EmailMessage[]` da los emails que envió un contexto, cuando los guarda en memoria: los de un `testContext`, o los de un backend arrancado con `data: 'memory'`. Lanza un error para un contexto cuyos emails salen de verdad.
+
+```ts
+const backend = await startBackend(0, { data: 'memory' })
+// ...
+expect(sentEmails(backend.context('tasks').base)).toMatchObject([{ to: 'ana@example.com' }])
+```
+
 ## TestClock
 
 Un `Clock` que solo avanza cuando se lo dices.
@@ -143,10 +156,10 @@ const response = await router.answer(
 expect(response?.status).toBe(201)
 ```
 
-Para probar el backend entero, arráncalo en el puerto `0` con almacenamiento en memoria, como hace el `src/backend.test.ts` generado:
+Para probar el backend entero, arráncalo en el puerto `0` con sus datos en memoria, como hace el `src/index.test.ts` generado:
 
-```ts title="src/backend.test.ts"
-const backend = await startBackend(0, { stores: 'memory' })
+```ts title="src/index.test.ts"
+const backend = await startBackend(0, { data: 'memory' })
 const response = await fetch(new URL('/health-check', backend.server!.url))
 expect(response.status).toBe(200)
 await backend.stop()

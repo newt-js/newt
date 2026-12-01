@@ -11,7 +11,7 @@ Switching databases means changing which database server your contexts open, rew
 
 | Step | Who does it |
 |---|---|
-| Write `src/stores.ts` for the new database | You, copied from a new project |
+| Give each context the new database's adapter, in its `<context>.context.ts` | You |
 | Rewrite the migrations in the new SQL | You |
 | Create the new databases | You |
 | Create the tables on the new databases | newt, when the backend starts |
@@ -20,7 +20,7 @@ Switching databases means changing which database server your contexts open, rew
 There is no `newt` command that switches a backend or moves data.
 
 :::caution
-newt's command line reads `src/stores.ts` to know which SQL to write in new migrations. It must import one kind of database only (plus the one in memory). A backend with some contexts on SQLite and others on Postgres is something you can wire by hand, but `newt add` commands then stop with "newt cannot tell which database the backend uses". Switch the whole backend at once.
+newt's command line reads which adapter a context's `<context>.context.ts` imports, `sqlite()`, `postgres()` or `mysql()`, to know which SQL to write in its new migrations. Each context opens its own, so you can switch one context at a time. A context that imports two stops `newt add module` with "newt cannot tell which database the context opens".
 :::
 
 ## 1. Generate a model project
@@ -35,32 +35,29 @@ newt add context tasks
 
 Use `--db mysql` for MySQL. You copy files from this project in the next steps, then delete it.
 
-## 2. Change src/stores.ts
+## 2. Change the context's adapter
 
-Replace `openDatabase` and its imports with the model's. From SQLite to Postgres:
+In each context's `<context>.context.ts`, replace the `sqlite` import with the new database's, and give `openData` its adapter. From SQLite to Postgres:
 
-```ts title="src/stores.ts"
-import { MemoryDatabase }   from '@newt-js/core/database/memory'
-import { PostgresDatabase } from '@newt-js/core/database/postgres'
-// --------------------------------------------------------
-import { requiredEnv }      from './env'
+```ts title="src/contexts/tasks/tasks.context.ts"
+import { postgres } from '@newt-js/core/database/postgres'
 
-export async function openDatabase(
-  context: string,
-  migrations: string,
-  stores: Stores,
-): Promise<Database> {
-  if (stores === 'memory') {
-    return new MemoryDatabase()
-  }
-  return PostgresDatabase.open({
-    url: requiredEnv(`${envOf(context)}_DATABASE_URL`),
-    migrations,
-  })
-}
+const { database, storage } = await openData('tasks', {
+  database: { adapter: postgres(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 ```
 
-Remove the `SqliteDatabase` import. Keep `openStorage` as it is: files do not change. If your project has no `src/env.ts` (where `requiredEnv` lives), copy it from the model too.
+Keep `files` as it is: files do not change. So that the contexts you add later open the new database too, change `newt` in `package.json`, which `newt add context` reads:
+
+```json title="package.json"
+"newt": {
+  "database": "postgres",
+  "files": "local"
+}
+```
 
 ## 3. Change the environment
 
@@ -110,15 +107,10 @@ Module tests written on SQLite open `SqliteDatabase` with `':memory:'`, which wo
    let dropDatabase: () => Promise<void>
 
    beforeEach(async () => {
-     const { database, drop } = await testDatabase(
-       join(import.meta.dir, '../../migrations'),
-     )
+     const { database, drop } = await testDatabase(MIGRATIONS)
      dropDatabase = drop
-     context = testContext({
-       name: 'tasks',
-       cluster: new MemoryCluster(),
-       database,
-     })
+     const cluster = new MemoryCluster()
+     context = testContext({ name: 'tasks', cluster, database })
      // ...
    })
 
@@ -179,7 +171,7 @@ Notes on the script:
 - Column names are the same on every database, so rows copy as they are.
 - SQLite returns yes/no columns as `0` or `1`. If a table has them, turn them into `true` or `false` before you insert into Postgres.
 - List tables in an order that respects `REFERENCES`: a project before the tasks that point to it.
-- Do not copy newt's own tables (`newt_migrations`, `newt_framework_migrations`, `newt_job`, `newt_job_queue`, `newt_schedule_tick`, `newt_idempotency_key`). The new database has its own, and the backend fills them again.
+- Do not copy newt's own tables (`newt_migrations`, `newt_framework_migrations`, `newt_job`, `newt_job_queue`, `newt_schedule_tick`, `newt_idempotency_key`, `newt_flow`, `newt_inbox`, `newt_agent_turn`). The new database has its own, and the backend fills them again.
 
 :::danger
 Keep the SQLite files until you have checked the new database. They are your way back.
@@ -187,4 +179,4 @@ Keep the SQLite files until you have checked the new database. They are your way
 
 ## Going the other way
 
-Moving from Postgres or MySQL to SQLite is the same in reverse: `SqliteDatabase` in `src/stores.ts`, `<CONTEXT>_DATABASE` file paths in `.env`, migrations in SQLite's SQL, and module tests on `SqliteDatabase.open({ path: ':memory:', migrations })` as [SQLite](/guides/databases/sqlite/) shows. Delete `src/test-database.ts`.
+Moving from Postgres or MySQL to SQLite is the same in reverse: `sqlite()` in each `<context>.context.ts`, `<CONTEXT>_DATABASE` file paths in `.env`, migrations in SQLite's SQL, and module tests on `SqliteDatabase.open({ path: ':memory:', migrations })` as [SQLite](/guides/databases/sqlite/) shows. Delete `src/test-database.ts`.

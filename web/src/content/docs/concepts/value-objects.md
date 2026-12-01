@@ -96,17 +96,16 @@ export type TaskId = Uuid<'TaskId'>
 Routes turn the path's text into an id before giving it to a use case in a DTO:
 
 ```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-router.post('/tasks/:id/complete-task', async request =>
-  Response.json(
-    await tasks.completeTask({ id: TaskId.from(request.params.id) }),
-  ),
-)
+router.post('/tasks/:id/complete-task', async request => {
+  const id = TaskId.from(request.params.id)
+  return Response.json(await tasks.completeTask({ id }))
+})
 ```
 
 `Uuid` itself is a ready-made `uuidFactory('Uuid')` for an id of no particular kind.
 
 :::note
-A module that keeps another module's id, such as a task's `projectId`, declares a value object of its own for it, `value-objects/project-id.ts` with `uuidFactory('ProjectId')`. The lint rule `module-imports` does not let it import the other module's `value-objects/`, nor its schema as a value. Its type is the same as the other module's id all the same, since `uuidFactory` brands it with its name: a `ProjectDTO['id']` fits it.
+A module that keeps another module's id, such as a task's `projectId`, declares a value object of its own for it, `value-objects/project-id.ts` with `uuidFactory('ProjectId')`. The lint rule `module-imports` lets it import of the other module only what its `index.ts` offers, and that never holds its value objects or its schemas. Its type is the same as the other module's id all the same, since `uuidFactory` brands it with its name: a `ProjectDTO['id']` fits it.
 :::
 
 ## Built-in value objects

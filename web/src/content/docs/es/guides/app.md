@@ -19,7 +19,7 @@ import { join } from 'node:path'
   static async open(
     platform: Platform,
     place: DataPlace,
-  ): Promise<ContextToRun> {
+  ): Promise<ContextToRun & { context: Tasks_Context }> {
     // …
     const context = Tasks_Context.initialize(base, router)
     const app = Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist')

@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` is the command line that creates a project and adds its pieces: contexts, modules, use cases, routes, events and more. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
+`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends only; there is no command for a frontend app. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
 
 ## How to run it
 
@@ -40,7 +40,8 @@ These pages write `newt <command>` for short.
 | [`newt add error`](/reference/cli/add-error/) | Adds an error with its HTTP status |
 | [`newt add value-object`](/reference/cli/add-value-object/) | Adds a value object, its error and its test |
 | [`newt add service`](/reference/cli/add-service/) | Adds a function that use cases share |
-| [`newt add deps`](/reference/cli/add-deps/) | Lets a module use another module of its context |
+| [`newt add deps`](/reference/cli/add-deps/) | Lets a module use another module of its context, or another context |
+| [`newt publish`](/reference/cli/publish/) | Lets other contexts reach a module |
 
 ### What each command needs first
 
@@ -52,6 +53,8 @@ flowchart TD
   context --> module["Module: add module"]
   module --> pieces["add error, value-object, service, schedule"]
   module --> deps["add deps, with a second module"]
+  module --> publish["publish"]
+  publish --> deps
   module --> useCase["Use case: add use-case"]
   module --> event["Event: add event"]
   useCase --> route["add route"]
@@ -78,12 +81,12 @@ A command lists each file it touched, then its warnings and its next steps:
 
 ```text
   created  src/contexts/chat/chat.context.ts
-  created  src/contexts/chat/chat-modules.ts
+  created  src/contexts/chat/chat.site.ts
   created  src/contexts/chat/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env
   updated  .env.example
-  updated  src/contexts.ts
+  updated  src/contexts/contexts.ts
 
 Next steps:
   bun run dev
@@ -139,10 +142,10 @@ Without `--json`, a failure's message goes to stderr.
 
 - **All or nothing.** A command prepares every change in memory first. If one cannot be made, or would leave a file with syntax errors, it writes nothing and says why.
 - **Never overwrites.** A file that is already there is skipped (`already exists`). A variable already in `.env` keeps its value. Running a command twice changes nothing the second time.
-- **Questions only in a terminal.** Only `newt init` without a name asks questions, and only in an interactive terminal without `--json`.
+- **Questions only in a terminal.** Only `newt init` without a name asks questions (the name, a backend or a monorepo, and a monorepo's first backend), and only in an interactive terminal without `--json`.
 - **Finds the backend.** Commands work on the backend you are in. At a monorepo's root with one backend, they use it; with several, add `--backend <folder>`.
 
-A backend is a folder whose `package.json` depends on `@newt-js/core` and that has `src/backend.ts`. When none is found, the command stops and says so:
+A backend is a folder whose `package.json` depends on `@newt-js/core` and that has `src/contexts/contexts.ts`. When none is found, the command stops and says so:
 
 - `This is not a newt backend` — no backend here or in a parent folder; make one with `newt init`.
 - `This monorepo has no newt backend` — add one with `newt add backend`.

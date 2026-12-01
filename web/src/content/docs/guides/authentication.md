@@ -38,7 +38,7 @@ The generated one returns `null`, so every private route answers 401 until you w
 Each context gives it to its router, in its `<context>.context.ts`:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({ prefix: '/tasks/api', database })
+const router = new HttpRouter({ prefix: site.api, host: site.host })
 router.authenticateWith(authenticate)
 ```
 
@@ -86,7 +86,7 @@ router.post('/sign-in', signIn, { public: true })
 - A public route cannot be idempotent: the router throws when you register one with `idempotency`.
 
 :::note
-The file routes in `src/stores.ts` are public. Their URLs are signed with `FILES_SECRET`, which is what lets them through. See [files](/concepts/files/).
+The routes that serve a context's local files, which `openData` adds to its router, are public. Their URLs are signed with `FILES_SECRET`, which is what lets them through. See [files](/concepts/files/).
 :::
 
 ### Who may go on
@@ -114,11 +114,12 @@ export const authenticate = bearerAuthenticator(async token => {
 
 ## Session cookies
 
-A session cookie suits a frontend served by the same backend. Two helpers write it:
+A session cookie suits a frontend served by the same backend. Two helpers write it, and one reads it:
 
 ```ts
 setSessionCookie(request, name, value, { secure, maxAgeSeconds, path, domain })
 clearSessionCookie(request, name, { secure, path, domain })
+readSessionCookie(request, name, { secure, path, domain })
 ```
 
 | Option | Meaning | Default |
@@ -131,18 +132,21 @@ clearSessionCookie(request, name, { secure, path, domain })
 - The cookie is always `HttpOnly` and `SameSite=Lax`.
 - `clearSessionCookie` writes an empty cookie with a max age of 0.
 - Both set the cookie on `request.cookies`. The router adds it to the response for you.
+- The cookie is named `__Host-<name>` when it can be: `secure`, at path `/` and with no `domain`. Then no other host, and no page over `http`, can plant one of its own.
+- `readSessionCookie` returns its value, or `null`. Read it with the same options it was set with, never by its name.
 
 A sign-in route sets the cookie, and the authenticator reads it:
 
 ```ts title="src/auth.ts"
 import type { Authenticator } from '@newt-js/core/http'
+import { readSessionCookie }  from '@newt-js/core/http'
 // --------------------------------------------------------
 import { userOfSession }      from './user-of-session'
 
 export const SESSION_COOKIE = 'session'
 
 export const authenticate: Authenticator = async request => {
-  const session = request.cookies.get(SESSION_COOKIE)
+  const session = readSessionCookie(request, SESSION_COOKIE, { secure: true })
   const userId = session ? await userOfSession(session) : null
   return userId ? { userId } : null
 }
@@ -157,7 +161,7 @@ router.post(
   async request => {
     const session = await signIn(await bodyOf(request))
     setSessionCookie(request, SESSION_COOKIE, session, {
-      secure: Bun.env.NODE_ENV === 'production',
+      secure: true,
       maxAgeSeconds: 60 * 60 * 24 * 30,
     })
     return new Response(null, { status: 204 })
@@ -180,7 +184,7 @@ setSessionCookie(request, SESSION_COOKIE, session, {
 })
 ```
 
-- Clear it with the same `domain`, or the browser keeps it.
+- Read it and clear it with the same `domain`, or the browser keeps it.
 - The cookie says who the user is, everywhere. What each one may do is still each context's to decide, in its use cases: being signed in to `backoffice` does not open `hr`.
 - Every subdomain of that domain gets the cookie, so give it only a domain whose subdomains are all yours.
 

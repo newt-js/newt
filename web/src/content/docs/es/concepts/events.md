@@ -16,13 +16,10 @@ import { defineEvent } from '@newt-js/core'
 // --------------------------------------------------------
 import { TaskSchema }  from '../task.schema'
 
-export const Task_Completed = defineEvent(
-  'task.completed',
-  TaskSchema.pick({ id: true }),
-)
+export const Task_Completed = defineEvent('task.completed', TaskSchema)
 ```
 
-`defineEvent` devuelve una clase. `new Task_Completed({ id })` comprueba el payload con el schema y lanza `InvalidEvent` si no lo cumple.
+`defineEvent` devuelve una clase. `new Task_Completed(payload)` comprueba el payload con el schema y lanza `InvalidEvent` si no lo cumple.
 
 Todo evento lleva:
 
@@ -45,7 +42,7 @@ El payload se guarda como JSON y se vuelve a leer después, así que su schema d
 - Brands solo sobre strings y números, que es lo que usan los [value objects](/es/concepts/value-objects/).
 
 :::tip
-Mantén los payloads pequeños: el id de lo que ha cambiado y poco más. El caso de uso que reacciona lee el resto de la base de datos, y así siempre ve los datos actuales.
+`newt add event` le da al evento el schema de la entidad, así que el payload es la entidad tal como cambió. Un payload más pequeño es un `.pick()` de él, como `TaskSchema.pick({ id: true })`: el caso de uso que reacciona lee el resto de la base de datos.
 :::
 
 ## Emitir un evento
@@ -58,7 +55,7 @@ complete(): void {
     throw new AlreadyDone()
   }
   this.change({ doneAt: now().toISOString() })
-  this.trackEvent(new Task_Completed({ id: this.id }))
+  this.trackEvent(new Task_Completed(this.data))
 }
 ```
 
@@ -68,15 +65,12 @@ Un caso de uso llama a ese método y guarda la tarea:
 @UseCase()
 async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
   const { id } = TaskCompleteTaskSchema.parse(input)
-  const [task] = await this.tasks.find(
-    TaskFilter.toCriteria<TaskRow>({ id }),
-    { limit: 1 },
-  )
+  const [task] = await this.repository.find({ id }, { limit: 1 })
   if (!task) {
     throw new TaskNotFound()
   }
   task.complete()
-  await this.tasks.persist(task)
+  await this.repository.persist(task)
   return task.toDTO()
 }
 ```
@@ -99,10 +93,12 @@ Un módulo declara los eventos a los que pueden reaccionar otros en su campo `ev
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 readonly events
+readonly routes
 
 private constructor(
   base: ContextBase,
-  private readonly tasks: Task_Repository,
+  private readonly repository: Task_Repository,
+  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
   super('task', base.useCaseRunner, deps)
@@ -110,6 +106,7 @@ private constructor(
     created: Task_Created,
     completed: Task_Completed,
   })
+  this.routes = registerTaskRoutes(router, this, deps)
 }
 ```
 
@@ -127,9 +124,11 @@ export function registerNotificationWorkers(
   notifications: Notification_Module,
   deps: Notification_Deps,
 ): void {
-  notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
-    { id: completed.id },
-  ])
+  notifications.on(
+    deps.task.events.completed,
+    'notifyAssignee',
+    completed => [{ id: completed.id }],
+  )
 }
 ```
 
@@ -164,7 +163,7 @@ notifications.on(
 ```
 
 :::caution
-El caso de uso se ejecuta más tarde, sin actor con sesión iniciada. Llamar a `currentActor()` dentro lanza un error. Pasa `meta.actor` como argumento.
+El caso de uso se ejecuta más tarde, sin actor con sesión iniciada y en ningún [scope](/es/concepts/actor-and-scope/#scope). Llamar a `currentActor()` dentro lanza un error: pasa `meta.actor` como argumento. Para actuar dentro de una cuenta, entra en su scope desde el payload, como `workspaceScope.run(workspaceId, …)`.
 :::
 
 ### Opciones
@@ -221,7 +220,7 @@ Así, una suscripción nunca se pierde aunque el proceso se caiga: el job está 
 La entrega es *al menos una vez*: si un worker muere a mitad de un job, otro lo vuelve a coger. Aun así, lo que guarda el caso de uso se escribe una sola vez. Su primer guardado apunta el evento en la tabla `newt_inbox` de su propio contexto, en la misma transacción que sus escrituras. Cuando el job vuelve a ejecutarse, newt encuentra ahí el evento, no ejecuta el caso de uso y da el job por terminado.
 
 :::caution[Lo que puede ejecutarse dos veces]
-El inbox cubre lo que el caso de uso guarda con sus repositorios. Lo que haga fuera de la base de datos, como mandar un correo o llamar a una API, puede ejecutarse dos veces. También un segundo guardado, si el caso de uso guarda en dos transacciones: el inbox va con la primera. Haz que esos pasos se puedan repetir sin daño.
+El inbox cubre lo que el caso de uso guarda con sus repositorios. Lo que haga fuera de la base de datos, como mandar un correo o llamar a una API, puede ejecutarse dos veces. También un segundo guardado, si el caso de uso guarda en dos transacciones: el inbox va con la primera. Haz que esos pasos se puedan repetir sin daño. La regla del lint `worker-one-write` lo vigila: un caso de uso que ejecuta un worker escribe una vez, con un solo `persist([…])` para una lista, y al final.
 :::
 
 No hay orden entre jobs: dos eventos pueden procesarse en otro orden distinto al que ocurrieron.
@@ -231,19 +230,19 @@ No hay orden entre jobs: dos eventos pueden procesarse en otro orden distinto al
 Un módulo puede suscribirse a los eventos de otro módulo del mismo contexto. El caso de uso que se ejecuta sigue siendo suyo:
 
 ```ts
-tasks.on(project.events.created, 'addFirstTask', created => [
+tasks.on(deps.project.events.created, 'addFirstTask', created => [
   { projectId: created.id },
 ])
 ```
 
 Su cola es `task.addFirstTask_on_project.created`.
 
-`project` es el módulo que `task` recibe como dependencia (mira [Servicios y dependencias](/es/concepts/services-and-deps/)): un módulo alcanza los eventos de otro a través de él, sin importarlos. Para nombrar el tipo de un evento, impórtalo solo como tipo, `import type { Project_Created } from '../project/events/project-created'`; la regla del lint `module-imports` lo rechaza como valor, porque solo `project` publica sus eventos.
+`project` es el módulo que `task` recibe como dependencia (mira [Servicios y dependencias](/es/concepts/services-and-deps/)): un módulo alcanza los eventos de otro a través de él, sin importarlos. De otro módulo, un archivo importa solo lo que ofrece su `index.ts`, por su carpeta (`'../project'`); la regla del lint `module-imports` rechaza sus archivos de `events/`.
 
 Así es como un módulo cambia sus datos por lo que hizo otro: el otro emite un evento, y este reacciona a él en sus propios workers. Cuando es al revés, y el propio guardado de un módulo debe cambiar otro módulo que no puede usarlo, el módulo que guarda aplaza un [flujo](/es/concepts/flows/) cuyos pasos llaman a los casos de uso del otro. Consulta [la regla de escritura](/es/concepts/use-cases/#la-regla-de-escritura).
 
 :::note
-Aquí no se explica cómo suscribirse a eventos de un módulo de otro contexto, porque el CLI todavía no conecta contextos entre sí. Consulta [Contextos y módulos](/es/concepts/contexts-and-modules/#cómo-hablan-los-contextos-entre-sí).
+Un módulo también puede reaccionar a un evento de un módulo que publica otro contexto: `newt add subscription billing/invoice <use-case> --on work/workspace/archived` escribe `invoices.on(deps.work.workspace.events.archived, …)`. Consulta [Contextos y módulos](/es/concepts/contexts-and-modules/#cómo-hablan-los-contextos-entre-sí).
 :::
 
 ## Oyentes que no se guardan
@@ -287,7 +286,7 @@ Consulta [Testing](/es/guides/testing/).
 newt add event tasks/task completed
 ```
 
-Crea `events/task-completed.ts` con el id de la entidad como payload. El `trackEvent` desde un método de la entidad lo escribes tú. Consulta [newt add event](/es/reference/cli/add-event/).
+Crea `events/task-completed.ts`, con el schema de la entidad como payload. El `trackEvent` desde un método de la entidad lo escribes tú, `this.trackEvent(new Task_Completed(this.data))`; newt lo añade a `eventsOf`. Consulta [newt add event](/es/reference/cli/add-event/).
 
 `newt add subscription` ejecuta un caso de uso existente con un evento de un módulo que usa:
 
@@ -295,4 +294,4 @@ Crea `events/task-completed.ts` con el id de la entidad como payload. El `trackE
 newt add subscription tasks/notification notify-assignee --on task/completed
 ```
 
-Escribe la línea en `notification.workers.ts` y llama a `registerNotificationWorkers` desde `initialize`. Para un evento `created` escribe también un test. Rechaza los eventos del propio módulo: mira [Flujos](/es/concepts/flows/). Consulta [newt add subscription](/es/reference/cli/add-subscription/).
+Escribe la línea en `notification.workers.ts` y llama a `registerNotificationWorkers` desde `initialize`. Le da el id del evento como `taskId` cuando el schema de entrada del caso de uso elige ese campo, y como `id` si no. Para un evento `created`, cuando el caso de uso no recibe entrada, escribe también un test. Rechaza los eventos del propio módulo: mira [Flujos](/es/concepts/flows/). Consulta [newt add subscription](/es/reference/cli/add-subscription/).

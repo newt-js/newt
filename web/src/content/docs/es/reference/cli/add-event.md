@@ -42,10 +42,10 @@ newt add event tasks/task completed
 
 ```text
   created  src/contexts/tasks/modules/task/events/task-completed.ts
+  updated  src/contexts/tasks/modules/task/task.module.ts
 
 Next steps:
-  emit it from a method of the entity: this.trackEvent(new Task_Completed({ id: this.id }))
-  let other modules subscribe to it: add completed: Task_Completed to eventsOf in task.module.ts
+  emit it from a method of the entity: this.trackEvent(new Task_Completed(this.data))
 ```
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
@@ -53,24 +53,21 @@ import { defineEvent } from '@newt-js/core'
 // --------------------------------------------------------
 import { TaskSchema }  from '../task.schema'
 
-export const Task_Completed = defineEvent(
-  'task.completed',
-  TaskSchema.pick({ id: true }),
-)
+export const Task_Completed = defineEvent('task.completed', TaskSchema)
 ```
 
-Si el módulo no tiene `TaskSchema` en `<module>.schema.ts`, el schema del evento se escribe en el propio fichero.
+El evento lleva la entidad entera, como dice `TaskSchema`. Si el módulo no tiene `TaskSchema` en `<module>.schema.ts`, el schema del evento es `z.object({ id: z.string() })`.
 
 ## Siguientes pasos
 
-- Emítelo desde un método de la entidad: `this.trackEvent(new Task_Completed({ id: this.id }))`.
-- Para que otros módulos se suscriban, añade `completed: Task_Completed` a `eventsOf` en `<module>.module.ts`. [`newt add subscription`](/es/reference/cli/add-subscription/) lo hace por ti.
+- Emítelo desde un método de la entidad, con los datos de la entidad: `this.trackEvent(new Task_Completed(this.data))`. El `create` del módulo hace lo mismo con `created`: `task.trackEvent(new Task_Created(task.data))`.
+- newt lo añade a `eventsOf` en `<module>.module.ts`, como `completed: Task_Completed`, para que otros módulos se suscriban.
 
 ## Errores
 
 - **Faltan argumentos**: `newt add event takes the module and the event, as in newt add event sales/order shipped`.
 - **Un nombre que repite el módulo**: `'task-completed' repeats the module: name it completed, and it becomes Task_Completed in events/task-completed.ts`.
-- **`module`, `repository` o `deps`**: rechazado; ponle nombre por lo que ha pasado.
+- **`module`, `repository` o `deps`**: `'module' cannot name an event: Task_Module is the module's own; name it by what happened, as in shipped`.
 - **Un contexto o módulo que no existe**: rechazado, indicando el comando que lo añade.
 
 Consulta [Eventos y suscripciones](/es/concepts/events/).

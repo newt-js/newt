@@ -33,7 +33,7 @@ Escribe un servicio cuando dos casos de uso repiten los mismos pasos, como un c�
 Un servicio es una función normal. No necesita clase, ni decorador, ni registro, y lo pruebas llamándolo.
 :::
 
-Un servicio pertenece a su módulo. La regla del lint `module-imports` deja que otros módulos importen solo los tipos del `*.module.ts`, el `*.schema.ts` y los `events/` de un módulo, y sus `errors/`, así que ningún otro puede importar sus servicios.
+Un servicio pertenece a su módulo. La regla del lint `module-imports` deja que otros módulos importen solo lo que ofrece el `index.ts` de un módulo (los tipos de su módulo, sus DTOs y sus eventos, y sus errores), así que ningún otro puede importar sus servicios.
 
 ## Dependencias
 
@@ -42,23 +42,25 @@ Un módulo que necesita otro módulo de su contexto lo recibe como dependencia. 
 Sus dependencias son un tipo en `<módulo>.deps.ts`:
 
 ```ts title="src/contexts/tasks/modules/task/task.deps.ts"
-import type { Project_Module } from '../project/project.module'
+import type { Project_Module } from '../project'
 
 export type Task_Deps = {
   project: Project_Module
 }
 ```
 
-El `-modules.ts` del contexto construye primero `project` y se lo pasa a `task`:
+El `initialize` del contexto, en `tasks.context.ts`, construye primero `project` y se lo pasa a `task`:
 
-```ts title="src/contexts/tasks/tasks-modules.ts"
-export function tasksModules(base: ContextBase, router: HttpRouter) {
+```ts title="src/contexts/tasks/tasks.context.ts"
+static initialize(
+  base: ContextBase,
+  router: HttpRouter,
+): Tasks_Context {
   const project = Project_Module.initialize(base, router)
-  const task = Task_Module.initialize(base, router, { project })
-  return {
-    task,
+  const task = Task_Module.initialize(base, router, {
     project,
-  }
+  })
+  return new Tasks_Context(base, { project, task })
 }
 ```
 
@@ -67,7 +69,8 @@ El módulo las guarda y se las pasa al constructor de `Module`:
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 private constructor(
   base: ContextBase,
-  private readonly tasks: Task_Repository,
+  private readonly repository: Task_Repository,
+  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
   super('task', base.useCaseRunner, deps)
@@ -86,23 +89,22 @@ async moveToProject(input: TaskMoveToProjectDTO): Promise<TaskDTO> {
 }
 ```
 
-Pasar `deps` a `super` permite a newt describir la app: `describeApplication` lista, para cada módulo, los módulos que usa. Una dependencia también puede ser los eventos de otro módulo, o cualquier objeto que tu módulo necesite, como un cliente de un servicio externo.
+Pasar `deps` a `super` permite a newt describir la app: `describeApplication` lista, para cada módulo, los módulos que usa. Una dependencia también puede ser otro contexto entero, o cualquier objeto que tu módulo necesite, como un cliente de un servicio externo.
 
 ## Lo que se permite
 
 - **Leer a través de los casos de uso de otro módulo.** `this.deps.project.get(...)`, `find(...)` y `paginate(...)` están bien.
 - **No guardar a través de ellos.** Un caso de uso solo guarda su propio módulo: un caso de uso de `project` que guarda, llamado desde `task`, rompe la [regla de escritura](/es/concepts/use-cases/#la-regla-de-escritura) y lanza un error. Para cambiar un proyecto cuando le pasa algo a una tarea, publica un evento y deja que `project` reaccione en un worker (ver [Eventos y suscripciones](/es/concepts/events/)).
 - **Sin ciclos.** Si `task` usa `project`, `project` no puede usar `task`, ni siquiera a través de un tercer módulo. `newt add deps` rechaza un ciclo.
-- **Módulos del mismo contexto.** Un módulo usa los módulos de otro contexto solo cuando su contexto se abre con ese contexto, y el CLI todavía no lo escribe. Ver [cómo hablan los contextos entre sí](/es/concepts/contexts-and-modules/#cómo-hablan-los-contextos-entre-sí).
+- **Otro contexto, entero.** `newt add deps chat/message tasks` le da a `message` el contexto `tasks`, y llama a los módulos que `tasks` publica: `this.deps.tasks.project.get(id)`. Ver [cómo hablan los contextos entre sí](/es/concepts/contexts-and-modules/#cómo-hablan-los-contextos-entre-sí).
 
 Esto es lo que `task` puede alcanzar de `project`, y lo que rechaza el lint:
 
 ```mermaid
 flowchart TD
   T["módulo task"] -->|"this.deps.project: casos de uso, eventos"| P["project.module.ts"]
-  T -->|"import type"| S["project.module.ts, project.schema.ts, events/"]
-  T -->|"importa"| E["errors/ de project"]
-  T -.->|"lo rechaza el lint"| X["schemas como valores, entidad, repositorio, value objects, rutas, workers y servicios de project"]
+  T -->|"importa de '../project'"| S["index.ts de project: tipos de su módulo, DTOs y eventos; sus errores"]
+  T -.->|"lo rechaza el lint"| X["schemas, entidad, repositorio, value objects, rutas, workers y servicios de project"]
   P -.->|"rechazado: un ciclo"| T
 ```
 
@@ -110,7 +112,8 @@ Lo que comprueba el lint:
 
 | Regla | Qué rechaza |
 |---|---|
-| `module-imports` | Importar la entidad, el repositorio, los value objects, las rutas, los workers o los servicios de otro módulo, o su módulo, su schema o sus eventos como valores (llegan con `import type`). |
+| `module-imports` | Importar de otro módulo algo que no ofrece su `index.ts`: su entidad, su repositorio, sus schemas, sus value objects, sus rutas, sus workers o sus servicios. |
+| `module-index` | Un `index.ts` que ofrece más que los tipos de su módulo, sus DTOs y sus eventos, y sus errores. |
 | `module-files` | Un fichero o carpeta que un módulo no tiene. `services/` y `<módulo>.deps.ts` están permitidos. |
 | `module-transactions` | Que un módulo abra una transacción propia. |
 
@@ -147,14 +150,10 @@ export function registerNoteRoutes(
   notes: Note_Module,
   deps: Note_Deps,
 ) {
-  deps.folder.routes.one.get('/notes', async request =>
-    Response.json(
-      await notes.paginateInFolder(
-        FolderId.from(request.params.folderId),
-        pageRequestFrom(request),
-      ),
-    ),
-  )
+  deps.folder.routes.one.get('/notes', async request => {
+    const page = pageRequestFrom(request)
+    return Response.json(await notes.paginateInFolder(request.params.folderId, page))
+  })
   // ...
 }
 ```
@@ -164,10 +163,10 @@ Si `folder` cambia su URL, sus notas se mueven con ella. Su caso de uso lee la c
 ```ts title="src/contexts/notes/modules/note/note.module.ts"
 @UseCase()
 async paginateInFolder(
-  folderId: FolderId,
+  folderId: string,
   page: PageRequest,
 ): Promise<Page<NoteDTO>> {
-  await this.deps.folder.get({ id: folderId })
+  await this.deps.folder.get(folderId)
   return this.paginate({ folderId }, page)
 }
 ```
@@ -210,8 +209,7 @@ export function registerNoteWorkers(
 Supón que una carpeta muestra cuántas notas tiene. `folder` no puede escuchar a `note`, que no usa, y `note` nunca escucha sus propios eventos. Así que el guardado de una nota aplaza un [flujo](/es/concepts/flows/) que cuenta las notas de la carpeta y se lo dice a `folder`, cada cosa en un paso:
 
 ```ts title="src/contexts/notes/modules/note/note.module.ts"
-private async save(note: Note): Promise<void> {
-  const { folderId } = note.toDTO()
+private async save(note: Note, folderId: string): Promise<void> {
   await this.repository.persist(note, {
     defer: [this.flow(this.countInFolder, { folderId }, { key: `folder:${folderId}` })],
   })
@@ -234,4 +232,4 @@ newt add service tasks/task due-dates
 newt add deps tasks/task project
 ```
 
-`newt add service` escribe `services/due-dates.ts`, una función sobre el DTO del módulo. `newt add deps` escribe `task.deps.ts` (o le añade una línea), pasa `{ project }` en `tasks-modules.ts` y conecta el constructor del módulo. Rechaza un módulo de otro contexto, un módulo que se usa a sí mismo y un ciclo. Ver [`newt add service`](/es/reference/cli/add-service/) y [`newt add deps`](/es/reference/cli/add-deps/).
+`newt add service` escribe `services/due-dates.ts`, una función sobre el DTO del módulo. `newt add deps` escribe `task.deps.ts` (o le añade una línea), pasa `{ project }` en `Tasks_Context.initialize` y conecta el constructor del módulo y sus rutas. Si le das un contexto en lugar de un módulo, le da al módulo ese contexto entero. Rechaza un módulo que se usa a sí mismo y un ciclo. Ver [`newt add service`](/es/reference/cli/add-service/) y [`newt add deps`](/es/reference/cli/add-deps/).

@@ -21,37 +21,36 @@ newthub/
 ├── eslint.config.ts
 ├── package.json
 ├── tsconfig.json
+├── docs/newt/                         guides for AI agents, linked from AGENTS.md
+│   ├── modules.md
+│   ├── data.md
+│   ├── modules-together.md
+│   ├── http.md
+│   ├── testing.md
+│   ├── contexts.md
+│   └── lint.md
 ├── data/                              created on the first start
 │   ├── databases/tasks/tasks.sqlite
 │   └── files/tasks/
 └── src/
     ├── index.ts
-    ├── backend.ts
-    ├── backend.test.ts
-    ├── contexts.ts
-    ├── stores.ts
+    ├── index.test.ts
     ├── auth.ts
-    ├── env.ts
     └── contexts/
+        ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
             ├── tasks.site.ts
-            ├── tasks-modules.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
             │   ├── 00002_project_up.sql
             │   └── 00002_project_down.sql
-            ├── app/
-            │   ├── index.html
-            │   ├── main.tsx
-            │   ├── app.tsx
-            │   ├── base.ts
-            │   └── tsconfig.json
             └── modules/
                 ├── project/
                 │   └── …
                 └── task/
+                    ├── index.ts
                     ├── task.ts
                     ├── task.schema.ts
                     ├── task.repository.ts
@@ -81,22 +80,18 @@ Each file opens the next one, from `index.ts` down to the modules:
 
 ```mermaid
 flowchart TD
-  index[index.ts] --> backend[backend.ts]
-  backend --> contexts[contexts.ts]
+  index[index.ts] --> contexts[contexts.ts]
   contexts --> ctx[tasks.context.ts]
-  ctx --> stores[stores.ts]
+  ctx --> site[tasks.site.ts]
   ctx --> auth[auth.ts]
-  ctx --> modules[tasks-modules.ts]
-  modules --> task[task.module.ts]
+  ctx --> task[task.module.ts]
   task --> routes[task.routes.ts]
   task --> repo[task.repository.ts]
 ```
 
-- `index.ts` calls `startBackend` with `PORT`.
-- `backend.ts` picks the cluster, opens every context with `openContexts` and serves them with `runContexts`.
-- `contexts.ts` opens each context, one line per context.
-- `tasks.context.ts` opens the database and the files (`stores.ts`), creates the router with `authenticate` (`auth.ts`), and creates the modules.
-- `tasks-modules.ts` creates each module. A module registers its routes and its workers when it is created.
+- `index.ts` has `startBackend`: it opens every context with `openContexts` and serves them with `runContexts`. Run as a program, it starts it on `PORT`.
+- `contexts/contexts.ts` opens each context, one line per context.
+- `tasks.context.ts` reads where it answers (`tasks.site.ts`), creates the router with `authenticate` (`auth.ts`), opens the database and the files in `open`, and creates the modules in `initialize`, handing each the ones it uses. A module registers its routes and its workers when it is created.
 
 ## Root files
 
@@ -108,8 +103,9 @@ flowchart TD
 | `.env` | your local settings and secrets |
 | `.env.example` | the same keys, without secrets |
 | `.gitignore` | keeps `node_modules`, `.env` and `data` out of git |
-| `AGENTS.md` | how the project works, for AI agents |
+| `AGENTS.md` | how the project works, for AI agents: the commands, the layout, the rules |
 | `CLAUDE.md` | points to `AGENTS.md` |
+| `docs/newt/` | the guides `AGENTS.md` links to: modules, data, modules together, HTTP, testing, contexts and lint |
 
 The scripts in `package.json`:
 
@@ -140,25 +136,22 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 
 | File | What it is for |
 |---|---|
-| `index.ts` | starts the backend on `PORT` |
-| `backend.ts` | `startBackend`: opens the contexts and serves them |
-| `backend.test.ts` | checks that `/health-check` answers |
-| `contexts.ts` | the list of contexts the backend opens |
-| `stores.ts` | opens each context's database and file storage |
+| `index.ts` | `startBackend`: opens the contexts and serves them, on `PORT` |
+| `index.test.ts` | checks that `/health-check` answers |
 | `auth.ts` | `authenticate`: who is calling |
-| `env.ts` | `requiredEnv`, for variables the backend needs |
+| `contexts/contexts.ts` | the list of contexts the backend opens |
+| `test-database.ts` | on Postgres or MySQL only: the database of the module tests |
 
-- `backend.ts` also picks the cluster, which is what several instances of the backend share. See [running several instances](/guides/scaling/).
-- `stores.ts` has a `memory` mode for tests: an in-memory database with the migrations, and in-memory files.
+- `index.ts` also picks the cluster, which is what several instances of the backend share, when it is not the one in memory. See [running several instances](/guides/scaling/).
+- `startBackend(port, { data: 'memory' })` keeps everything in memory, for tests: each database with its migrations, and the files.
 - `auth.ts` is explained in [authentication](/guides/authentication/).
 
 ## A context: `src/contexts/<context>/`
 
 | Path | What it is for |
 |---|---|
-| `<context>.context.ts` | opens the context: database, router, storage, modules |
+| `<context>.context.ts` | opens the context: database, router, storage in `open`, modules in `initialize` |
 | `<context>.site.ts` | where the context answers: its app, its API, its host |
-| `<context>-modules.ts` | creates the modules and hands each the ones it uses |
 | `migrations/` | SQL files that create and change the tables |
 | `modules/` | one folder per module |
 | `scopes/` | the context's [scopes](/concepts/actor-and-scope/#scope), such as the current workspace; no command writes it |
@@ -178,6 +171,7 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 | `<module>.module.ts` | the module class: its use cases |
 | `<module>.routes.ts` | the HTTP routes, each calling one use case |
 | `<module>.module.test.ts` | the module's tests |
+| `index.ts` | what other modules may import of it: its module's type, its DTOs, its errors |
 
 See [entities](/concepts/entities/), [schemas and DTOs](/concepts/schemas-and-dtos/), [repositories](/concepts/repositories/), [use cases](/concepts/use-cases/) and [HTTP and routes](/concepts/http/).
 

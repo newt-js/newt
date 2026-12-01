@@ -80,7 +80,7 @@ this.remindOverdueSchedule = base.schedules.define(
   tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
 ```
 
-- `<module>.module.ts` gets the `remindOverdueSchedule` field, its definition, an empty `remindOverdue` use case (unless it exists), and the call to `register<Module>Workers(module)`.
+- `<module>.module.ts` gets the `remindOverdueSchedule` field, its definition, an empty `remindOverdue` use case (unless it exists), and the call to `register<Module>Workers`, if missing.
 - `<module>.workers.ts` is created if missing.
 - The test checks that the schedule is defined with its cron and that the use case runs.
 
@@ -96,5 +96,6 @@ this.remindOverdueSchedule = base.schedules.define(
 - **A use case that takes an input**: refused; a schedule gives none.
 - **A use case already on another cron**: refused; change the cron in `<module>.module.ts`.
 - **A member of the module that is not a use case**: refused.
+- **A name every module or JavaScript keeps** (`deps`, `events`…): refused.
 
 See [Scheduled tasks](/concepts/schedules/).

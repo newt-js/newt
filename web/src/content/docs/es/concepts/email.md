@@ -104,7 +104,7 @@ Casi todos los servidores solo envían desde direcciones que has verificado con 
 
 ## Envíalo desde un job
 
-Un servidor puede caerse un momento. Envía desde un [job](/es/concepts/jobs-and-workers/), y newt lo reintenta solo:
+Un servidor puede caerse un momento. Envía desde un [job](/es/concepts/jobs-and-workers/) o un paso de un [flujo](/es/concepts/flows/), y newt lo reintenta solo:
 
 ```ts title="src/contexts/tasks/modules/reminder/reminder.module.ts"
 @UseCase()

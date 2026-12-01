@@ -21,35 +21,21 @@ flowchart TD
   CD --> CT["tus tablas + tablas newt_"]
 ```
 
-`src/stores.ts` abre la base de datos de cada contexto. Con SQLite, la opción por defecto:
-
-```ts title="src/stores.ts"
-export async function openDatabase(
-  context: string,
-  migrations: string,
-  stores: Stores,
-): Promise<Database> {
-  if (stores === 'memory') {
-    return SqliteDatabase.open({ path: ':memory:', migrations })
-  }
-  return SqliteDatabase.open({
-    path:
-      Bun.env[`${envOf(context)}_DATABASE`] ?? `data/databases/${context}/${context}.sqlite`,
-    migrations,
-  })
-}
-```
-
-El contexto pasa su propia carpeta `migrations`:
+Cada contexto abre su base de datos en su `open`, con `openData` y el adaptador de la base de datos con la que se creó el backend. Con SQLite, la opción por defecto:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
 // dentro de Tasks_Context.open()
-const database = await openDatabase('tasks', MIGRATIONS_FOLDER, stores)
+const { database, storage } = await openData('tasks', {
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 ```
 
-Así, el contexto `tasks` vive en `data/databases/tasks/tasks.sqlite`, o donde indique `TASKS_DATABASE`. Los tests la abren con `stores: 'memory'`: una base de datos SQLite nueva con las mismas migraciones.
+`sqlite()`, de `@newt-js/core/database/sqlite`, abre `data/databases/tasks/tasks.sqlite`, o donde indique `TASKS_DATABASE`. Con `place` a `'memory'`, como en `startBackend(0, { data: 'memory' })`, abre en su lugar una base de datos nueva en memoria con las mismas migraciones. Los tests de un módulo abren la suya con `SqliteDatabase.open({ path: ':memory:', migrations })`.
 
 ## Opciones de SQLite
 
@@ -227,7 +213,8 @@ No los llamas desde un módulo. Los usan los repositorios, el bus de eventos y l
 `records(table)` devuelve las filas de una tabla: `find`, `count`, `countBy`, `insert`, `update`, `delete` y `deleteMany`. Un [repositorio](/es/concepts/repositories/) las convierte en entidades:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
+const records = base.database.records<TaskRow>('task')
+super(base, records, { scope: 'none' })
 ```
 
 `update` y `delete` comprueban la `version` de la fila. Si alguien la ha guardado entretanto, lanzan `StaleVersion`. Una restricción unique que falla lanza `DuplicateValue`, con los campos afectados. Los dos son [errores de conflicto](/es/concepts/errors/): por defecto newt vuelve a ejecutar el caso de uso (hasta 3 veces, una para un duplicado) y después responde `409`.
@@ -241,7 +228,7 @@ Cada `persist` de un repositorio se ejecuta en una transacción. Escribe las ent
 Un caso de uso no es una transacción: dos llamadas a `persist` son dos transacciones. Para guardar varias entidades juntas, pásalas en una sola llamada:
 
 ```ts
-await this.tasks.persist([first, second])
+await this.repository.persist([first, second])
 ```
 
 :::caution
@@ -260,7 +247,7 @@ Con SQLite, las transacciones de escritura se ejecutan de una en una. Una transa
 
 El modelo es el mismo: una base de datos por contexto, la misma carpeta de migraciones, las mismas tablas `newt_`. Lo que cambia:
 
-- **Opciones.** `PostgresDatabase.open` y `MysqlDatabase.open` reciben `{ url, migrations, connections, waitTimeoutMs }`. `connections` es el tamaño del pool, `10` por defecto. El `stores.ts` generado lee la URL de `TASKS_DATABASE_URL`.
+- **Opciones.** `PostgresDatabase.open` y `MysqlDatabase.open` reciben `{ url, migrations, connections, waitTimeoutMs }`. `connections` es el tamaño del pool, `10` por defecto. `postgres()` y `mysql()` leen la URL de `TASKS_DATABASE_URL`.
 - **SQL.** Las migraciones usan el SQL de cada base de datos. Las columnas de texto necesitan una collation por bytes: `COLLATE "C"` en Postgres, `utf8mb4_0900_bin` en MySQL. `newt add module` las escribe por ti.
 - **Concurrencia.** Las transacciones se ejecutan a la vez. Cuando dos chocan, newt lanza `TransactionConflict` y el caso de uso se vuelve a ejecutar. `guard` toma bloqueos de verdad.
 - **Tests.** Los tests de módulo usan una base de datos nueva en el servidor de `TEST_DATABASE_URL`, o memoria si no está.

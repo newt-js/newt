@@ -36,7 +36,7 @@ A job holds the event as JSON and the queue it belongs to. Its fields:
 
 ### Queues
 
-Each subscription has its own queue, named `<module>.<use case>_on_<event>`: `notification.notifyAssignee_on_task.completed`. Two subscriptions to the same event get two jobs, one in each queue, and fail or succeed apart.
+Each subscription has its own queue, named `<module>.<use case>_on_<event>`: `notification.notifyAssignee_on_task.completed`. Two subscriptions to the same event get two jobs, one in each queue, and fail or succeed apart. A [flow](/concepts/flows/) has a queue of its own too, `<module>.<flow>`: `task.countDone`.
 
 Workers record the queues they serve in `newt_job_queue`, with the time they last saw each one.
 
@@ -47,7 +47,7 @@ Each context has one worker, `base.worker`, started by [`runContexts`](/concepts
 The worker:
 
 1. Takes up to `concurrency` jobs that are due, from the queues it serves. Taking a job marks it `running`, adds one to `attempts`, and locks it for `leaseMs`.
-2. Runs the subscribed use case for each, with no [actor](/concepts/actor-and-scope/).
+2. Runs the subscribed use case for each, with no [actor](/concepts/actor-and-scope/) and in no scope.
 3. On success, marks the job `done`.
 4. On an error, puts it back as `pending`, to run again after a wait. After the last attempt, marks it `dead`.
 
@@ -99,15 +99,15 @@ A use case that throws a [known error](/concepts/errors/), such as `TaskNotFound
 
 ## Worker options
 
-You pass them to the context base, as `worker`:
+You pass them to the context base, as `worker`, in the context's `open`:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const base = new ContextBase({
   name: 'tasks',
   platform,
   database,
+  storage,
   worker: { concurrency: 4 },
-  storage: await openStorage('tasks', router, stores, host),
 })
 ```
 

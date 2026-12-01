@@ -35,9 +35,7 @@ export class Task extends Entity<typeof TaskSchema> {
 
   static create(props: TaskCreateProps): Task {
     const task = new Task(props, true)
-    task.trackEvent(
-      new Task_Created({ id: task.id, name: task.data.name }),
-    )
+    task.trackEvent(new Task_Created(task.data))
     return task
   }
 
@@ -114,11 +112,12 @@ complete(): void {
     throw new AlreadyDone()
   }
   this.change({ doneAt: now().toISOString() })
-  this.trackEvent(new Task_Completed({ id: this.id }))
+  this.trackEvent(new Task_Completed(this.data))
+  this.trackEvent(new Task_Updated(this.data))
 }
 ```
 
-`now` comes from `@newt-js/core` and reads the context's clock. `AlreadyDone` is an error made with `newt add error`, and `Task_Completed` an event made with `newt add event`. A use case calls `task.complete()` before `persist` (see [Use cases](/concepts/use-cases/#a-use-case)).
+`now` comes from `@newt-js/core` and reads the context's clock. `AlreadyDone` is an error made with `newt add error`, and `Task_Completed` and `Task_Updated` events made with `newt add event`. The lint rule `entity-updated` holds that a method that calls `change` tracks `<Entity>_Updated` too, besides the event that names what happened. A use case calls `task.complete()` before `persist` (see [Use cases](/concepts/use-cases/#a-use-case)).
 
 :::tip
 Put the rule in the entity, not in the use case. `complete()` refuses a task already done wherever it is called from: a route, a worker or a test.
@@ -141,6 +140,7 @@ A method of an entity takes its own words. The lint rule `entity-method-params` 
 
 `trackEvent(event)` records an [event](/concepts/events/) on the entity. The repository publishes it when `persist` saves the entity, in the same transaction.
 
+- An event takes `this.data` (`task.data` in `create`): the fields as kept, with the ids of other modules. `toDTO()` has those resolved.
 - Tracking a second event with the same name replaces the first.
 - An event goes with a change. Saving an entity that tracked events but has nothing to save throws `EventWithoutChange`: change the field that says it happened (a status, a date) along with it.
 
@@ -182,8 +182,8 @@ An order keeps the id of its customer, `customerId`, and each of its lines the i
 ```ts title="order.schema.ts"
 import type { Resolved }    from '@newt-js/core'
 // --------------------------------------------------------
-import type { ProductDTO }  from '../../catalog'
-import type { CustomerDTO } from '../../customers'
+import type { CustomerDTO } from '../customer'
+import type { ProductDTO }  from '../product'
 
 export const OrderSchema = z.object({
   id: OrderId.schema,
@@ -236,6 +236,7 @@ export class Order extends Entity<
 
   changeCustomer({ customer }: OrderChangeCustomerProps): void {
     this.change({ customer })
+    this.trackEvent(new Order_Updated(this.data))
   }
 
 }

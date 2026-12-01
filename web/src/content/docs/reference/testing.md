@@ -8,6 +8,7 @@ sidebar:
 `@newt-js/core/application/testing` builds a context for a test: real database, a clock you move by hand, and jobs that run when you ask. You use it in every module test. For how to write tests, read [Testing](/guides/testing/).
 
 ```ts
+import { sentEmails }       from '@newt-js/core/application/testing'
 import { TestClock }        from '@newt-js/core/application/testing'
 import type { TestContext } from '@newt-js/core/application/testing'
 import { testContext }      from '@newt-js/core/application/testing'
@@ -29,14 +30,16 @@ beforeEach(async () => {
     database,
   })
   router = new HttpRouter({ prefix: '/tasks/api', database })
-  router.authenticateWith(async () =>
-    signedIn ? { userId: 'tester' } : null,
-  )
-  tasks = tasksModules(context.base, router).task
+  signedIn = true
+  router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
+  composed = Tasks_Context.initialize(context.base, router)
+  tasks = composed['task']
 })
 
 afterEach(() => context.close())
 ```
+
+`Tasks_Context.initialize` builds the context's modules on the test's base, as `open` does in production. `composed['task']` reaches the module the context keeps in a private field.
 
 ### Options
 
@@ -45,14 +48,14 @@ afterEach(() => context.close())
 | Option | Type | Default | Meaning |
 |---|---|---|---|
 | `name` | `string` | — (required) | The context's name, as in production (`'tasks'`). No `:`. |
-| `database` | `Database` | — (required) | Usually SQLite in memory: `SqliteDatabase.open({ path: ':memory:', migrations })`. |
+| `database` | `Database` | — (required) | Usually SQLite in memory: `SqliteDatabase.open({ path: ':memory:', migrations })`. A Postgres or MySQL backend's tests take it from the generated `src/test-database.ts`: `testDatabase(migrations)` gives a `MemoryDatabase`, or a new database on `TEST_DATABASE_URL`'s server, with its `drop()`. |
 | `cluster` | `Cluster` | — (required) | Usually `new MemoryCluster()` from `@newt-js/core/cluster/memory`. |
 | `at` | `Date \| string` | `'2026-01-01T00:00:00.000Z'` | The time the clock starts at. |
 | `worker` | `WorkerOptionsGiven` | the worker's defaults | Worker settings (`concurrency`, `leaseMs`, `backoffMs`…). |
 | `writeRule` | `WriteRule` | `'error'` | Same as in [ContextBase](/reference/core/). |
 | `guardRule` | `GuardRule` | `'error'` | Same as in ContextBase. |
 | `conflictRetries` | `Partial<ConflictRetries>` | ContextBase's | Same as in ContextBase. |
-| `storage` | `StorageOptions` | none | File storage, for example `{ private: new MemoryStorage() }`. |
+| `storage` | `StorageOptions` | none | File storage, for example `{ private: new MemoryStorage() }` (from `@newt-js/core/files/memory`). |
 
 You cannot pass `platform`, `clock` or `email`: `testContext` makes its own.
 
@@ -64,7 +67,7 @@ Jobs never run by themselves in a test context. After a use case that publishes 
 
 | Member | Type | What it is |
 |---|---|---|
-| `base` | `ContextBase` | The context's base: pass it to your modules (`tasksModules(context.base, router)`). |
+| `base` | `ContextBase` | The context's base: pass it to your context (`Tasks_Context.initialize(context.base, router)`). |
 | `clock` | `TestClock` | The clock of `base`. Time stands still until you move it. |
 | `logs` | `CapturedLines` | What was logged in this context, kept for the test instead of printed. |
 | `email` | `MemoryEmail` | What sends its emails: none goes out, and `sent` has them all. |
@@ -111,6 +114,16 @@ expect(
 expect(context.logs.said('info')).toContain('as a job')
 ```
 
+## sentEmails
+
+`sentEmails(base: Pick<ContextBase, 'name' | 'email'>): EmailMessage[]` gives the emails a context sent, when it keeps them in memory: a `testContext`'s, or one of a backend started with `data: 'memory'`. It throws for a context whose email goes out.
+
+```ts
+const backend = await startBackend(0, { data: 'memory' })
+// ...
+expect(sentEmails(backend.context('tasks').base)).toMatchObject([{ to: 'ana@example.com' }])
+```
+
 ## TestClock
 
 A `Clock` that only moves when you tell it to.
@@ -143,10 +156,10 @@ const response = await router.answer(
 expect(response?.status).toBe(201)
 ```
 
-To test the whole backend, start it on port `0` with stores in memory, as the generated `src/backend.test.ts` does:
+To test the whole backend, start it on port `0` with its data in memory, as the generated `src/index.test.ts` does:
 
-```ts title="src/backend.test.ts"
-const backend = await startBackend(0, { stores: 'memory' })
+```ts title="src/index.test.ts"
+const backend = await startBackend(0, { data: 'memory' })
 const response = await fetch(new URL('/health-check', backend.server!.url))
 expect(response.status).toBe(200)
 await backend.stop()

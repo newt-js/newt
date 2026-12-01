@@ -56,22 +56,22 @@ Si pasas `uses`, lista todos los contextos, también los que no usan ninguno (`[
 
 | Ficheros | Reglas |
 |---|---|
-| Todos los ficheros revisados | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `flow-steps`, `route-body-unchecked`, `framework-tables`, `repository-public-methods`, `no-disable` y las reglas de otros plugins |
-| Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
-| Ficheros en la carpeta de contextos (con `contexts`) | `context-imports`, `route-context`; `module-imports` para los ficheros fuera de los módulos |
+| Todos los ficheros revisados | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `worker-one-write`, `entity-updated`, `flow-steps`, `route-body-unchecked`, `route-public-rate-limit`, `framework-tables`, `repository-public-methods`, `no-disable` y las reglas de otros plugins |
+| Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
+| Ficheros en la carpeta de contextos (con `contexts`) | `context-imports`, `published-modules`, `module-place`, `route-context`; `module-imports` para los ficheros fuera de los módulos |
 
 Sin `contexts`, `route-context` se sigue aplicando a los ficheros de los módulos.
 
 ## Qué puede importar qué
 
-Esto es lo que permiten las reglas de imports (`context-imports`, `module-imports`, `schema-imports`), con los contextos `tasks` y `chat` como ejemplo:
+Esto es lo que permiten las reglas de imports (`context-imports`, `published-modules`, `module-imports`, `schema-imports`), con los contextos `tasks` y `chat` como ejemplo:
 
 ```mermaid
 flowchart TD
-  chat["contexto chat"] -->|"solo si chat.context.ts importa tasks"| tasks["contexto tasks"]
+  chat["contexto chat"] -->|"solo si chat.context.ts importa tasks: tasks.context.ts y el index.ts de los módulos que publica"| tasks["contexto tasks"]
   task["módulo task"] -->|"cualquier fichero"| own["ficheros propios de task"]
-  task -->|"import type: .module.ts, .schema.ts, events/; errors/"| project["módulo project"]
-  schema["task.schema.ts"] -->|"solo"| deps["zod, @newt-js/core, value-objects/, import type de otros *.schema.ts"]
+  task -->|"solo su index.ts, por su carpeta: '../project'"| project["módulo project"]
+  schema["task.schema.ts"] -->|"solo"| deps["zod, @newt-js/core, value-objects/, import type de la carpeta de otro módulo"]
 ```
 
 Cada regla se describe en las secciones siguientes.
@@ -82,7 +82,7 @@ Cada regla se describe en las secciones siguientes.
 
 Un módulo solo tiene sus propios ficheros, con su nombre.
 
-Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.workers.ts`, `task.deps.ts`, `task-options.ts`, cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `value-objects/` y `services/`. El fichero de un evento empieza por el nombre del módulo.
+Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.workers.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `value-objects/`, `services/` y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo.
 
 ```txt
 modules/task/helpers.ts                 mal: no es un fichero de módulo
@@ -120,32 +120,74 @@ Por qué: cada módulo protege una cosa; otra entidad es otro módulo, al que se
 Un módulo llega a otro módulo de su contexto solo a través de su API:
 
 - sus casos de uso, a través de la dependencia que conecta [`newt add deps`](/es/reference/cli/add-deps/) (`this.deps.project.get(...)`), y sus eventos a través de esa misma dependencia (`tasks.on(project.events.created, ...)`);
-- solo como tipos (`import type`): su `.module.ts` (el tipo de la dependencia), su `.schema.ts` (los DTOs) y sus `events/`;
-- sus `errors/`, tal cual, para distinguir un error conocido con `instanceof`.
+- lo que ofrece su `index.ts`, importado de la carpeta del módulo (`'../project'`): el tipo de su módulo, sus DTOs y eventos como tipos, y sus errores tal cual, para distinguir un error conocido con `instanceof` (`newt/module-index` dice qué puede tener).
 
-Todo lo demás es del propio módulo: sus schemas como valores, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios.
+Todo lo demás es del propio módulo: sus schemas, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios.
 
 ```ts
 // modules/task/task.module.ts
 import { Project_Repository } from '../project/project.repository' // mal
-import { ProjectSchema } from '../project/project.schema'          // mal: un valor
-import { Project_Module } from '../project/project.module'         // mal: un valor
-import type { ProjectDTO } from '../project/project.schema'        // bien
-import type { Project_Module } from '../project/project.module'    // bien
-import { ProjectNotFound } from '../project/errors/project-not-found' // bien
+import type { ProjectDTO }    from '../project/project.schema'     // mal: por su index.ts
+import type { ProjectDTO }    from '../project'                    // bien
+import type { Project_Module } from '../project'                   // bien
+import { ProjectNotFound }    from '../project'                    // bien
 ```
 
 El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object propio: `value-objects/project-id.ts`, hecho con `uuidFactory('ProjectId')`. `uuidFactory` marca el id con su nombre, así que su tipo es el mismo que el `ProjectId` de `project`, y un `ProjectDTO['id']` encaja en él.
 
-Un fichero fuera de los módulos (como `tasks-modules.ts`) puede importar lo que compone, pero solo reexporta esa API: `export type` de un `.module.ts`, un `.schema.ts` o un evento, y los errores tal cual.
+Los módulos de un contexto nunca se usan en ciclo: en un `<módulo>.deps.ts`, se señala el import de un módulo que ya usa a este, directamente o a través de otros.
+
+Un fichero que no es de ningún módulo (como el `<contexto>.context.ts` del contexto) puede importar lo que compone, pero de un módulo solo reexporta lo que ofrece su `index.ts`, por su carpeta.
 
 Por qué: a través de la entidad, el repositorio o el schema de otro módulo, un módulo leería, escribiría, construiría o validaría sus datos por detrás de sus casos de uso, y un cambio dentro de ese módulo lo rompería.
+
+### newt/module-index
+
+El `index.ts` de un módulo es lo que ofrece a los demás, y solo reexporta, nombre a nombre: los tipos de su `<módulo>.module.ts`, de su `<módulo>.schema.ts` y de sus `events/` (`export type { … }`), y sus `errors/` (`export { … }`), los únicos valores. Nunca `export *`, nunca código propio, y nunca un schema ni un filtro: se rechazan los nombres que acaban en `Schema` o `Filter`.
+
+```ts
+// modules/note/index.ts
+export * from './note.schema'                        // mal: nombra cada cosa
+export { NoteSchema }         from './note.schema'   // mal: un schema, y no como tipo
+export { NoteNotFound }       from './errors/note-not-found' // bien
+export type { Note_Module }   from './note.module'           // bien
+export type { NoteDTO }       from './note.schema'           // bien
+```
+
+Por qué: un nombre sale solo cuando está escrito aquí, y con los tipos no va código del servidor.
+
+### newt/module-names
+
+Un módulo se llama como su carpeta, en camelCase: el nombre que pasa a `super`, y el principio de los nombres de sus eventos, tareas programadas y límites de peticiones (`defineEvent`, `schedules.define`, `rateLimits.define`). Los ficheros de test no se miran.
+
+```ts
+// modules/workspace-member/workspace-member.module.ts
+super('members', base.useCaseRunner, deps)                        // mal
+super('workspaceMember', base.useCaseRunner, deps)                // bien
+base.rateLimits.define('invites', { limit: 20, windowMs: 60_000 })          // mal
+base.rateLimits.define('workspaceMember.invites', { limit: 20, windowMs: 60_000 }) // bien
+```
+
+Por qué: sus casos de uso y las colas de sus workers llevan su nombre; escrito a mano, un nombre podría decir otro módulo.
+
+### newt/module-place
+
+Un módulo vive en su contexto: `<contexto>/modules/<módulo>/`, con su `<módulo>.module.ts`. Se señala un fichero bajo `<contexto>/features/`, bajo `<contexto>/module/`, o en una carpeta de `modules/` sin `<carpeta>.module.ts`.
+
+```txt
+src/contexts/tasks/features/billing/invoice/invoice.ts   mal: un contexto no tiene features
+src/contexts/tasks/module/task/task.ts                   mal: es modules/
+src/contexts/tasks/modules/shared/dates.ts               mal: shared no tiene shared.module.ts
+src/contexts/tasks/modules/task/task.ts                  bien
+```
+
+Por qué: ninguna regla de módulo miraría un fichero en otro sitio, y newt no lo tomaría por uno.
 
 ### newt/context-imports
 
 Un contexto importa solo los contextos que dice usar, nunca en ciclo.
 
-Lo que usa un contexto lo dice la opción `uses` o, sin ella, los contextos que importa su `<nombre>.context.ts`. Un fichero directamente en la carpeta de contextos no pertenece a ninguno: ningún contexto lo importa y él no importa ningún contexto.
+Lo que usa un contexto lo dice la opción `uses` o, sin ella, los contextos que importa su `<nombre>.context.ts`, donde se abre con ellos. Un fichero directamente en la carpeta de contextos no pertenece a ninguno: ningún contexto lo importa y él no importa ningún contexto, salvo `contexts.ts`, la lista de los contextos que abre el backend, que importa el `<nombre>.context.ts` de cada uno.
 
 ```ts
 // src/contexts/chat/modules/message/message.module.ts
@@ -156,20 +198,33 @@ import type { Task_Module } from '../../../tasks/modules/task/task.module'
 
 Por qué: los contextos dependen unos de otros en un solo sentido, así cada uno se puede leer, probar y mover por separado.
 
+### newt/published-modules
+
+A otro contexto solo se llega por lo que ofrece: su clase, en `<nombre>.context.ts`, y, de los módulos que publica (los campos públicos de esa clase, `public readonly task: Task_Module`), lo que ofrece su `index.ts`, por la carpeta del módulo. [`newt publish`](/es/reference/cli/publish/) publica uno. A qué contextos se puede llegar lo dice `newt/context-imports`.
+
+```ts
+// src/contexts/chat/modules/message/message.module.ts
+import type { TaskDTO } from '../../../tasks/modules/task/task.schema' // mal: es de tasks
+import type { TaskDTO } from '../../../tasks/modules/task'             // bien, si tasks publica task
+import type { Tasks_Context } from '../../../tasks/tasks.context'      // bien
+```
+
+Por qué: un contexto decide qué pueden usar de él los demás, y deja libre de cambiar el resto.
+
 ### newt/schema-imports
 
-El `<módulo>.schema.ts` de un módulo importa solo `zod`, `@newt-js/core` (su raíz), los `value-objects/` del propio módulo y los tipos de los DTOs de otros módulos (`import type` de sus `*.schema.ts`).
+El `<módulo>.schema.ts` de un módulo importa solo `zod`, `@newt-js/core` (su raíz, no la entrada de un adaptador), los `value-objects/` del propio módulo y los tipos de los DTOs de otros módulos (`import type` de la carpeta del módulo, su `index.ts`).
 
 ```ts
 // modules/task/task.schema.ts
-import { Task } from './task'                                 // mal
-import { ProjectSchema } from '../project/project.schema'     // mal: newt/module-imports
-import type { ProjectDTO } from '../project/project.schema'   // bien
-import { Priority } from './value-objects/priority'           // bien
-import { ProjectId } from './value-objects/project-id'        // bien: propio de task
+import { Task }            from './task'                      // mal
+import { ProjectDTO }      from '../project'                  // mal: solo tipos
+import type { ProjectDTO } from '../project'                  // bien
+import { Priority }        from './value-objects/priority'    // bien
+import { ProjectId }       from './value-objects/project-id'  // bien: propio de task
 ```
 
-Que el schema de otro módulo llegue solo como tipos lo dice `newt/module-imports`, así que importarlo como valor se señala una sola vez.
+Qué se puede importar de otro módulo lo dice `newt/module-imports`, así que un fichero suyo que no sea su `index.ts` se señala allí.
 
 Por qué: el schema es el contrato del módulo; dice qué son los datos, no cómo funciona el módulo.
 
@@ -190,9 +245,9 @@ Por qué: `@UseCase` es lo que ejecuta un método como caso de uso (regla de esc
 
 ### newt/use-case-params
 
-Los parámetros de un caso de uso son atributos (un `string`, un `number`, un value object) o DTOs del schema del módulo, y cada DTO de entrada se valida con su schema.
+Los parámetros de un caso de uso son atributos (un value object, o un único atributo como un id en un `string` o `number` sin más) o DTOs del schema del módulo, y cada DTO de entrada se valida con su schema.
 
-Se rechazan: `unknown` o `any`, un tipo objeto escrito en el sitio y un DTO de entrada (`z.input<typeof XSchema>`) que nada valida con `XSchema.parse` (en el caso de uso o en un método privado al que se lo pasa).
+Se rechazan: un parámetro sin tipo, `unknown` o `any`, un tipo objeto escrito en el sitio y un DTO de entrada (`z.input<typeof XSchema>`) que nada valida con `XSchema.parse` (en el caso de uso o en un método privado al que se lo pasa).
 
 ```ts
 @UseCase()
@@ -264,6 +319,32 @@ async attach(input: DocumentAttachDTO) {
 
 Por qué: todos los módulos se leen igual, y una subida nunca se confirma sin verificarla.
 
+### newt/worker-one-write
+
+Un caso de uso que ejecuta un worker (`<módulo>.on(<evento>, '<caso de uso>', …)` en su `<módulo>.workers.ts`) escribe una vez, y al final: en su `*.module.ts`, tras la sentencia que escribe (un `persist`, o un método de la clase que lo llama) no va nada salvo un `return` de lo que ya hay, y ninguna escritura va dentro de un bucle.
+
+```ts
+// modules/link/link.workers.ts: links.on(deps.user.events.created, 'sendEmail', created => [created.id])
+
+@UseCase()
+async sendEmail(id: string): Promise<void> {
+  const link = Link.create(id)
+  await this.repository.persist(link)
+  await sendEmail(link) // mal: si falla, nunca se reintenta
+}
+
+@UseCase()
+async sendEmail(id: string): Promise<void> {
+  const link = Link.create(id)
+  await sendEmail(link)
+  await this.repository.persist(link) // bien: la escritura va la última
+}
+```
+
+Una lista se guarda con un solo `persist([…])`. Una segunda escritura es un segundo worker.
+
+Por qué: la primera escritura da por recibido el evento del worker, así que lo que falle después nunca se reintenta.
+
 ## Entidad, repositorio, rutas y reacciones
 
 ### newt/entity-method-params
@@ -279,6 +360,25 @@ static create(props: TaskCreateProps): Task { /* ... */ }      // bien
 ```
 
 Por qué: la entidad habla con sus propias palabras, así un cambio en el contrato de la API no la cambia.
+
+### newt/entity-updated
+
+Un método de una entidad que llama a `this.change(…)` también registra su evento `<Entidad>_Updated`, `this.trackEvent(new <Entidad>_Updated(…))`, además de cualquier evento que nombre lo que cambió.
+
+```ts
+rename(props: NoteRenameProps): void {
+  this.change({ name: props.name }) // mal: no registra Note_Updated
+}
+
+rename(props: NoteRenameProps): void {
+  this.change({ name: props.name })
+  this.trackEvent(new Note_Updated(this.data)) // bien
+}
+```
+
+`newt add event <contexto>/<módulo> updated` escribe el evento.
+
+Por qué: quien quiere saber de cada cambio de una entidad escucha un solo evento.
 
 ### newt/repository-public-methods
 
@@ -299,7 +399,7 @@ Por qué: las decisiones viven en los casos de uso y en las entidades, no en el 
 
 ### newt/route-context
 
-Ninguna ruta que registra un contexto, en su router o en un grupo de él, empieza por el nombre del contexto: el router ya pone `/<contexto>/api` delante de cada ruta.
+Ninguna ruta que registra un contexto, en su router o en un grupo de él, empieza por el nombre del contexto: el router ya pone `/<contexto>/api` delante de cada ruta. Una ruta que empieza por el plural de su propio módulo sí vale: en el contexto `tasks`, el módulo `task` responde en `/tasks/api/tasks`.
 
 ```ts
 // src/contexts/tasks/modules/task/task.routes.ts
@@ -345,6 +445,19 @@ router.post('/tasks', async request =>
 ```
 
 Por qué: el caso de uso valida el cuerpo con su schema; un cast escondería que falta esa validación.
+
+### newt/route-public-rate-limit
+
+En un `*.routes.ts`, una ruta pública que escribe (`post`, `put`, `patch`, `delete`) lleva un `rateLimit` entre sus opciones. Un `get` solo lee. Las opciones que la regla no ve (una variable de otro fichero, un spread) se dejan estar.
+
+```ts
+router.post('/shared-notes', handler, { public: true }) // mal
+
+const tries = rateLimits.define('note.shares', { limit: 20, windowMs: 60_000 })
+router.post('/shared-notes', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } }) // bien
+```
+
+Por qué: cualquiera la puede llamar sin sesión, y cada llamada escribe: sin límite, un script llena la base de datos o prueba contraseñas a placer.
 
 ### newt/reaction-queue
 
@@ -429,7 +542,7 @@ Por qué: las tablas `newt_…` son de newt (jobs, ejecuciones de tareas program
 
 ### newt/imports-and-exports
 
-Primero van los imports y después los exports de otros ficheros. Los paquetes van antes que los ficheros locales, separados de ellos por una línea de guiones, y los ficheros locales van del más lejano (`../../x`) al más cercano (`./x`). Cada línea importa un solo nombre, entre llaves, y las líneas van ordenadas y alineadas en `from`. Un import por defecto se escribe `{ default as nombre }`, y un tipo se importa con `import type`.
+Primero van los imports y después los exports de otros ficheros, todos juntos al principio del fichero. Los paquetes van antes que los alias de los `paths` del tsconfig, y estos antes que los ficheros locales, cada grupo separado del siguiente por una línea de guiones; los ficheros locales van del más lejano (`../../x`) al más cercano (`./x`). Cada línea importa un solo nombre, entre llaves, y las líneas van ordenadas y alineadas en `from`. Un import por defecto se escribe `{ default as nombre }`, y un tipo se importa con `import type`. Se rechaza `import * as`: nombra lo que toma.
 
 ```ts
 // mal
@@ -443,7 +556,7 @@ import { Task }         from './task'
 import type { TaskDTO } from './task'
 ```
 
-Se corrige sola, salvo cuando hay un comentario entre los imports o una línea importa `* as`. El CLI escribe así sus ficheros.
+Se corrige sola, salvo cuando hay un comentario entre los imports, otro código entre ellos, o una línea importa `* as`. El CLI escribe así sus ficheros.
 
 Por qué: con un nombre por línea, añadir o quitar un import cambia una sola línea, y todos los ficheros se leen igual.
 
@@ -475,7 +588,7 @@ Por qué: un agente que no consigue que el código pase haría pasar el lint en 
 | `curly` (`all`) | Todo `if`, `else` y bucle lleva llaves. Se corrige sola. |
 | `brace-style` (`1tbs`, sin una sola línea) | Cada cuerpo va en sus propias líneas. Se corrige sola. |
 | `@stylistic/padded-blocks` (clases) | Una clase lleva una línea en blanco por dentro, tras su `{` y antes de su `}`. Se corrige sola. |
-| `@stylistic/max-len` (80) | Ninguna línea pasa de 80 caracteres, salvo las que llevan un string, un template literal, una URL o una expresión regular. No se corrige sola: parte la línea. |
+| `@stylistic/max-len` (160) | Ninguna línea pasa de 160 caracteres, tampoco los strings, salvo las que llevan una URL o una expresión regular, o un import (alineado en `from` por `newt/imports-and-exports`). No se corrige sola: parte la línea. |
 
 :::tip
 `bun run lint --fix` corrige por ti los errores de `curly`, `brace-style`, `padded-blocks` e `imports-and-exports`.

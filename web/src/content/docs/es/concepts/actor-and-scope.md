@@ -30,7 +30,8 @@ export const authenticate: Authenticator = async () => null
 ```
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({ prefix: '/tasks/api', database })
+const site = tasksSite()
+const router = new HttpRouter({ prefix: site.api, host: site.host })
 router.authenticateWith(authenticate)
 ```
 
@@ -67,7 +68,7 @@ async create(input: TaskCreateDTO): Promise<TaskDTO> {
     ...TaskCreateSchema.parse(input),
     createdBy: userId,
   })
-  await this.tasks.persist(task)
+  await this.repository.persist(task)
   return task.toDTO()
 }
 ```
@@ -149,22 +150,35 @@ Cada scope guarda su propio valor; dos scopes nunca se mezclan.
 
 ### Fijar un scope por petición
 
-Fíjalo en el middleware de un grupo de rutas. El middleware se ejecuta después del authenticator, así que ahí también conoces al actor:
+Fíjalo en el middleware del grupo de rutas bajo el equipo. El middleware se ejecuta después del authenticator, así que ahí también conoces al actor:
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-const teams = router.group('/teams/:teamId', {
+```ts title="src/contexts/tasks/modules/team/team.routes.ts"
+const one = router.group('/teams/:teamId', {
   middleware: (request, next) => team.run(request.params.teamId, next),
 })
+return { one }
+```
 
-teams.get('/tasks', async request =>
+Un módulo cuyas rutas van bajo las de un equipo las cuelga de ese grupo, que recibe como dependencia:
+
+```ts title="src/contexts/tasks/modules/task/task.routes.ts"
+deps.team.routes.one.get('/tasks', async request =>
   Response.json(await tasks.paginate({}, pageRequestFrom(request))),
 )
 ```
 
-Comprueba que el actor pertenece al equipo antes de llamar a `next`, y responde `404` o `403` si no. newt no sabe quién pertenece a qué equipo.
+Quién puede entrar en el equipo se dice una vez, con un guard en el `initialize` del contexto, después de sus módulos. Se ejecuta antes del middleware, y lanza un error para rechazar:
+
+```ts title="src/contexts/tasks/tasks.context.ts"
+router.guard('/teams/:teamId', async request => {
+  await member.current(request.params.teamId)
+})
+```
+
+`member.current` es un caso de uso tuyo que lanza un error not-found o forbidden cuando el actor no está en el equipo. newt no sabe quién pertenece a qué equipo. Consulta [Guards](/es/concepts/http/#guards).
 
 :::danger
-Un scope solo filtra por el valor que le das. Si el middleware no comprueba que el actor es miembro del equipo, cualquiera con sesión puede leer las tareas de cualquier equipo cambiando la URL.
+Un scope solo filtra por el valor que le das. Si ningún guard comprueba que el actor es miembro del equipo, cualquiera con sesión puede leer las tareas de cualquier equipo cambiando la URL.
 :::
 
 ## Repositorios con scope
@@ -176,7 +190,8 @@ Da un scope a todo repositorio cuyas filas sean todas de una sola cuenta. Un fil
 Todo repositorio pasa sus opciones como tercer argumento. El generado no tiene scope:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
+const records = base.database.records<TaskRow>('task')
+super(base, records, { scope: 'none' })
 ```
 
 Para darle uno, indica el campo y cómo leer su valor actual:
@@ -187,7 +202,8 @@ import { team } from '../../scopes/team'
 export class Task_Repository extends Repository<Task, TaskRow> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records<TaskRow>('task'), {
+    const records = base.database.records<TaskRow>('task')
+    super(base, records, {
       scope: {
         field: 'teamId',
         current: () => {
@@ -222,9 +238,9 @@ El campo tiene que ser un campo de la fila: el schema de la entidad tiene `teamI
 Para leer en todos los scopes (una página de administración, un informe nocturno), pasa `everyScope: true`:
 
 ```ts
-const all = await this.tasks.find({}, { everyScope: true })
-const total = await this.tasks.count({}, { everyScope: true })
-const page = await this.tasks.paginate({}, request, { everyScope: true })
+const all = await this.repository.find({}, { everyScope: true })
+const total = await this.repository.count({}, { everyScope: true })
+const page = await this.repository.paginate({}, request, { everyScope: true })
 ```
 
 No hay `everyScope` para guardar.
@@ -238,7 +254,7 @@ Igual que el actor, un scope no viaja al job de una suscripción. Su worker se e
 async notifyAssignee(input: TaskNotifyAssigneeDTO): Promise<void> {
   const { id, teamId } = TaskNotifyAssigneeSchema.parse(input)
   await team.run(teamId, async () => {
-    const [task] = await this.tasks.find({ id }, { limit: 1 })
+    const [task] = await this.repository.find({ id }, { limit: 1 })
     // ...
   })
 }

@@ -20,15 +20,20 @@ import type { z }           from 'zod'
 import { Task }             from './task'
 import type { TaskSchema }  from './task.schema'
 
-export type TaskRow = z.infer<typeof TaskSchema> & { version: number }
+type TaskFields = z.infer<typeof TaskSchema>
+
+export type TaskRow = TaskFields & { version: number }
 
 export class Task_Repository extends Repository<Task, TaskRow> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
+    const records = base.database.records<TaskRow>('task')
+    super(base, records, { scope: 'none' })
   }
 
-  protected toEntity(row: ResolvedRow<TaskRow, Task>): Task {
+  protected toEntity(
+    row: ResolvedRow<TaskRow, Task>,
+  ): Task {
     return Task.fromDTO(row)
   }
 
@@ -41,7 +46,7 @@ El constructor recibe:
 - `base.database.records<TaskRow>('task')`: las filas de la tabla `task`.
 - Opciones: `scope` (obligatoria, `'none'` o un scope), `softDelete` (por defecto `false`) y, cuando su entidad referencia otras, `references`. Ver las secciones Scope, Borrado lógico y [Referencias a otros módulos](#referencias-a-otros-módulos).
 
-Un repositorio no tiene métodos públicos propios. La regla del lint `repository-public-methods` los rechaza: lo que decide un módulo va en sus casos de uso y en su entidad.
+Un repositorio no tiene métodos propios: `find`, `count`, `paginate`, `persist` y `purge`, que le da newt, son todo lo que llama un caso de uso. La regla del lint `repository-public-methods` rechaza un método público, o uno que sobrescriba esos: lo que decide un módulo va en sus casos de uso y en su entidad.
 
 ## Leer
 
@@ -59,9 +64,9 @@ Opciones de `find`:
 - `everyScope`: `true` lee más allá del scope del repositorio.
 
 ```ts
-const [task] = await this.tasks.find({ id }, { limit: 1 })
-const open = await this.tasks.count({ doneAt: null })
-const perProject = await this.tasks.count({}, { by: ['projectId'] })
+const [task] = await this.repository.find({ id }, { limit: 1 })
+const open = await this.repository.count({ doneAt: null })
+const perProject = await this.repository.count({}, { by: ['projectId'] })
 // [{ projectId: '0190…', count: 4 }, …]
 ```
 
@@ -126,7 +131,7 @@ Utilidades para páginas:
 | `allPages(read, size?)` | Llama a `read` página tras página, de 100 en 100 por defecto, y devuelve todos los elementos. |
 
 ```ts
-const found = await this.tasks.paginate(criteria, page, {
+const found = await this.repository.paginate(criteria, page, {
   newestFirst: true,
 })
 return mapPage(found, each => each.toDTO())
@@ -139,8 +144,8 @@ Un cursor es mejor que "página 3": las filas que se añaden mientras alguien le
 ## Guardar
 
 ```ts
-await this.tasks.persist(task)
-await this.tasks.persist([task, another])
+await this.repository.persist(task)
+await this.repository.persist([task, another])
 ```
 
 `persist(entities, hooks?)` guarda una entidad o una lista, todo en una transacción:
@@ -162,14 +167,15 @@ Las entidades sin nada que guardar se saltan. Si falla alguna escritura, la tran
 | `before` | Antes de las escrituras. |
 | `after` | Después de las escrituras, antes de los eventos. Necesita `guard`. |
 | `guard` | Nombra lo que protegen los hooks, como una lista de claves. |
+| `defer` | [Flujos](/es/concepts/flows/) del módulo que se ejecutan cuando la transacción hace commit. |
 
 Un hook que lee tiene que nombrar un guard. Supón que un proyecto admite como mucho 100 tareas abiertas:
 
 ```ts
-await this.tasks.persist(task, {
+await this.repository.persist(task, {
   guard: [`project:${projectId}`],
   before: async () => {
-    if (await this.tasks.count({ projectId, doneAt: null }) >= 100) {
+    if (await this.repository.count({ projectId, doneAt: null }) >= 100) {
       throw new ProjectFull()
     }
   },
@@ -237,7 +243,8 @@ Cuando su entidad referencia entidades de otros módulos (ver [Entidades](/es/co
 export class Order_Repository extends Repository<Order, OrderRow> {
 
   constructor(base: ContextBase, references: Loads<OrderReferences>) {
-    super(base, base.database.records<OrderRow>('orders$order'), { scope: 'none', references })
+    const records = base.database.records<OrderRow>('order')
+    super(base, records, { scope: 'none', references })
   }
 
   protected toEntity(row: ResolvedRow<OrderRow, Order>): Order {
@@ -255,11 +262,11 @@ static initialize(
   router: HttpRouter,
   deps: Order_Deps,
 ): Order_Module {
-  const orders = new Order_Repository(base, {
-    customerId: ids => deps.customers.customer.find({ field: 'id', op: 'in', value: ids }),
-    lines: { productId: ids => deps.catalog.product.find({ field: 'id', op: 'in', value: ids }) },
+  const repository = new Order_Repository(base, {
+    customerId: ids => deps.customer.find({ field: 'id', op: 'in', value: ids }),
+    lines: { productId: ids => deps.product.find({ field: 'id', op: 'in', value: ids }) },
   })
-  const module = new Order_Module(base, orders, router, deps)
+  const module = new Order_Module(base, repository, router, deps)
   // ...
 }
 ```
@@ -281,8 +288,9 @@ Un string con el carácter NUL o con un surrogate suelto no se puede guardar com
 Un scope limita un repositorio a las filas de un dueño, como el espacio de trabajo actual:
 
 ```ts
-super(base, base.database.records<TaskRow>('task'), {
-  scope: { field: 'workspaceId', current: () => currentWorkspaceId() },
+const records = base.database.records<TaskRow>('task')
+super(base, records, {
+  scope: { field: 'workspaceId', current: currentWorkspaceId },
 })
 ```
 

@@ -43,10 +43,11 @@ src/contexts/tasks/modules/task/
   task.routes.ts       its HTTP routes
   task.workers.ts      what it does when an event happens
   task.deps.ts         the other modules it uses
+  index.ts             what other modules may import of it
   events/  errors/  value-objects/  services/
 ```
 
-The lint holds this shape: a module has only these files and folders (plus its tests and an optional `task-options.ts`), and one entity. A second entity is a module of its own. See [Project structure](/start/project-structure/) for every file.
+The lint holds this shape: a module has only these files and folders (plus its tests, an optional `task-options.ts` and a `clients/` folder), and one entity. A second entity is a module of its own. See [Project structure](/start/project-structure/) for every file.
 
 ## How modules talk to each other
 
@@ -55,15 +56,17 @@ Inside a context, a module reaches another in two ways:
 - It calls the other's use cases, which it gets as a dependency. See [Services and dependencies](/concepts/services-and-deps/).
 - It reacts to the other's events. See [Events and subscriptions](/concepts/events/).
 
-That is a module's API, and all another module reaches of it. From another module it imports only types (`import type`) of its `*.module.ts`, its `*.schema.ts` (the DTOs) and its `events/`, and its `errors/` (to tell a known error apart). The lint rule `module-imports` refuses the rest: its schemas as values, its entity, value objects, repository, routes, workers and services.
+That is a module's API, and all another module reaches of it. Of another module it imports only what that module's `index.ts` offers, by its folder: `import type { ProjectDTO } from '../project'`. An `index.ts` offers, name by name, the types of its module, its DTOs and its events, and its errors (to tell a known error apart). The lint rule `module-imports` refuses the rest: its schemas, entity, value objects, repository, routes, workers and services. `module-index` holds what an `index.ts` may offer.
 
 ## How contexts talk to each other
 
-A context uses another when its `<name>.context.ts` imports it, to open it with that context. The lint rule `context-imports` lets a context import only the contexts its `.context.ts` imports, and never in a cycle: if `chat` uses `tasks`, `tasks` cannot use `chat`.
+A context reaches another only through the modules that one publishes:
 
-:::note
-The CLI does not write this wiring yet. `newt add deps` only links modules of the same context.
-:::
+1. `newt publish tasks/project` makes the field that holds `project` in `Tasks_Context` public.
+2. `newt add deps chat/message tasks` gives `message` the whole `tasks` context, which `src/contexts/contexts.ts` opens first.
+3. A use case of `message` calls `this.deps.tasks.project.get(id)`.
+
+The lint rule `context-imports` lets a context import only the contexts its `.context.ts` imports, and never in a cycle: if `chat` uses `tasks`, `tasks` cannot use `chat`. `published-modules` lets it reach only the modules the other publishes, and of those what their `index.ts` offers.
 
 ## How they are wired
 
@@ -71,11 +74,11 @@ This is what runs when the backend opens the `tasks` context:
 
 ```mermaid
 flowchart TD
-  A["src/contexts.ts"] --> B["Tasks_Context.open"]
-  B --> C["openDatabase"]
+  A["src/contexts/contexts.ts"] --> B["Tasks_Context.open"]
   B --> D["HttpRouter"]
+  B --> C["openData"]
   C --> E["ContextBase"]
-  E --> F["tasksModules"]
+  E --> F["Tasks_Context.initialize"]
   D --> F
   F --> G["Project_Module.initialize"]
   F --> H["Task_Module.initialize"]
@@ -83,73 +86,78 @@ flowchart TD
   H --> I["its routes and workers"]
 ```
 
-The backend opens every context listed in `src/contexts.ts`:
+The backend opens every context listed in `src/contexts/contexts.ts`. `place` is `'configured'`, or `'memory'` for tests:
 
-```ts title="src/contexts.ts"
+```ts title="src/contexts/contexts.ts"
 export async function openContexts(
   platform: Platform,
-  stores: Stores,
+  place: DataPlace,
 ): Promise<ContextToRun[]> {
-  const contexts: ContextToRun[] = []
-  contexts.push(await Tasks_Context.open(platform, stores))
-  return contexts
+  const tasks = await Tasks_Context.open(platform, place)
+  return [tasks]
 }
 ```
 
-Each context opens its database, makes its router and its `ContextBase`, and hands them to its modules:
+Each context opens its data in `open` (its router, its database and its files) and builds its modules in `initialize`. A module that uses another gets it there, so the one it uses is built first:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
 export class Tasks_Context extends BoundedContext {
 
+  static initialize(
+    base: ContextBase,
+    router: HttpRouter,
+  ): Tasks_Context {
+    const project = Project_Module.initialize(base, router)
+    const task = Task_Module.initialize(base, router, {
+      project,
+    })
+    return new Tasks_Context(base, { project, task })
+  }
+
+  private readonly project: Project_Module
+  private readonly task: Task_Module
+
   private constructor(
     base: ContextBase,
-    readonly modules: TasksModules,
+    modules: {
+      project: Project_Module,
+      task: Task_Module,
+    },
   ) {
-    super('tasks', base)
+    super('tasks', base, modules)
+    this.project = modules.project
+    this.task = modules.task
   }
 
   static async open(
     platform: Platform,
-    stores: Stores,
-  ): Promise<ContextToRun> {
-    const database = await openDatabase(
-      'tasks',
-      MIGRATIONS_FOLDER,
-      stores,
-    )
-    const site = siteOf('tasks')
-    const router = new HttpRouter({ prefix: site.api, host: site.host, database })
+    place: DataPlace,
+  ): Promise<ContextToRun & { context: Tasks_Context }> {
+    const site = tasksSite()
+    const router = new HttpRouter({ prefix: site.api, host: site.host })
     router.authenticateWith(authenticate)
+    const { database, storage } = await openData('tasks', {
+      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+      files: localFiles(),
+      router,
+      place,
+    })
     const base = new ContextBase({
       name: 'tasks',
       platform,
       database,
-      storage: await openStorage('tasks', router, stores, site.host),
+      storage,
     })
-    return {
-      context: new Tasks_Context(base, tasksModules(base, router)),
-      router,
-      site,
-    }
+    const context = Tasks_Context.initialize(base, router)
+    return { context, router, site }
   }
 
 }
 ```
 
-`tasks-modules.ts` builds the modules. A module that uses another gets it here, so the one it uses is built first:
-
-```ts title="src/contexts/tasks/tasks-modules.ts"
-export function tasksModules(base: ContextBase, router: HttpRouter) {
-  const project = Project_Module.initialize(base, router)
-  const task = Task_Module.initialize(base, router, { project })
-  return {
-    task,
-    project,
-  }
-}
-```
+`tasksSite()`, in `tasks.site.ts`, says where the context answers: its API at `/tasks/api`. Tests call `initialize` with a database of their own.
 
 Each module's `initialize` makes its repository and the module, which registers its routes and keeps their groups in `routes`, then registers its workers:
 
@@ -161,26 +169,25 @@ export class Task_Module extends Module {
     router: HttpRouter,
     deps: Task_Deps,
   ): Task_Module {
-    const module = new Task_Module(
-      base,
-      new Task_Repository(base),
-      router,
-      deps,
-    )
-    registerTaskWorkers(module)
+    const repository = new Task_Repository(base)
+    const module = new Task_Module(base, repository, router, deps)
+    registerTaskWorkers(module, deps)
     return module
   }
 
+  readonly events
   readonly routes
 
   private constructor(
     base: ContextBase,
-    private readonly tasks: Task_Repository,
+    private readonly repository: Task_Repository,
     router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
     super('task', base.useCaseRunner, deps)
-    // ...
+    this.events = eventsOf(base.bus, {
+      created: Task_Created,
+    })
     this.routes = registerTaskRoutes(router, this, deps)
   }
 
@@ -188,7 +195,7 @@ export class Task_Module extends Module {
 ```
 
 :::note
-`initialize` is a convention of the generated code, not a method of `Module`. You can change it freely.
+`initialize` is a convention of the generated code, not a method of `Module` or `BoundedContext`. You can change it freely.
 :::
 
 ## The classes
@@ -210,13 +217,14 @@ You rarely touch these classes beyond what the CLI writes. This section lists wh
 | `guardRule` | `'error'` | `'off'`, `'warn'` or `'error'` |
 | `conflictRetries` | see the list | Runs after a conflict |
 | `storage` | none | Where its files go |
+| `email` | none | What sends its emails |
 
 - `platform` is shared by every context of the backend: its cluster, logger and observability. See [Logs and observability](/concepts/logs/).
 - `clock`: tests pass a clock they can move.
 - `worker`: see [Jobs and workers](/concepts/jobs-and-workers/).
 - `writeRule`: see [the write rule](/concepts/use-cases/#the-write-rule). `guardRule`: see [guards](/concepts/repositories/#save-hooks-and-guards).
 - `conflictRetries` defaults to `{ times: 3, duplicates: 1, backoffMs: 10 }`. See [retries](/concepts/use-cases/#retries-on-a-conflict).
-- `storage` is `{ private?, public? }`.
+- `storage` is `{ private?, public? }`; `email` is what sends its emails, and sending one without it throws. See [Files](/concepts/files/) and [Email](/concepts/email/).
 
 What a `ContextBase` gives its modules:
 
@@ -230,12 +238,13 @@ What a `ContextBase` gives its modules:
 | `schedules` | Its [scheduled tasks](/concepts/schedules/) |
 | `rateLimits` | Its rate limits |
 | `storage` | `storage.private` and `storage.public` |
+| `email` | Sends its emails |
 
 Reading a `storage` that was not given throws.
 
 ### BoundedContext
 
-`BoundedContext` is the context class you extend. It has a `name` and its `base`, and:
+`BoundedContext` is the context class you extend. Its constructor takes its `name`, its `base` and its modules, each its own and under its own name, or it throws. It has a `name` and its `base`, and:
 
 | Method | What it does |
 |---|---|
@@ -244,7 +253,7 @@ Reading a `storage` that was not given throws.
 | `close()` | Closes the database |
 | `stop()` | `stopWorker()`, then `close()` |
 
-`runContexts` (in `src/backend.ts`) calls these for you when the backend starts and stops.
+`runContexts` (in `src/index.ts`) calls these for you when the backend starts and stops.
 
 ### Module
 
@@ -261,4 +270,4 @@ newt add context tasks
 newt add module tasks/task
 ```
 
-`newt add context` writes the context's folder, its `.context.ts`, its `-modules.ts`, its migrations folder and its line in `src/contexts.ts`. `newt add module` writes a module with its entity, its use cases, its routes, its table and its test. See [`newt add context`](/reference/cli/add-context/) and [`newt add module`](/reference/cli/add-module/).
+`newt add context` writes the context's folder, its `.context.ts`, its `.site.ts`, its migrations folder, its lines in `.env` and `.env.example`, and opens it in `src/contexts/contexts.ts`. `newt add module` writes a module with its entity, its use cases, its routes, its table and its test. See [`newt add context`](/reference/cli/add-context/) and [`newt add module`](/reference/cli/add-module/).

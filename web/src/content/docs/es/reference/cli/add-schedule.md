@@ -80,7 +80,7 @@ this.remindOverdueSchedule = base.schedules.define(
   tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
 ```
 
-- `<module>.module.ts` recibe el campo `remindOverdueSchedule`, su definición, un caso de uso `remindOverdue` vacío (si no existe) y la llamada a `register<Module>Workers(module)`.
+- `<module>.module.ts` recibe el campo `remindOverdueSchedule`, su definición, un caso de uso `remindOverdue` vacío (si no existe) y la llamada a `register<Module>Workers`, si falta.
 - `<module>.workers.ts` se crea si no existe.
 - El test comprueba que la tarea programada se define con su cron y que el caso de uso se ejecuta.
 
@@ -96,5 +96,6 @@ this.remindOverdueSchedule = base.schedules.define(
 - **Un caso de uso que recibe una entrada**: rechazado; una tarea programada no le da ninguna.
 - **Un caso de uso que ya tiene otro cron**: rechazado; cambia el cron en `<module>.module.ts`.
 - **Un miembro del módulo que no es un caso de uso**: rechazado.
+- **Un nombre que todo módulo o JavaScript se reserva** (`deps`, `events`…): rechazado.
 
 Consulta [Tareas programadas](/es/concepts/schedules/).

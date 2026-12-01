@@ -11,17 +11,20 @@ Esta página recoge todo lo que configuras en un proyecto newt: sus ficheros, su
 
 | Fichero | Qué configura |
 |---|---|
-| `package.json` | Scripts, dependencias y los `overrides` que necesita el lint. |
+| `package.json` | Scripts, dependencias, los `overrides` que necesita el lint, y `newt: { database, files }`: lo que [`newt add context`](/es/reference/cli/add-context/) da a cada contexto nuevo. |
 | `.env` | Tus variables de entorno. Bun lo carga solo. Git lo ignora. |
 | `.env.example` | Las mismas variables sin secretos, para subir al repositorio. |
 | `tsconfig.json` | TypeScript del backend. |
 | `eslint.config.ts` | El lint, [`@newt-js/lint`](/es/reference/lint/). |
-| `src/index.ts` | Arranca el backend en `PORT`. |
-| `src/backend.ts` | `startBackend`: la plataforma, los contextos y el servidor. |
-| `src/stores.ts` | Cómo abre cada contexto su base de datos y su almacenamiento de ficheros. |
-| `src/env.ts` | `requiredEnv(name)`: lee una variable o se detiene con `<NAME> is not set: see .env.example`. Solo existe si algún almacén la necesita. |
-| `src/contexts.ts` | Qué contextos abre el backend. |
+| `src/index.ts` | `startBackend`: la plataforma, los contextos y el servidor. Ejecutado como `bun src/index.ts`, arranca el backend en `PORT`. |
+| `src/index.test.ts` | Arranca el backend entero en memoria y comprueba su salud. |
+| `src/contexts/contexts.ts` | `openContexts`: qué contextos abre el backend, cada uno después de los que usa. |
+| `src/contexts/<contexto>/<contexto>.context.ts` | El contexto: `open` abre sus datos con `openData` (su base de datos, sus ficheros y su email) y crea su `ContextBase`; `initialize` monta sus módulos. |
+| `src/contexts/<contexto>/<contexto>.site.ts` | Dónde responde el contexto: `siteOf('<contexto>')`. Mira [Sitios](/es/reference/http/#sitios). |
+| `src/contexts/<contexto>/migrations/` | Las migraciones del contexto. |
+| `src/test-database.ts` | La base de datos de un test de módulo: solo con Postgres o MySQL. Mira [Tests](#tests). |
 | `src/auth.ts` | Quién llama al backend: mira [Autenticación](/es/guides/authentication/). |
+| `AGENTS.md`, `CLAUDE.md`, `docs/newt/` | Lo que lee un agente para trabajar en el backend: cómo trabajar, y una guía por tema. |
 
 :::note
 Cuando un comando añade variables, agrega las que faltan a `.env` y `.env.example` y nunca cambia un valor que ya tengas.
@@ -33,10 +36,10 @@ El `package.json` de un backend:
 
 | Script | Ejecuta | Hace |
 |---|---|---|
-| `dev` | `bun --watch src/index.ts` | Arranca el backend y lo reinicia con cada cambio. |
+| `dev` | `NODE_ENV=development bun --watch src/index.ts` | Arranca el backend y lo reinicia con cada cambio. Los errores se ven enteros. |
 | `start` | `bun src/index.ts` | Arranca el backend. |
 | `test` | `bun test` | Ejecuta los tests. |
-| `typecheck` | `bun check -b` | Comprueba los tipos del backend y de los proyectos a los que hace referencia (las apps de sus contextos). |
+| `typecheck` | `bun check -b` | Comprueba los tipos del backend. Lo que comprobó se guarda en `node_modules/.cache/tsc`, así la siguiente vez va más rápido. |
 | `lint` | `bun --bun eslint` | Ejecuta el lint con Bun. |
 
 En un [monorepo](/es/guides/monorepo/), el `package.json` raíz tiene `dev`, `test`, `typecheck` y `lint`, y cada uno ejecuta `bun run --filter '*' <script>` en todos los workspaces.
@@ -66,7 +69,7 @@ No quites estos overrides, aunque tu proyecto use otro TypeScript. El parser del
 
 `<CONTEXTO>` es el nombre del contexto en mayúsculas, con `-` como `_`: `tasks` da `TASKS`, `web-session` da `WEB_SESSION`. Qué variables tiene un proyecto depende de los `--db`, `--files` y `--cluster` que elegiste en [`newt init`](/es/reference/cli/init/).
 
-Cuando el backend arranca con `stores: 'memory'` (sus tests), no lee ninguna variable de base de datos, ficheros ni clúster.
+Cuando el backend arranca con `data: 'memory'` (sus tests), no lee ninguna variable de base de datos, ficheros ni clúster. Cada variable la lee el adaptador que un contexto abre en `openData` (`sqlite()`, `postgres()`, `localFiles()`, `s3Files()`, `smtpEmail()`…), o `siteOf` para el host de un contexto. Si falta una obligatoria, el arranque se detiene con `<NAME> is not set: see .env.example`.
 
 ### Servidor
 
@@ -88,9 +91,9 @@ Cuando el backend arranca con `stores: 'memory'` (sus tests), no lee ninguna var
 
 | Nombre | Con | Significado | Por defecto |
 |---|---|---|---|
-| `<CONTEXTO>_DATABASE` | `sqlite` (por defecto) | Ruta del fichero SQLite del contexto. | `data/databases/<contexto>/<contexto>.sqlite` |
-| `<CONTEXTO>_DATABASE_URL` | `postgres` | URL de la base de datos Postgres del contexto. Obligatoria. | ninguno |
-| `<CONTEXTO>_DATABASE_URL` | `mysql` | URL de la base de datos MySQL del contexto. Obligatoria. | ninguno |
+| `<CONTEXTO>_DATABASE` | `sqlite` (por defecto), `sqlite()` | Ruta del fichero SQLite del contexto. | `data/databases/<contexto>/<contexto>.sqlite` |
+| `<CONTEXTO>_DATABASE_URL` | `postgres`, `postgres()` | URL de la base de datos Postgres del contexto. Obligatoria. | ninguno |
+| `<CONTEXTO>_DATABASE_URL` | `mysql`, `mysql()` | URL de la base de datos MySQL del contexto. Obligatoria. | ninguno |
 
 Lo que newt escribe en `.env` para un contexto `tasks` de un backend `demo`, una línea por base de datos:
 
@@ -100,21 +103,21 @@ TASKS_DATABASE_URL=postgres://postgres:postgres@localhost:5432/demo__tasks
 TASKS_DATABASE_URL=mysql://root:root@localhost:3306/demo__tasks
 ```
 
-Con `--db memory` no hay variable: los datos viven en memoria y se pierden al reiniciar.
+Con `--db memory` (`memoryDatabase()`) no hay variable: los datos viven en memoria y se pierden al reiniciar.
 
 Para Postgres y MySQL, newt escribe como nombre de base de datos `<backend>__<contexto>` (los dos en minúsculas, otros caracteres como `_`), así dos backends nunca comparten una. Esa base de datos la creas tú en tu servidor. Mira [Postgres](/es/guides/databases/postgres/) y [MySQL](/es/guides/databases/mysql/).
 
 ### Ficheros (`--files`)
 
-Con `local` (por defecto):
+Con `local` (por defecto, `localFiles()`):
 
 | Nombre | Significado | Por defecto | Ejemplo |
 |---|---|---|---|
-| `PUBLIC_URL` | La dirección pública del backend, para construir las URLs de los ficheros. Obligatoria. | ninguno (se escribe como `http://localhost:<puerto>`) | `PUBLIC_URL=https://newthub.example.com` |
+| `PUBLIC_URL` | La dirección pública del backend, para construir las URLs de los ficheros. Obligatoria. Un contexto con host propio solo toma su esquema. | ninguno (se escribe como `http://localhost:<puerto>`) | `PUBLIC_URL=https://newthub.example.com` |
 | `FILES_SECRET` | Clave que firma las URLs de los ficheros. Obligatoria, de 32 caracteres o más. | ninguno (`newt init` escribe una aleatoria en `.env`, vacía en `.env.example`) | `FILES_SECRET=f53a3e6c…` |
 | `<CONTEXTO>_FILES` | Carpeta donde el contexto guarda sus ficheros. | `data/files/<contexto>` | `TASKS_FILES=data/files/tasks` |
 
-Con `s3`:
+Con `s3` (`s3Files()`):
 
 | Nombre | Significado | Por defecto | Ejemplo |
 |---|---|---|---|
@@ -128,7 +131,7 @@ Con `s3`:
 Da a cada despliegue su propio secreto aleatorio de 32 caracteres o más, y nunca subas `.env` al repositorio. Quien tenga el secreto puede firmar URLs de ficheros; si lo cambias, las URLs ya entregadas dejan de funcionar.
 :::
 
-Con `--files memory` no hay variable. Mira [Ficheros](/es/concepts/files/).
+Con `--files memory` (`memoryFiles()`) no hay variable. Mira [Ficheros](/es/concepts/files/).
 
 ### Clúster (`--cluster`)
 
@@ -136,7 +139,7 @@ Con `--cluster valkey`:
 
 | Nombre | Significado | Por defecto | Ejemplo |
 |---|---|---|---|
-| `VALKEY_URL` | El servidor Valkey (o Redis) que comparten las instancias. | el de Bun: `REDIS_URL` y, si no, `valkey://localhost:6379` | `redis://localhost:6379` |
+| `VALKEY_URL` | El servidor Valkey (o Redis) que comparten las instancias, leído en `src/index.ts`. | el de Bun: `REDIS_URL` y, si no, `valkey://localhost:6379` (`newt init` escribe `redis://localhost:6379`) | `redis://localhost:6379` |
 
 Con `memory` (por defecto) no hay variable. Mira [Varias instancias](/es/guides/scaling/).
 
@@ -146,8 +149,8 @@ Solo para un contexto que abre su email con `smtpEmail()`. Mira [Email](/es/conc
 
 | Nombre | Qué es | Por defecto |
 |---|---|---|
-| `SMTP_URL` | El servidor por el que salen, `smtp://usuario:clave@host:587`. Obligatoria, salvo en desarrollo. | ninguno |
-| `EMAIL_FROM` | De quién son. Obligatoria con `SMTP_URL`. | ninguno |
+| `SMTP_URL` | El servidor por el que salen, `smtp://usuario:clave@host:587`. Obligatoria, salvo en desarrollo (`NODE_ENV=development`), donde sin ella los emails se escriben en la consola. | ninguno |
+| `EMAIL_FROM` | De quién son. Obligatoria con `SMTP_URL`, salvo que el contexto tenga la suya. | ninguno |
 | `<CONTEXTO>_EMAIL_FROM` | De quién son los de un contexto. | `EMAIL_FROM` |
 
 ### Tests
@@ -162,28 +165,38 @@ La lee `src/test-database.ts`, que solo existe con Postgres o MySQL. Con SQLite,
 
 ## startBackend
 
-`src/backend.ts` exporta la función que lo arranca todo:
+`src/index.ts` exporta la función que lo arranca todo, y la llama cuando se ejecuta:
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
+/** bun run dev: errors show in full. */
+const DEVELOPMENT = Bun.env.NODE_ENV === 'development'
+
 export async function startBackend(
   port: number,
-  { stores = 'configured' }: { stores?: Stores } = {},
+  { data = 'configured' }: { data?: DataPlace } = {},
 ): Promise<RunningContexts> {
   const platform = new Platform()
-  const contexts = await openContexts(platform, stores)
+  const contexts = await openContexts(platform, data)
   return runContexts(contexts, {
     platformWithoutContexts: platform,
-    serve: { port },
+    serve: { port, development: DEVELOPMENT },
   })
+}
+
+if (import.meta.main) {
+  const running = await startBackend(Number(Bun.env.PORT || 3000))
+  console.log(`Listening on ${running.server?.url}`)
 }
 ```
 
 | Parámetro | Significado | Por defecto |
 |---|---|---|
-| `port` | El puerto en el que sirve. | ninguno (`src/index.ts` pasa `PORT`, o `3000`) |
-| `stores` | `'configured'` abre los almacenes según el entorno; `'memory'` abre otros nuevos en memoria, como quieren los tests. | `'configured'` |
+| `port` | El puerto en el que sirve. | ninguno (ejecutado como script, pasa `PORT`, o `3000`) |
+| `data` | Un `DataPlace`: `'configured'` abre los datos de cada contexto donde dice el entorno; `'memory'` abre otros nuevos en memoria, que se pierden al parar, como quieren los tests. | `'configured'` |
 
-Devuelve `RunningContexts`: `server` y `stop()`. Mira [API HTTP](/es/reference/http/).
+Con `--cluster valkey`, también crea el clúster de la plataforma: `new MemoryCluster()` con `data: 'memory'`, y `new ValkeyCluster(Bun.env.VALKEY_URL)` si no.
+
+Devuelve `RunningContexts`: `server`, `context(name)` y `stop()`. Mira [API HTTP](/es/reference/http/).
 
 ## Platform
 
@@ -203,7 +216,7 @@ Lo que comparten todos los contextos del backend. `new Platform(options?)`, de `
 
 | Opción | Significado | Por defecto |
 |---|---|---|
-| `serve` | Las opciones del servidor (las de la tabla siguiente), sin `routers`: sirve el router de cada contexto. | sin servidor compartido |
+| `serve` | Las opciones del servidor (las de la tabla siguiente), sin `routers`: sirve el router y la app de cada contexto. | sin servidor compartido |
 | `signals` | Detenerse con `SIGINT` y `SIGTERM`. | `true` |
 | `stopTimeoutMs` | Cuánto puede tardar cada paso de la parada. | `8000` |
 | `platformWithoutContexts` | La plataforma que se usa cuando no hay contextos. Si hay contextos, tiene que ser la suya. | ninguno |
@@ -213,20 +226,27 @@ Las opciones de `serve` que usa el proyecto generado:
 | Opción | Significado | Por defecto |
 |---|---|---|
 | `port` | El puerto. Obligatoria. | ninguno |
+| `development` | El modo de desarrollo de Bun: un error responde con su página entera, no con el JSON de newt. El `src/index.ts` generado lo activa con `bun run dev`. | `false` |
 | `health` | Responde a `GET /health-check` con `{ "status": "ok" }` (`503` y `"stopping"` mientras se detiene), y `GET /<contexto>/health-check` para cada contexto que sirve rutas. `false` lo apaga. | activado |
 
-`serve` tiene más opciones (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `development`, `routes`). Mira [API HTTP](/es/reference/http/).
+`serve` tiene más opciones (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `frontend`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `routes`). Mira [API HTTP](/es/reference/http/).
 
 ## Opciones de un contexto
 
-Cada contexto crea un `ContextBase` en su `<contexto>.context.ts`:
+Cada contexto crea un `ContextBase` en el `open` de su `<contexto>.context.ts`, con los datos que le abrió `openData`:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
+const { database, storage } = await openData('tasks', {
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 const base = new ContextBase({
   name: 'tasks',
   platform,
   database,
-  storage: await openStorage('tasks', router, stores, host),
+  storage,
 })
 ```
 
@@ -234,8 +254,9 @@ const base = new ContextBase({
 |---|---|---|
 | `name` | El nombre del contexto. Sin `:`. | ninguno |
 | `platform` | La plataforma compartida. | ninguno |
-| `database` | La base de datos del contexto, de `openDatabase`. | ninguno |
-| `storage` | `{ private?, public? }`: dónde van sus ficheros, de `openStorage`. | ninguno |
+| `database` | La base de datos del contexto, de `openData`. | ninguno |
+| `storage` | `{ private?, public? }`: dónde van sus ficheros, de `openData`. | ninguno |
+| `email` | Lo que envía sus emails, de `openData` cuando se le da `email: smtpEmail()`. | ninguno: enviar un email lanza un error |
 | `clock` | El reloj del que lee la hora. | el reloj del sistema |
 | `worker` | Los ajustes del worker: `concurrency`, `pollMs`, `leaseMs`, `backoffMs`, `maxBackoffMs`, `keepDoneMs`, `seenEveryMs`, `orphansCheckEveryMs`. | mira [@newt-js/core](/es/reference/core/) |
 | `writeRule` | `'off'`, `'warn'` o `'error'`: qué pasa cuando un caso de uso escribe en otro módulo fuera de un worker, o guarda dos módulos en una transacción. | `'error'` |
@@ -256,6 +277,8 @@ const base = new ContextBase({
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "node_modules/.cache/tsc/tsconfig.tsbuildinfo",
     "strict": true,
     "skipLibCheck": true,
     "noFallthroughCasesInSwitch": true,

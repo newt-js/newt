@@ -20,46 +20,24 @@ Casi todos los ficheros son privados: adjuntos de tareas, documentos. El almacen
 
 ## Cómo recibe un contexto su almacenamiento
 
-El contexto abre su almacenamiento en `src/stores.ts` y se lo pasa a `ContextBase` como `storage`. Esto es lo que genera `newt init` para ficheros locales:
-
-```ts title="src/stores.ts"
-export async function openStorage(
-  context: string,
-  router: HttpRouter,
-  stores: Stores,
-  host: string | undefined,
-): Promise<StorageOptions> {
-  if (stores === 'memory') {
-    return { private: new MemoryStorage() }
-  }
-  const path = '/files'
-  const storage = await LocalStorage.open({
-    folder:
-      Bun.env[`${envOf(context)}_FILES`] ?? `data/files/${context}`,
-    baseUrl: `${publicUrlOf(router, host)}${path}`,
-    secret: requiredEnv('FILES_SECRET'),
-  })
-  router.get(`${path}/*`, request => storage.handler(request), {
-    public: true,
-  })
-  router.put(`${path}/*`, request => storage.handler(request), {
-    public: true,
-    maxBodyBytes: MAX_UPLOAD_BYTES,
-  })
-  return { private: storage }
-}
-```
-
-`publicUrlOf(router, host)` es `PUBLIC_URL`, o el host del contexto cuando tiene uno, seguido del prefijo del router.
+El contexto abre su almacenamiento en su `open`, con `openData`, y se lo pasa a `ContextBase` como `storage`. Esto es lo que genera `newt init` para ficheros locales:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
+const { database, storage } = await openData('tasks', {
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 const base = new ContextBase({
   name: 'tasks',
   platform,
   database,
-  storage: await openStorage('tasks', router, stores, host),
+  storage,
 })
 ```
+
+`files` es `localFiles()` de `@newt-js/core/files/local`, `s3Files()` de `@newt-js/core/files/s3` o `memoryFiles()` de `@newt-js/core/files/memory`, según cómo se creó el backend. `localFiles()` guarda los ficheros en `<CONTEXT>_FILES`, o en `data/files/<contexto>`, y los sirve en el router del contexto en `/files/*`. Sus enlaces empiezan por `PUBLIC_URL`, o por el host del contexto cuando tiene uno, seguido del prefijo del router. Cuando el backend se abre con `data: 'memory'`, cada uno de ellos da un `MemoryStorage` nuevo.
 
 `StorageOptions` tiene dos campos opcionales:
 
@@ -83,7 +61,8 @@ export class Task_Module extends Module {
 
   private constructor(
     base: ContextBase,
-    private readonly tasks: Task_Repository,
+    private readonly repository: Task_Repository,
+    router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
     super('task', base.useCaseRunner, deps)
@@ -136,6 +115,8 @@ Los ficheros van directos del navegador al almacenamiento, sin pasar por tu caso
 2. El navegador envía allí el fichero con `PUT`, con las cabeceras que recibió.
 3. Otro caso de uso comprueba la subida con `verifyUpload` y solo entonces la registra.
 
+La regla del lint `use-case-files` vigila sus nombres: a `uploadUrl` lo llama el caso de uso `uploadStart`, a `verifyUpload` `uploadConfirm` y a `signedUrl` `downloadUrl`. Un prefijo distingue los tipos de fichero de un módulo: `attachmentUploadStart`.
+
 Esto es quién habla con quién; los bytes del fichero nunca pasan por tus casos de uso:
 
 ```mermaid
@@ -157,21 +138,21 @@ sequenceDiagram
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
-async attachmentUploadUrl(input: {
-  id: string
-  size: number
-}): Promise<UploadAddress> {
-  return this.attachments.uploadUrl(`${input.id}/report.pdf`, {
+async attachmentUploadStart(
+  input: TaskAttachmentUploadStartDTO,
+): Promise<UploadAddress> {
+  const { id, size } = TaskAttachmentUploadStartSchema.parse(input)
+  return this.attachments.uploadUrl(`${id}/report.pdf`, {
     expiresIn: 600,
     contentType: 'application/pdf',
-    size: input.size,
+    size,
     maxBytes: 10 * 1024 * 1024,
   })
 }
 ```
 
 ```ts
-const { url, headers } = await api.attachmentUploadUrl({
+const { url, headers } = await api.attachmentUploadStart({
   id,
   size: file.size,
 })
@@ -193,7 +174,7 @@ La dirección solo acepta el tipo y la longitud con los que se firmó. Si el nav
 
 ### Comprobar una subida
 
-El navegador puede mentir, o no subir nada. Compruébalo antes de fiarte del fichero:
+El navegador puede mentir, o no subir nada. Compruébalo antes de fiarte del fichero, en `attachmentUploadConfirm`:
 
 ```ts
 const refusal = await this.attachments.verifyUpload(
@@ -227,8 +208,11 @@ Un fichero privado se lee con un enlace firmado que caduca:
 
 ```ts
 @UseCase()
-async attachmentUrl(input: { id: string }): Promise<string> {
-  return this.attachments.signedUrl(`${input.id}/report.pdf`, {
+async attachmentDownloadUrl(
+  input: TaskAttachmentDownloadUrlDTO,
+): Promise<string> {
+  const { id } = TaskAttachmentDownloadUrlSchema.parse(input)
+  return this.attachments.signedUrl(`${id}/report.pdf`, {
     expiresIn: 300,
     contentType: 'application/pdf',
     filename: 'Report.pdf',
@@ -262,7 +246,7 @@ const address = logos.url(`${id}/logo.png`)
 
 Las subidas al almacenamiento público usan los mismos `uploadUrl` y `verifyUpload` que las privadas.
 
-El `src/stores.ts` generado solo prepara almacenamiento privado. Para añadir el público, abre un adaptador público (`LocalPublicStorage`, `S3PublicStorage` o `MemoryPublicStorage`) y devuélvelo como `public`.
+`localFiles()`, `s3Files()` y `memoryFiles()` solo dan almacenamiento privado. Para añadir el público, abre un adaptador público (`LocalPublicStorage`, `S3PublicStorage` o `MemoryPublicStorage`) y dáselo a `ContextBase` junto al privado: `storage: { ...storage, public: publicStorage }`.
 
 ## Adaptadores
 
@@ -291,7 +275,7 @@ const storage = await LocalStorage.open({
 No subas `FILES_SECRET` a tu repositorio. Quien lo conozca puede firmar enlaces a cualquier fichero.
 :::
 
-Tu servidor sirve los ficheros él mismo, con `storage.handler`. Lo montas en dos rutas públicas, como hace el `stores.ts` generado de la sección «Cómo recibe un contexto su almacenamiento»: `GET` para descargas y `PUT` para subidas. `maxBodyBytes` en la ruta `PUT` limita cualquier subida (100 MB en el código generado). El handler responde:
+Tu servidor sirve los ficheros él mismo, con `storage.handler`. `localFiles()` lo monta en dos rutas públicas del router del contexto: `GET` para descargas y `PUT` para subidas. `maxBodyBytes` en la ruta `PUT` limita cualquier subida (100 MB en `localFiles()`). El handler responde:
 
 | Estado | Cuándo |
 |---|---|
@@ -369,7 +353,7 @@ expect(
 
 ## En los tests
 
-Los tests generados abren el backend con `stores: 'memory'`, así que cada contexto recibe un `MemoryStorage` nuevo. Si usas `testContext`, pásale tú el almacenamiento:
+Los tests generados abren el backend con `startBackend(0, { data: 'memory' })`, así que cada contexto recibe un `MemoryStorage` nuevo. Si usas `testContext`, pásale tú el almacenamiento:
 
 ```ts
 context = testContext({

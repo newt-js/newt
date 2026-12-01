@@ -11,16 +11,17 @@ sidebar:
 
 | Importa de | Qué contiene |
 |---|---|
-| `@newt-js/core` | El dominio: entidades, value objects, casos de uso, repositorios, filtros, páginas, eventos, errores, actor, scope, reloj, ficheros, módulos, observabilidad. |
-| `@newt-js/core/application` | Lo que ejecuta el dominio: contextos, interfaces de base de datos y outbox, plataforma, logs, worker, tareas programadas, límites de peticiones, la descripción de una app. |
+| `@newt-js/core` | El dominio: entidades, value objects, casos de uso, repositorios, filtros, páginas, eventos, errores, actor, scope, reloj, ficheros, emails, módulos, flujos, agentes, observabilidad. |
+| `@newt-js/core/application` | Lo que ejecuta el dominio: contextos, dónde guardan sus datos, interfaces de base de datos y outbox, plataforma, logs, worker, tareas programadas, límites de peticiones, módulos de agente, la descripción de una app. |
 | `@newt-js/core/application/testing` | Utilidades para tests. Mira la [API de testing](/es/reference/testing/). |
-| `@newt-js/core/http` | El router y el servidor. Mira la [API HTTP](/es/reference/http/). |
+| `@newt-js/core/http` | El router, el servidor, y cómo un contexto abre sus datos y se ejecuta. Mira la [API HTTP](/es/reference/http/). |
 | `@newt-js/core/database/sqlite` · `/postgres` · `/mysql` · `/memory` | Bases de datos. Mira [Adaptadores](#adaptadores). |
 | `@newt-js/core/files/local` · `/s3` · `/memory` | Almacenamiento de ficheros. |
 | `@newt-js/core/email/smtp` · `/memory` | Enviar [emails](/es/concepts/email/). |
 | `@newt-js/core/cluster/memory` · `/valkey` | Lo que comparten varias instancias. |
+| `@newt-js/core/agent/anthropic` · `/claude-code` · `/scripted` | [Agentes](#agentes). |
 
-`zod` 4 es una dependencia peer.
+`zod` 4 es una dependencia peer. `nodemailer` (para `email/smtp`) y `@anthropic-ai/sdk` (para `agent/anthropic`) son dependencias peer opcionales: instálalas solo si usas esos puntos de entrada.
 
 ## Entidades
 
@@ -156,8 +157,10 @@ Ejecuta los casos de uso de un contexto. Lo crea `ContextBase`; rara vez lo cons
 | `guardRule` | `'error'` | Un guardado que leyó tablas pero no protege nada. |
 | `clock` | — | El reloj que ven sus casos de uso. |
 | `conflictRetries` | `{ times: 3, duplicates: 1, backoffMs: 10 }` | Cuántas veces reintentar ante un conflicto. |
+| `inbox` | — | Donde el caso de uso de una reacción anota el evento que recibió, para no ejecutarse dos veces. Lo da `ContextBase`. |
+| `flows` | — | Los `Flows` del contexto. Los da `ContextBase`. |
 
-Miembros: `run(name, fn, options?)`, `checkWriteRule()`, `checkOneModulePerTransaction(saved)`, `checkGuardRule(tables)`, `registry`, `context`.
+Miembros: `run(name, fn, options?)`, `receive()`, `checkWriteRule()`, `checkOneModulePerTransaction(saved)`, `checkGuardRule(tables)`, `registry`, `context`, `inbox`, `flows`.
 
 ### Exports relacionados
 
@@ -210,7 +213,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 | `softDelete` | `false` | Borrar pone `deletedAt` en vez de quitar la fila; las lecturas se saltan esas filas. |
 | `references` | obligatoria cuando su entidad tiene referencias | `Loads<References>`: cómo se carga cada entidad que referencia su entidad. Cada lectura las resuelve, una vez por referencia para todas sus filas. Ver [Referencias a otros módulos](/es/concepts/repositories/#referencias-a-otros-módulos). |
 
-`ReadOptions<Row>` es `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` lee más allá del scope.
+`ReadOptions<Row>` es `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` lee más allá del scope. `ResolvedRow<Row, E>` es la fila que recibe `toEntity`, con las entidades que referencia su entidad en lugar de sus ids; `ReferencesOf<E>` es lo que referencia una entidad.
 
 `SaveHooks` es `{ before?, after?, guard?, defer? }`. `guard` nombra las claves que se bloquean mientras se guarda (en Postgres y MySQL). `after` necesita un `guard`. `defer` recibe los [flujos](/es/concepts/flows/) del módulo que se ejecutan cuando el guardado confirma, guardados en su transacción: `this.flow(this.countDone, input, { key })`.
 
@@ -273,8 +276,8 @@ Un `in` admite hasta 100 valores. El filtro acepta dos formas: igualdad simple (
 | `sortSchema` | El schema de zod de un orden: `{ field, direction?: 'asc' \| 'desc' }[]`. |
 | `parse(input)` | Valida, o lanza `InvalidFilter` (code `invalid_filter`). |
 | `parseSort(input)` | Valida, o lanza `InvalidSort` (code `invalid_sort`). |
-| `toCriteria(filter)` | Los `Criteria` que lee un repositorio. |
-| `toOrder(sort)` | El `orderBy` que lee un repositorio. |
+| `toCriteria(filter)` | Valida como `parse`, y da los `Criteria` que lee un repositorio. |
+| `toOrder(sort)` | Valida como `parseSort`, y da el `orderBy` que lee un repositorio (`undefined` sin orden). |
 | `fieldOf(name)` | El campo guardado detrás de un campo del filtro. |
 
 Tipos: `Filter`, `FilterField` (`{ field, value: z.ZodType, ops: Operator[] }`), `FilterInput`, `FilterNode`, `FilterEquals`, `FilterLimits`, `FilterIssue` (`{ path, message }`), `Sort<Sortable>`.
@@ -369,7 +372,7 @@ Lo habitual es suscribirse con `Module.on`; mira [Módulos](#módulos).
 |---|---|
 | `strategy: 'fire-and-forget'` | Se ejecuta en memoria tras el commit. Se pierde si el proceso se para. |
 | `strategy: 'handler'` | Un job en el outbox, la cola de jobs que vive en tu base de datos. Necesita `queue`. |
-| `queue` | `<módulo>.<caso de uso>_on_<nombre del evento>`. |
+| `queue` | `<módulo>.<caso de uso>_on_<nombre del evento>` (tipo `HandlerQueue`). Otra forma, o el nombre de otro evento, lanza un error. |
 | `attempts` | Intentos antes de que el job quede muerto. Por defecto `5`. |
 | `when(payload)` | Solo los eventos para los que devuelve `true`. |
 
@@ -386,6 +389,7 @@ Lo habitual es suscribirse con `Module.on`; mira [Módulos](#módulos).
 | `EventPublisher` | `{ publish(event) }` |
 | `EventHandler` | `(event: PublishedEvent, signal?: AbortSignal) => void \| Promise<void>` |
 | `EventSource<T>` | Cualquier cosa con `subscribe`, como un emisor. |
+| `HandlerQueue` | `` `${string}.${string}_on_${string}` ``: la cola de un handler. |
 | `EmittersOf<Classes>` | Lo que devuelve `eventsOf`. |
 | `InvalidEvent` | Error: un payload no pasa su schema. |
 
@@ -517,6 +521,16 @@ Las claves son nombres de letras, dígitos, `.`, `_` y `-`, unidos por `/` (cada
 | `contentDisposition(contentType, disposition?, filename?)` | Una cabecera `Content-Disposition`. Solo las imágenes y los PDF se muestran `inline`. |
 | `mayShowInline(contentType)` | Si un tipo se puede mostrar `inline`. |
 
+## Email
+
+Mira [Email](/es/concepts/email/). Un contexto envía con `base.email`.
+
+| Export | Firma | Significado |
+|---|---|---|
+| `EmailSender` | `{ send(message: EmailMessage): Promise<void> }` | Envía emails. Rechaza cuando no pudo entregar uno, para que el job de un worker lo reintente. |
+| `EmailMessage` | `{ to: string \| string[], from?: EmailFrom, subject, text, html?, replyTo? }` | Un email: siempre su texto, y su HTML para quien lo muestre. |
+| `EmailFrom` | `{ name?, address? }` | De quién es: lo que se omite es lo del contexto. |
+
 ## Módulos
 
 Mira [Contextos y módulos](/es/concepts/contexts-and-modules/).
@@ -527,7 +541,7 @@ La clase base de un módulo: un nombre, sus casos de uso y sus suscripciones.
 
 | Miembro | Qué hace |
 |---|---|
-| `constructor(name, useCaseRunner, deps?)` | Registra el módulo en su contexto. `deps` son los otros módulos que usa. |
+| `constructor(name, useCaseRunner, deps?)` | Registra el módulo en su contexto. `name` va en camelCase y no empieza por `newt`. `deps` son los otros módulos que usa. |
 | `name` | El nombre del módulo. |
 | `useCaseRunner` | El runner que usan sus métodos `@UseCase`. |
 | `on(event, useCase, args?, options?)` | Ejecuta `useCase` como job cuando ocurre `event`: un evento de otro módulo, o una tarea programada propia, nunca uno de sus propios eventos. `args(payload, meta)` devuelve los argumentos del caso de uso; puedes omitirlo si el caso de uso no recibe ninguno. |
@@ -542,7 +556,7 @@ notifications.on(notifications.digestSchedule, 'sendDigest')
 
 | Opción (`ReactionOptions`) | Por defecto | Significado |
 |---|---|---|
-| `queue` | `<módulo>.<casoDeUso>_on_<evento>` | El nombre de la cola de jobs. |
+| `queue` | `<módulo>.<casoDeUso>_on_<evento>` | El nombre de la cola de jobs. Una dada a mano sigue empezando por `<módulo>.`. |
 | `attempts` | `5` | Intentos antes de que el job quede muerto. |
 | `when(payload)` | — | Solo los eventos para los que devuelve `true`. |
 
@@ -557,6 +571,7 @@ Mira [Flujos](/es/concepts/flows/).
 | `@Flow()` | decorador de método | Convierte un método privado de un módulo, `(step: Step, input: Json) => Promise<void>`, en el flujo `<módulo>.<método>`. El código entre sus pasos hace lo mismo cada vez que se ejecuta (lint `flow-steps`). |
 | `Step` | `<T extends Json \| void>(name, fn: () => Promise<T>) => Promise<T>` | Ejecuta `fn` una vez como el caso de uso `<módulo>.<flujo>.<nombre>`, y guarda lo que da: si se ejecuta otra vez, devuelve eso. |
 | `FlowCall` | `{ flow, input, key, scopes }` | Lo que da `this.flow(…)` y recibe `defer`: el flujo, su entrada, su clave y los scopes en los que se pidió. |
+| `Flows` | `{ register, guardsOf, defer, purge }` | Donde un contexto guarda sus flujos y los ejecuta. Los crea `ContextBase`; rara vez los usas tú. |
 
 El job de un flujo se intenta hasta los `attempts` del worker; si se abandona, el flujo queda `failed` y se ejecuta el siguiente que espera con su clave. Un `AgentModule` aplaza flujos en cada turno respondido sobrescribiendo `protected answered(turn): FlowCall[]`.
 
@@ -567,8 +582,51 @@ El job de un flujo se intenta hasta los `attempts` del worker; si se abandona, e
 | `References` | `{ [<nombre>Id]: DTO, [lista]: References }` | Lo que referencia una entidad, como un tipo normal: `{ customerId: CustomerDTO, lines: { productId: ProductDTO } }`. |
 | `Resolved<T, S>` | | Un `T` con cada `<nombre>Id` referenciado cambiado por la entidad que nombra, `<nombre>`: `null` solo donde el id puede faltar. |
 | `Loads<S>` | `{ [<nombre>Id]: (ids) => Promise<DTO[]>, [lista]: Loads }` | Cómo se cargan las referencias `S`: el `find({ field: 'id', op: 'in', value: ids })` del otro módulo. |
+| `LoadsOf<T>`, `LoadedBy<L>` | | Las cargas que puede recibir un `T`, y las entidades que dan unas cargas: los tipos que lee `resolveReference`. |
 | `resolveReference(items, loads)` | `=> Promise<Resolved<T, S>[]>` | Cambia cada `<nombre>Id` de los items, y de las listas que tienen, por la entidad que nombra, cargando cada referencia una vez para toda la lista, 100 ids cada vez. Un id `null` o ausente da `null`; uno que no nombra nada lanza `ReferenceNotFound`. Los repositorios resuelven sus lecturas con él. |
 | `referenced(entities, id, name)` | `=> T` | La entidad de `entities` con ese id, o `ReferenceNotFound` nombrándola: cómo un caso de uso toma lo que referencia su entrada de lo que dio el `find` del otro módulo. |
+
+## Agentes
+
+Un agente responde a una conversación con las herramientas que se le dan. De `@newt-js/core`, salvo `AgentModule`, de `@newt-js/core/application`.
+
+| Export | Firma | Significado |
+|---|---|---|
+| `Agent` | `{ answer(conversation: AgentConversation): Promise<AgentReply> }` | Quien conversa, sea quien sea el que está detrás. |
+| `AgentConversation` | `{ guide, messages: AgentMessage[], tools: AgentTool[], signal? }` | Todo lo que recibe para responder una vez: no recuerda nada más. |
+| `AgentMessage` | `{ author: string \| null, text }` | Una de las cosas dichas; las del agente no tienen autor. |
+| `AgentReply` | `{ text, usage: AgentUsage \| null }` | Lo que responde, y lo que le costó. |
+| `AgentUsage` | `{ rounds, ms, inputTokens, cacheReadTokens, cacheWriteTokens, outputTokens }` | |
+| `AgentTool` | `{ name, description, input: z.ZodObject, run(input) }` | Lo que puede usar mientras responde. |
+| `agentTool({ name, description, input, run })` | `=> AgentTool` | Una herramienta que solo se ejecuta con una entrada que valida su schema. |
+| `usedTool(tools, name, input)` | `=> Promise<UsedTool>` | Usa una herramienta por su nombre. Un `KnownError` o un `ZodError` se le cuentan al agente (`isError: true`); cualquier otro error se lanza. |
+| `refusalOf(error)` | `=> Record<string, unknown> \| null` | Lo que se le cuenta al agente de un error, o `null` si es nuestro. |
+| `NoAgent` | `Agent` | Falla con cualquier cosa que se le pida. |
+
+### `AgentModule<Input, Output>`
+
+Un módulo cuyos turnos guarda newt (en `newt_agent_turn`), encola por clave y toma de uno en uno. Anota el agente, cada herramienta usada y lo que costó.
+
+| Miembro | Qué hace |
+|---|---|
+| `constructor(name, base, deps, { agent?, longest?, next? })` | protected. `agent`: el de todos los turnos. `longest` (por defecto 1 hora): un turno trabajando más tiempo se da por perdido. `next`: `'answered'` (por defecto) arranca el siguiente turno de una clave en cuanto uno se responde; `'told'` espera a que el módulo llame a `start`. |
+| `work(turn, agent)` | protected, abstracto. Lo que hace un turno: devuelve `{ output }` o `{ failure }`. Lo que lanza lo hace fallar como `agent`. |
+| `ask(key, input)` | protected. Un turno nuevo para `key` (sin puntos ni espacios), que espera a los anteriores. |
+| `retry(id)`, `turn(id)`, `turnsOf(key, page)` | protected. Vuelve a tomar un turno fallido; lee uno; lee los de una clave, el más nuevo primero. |
+| `agentOf(turn)` | protected. El agente de un turno: el del módulo, salvo que lo sobrescribas. |
+| `answered(turn)` | protected. Los `FlowCall` que difiere en su guardado un turno respondido. Ninguno por defecto. |
+| `start({ key })`, `take({ id })` | Sus casos de uso, que ejecutan sus propias reacciones. |
+| `events` | `created`, `updated`, `started`, `finished`, con los nombres `<módulo>.turnCreated` y demás (`agentTurnEvents(name)`). |
+
+Un turno es un `AgentTurnDTO<Input, Output>`: `{ id, agent, key, state, input, output, failure, usage, calls, endedAt, createdAt, updatedAt }`, con `state` uno de `'waiting'`, `'working'`, `'answered'`, `'failed'` (`AgentTurnState`). Sus errores son `AgentTurnNotFound`, `AgentTurnAlreadyWorking` y `AgentTurnNotFailed`. También se exportan `AgentTurn`, `AgentTurnSchema`, `AgentTurnEventSchema` y sus tipos.
+
+### Adaptadores de agente
+
+| Importa de | Clase | Se crea con |
+|---|---|---|
+| `@newt-js/core/agent/anthropic` | `AnthropicAgent` | `new AnthropicAgent({ model, apiKey?, baseURL?, maxTokens?, effort?, request?, rounds?, minutes?, client? })`. `apiKey` es por defecto `ANTHROPIC_API_KEY`; `maxTokens`, 32 000; `rounds`, 50; `minutes`, 20. |
+| `@newt-js/core/agent/claude-code` | `ClaudeCodeAgent` | `new ClaudeCodeAgent({ model?, effort?, command?, minutes?, usd? })`: Claude Code sin pantalla (`claude -p`), con la sesión de este ordenador. `minutes` es por defecto 20 y `usd`, 5. |
+| `@newt-js/core/agent/scripted` | `ScriptedAgent` | `new ScriptedAgent().next(answer)`: responde como dice cada `ScriptedAnswer`, en orden, y guarda las `conversations` que recibió. Para tests. |
 
 ## Observabilidad
 
@@ -600,26 +658,48 @@ Lo que comparten todos los módulos de un contexto.
 | `guardRule` | `'error'` | Mira [Casos de uso](#casos-de-uso). |
 | `conflictRetries` | `{ times: 3, duplicates: 1, backoffMs: 10 }` | |
 | `storage` | — | `StorageOptions`. |
-| `email` | — | `EmailSender`: lo que envía sus [emails](/es/concepts/email/). |
+| `email` | — | `EmailSender`: lo que envía sus [emails](/es/concepts/email/). Sin él, enviar lanza un error. |
 
 Miembros: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `close()`.
 
 ### `BoundedContext<B = ContextBase>`
 
-La clase base de `<Nombre>_Context`.
+La clase base de `<Nombre>_Context`. El contexto construye sus módulos en un `static initialize` y guarda cada uno en un campo: privado, o público cuando lo publica.
 
 | Miembro | Qué hace |
 |---|---|
-| `constructor(name, base)` | protected. |
+| `constructor(name, base, modules?)` | protected. `modules` son los suyos, cada uno con su nombre (`{ workspace, note }`); uno de otro contexto, o con otro nombre, lanza un error. |
 | `name`, `base` | |
 | `start()` | Arranca el worker y las tareas programadas. |
 | `stopWorker(deadlineMs?)` | Los para; los jobs en marcha tienen hasta `deadlineMs` (por defecto 10 000). |
 | `close()` | Cierra la base de datos. |
 | `stop()` | `stopWorker()` y luego `close()`. |
 
+`isBoundedContext(value)` dice si un valor es uno.
+
 ### `ContextBus`
 
 El `EventBus` del contexto. `publish(event)` mete un job en el outbox por cada handler, en la misma transacción, y ejecuta los handlers fire-and-forget tras el commit. `ContextBusParts` es lo que recibe su constructor.
+
+## Dónde guarda un contexto sus datos
+
+De `@newt-js/core/application`. El `open` de un contexto pasa sus adaptadores a `openData` (de `@newt-js/core/http`), que los abre.
+
+| Export | Firma | Significado |
+|---|---|---|
+| `DataPlace` | `'configured' \| 'memory'` | Donde dice el entorno, o en memoria, que se pierde al parar, como quieren los tests. |
+| `DatabaseAdapter` | `{ open(context, migrations, place) }` | Cómo abre un contexto su base de datos: `sqlite()`, `postgres()`, `mysql()`, `memoryDatabase()`. |
+| `FilesAdapter` | `{ open(context, { router, place }) }` | Cómo abre sus ficheros: `localFiles()`, `s3Files()`, `memoryFiles()`. `FilesRouter` es lo que necesita del router. |
+| `EmailAdapter` | `{ open(context, { place }) }` | Cómo abre lo que envía sus emails: `smtpEmail()`, `memoryEmail()`. |
+
+```ts title="src/contexts/work/work.context.ts"
+const { database, storage } = await openData('work', {
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
+```
 
 ## Base de datos y outbox
 
@@ -643,7 +723,7 @@ Mira [Logs y observabilidad](/es/concepts/logs/). De `@newt-js/core/application`
 
 Lo que comparten todos los contextos de un proceso.
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
 const platform = new Platform()
 ```
 
@@ -724,6 +804,7 @@ Mira [Jobs y workers](/es/concepts/jobs-and-workers/). `base.worker` es el `Work
 | Miembro | Qué hace |
 |---|---|
 | `register(queue, pattern, handler, attempts = 5, when?)` | Atiende una cola. Lo llama `Module.on`. |
+| `registerFlow(name, flow, attempts = 5)` | Atiende los jobs de un flujo, `<módulo>.<flujo>`. Lo llaman los flujos del contexto. |
 | `enqueue(event)` | Añade un job por cada cola que encaja. Devuelve las colas. |
 | `start()`, `stop(deadlineMs = 10000)`, `wake()`, `idle()` | |
 | `runAsWorker(fn)` | Ejecuta `fn` como lo hace el worker. |
@@ -754,16 +835,16 @@ await creates.take(currentActor().userId)
 
 ## Descripción
 
-`describeApplication(contexts)` devuelve una `ApplicationDescription`: cada contexto, módulo, caso de uso, evento, tarea programada, dependencia y suscripción. La leen las herramientas.
+`describeApplication(contexts)` (los contextos o sus `ContextBase`) devuelve una `ApplicationDescription`: cada contexto, módulo, caso de uso, evento, tarea programada, dependencia y suscripción. La leen las herramientas.
 
 | Tipo | Forma |
 |---|---|
-| `ApplicationDescription` | `{ version: 1, contexts: ContextDescription[] }` |
+| `ApplicationDescription` | `{ version: 3, contexts: ContextDescription[] }` |
 | `ContextDescription` | `{ name, uses, modules, subscriptions }` |
 | `ModuleDescription` | `{ id, context, name, className, useCases, events, deps }` |
 | `UseCaseDescription` | `{ id, name, retryOnConflict }` |
 | `EventDescription` | `{ id, name, schedule: { cron } \| null }` |
-| `ModuleDependency` | `{ name, kind: 'module', target }`, `{ name, kind: 'events', target, events }` o `{ name, kind: 'port', target: null }` |
+| `ModuleDependency` | `{ name, kind: 'module', target }`, `{ name, kind: 'context', target }`, `{ name, kind: 'events', target: string \| null, events }` o `{ name, kind: 'port', target: null }` |
 | `SubscriptionDescription` | `{ event, strategy, queue, handler, attempts, filtered }` |
 
 ## Adaptadores
@@ -772,12 +853,14 @@ Cada adaptador tiene su propio punto de entrada, así una app solo carga lo que 
 
 ### Bases de datos
 
-| Importa de | Clase | Se abre con |
-|---|---|---|
-| `@newt-js/core/database/sqlite` | `SqliteDatabase` | `await SqliteDatabase.open({ path, migrations?, waitTimeoutMs? })` |
-| `@newt-js/core/database/postgres` | `PostgresDatabase` | `await PostgresDatabase.open({ url, migrations?, connections?, waitTimeoutMs? })` |
-| `@newt-js/core/database/mysql` | `MysqlDatabase` | `await MysqlDatabase.open({ url, migrations?, connections?, waitTimeoutMs? })` |
-| `@newt-js/core/database/memory` | `MemoryDatabase` | `new MemoryDatabase()` |
+| Importa de | Adaptador (para `openData`) | Clase | Se abre con |
+|---|---|---|---|
+| `@newt-js/core/database/sqlite` | `sqlite()`: el fichero de `<CONTEXT>_DATABASE`, si no `data/databases/<contexto>/<contexto>.sqlite` | `SqliteDatabase` | `await SqliteDatabase.open({ path, migrations?, waitTimeoutMs? })` |
+| `@newt-js/core/database/postgres` | `postgres()`: el servidor de `<CONTEXT>_DATABASE_URL` | `PostgresDatabase` | `await PostgresDatabase.open({ url, migrations?, connections?, waitTimeoutMs? })` |
+| `@newt-js/core/database/mysql` | `mysql()`: el servidor de `<CONTEXT>_DATABASE_URL` | `MysqlDatabase` | `await MysqlDatabase.open({ url, migrations?, connections?, waitTimeoutMs? })` |
+| `@newt-js/core/database/memory` | `memoryDatabase()` | `MemoryDatabase` | `new MemoryDatabase()` |
+
+`<CONTEXT>` es el nombre del contexto en mayúsculas, con `-` como `_`. Con el lugar `'memory'`, todos los adaptadores abren una base de datos en memoria.
 
 | Opción | Por defecto | Significado |
 |---|---|---|
@@ -787,27 +870,21 @@ Cada adaptador tiene su propio punto de entrada, así una app solo carga lo que 
 | `connections` | `10` | Tamaño del pool. |
 | `waitTimeoutMs` | `30000` | Cuánto espera su turno una transacción o un guard. |
 
-```ts title="src/stores.ts"
-return SqliteDatabase.open({
-  path:
-    Bun.env[`${envOf(context)}_DATABASE`] ?? `data/databases/${context}/${context}.sqlite`,
-  migrations,
-})
-```
-
 `open()` conecta, aplica las migraciones pendientes (primero las de newt, luego las tuyas) y comprueba que la base de datos guarda el texto como debe. `connect()` solo conecta. Las bases de datos SQL tienen además `migrations` (`up()`, `down()`, `status()` → `{ applied, pending, changed }`) y `query(sql, params?)`. Estos puntos de entrada también exportan `Migrations`, `MigrationStatus`, `TransactionConflict` (un `ConcurrencyConflict`, code `transaction_conflict`), y `SqliteDatabaseOptions` o `SqlServerDatabaseOptions`.
 
 El punto de entrada de memoria exporta también `MemoryOutbox`, `MemoryRecords`, `MemoryTransactions` y su tipo `Staged`.
 
 ### Ficheros
 
-| Importa de | Clases | Se abre con |
-|---|---|---|
-| `@newt-js/core/files/local` | `LocalStorage`, `LocalPublicStorage` | `await LocalStorage.open({ folder, baseUrl, secret, clock? })` |
-| `@newt-js/core/files/s3` | `S3Storage`, `S3PublicStorage` | `await S3Storage.open({ bucket, accessKeyId, secretAccessKey, sessionToken?, region?, endpoint?, virtualHostedStyle? })` |
-| `@newt-js/core/files/memory` | `MemoryStorage`, `MemoryPublicStorage` | `new MemoryStorage()` |
-| `@newt-js/core/email/smtp` | `SmtpEmailSender` | `new SmtpEmailSender({ url, from, timeoutMs? })` |
-| `@newt-js/core/email/memory` | `MemoryEmail` | `new MemoryEmail()` |
+| Importa de | Adaptador (para `openData`) | Clases | Se abre con |
+|---|---|---|---|
+| `@newt-js/core/files/local` | `localFiles()`: la carpeta de `<CONTEXT>_FILES`, si no `data/files/<contexto>`, firmada con `FILES_SECRET` | `LocalStorage`, `LocalPublicStorage` | `await LocalStorage.open({ folder, baseUrl, secret, clock? })` |
+| `@newt-js/core/files/s3` | `s3Files()`: el bucket de `<CONTEXT>_S3_BUCKET`, con `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` (por defecto `us-east-1`) y `S3_ENDPOINT` | `S3Storage`, `S3PublicStorage` | `await S3Storage.open({ bucket, accessKeyId, secretAccessKey, sessionToken?, region?, endpoint?, virtualHostedStyle? })` |
+| `@newt-js/core/files/memory` | `memoryFiles()` | `MemoryStorage`, `MemoryPublicStorage` | `new MemoryStorage()` |
+| `@newt-js/core/email/smtp` | `smtpEmail()`: el servidor de `SMTP_URL`, desde `<CONTEXT>_EMAIL_FROM` o `EMAIL_FROM`; a la consola en desarrollo mientras `SMTP_URL` esté vacía | `SmtpEmailSender` | `new SmtpEmailSender({ url, from, timeoutMs? })` |
+| `@newt-js/core/email/memory` | `memoryEmail()` | `MemoryEmail` | `new MemoryEmail()` |
+
+Los adaptadores solo dan ficheros privados. Con el lugar `'memory'`, cada uno guarda sus ficheros o emails en memoria. `ConsoleEmail`, de `@newt-js/core/application`, escribe los emails en el log en vez de enviarlos.
 
 | Opción | Significado |
 |---|---|
@@ -818,7 +895,7 @@ El punto de entrada de memoria exporta también `MemoryOutbox`, `MemoryRecords`,
 | `bucket`, `accessKeyId`, `secretAccessKey`, `sessionToken`, `region`, `endpoint`, `virtualHostedStyle` (S3) | El bucket y sus credenciales. `open()` comprueba que se llega al bucket. |
 | `publicUrl` (solo `S3PublicStorage`) | La URL base de los ficheros públicos. |
 
-`LocalStorage` sirve sus propias URLs firmadas: dirige los `GET` y `PUT` bajo `baseUrl` a `storage.handler(request)`, como hace `src/stores.ts`. `LocalPublicStorage` sirve además los `GET` sin firmar. Se exportan `LocalStorageOptions`, `S3StorageOptions` y `S3PublicStorageOptions`.
+`LocalStorage` sirve sus propias URLs firmadas: dirige los `GET` y `PUT` bajo `baseUrl` a `storage.handler(request)`. `localFiles()` lo hace en el router del contexto, en `/files`. `LocalPublicStorage` sirve además los `GET` sin firmar. Se exportan `LocalStorageOptions`, `S3StorageOptions`, `S3PublicStorageOptions` y `SmtpEmailOptions`.
 
 :::danger
 Quien tenga el `secret` local puede firmar URLs para leer y escribir cualquier fichero privado. No lo subas al repositorio y usa un valor aleatorio largo.

@@ -21,35 +21,21 @@ flowchart TD
   CD --> CT["your tables + newt_ tables"]
 ```
 
-`src/stores.ts` opens each context's database. With SQLite, the default:
-
-```ts title="src/stores.ts"
-export async function openDatabase(
-  context: string,
-  migrations: string,
-  stores: Stores,
-): Promise<Database> {
-  if (stores === 'memory') {
-    return SqliteDatabase.open({ path: ':memory:', migrations })
-  }
-  return SqliteDatabase.open({
-    path:
-      Bun.env[`${envOf(context)}_DATABASE`] ?? `data/databases/${context}/${context}.sqlite`,
-    migrations,
-  })
-}
-```
-
-The context passes its own `migrations` folder:
+Each context opens its database in its `open`, with `openData` and the adapter of the database the backend was made with. With SQLite, the default:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
 // inside Tasks_Context.open()
-const database = await openDatabase('tasks', MIGRATIONS_FOLDER, stores)
+const { database, storage } = await openData('tasks', {
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 ```
 
-So the `tasks` context lives in `data/databases/tasks/tasks.sqlite`, or wherever `TASKS_DATABASE` points. Tests open it with `stores: 'memory'`: a fresh SQLite database with the same migrations.
+`sqlite()`, from `@newt-js/core/database/sqlite`, opens `data/databases/tasks/tasks.sqlite`, or wherever `TASKS_DATABASE` points. With `place` set to `'memory'`, as in `startBackend(0, { data: 'memory' })`, it opens a fresh in-memory database with the same migrations instead. Module tests open their own with `SqliteDatabase.open({ path: ':memory:', migrations })`.
 
 ## SQLite options
 
@@ -227,7 +213,8 @@ You do not call these from a module. Repositories, the event bus and the workers
 `records(table)` returns the rows of one table: `find`, `count`, `countBy`, `insert`, `update`, `delete` and `deleteMany`. A [repository](/concepts/repositories/) turns them into entities:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
+const records = base.database.records<TaskRow>('task')
+super(base, records, { scope: 'none' })
 ```
 
 `update` and `delete` check the row's `version`. If someone saved it in the meantime, they throw `StaleVersion`. A unique constraint that fails throws `DuplicateValue`, with the fields involved. Both are [conflict errors](/concepts/errors/): by default newt runs the use case again (up to 3 times, once for a duplicate) and then answers `409`.
@@ -241,7 +228,7 @@ Each `persist` of a repository runs in one transaction. It writes the entities a
 A use case is not one transaction: two `persist` calls are two transactions. To save several entities together, pass them in one call:
 
 ```ts
-await this.tasks.persist([first, second])
+await this.repository.persist([first, second])
 ```
 
 :::caution
@@ -260,7 +247,7 @@ With SQLite, write transactions run one at a time. A transaction waits for its t
 
 The model is the same: one database per context, the same migrations folder, the same `newt_` tables. What changes:
 
-- **Options.** `PostgresDatabase.open` and `MysqlDatabase.open` take `{ url, migrations, connections, waitTimeoutMs }`. `connections` is the pool size, `10` by default. The generated `stores.ts` reads the URL from `TASKS_DATABASE_URL`.
+- **Options.** `PostgresDatabase.open` and `MysqlDatabase.open` take `{ url, migrations, connections, waitTimeoutMs }`. `connections` is the pool size, `10` by default. `postgres()` and `mysql()` read the URL from `TASKS_DATABASE_URL`.
 - **SQL.** Migrations use each database's SQL. Text columns need a byte-order collation: `COLLATE "C"` on Postgres, `utf8mb4_0900_bin` on MySQL. `newt add module` writes them for you.
 - **Concurrency.** Transactions run side by side. When two collide, newt throws `TransactionConflict` and the use case runs again. `guard` takes real locks.
 - **Tests.** Module tests use a new database on the server of `TEST_DATABASE_URL`, or memory without it.

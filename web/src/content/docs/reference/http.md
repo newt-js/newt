@@ -10,8 +10,10 @@ sidebar:
 ```ts
 import { HttpRouter }      from '@newt-js/core/http'
 import { bodyOf }          from '@newt-js/core/http'
+import { openData }        from '@newt-js/core/http'
 import { pageRequestFrom } from '@newt-js/core/http'
 import { runContexts }     from '@newt-js/core/http'
+import { siteOf }          from '@newt-js/core/http'
 ```
 
 ## HttpRouter
@@ -19,7 +21,8 @@ import { runContexts }     from '@newt-js/core/http'
 The routes of one context. Each context gets its own router.
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({ prefix: '/tasks/api', database })
+const site = tasksSite()
+const router = new HttpRouter({ prefix: site.api, host: site.host })
 router.authenticateWith(authenticate)
 ```
 
@@ -29,8 +32,9 @@ router.authenticateWith(authenticate)
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
-| `prefix` | `string` | `'/api'` | Put before every path. A context's router takes `/<context>/api`. `''` for none. |
-| `database` | `Pick<Database, 'records'>` | none | Keeps the answers of idempotent routes (table `newt_idempotency_key`). Required if any route is idempotent. |
+| `prefix` | `string` | `'/api'` | Put before every path. A context's router takes its site's API path, `/<context>/api` unless the site says otherwise. `''` for none. |
+| `host` | `string` | none | The context's own host, when it answers at one: `publicUrl()` is there, not at `PUBLIC_URL`. |
+| `database` | `Pick<Database, 'records'>` | none | Keeps the answers of idempotent routes (table `newt_idempotency_key`). Required if any route is idempotent; it may also come later, through `keepAnswersIn`, as [`openData`](#opendata) does. |
 | `clock` | `Clock` | system clock | The time idempotency keys expire by. |
 
 ### Methods
@@ -38,10 +42,13 @@ router.authenticateWith(authenticate)
 | Member | Signature | What it does |
 |---|---|---|
 | `prefix` | `readonly string` | The prefix given, or `'/api'`. |
+| `host` | `readonly string \| undefined` | The host given. |
+| `publicUrl` | `() => string` | Where its routes answer from outside, prefix included: at its `host`, with `PUBLIC_URL`'s scheme, or else at `PUBLIC_URL`. Read on each call. |
 | `authenticateWith` | `(authenticator: Authenticator) => void` | Sets who signs requests in. Without it, every private route answers 401. |
-| `guard` | `(path, guard: RouteGuard<Path>) => void` | Says who may go on at a path and under it: `guard` throws to refuse. Throws if no route is there, or if the path has a `*`. See [Guards](/concepts/http/#guards). |
+| `guard` | `(path, guard: RouteGuard<Path>) => void` | Says who may go on at a path and under it: `guard` throws to refuse. Throws if no route is there, or if the path has a `*`. Given in the context's `initialize`, after its modules registered their routes. See [Guards](/concepts/http/#guards). |
+| `keepAnswersIn` | `(database: Pick<Database, 'records'>) => void` | The database that keeps the answers of idempotent routes, when it opens after the router. |
 | `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registers a route. Throws if the same method and path are registered twice. |
-| `group` | `(prefix, middleware: Middleware<Prefix>, options?: RouteOptions) => HttpGroup<Prefix>` | Routes under a common path that share a middleware and options. |
+| `group` | `(prefix, options?: GroupOptions<Prefix>) => HttpGroup<Prefix>` | Routes under a common path that share a middleware and options. |
 | `answer` | `(request: Request) => Promise<Response> \| null` | Answers a request. `null` when no route matches and the path is outside the prefix. |
 | `match` | `(request: Request) => PathPattern \| null` | The pattern of the route a request would reach. |
 | `paths` | `() => string[]` | Every registered path, plus the prefix and `prefix/*`. |
@@ -147,7 +154,8 @@ Each registered route is wrapped, from the outside in:
 5. Same-origin check, for every method but `GET` (unless `crossOrigin`).
 6. Sign-in, unless `public`.
 7. Rate limits.
-8. Idempotency, only for `POST`.
+8. The guards of its path.
+9. Idempotency, only for `POST`.
 
 ### Same-origin check
 
@@ -212,7 +220,7 @@ With `idempotency` on a `POST` route, a client can send an `Idempotency-Key` hea
 | Same key, first still running | 409 `idempotency_key_in_use`. |
 
 :::caution
-Registering an idempotent route throws when the router has no `database`, or when the route is `public`. Pass `database` to `new HttpRouter` before turning `idempotency` on.
+Registering an idempotent route throws when the router has no `database`, or when the route is `public`. Give the router its `database` (in `new HttpRouter`, or with `keepAnswersIn`, as `openData` does) before registering the route.
 :::
 
 ## Requests
@@ -259,8 +267,10 @@ router.get('/tasks', async request =>
 |---|---|---|
 | `Authenticator` | `(request: HttpRequest) => Promise<Actor \| null>` | Says who calls. `null` means no one: private routes answer 401 `not_signed_in`. |
 | `bearerAuthenticator` | `(verify: (token: string) => Promise<Actor \| null>) => Authenticator` | Reads `Authorization: Bearer <token>` and passes the token to `verify`. |
-| `setSessionCookie` | `(request, name, value, { secure, maxAgeSeconds, path?, domain? }) => void` | Sets an `HttpOnly`, `SameSite=Lax` cookie. `path` defaults to `/`. |
-| `clearSessionCookie` | `(request, name, { secure, path? }) => void` | Removes that cookie. |
+| `setSessionCookie` | `(request, name, value, { secure, maxAgeSeconds, path?, domain? }) => void` | Sets an `HttpOnly`, `SameSite=Lax` cookie. `path` defaults to `/`. It is named `__Host-<name>` when it can be: `secure`, at path `/` and with no `domain`. |
+| `readSessionCookie` | `(request, name, { secure, path?, domain? }) => string \| null` | The value of that cookie, read with the same options; `null` when the browser sent none. |
+| `clearSessionCookie` | `(request, name, { secure, path?, domain? }) => void` | Removes that cookie. |
+| `sessionCookieName` | `(name, { secure, path?, domain? }) => string` | The name the cookie goes by: `__Host-<name>` or `name`. |
 | `SessionCookieOptions` | `{ secure: boolean, maxAgeSeconds: number, path?: string, domain?: string | undefined }` | |
 
 ```ts title="src/auth.ts"
@@ -336,10 +346,12 @@ type ErrorBody = {
 
 `runContexts(contexts: ContextToRun[], options?: RunContextsOptions): RunningContexts` starts your contexts: their server, workers and scheduled tasks.
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
+const platform = new Platform()
+const contexts = await openContexts(platform, data)
 return runContexts(contexts, {
   platformWithoutContexts: platform,
-  serve: { port },
+  serve: { port, development: DEVELOPMENT },
 })
 ```
 
@@ -347,10 +359,10 @@ return runContexts(contexts, {
 
 | Field | Type | Meaning |
 |---|---|---|
-| `context` | `BoundedContext` | The context. |
-| `router` | `HttpRouter` | Its routes, served by the shared server (`options.serve`). Its prefix must be `/<context>/api`, or `runContexts` throws before anything starts. |
-| `app` | `string \| undefined` | Its app, built elsewhere, served at its site's app path: the folder it was built into, or the address of its dev server. |
-| `site` | `Site \| undefined` | Where it answers: its host, its app path and its API path. Without one, `/<context>` and `/<context>/api` at any host. Two contexts at one path of one host throw. |
+| `context` | `Pick<BoundedContext, 'name' \| 'base' \| 'start' \| 'stopWorker' \| 'close'>` | The context. |
+| `router` | `HttpRouter \| undefined` | Its routes, served by the shared server (`options.serve`). Its prefix must be its site's API path, or `runContexts` throws before anything starts. |
+| `app` | `string \| undefined` | Its app, built elsewhere, served at its site's app path: the folder it was built into, or the address of its dev server. Its pages get `<meta name="newt:app">` and `<meta name="newt:api">` with those paths, so the frontend never guesses them. |
+| `site` | `Site \| undefined` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one, `/<context>` and `/<context>/api` at any host. Two contexts at one path of one host throw. |
 
 `RunContextsOptions`:
 
@@ -368,6 +380,57 @@ return runContexts(contexts, {
 | `server` | `Bun.Server` | The shared server, when `serve` was given. |
 | `context` | `(name: string) => ContextToRun['context']` | One of its contexts, by its name. Throws when there is none. |
 | `stop` | `() => Promise<void>` | Stops the server, then the workers, then closes the contexts (last one first). Throws an `AggregateError` if a step failed; the others still run. |
+
+### Sites
+
+Where a context answers. Each context's `<context>.site.ts` gives its own:
+
+```ts title="src/contexts/tasks/tasks.site.ts"
+export function tasksSite(): Site {
+  return siteOf('tasks')
+}
+```
+
+```ts
+type Site = {
+  host?: string
+  subdomains?: boolean
+  app: string
+  api: string
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `host` | Its own host, lower-case. Without one, it answers at any host. |
+| `subdomains` | It answers at every subdomain of its host too. |
+| `app` | The path of its app, `''` for the root. |
+| `api` | The path of its API, its router's prefix. |
+
+`siteOf(context: string, given?: Partial<Site>): Site` takes what `given` says, then `.env`'s `<CONTEXT>_HOST`, `<CONTEXT>_APP` and `<CONTEXT>_API` (the name upper-case, `-` as `_`), and else `/<context>` and `/<context>/api`. At a host of its own, its app is at the root unless it says. A path starts with `/`, or it throws; `'/'` is `''`. To move them: `siteOf('tasks', { app: '/', api: '/api' })`.
+
+### openData
+
+`openData(context: string, options: DataOptions): Promise<OpenedData>` opens a context's data where `place` says: its database (running its migrations), its files and, if asked, what sends its emails. Its router keeps the answers of idempotent routes in that database (`keepAnswersIn`), and serves the files when they are kept on disk. If its files or email cannot open, the database is closed and it throws.
+
+```ts title="src/contexts/tasks/tasks.context.ts"
+const { database, storage } = await openData('tasks', {
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
+```
+
+| `DataOptions` | Type | Meaning |
+|---|---|---|
+| `database` | `{ adapter: DatabaseAdapter, migrations: string }` | Its engine (`sqlite()`, `postgres()`…) and the folder of its migrations. |
+| `files` | `FilesAdapter` | Where its files go (`localFiles()`, `s3Files()`…). |
+| `email` | `EmailAdapter \| undefined` | What sends its emails (`smtpEmail()`), if it sends any. |
+| `router` | `HttpRouter` | The context's router. |
+| `place` | `DataPlace` | `'configured'`, where `.env` says, or `'memory'`, lost on stop, as tests want. |
+
+`OpenedData` is `{ database: Database, storage: StorageOptions, email: EmailSender | undefined }`: what `new ContextBase` takes.
 
 ### Serve options
 
@@ -416,7 +479,7 @@ A context's `app` (see [runContexts](#runcontexts)) is served as a `FrontendMoun
 | `app` | Served as |
 |---|---|
 | `http://…` or `https://…` (a dev server) | Every request under `path` is forwarded to it, with `X-Forwarded-Host`, `-Proto` and `-For`. WebSockets are not forwarded. |
-| any other `string` (a built folder) | Files of the folder. A path with no file gets `index.html`. Dotfiles are never served. No `index.html` → 503. Every file goes with `Cache-Control: no-cache` and an `ETag`; a matching `If-None-Match` gets `304`. |
+| any other `string` (a built folder) | Files of the folder. A path with no file gets `index.html`. Dotfiles are never served. No `index.html` → 503. Text is gzipped when the browser takes it. Every file goes with `Cache-Control: no-cache` and an `ETag`; a matching `If-None-Match` gets `304`. |
 
 Paths start with `/`; two frontends at the same path throw, and the longest path that holds a request answers it. Routes of the routers win over frontends, and a path under a router's prefix that no route takes is a 404. See [Serving an app](/guides/app/).
 
@@ -448,4 +511,4 @@ HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-
 | `SECURITY_HEADERS`, `CONTENT_SECURITY_POLICY` | constants | The defaults of [Serve options](#serve-options) and [Frontends](#frontends). |
 | `KeptAnswer` | type | A row of `newt_idempotency_key`. |
 
-The package also exports the types of each section: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `ParamsOf`, `Middleware`, `GroupOptions`, `ErrorBody`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Unchecked`.
+The package also exports the types of each section: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `DataOptions`, `OpenedData`, `Unchecked`.

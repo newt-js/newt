@@ -33,24 +33,18 @@ The variable is the context's folder name in capitals, with `-` turned into `_`,
 TASKS_DATABASE=data/databases/tasks/tasks.sqlite
 ```
 
-`src/stores.ts` reads it, and falls back to `data/databases/<context>/<context>.sqlite` when it is not set:
+`sqlite()`, the adapter the context gives `openData` in its `<context>.context.ts`, reads it, and falls back to `data/databases/<context>/<context>.sqlite` when it is not set:
 
-```ts title="src/stores.ts"
-export async function openDatabase(
-  context: string,
-  migrations: string,
-  stores: Stores,
-): Promise<Database> {
-  if (stores === 'memory') {
-    return SqliteDatabase.open({ path: ':memory:', migrations })
-  }
-  return SqliteDatabase.open({
-    path:
-      Bun.env[`${envOf(context)}_DATABASE`] ?? `data/databases/${context}/${context}.sqlite`,
-    migrations,
-  })
-}
+```ts title="src/contexts/tasks/tasks.context.ts"
+const { database, storage } = await openData('tasks', {
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 ```
+
+In tests, with `data: 'memory'`, it opens `':memory:'` instead, with the same migrations.
 
 - A relative path is relative to the folder you start the backend from.
 - newt creates the file's folder if it is missing.

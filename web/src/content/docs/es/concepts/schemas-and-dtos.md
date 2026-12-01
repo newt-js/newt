@@ -28,13 +28,10 @@ export const TaskSchema = z.object({
 
 export const TaskCreateSchema = TaskSchema.pick({ name: true })
 
-export const TaskFilter = defineFilter(
-  {
-    id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
-    name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
-  },
-  { sort: ['name', 'createdAt'] },
-)
+export const TaskFilter = defineFilter({
+  id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
+  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
+}, { sort: ['name', 'createdAt'] })
 
 export type TaskDTO = z.infer<typeof TaskSchema>
 export type TaskCreateDTO = z.input<typeof TaskCreateSchema>
@@ -45,7 +42,7 @@ export const TaskCompleteTaskSchema = TaskSchema.pick({ id: true })
 export type TaskCompleteTaskDTO = z.input<typeof TaskCompleteTaskSchema>
 ```
 
-La regla del lint `schema-imports` lo mantiene como contrato. Un fichero de schemas importa solo `zod`, `@newt-js/core`, los `value-objects/` del propio módulo y los tipos de los DTOs de otros módulos (`import type` de sus `*.schema.ts`). Nunca la entidad, el repositorio ni el módulo, ni el schema de otro módulo como valor: un campo que guarda el id de otro módulo usa un value object del propio módulo (mira [Value objects](/es/concepts/value-objects/)).
+La regla del lint `schema-imports` lo mantiene como contrato. Un fichero de schemas importa solo `zod`, `@newt-js/core`, los `value-objects/` del propio módulo y los tipos de los DTOs de otros módulos, desde su carpeta: `import type { ProjectDTO } from '../project'`. Nunca la entidad, el repositorio ni el módulo, ni el schema de otro módulo como valor: un campo que guarda el id de otro módulo usa un value object del propio módulo (mira [Value objects](/es/concepts/value-objects/)).
 
 Así sale todo lo del fichero de `TaskSchema` y del value object del id:
 
@@ -173,11 +170,11 @@ Un orden es una lista de tres campos como mucho, cada uno con una dirección opc
 | `sortSchema` | El schema de zod de un orden. |
 | `parse(input)` | Comprueba un filtro, o lanza `InvalidFilter`. |
 | `parseSort(input)` | Comprueba un orden, o lanza `InvalidSort`. |
-| `toCriteria<Row>(filter)` | Convierte un filtro comprobado en criterios del repositorio. |
-| `toOrder<Row>(sort)` | Convierte un orden comprobado en el `orderBy` del repositorio. |
+| `toCriteria<Row>(filter)` | Comprueba un filtro, como `parse`, y lo convierte en criterios del repositorio. |
+| `toOrder<Row>(sort)` | Comprueba un orden, como `parseSort`, y lo convierte en el `orderBy` del repositorio. |
 | `fieldOf(name)` | El campo de la entidad que hay detrás de un nombre. |
 
-Los casos de uso generados llaman a `TaskFilter.schema.parse`, que lanza un `ZodError` (`400`, código `validation`). `TaskFilter.parse` lanza en cambio `InvalidFilter` (`400`, código `invalid_filter`, con los problemas en `params`). Mira [Repositorios](/es/concepts/repositories/#criterios) para ver qué hacen los criterios.
+Los casos de uso generados llaman a `TaskFilter.toCriteria(criteria)` y `TaskFilter.toOrder(sort)`. Un filtro que no pasa lanza `InvalidFilter` (`400`, código `invalid_filter`, con los problemas en `params`), y un orden `InvalidSort` (`400`, código `invalid_sort`). Mira [Repositorios](/es/concepts/repositories/#criterios) para ver qué hacen los criterios.
 
 :::tip
 Lista solo los campos y operadores que necesitan los clientes. Un filtro también limita qué consultas tiene que responder tu base de datos.

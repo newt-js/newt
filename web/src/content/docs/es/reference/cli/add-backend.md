@@ -51,11 +51,15 @@ newt add backend apps/admin
   created  apps/admin/tsconfig.json
   created  apps/admin/eslint.config.ts
   created  apps/admin/AGENTS.md
-  created  apps/admin/src/backend.ts
-  created  apps/admin/src/stores.ts
-  created  apps/admin/src/env.ts
-  created  apps/admin/src/backend.test.ts
-  created  apps/admin/src/contexts.ts
+  created  apps/admin/docs/newt/modules.md
+  created  apps/admin/docs/newt/data.md
+  created  apps/admin/docs/newt/modules-together.md
+  created  apps/admin/docs/newt/http.md
+  created  apps/admin/docs/newt/testing.md
+  created  apps/admin/docs/newt/contexts.md
+  created  apps/admin/docs/newt/lint.md
+  created  apps/admin/src/index.test.ts
+  created  apps/admin/src/contexts/contexts.ts
   created  apps/admin/src/index.ts
   created  apps/admin/src/auth.ts
   created  apps/admin/.env
@@ -69,17 +73,18 @@ Next steps:
   bun run dev
 ```
 
-- El backend recibe los mismos ficheros que uno de [`newt init`](/es/reference/cli/init/#qué-escribe).
+- El backend recibe los mismos ficheros que uno de [`newt init`](/es/reference/cli/init/#qué-escribe): su propio `AGENTS.md` y sus guías en `docs/newt/`, escritas para su `--db`.
 - El `package.json` de la raíz recibe las devDependencies compartidas, y un patrón de `workspaces` para la carpeta si ninguno la cubre.
 
 ## Siguientes pasos
 
-1. `bun install`, en la raíz del monorepo
+1. `bun install`, en la raíz del monorepo (con un `cd` a ella antes si ejecutas el comando en otra carpeta)
 2. `cd <carpeta>`
 3. `bun run dev`
 
 ## Errores
 
+- **Falta el argumento**: `newt add backend takes the folder of the backend, as in newt add backend apps/api`.
 - **No estás en un monorepo** (no hay un `package.json` con `workspaces` aquí ni en una carpeta superior): usa [`newt init`](/es/reference/cli/init/).
 - **Una carpeta fuera del monorepo, o su raíz**: se rechaza.
 - **Una carpeta dentro de `node_modules`**: se rechaza.

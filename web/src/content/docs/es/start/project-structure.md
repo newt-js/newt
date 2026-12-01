@@ -21,37 +21,36 @@ newthub/
 ├── eslint.config.ts
 ├── package.json
 ├── tsconfig.json
+├── docs/newt/                         guías para agentes de IA, enlazadas desde AGENTS.md
+│   ├── modules.md
+│   ├── data.md
+│   ├── modules-together.md
+│   ├── http.md
+│   ├── testing.md
+│   ├── contexts.md
+│   └── lint.md
 ├── data/                              se crea en el primer arranque
 │   ├── databases/tasks/tasks.sqlite
 │   └── files/tasks/
 └── src/
     ├── index.ts
-    ├── backend.ts
-    ├── backend.test.ts
-    ├── contexts.ts
-    ├── stores.ts
+    ├── index.test.ts
     ├── auth.ts
-    ├── env.ts
     └── contexts/
+        ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
             ├── tasks.site.ts
-            ├── tasks-modules.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
             │   ├── 00002_project_up.sql
             │   └── 00002_project_down.sql
-            ├── app/
-            │   ├── index.html
-            │   ├── main.tsx
-            │   ├── app.tsx
-            │   ├── base.ts
-            │   └── tsconfig.json
             └── modules/
                 ├── project/
                 │   └── …
                 └── task/
+                    ├── index.ts
                     ├── task.ts
                     ├── task.schema.ts
                     ├── task.repository.ts
@@ -81,22 +80,18 @@ Cada fichero abre el siguiente, desde `index.ts` hasta los módulos:
 
 ```mermaid
 flowchart TD
-  index[index.ts] --> backend[backend.ts]
-  backend --> contexts[contexts.ts]
+  index[index.ts] --> contexts[contexts.ts]
   contexts --> ctx[tasks.context.ts]
-  ctx --> stores[stores.ts]
+  ctx --> site[tasks.site.ts]
   ctx --> auth[auth.ts]
-  ctx --> modules[tasks-modules.ts]
-  modules --> task[task.module.ts]
+  ctx --> task[task.module.ts]
   task --> routes[task.routes.ts]
   task --> repo[task.repository.ts]
 ```
 
-- `index.ts` llama a `startBackend` con `PORT`.
-- `backend.ts` elige el clúster, abre todos los contextos con `openContexts` y los sirve con `runContexts`.
-- `contexts.ts` abre cada contexto, una línea por contexto.
-- `tasks.context.ts` abre la base de datos y los ficheros (`stores.ts`), crea el router con `authenticate` (`auth.ts`) y crea los módulos.
-- `tasks-modules.ts` crea cada módulo. Un módulo registra sus rutas y sus workers al crearse.
+- `index.ts` tiene `startBackend`: abre todos los contextos con `openContexts` y los sirve con `runContexts`. Ejecutado como programa, lo arranca en `PORT`.
+- `contexts/contexts.ts` abre cada contexto, una línea por contexto.
+- `tasks.context.ts` lee dónde responde (`tasks.site.ts`), crea el router con `authenticate` (`auth.ts`), abre la base de datos y los ficheros en `open`, y crea los módulos en `initialize`, dando a cada uno los que usa. Un módulo registra sus rutas y sus workers al crearse.
 
 ## Ficheros de la raíz
 
@@ -108,8 +103,9 @@ flowchart TD
 | `.env` | tu configuración local y tus secretos |
 | `.env.example` | las mismas claves, sin secretos |
 | `.gitignore` | deja `node_modules`, `.env` y `data` fuera de git |
-| `AGENTS.md` | cómo funciona el proyecto, para agentes de IA |
+| `AGENTS.md` | cómo funciona el proyecto, para agentes de IA: los comandos, la distribución, las reglas |
 | `CLAUDE.md` | apunta a `AGENTS.md` |
+| `docs/newt/` | las guías que enlaza `AGENTS.md`: módulos, datos, módulos juntos, HTTP, tests, contextos y lint |
 
 Los scripts de `package.json`:
 
@@ -140,25 +136,22 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 
 | Fichero | Para qué sirve |
 |---|---|
-| `index.ts` | arranca el backend en `PORT` |
-| `backend.ts` | `startBackend`: abre los contextos y los sirve |
-| `backend.test.ts` | comprueba que `/health-check` responde |
-| `contexts.ts` | la lista de contextos que abre el backend |
-| `stores.ts` | abre la base de datos y los ficheros de cada contexto |
+| `index.ts` | `startBackend`: abre los contextos y los sirve, en `PORT` |
+| `index.test.ts` | comprueba que `/health-check` responde |
 | `auth.ts` | `authenticate`: quién llama |
-| `env.ts` | `requiredEnv`, para las variables que necesita el backend |
+| `contexts/contexts.ts` | la lista de contextos que abre el backend |
+| `test-database.ts` | solo en Postgres o MySQL: la base de datos de los tests de los módulos |
 
-- `backend.ts` también elige el clúster, que es lo que comparten varias instancias del backend. Consulta [varias instancias](/es/guides/scaling/).
-- `stores.ts` tiene un modo `memory` para los tests: una base de datos en memoria con las migraciones, y ficheros en memoria.
+- `index.ts` también elige el clúster, que es lo que comparten varias instancias del backend, cuando no es el de memoria. Consulta [varias instancias](/es/guides/scaling/).
+- `startBackend(port, { data: 'memory' })` lo guarda todo en memoria, para los tests: cada base de datos con sus migraciones, y los ficheros.
 - `auth.ts` se explica en [autenticación](/es/guides/authentication/).
 
 ## Un contexto: `src/contexts/<contexto>/`
 
 | Ruta | Para qué sirve |
 |---|---|
-| `<contexto>.context.ts` | abre el contexto: base de datos, router, ficheros, módulos |
+| `<contexto>.context.ts` | abre el contexto: base de datos, router y ficheros en `open`, módulos en `initialize` |
 | `<contexto>.site.ts` | dónde responde el contexto: su app, su API, su host |
-| `<contexto>-modules.ts` | crea los módulos y da a cada uno los que usa |
 | `migrations/` | ficheros SQL que crean y cambian las tablas |
 | `modules/` | una carpeta por módulo |
 | `scopes/` | los [scopes](/es/concepts/actor-and-scope/#scope) del contexto, como el espacio de trabajo actual; ningún comando la escribe |
@@ -178,6 +171,7 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 | `<módulo>.module.ts` | la clase del módulo: sus casos de uso |
 | `<módulo>.routes.ts` | las rutas HTTP, cada una llama a un caso de uso |
 | `<módulo>.module.test.ts` | los tests del módulo |
+| `index.ts` | lo que otros módulos pueden importar de él: el tipo de su módulo, sus DTOs, sus errores |
 
 Consulta [entidades](/es/concepts/entities/), [schemas y DTOs](/es/concepts/schemas-and-dtos/), [repositorios](/es/concepts/repositories/), [casos de uso](/es/concepts/use-cases/) y [HTTP y rutas](/es/concepts/http/).
 
