@@ -1,3 +1,4 @@
+import { ADD_AUTH }         from './add-auth/add-auth'
 import { ADD_BACKEND }      from './add-backend/add-backend'
 import { ADD_CONTEXT }      from './add-context/add-context'
 import { ADD_DEPS }         from './add-deps/add-deps'
@@ -14,4 +15,4 @@ import type { Command }     from './command'
 import { INIT }             from './init/init'
 import { PUBLISH }          from './publish/publish'
 
-export const COMMANDS: Command[] = [INIT, ADD_BACKEND, ADD_CONTEXT, ADD_MODULE, PUBLISH, ADD_EVENT, ADD_ERROR, ADD_VALUE_OBJECT, ADD_SERVICE, ADD_USE_CASE, ADD_SUBSCRIPTION, ADD_DEPS, ADD_SCHEDULE, ADD_ROUTE]
+export const COMMANDS: Command[] = [INIT, ADD_BACKEND, ADD_CONTEXT, ADD_AUTH, ADD_MODULE, PUBLISH, ADD_EVENT, ADD_ERROR, ADD_VALUE_OBJECT, ADD_SERVICE, ADD_USE_CASE, ADD_SUBSCRIPTION, ADD_DEPS, ADD_SCHEDULE, ADD_ROUTE]

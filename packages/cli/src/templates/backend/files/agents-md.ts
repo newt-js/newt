@@ -26,6 +26,7 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
 | To add | Run |
 |---|---|
 | A context | \`bunx newt add context <context>\` |
+| newt's auth, where people sign in, beside the contexts | \`bunx newt add auth\` |
 | A module: entity, use cases, routes, table, test | \`bunx newt add module <context>/<module>\` |
 | A use case, its input schema and its test | \`bunx newt add use-case <context>/<module> <use-case>\` |
 | A route that calls a use case | \`bunx newt add route <context>/<module> <use-case>\` (\`--method\`, \`--path\`) |
@@ -93,7 +94,8 @@ a thing goes before writing it:
   its \`index.ts\` (\`'../workspace'\`), as types and errors.
 - An entity method that calls \`this.change(…)\` also tracks its \`<Entity>_Updated\` event (\`newt add event <ctx>/<m> updated\`).
 - A use case returns entities, never the ids it keeps of other modules: \`workspace\`, not \`workspaceId\`.
-- Every route is private until it says \`{ public: true }\`. \`src/auth.ts\` signs no one in until it is written.
+- Every route is private until it says \`{ public: true }\`. \`src/auth.ts\` signs no one in until it is written; with
+  newt's auth, each context signs its people in through it instead ([contexts.md](docs/newt/contexts.md#auth)).
 - A table changes only through a new migration; one that already ran is never edited.
 
 ## Guides
@@ -107,7 +109,7 @@ Read the one for what you are about to do. Each is short.
 | [docs/newt/modules-together.md](docs/newt/modules-together.md) | making modules work together: deps, events, subscriptions, flows, schedules |
 | [docs/newt/http.md](docs/newt/http.md) | adding routes, sign-in, guards, or data that belongs to one account (workspaces, teams) |
 | [docs/newt/testing.md](docs/newt/testing.md) | writing or fixing a test |
-| [docs/newt/contexts.md](docs/newt/contexts.md) | adding a context, using one from another, files, email, \`.env\` |
+| [docs/newt/contexts.md](docs/newt/contexts.md) | adding a context, newt's auth or signing in through it, using one context from another, files, email, \`.env\` |
 | [docs/newt/lint.md](docs/newt/lint.md) | a lint error whose fix is not obvious |
 
 The code of newt is in \`node_modules/@newt-js/core/src\`, with its types: read it when a guide is not enough.

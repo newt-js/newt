@@ -21,10 +21,10 @@ function envRows({ database, files, cluster }: Stores): string {
   return rows.map(row => `| ${row} |\n`).join('')
 }
 
-/** docs/newt/contexts.md: contexts, one using another, files, email and .env. */
+/** docs/newt/contexts.md: contexts, one using another, auth, files, email and .env. */
 export function contextsMd(stores: Stores): string {
   const parts = { envRows: envRows(stores) }
-  return `# Contexts, files, email and .env
+  return `# Contexts, auth, files, email and .env
 
 ## Contexts
 
@@ -45,6 +45,39 @@ A context reaches another only through the modules that one publishes, and never
 4. To react to its events: \`bunx newt add subscription billing/invoice <use-case> --on work/workspace/archived\`.
 
 Of a module of another context, import only what its \`index.ts\` offers.
+
+## Auth
+
+newt's auth is a context of sign-in in its package, \`@newt-js/auth\`: an OpenID Connect provider whose applications each
+have their own people. \`bunx newt add auth\` puts it beside the others, in \`src/contexts/auth/\`:
+
+- \`auth.context.ts\` exports \`Auth_Context\`: as a value it opens the package's context where \`auth.site.ts\` says, as
+  every context is opened in \`contexts.ts\`; as a type it is that context, which \`newt add deps <context>/<module> auth\`
+  hands a module. Its modules and migrations are the package's: the command line and the lint leave them alone.
+- \`auth.site.ts\` puts its API at \`/auth/api\`, at the host of \`PUBLIC_URL\` and at a subdomain of it for each
+  application, as part of its issuer: \`http://staff.localhost:3000/auth/api\`. A host a context takes is its contexts'
+  alone, so the others answer at that host too: \`siteOf('staff', { host, app: '/staff', api: '/staff/api' })\`, as
+  \`newt add context\` writes them once auth is there.
+- It serves no screens: the apps make their own, with the DTOs \`@newt-js/auth\` exports.
+
+A context signs its people in through auth over OpenID Connect, as a client of one application, never by reading
+auth's tables. \`@newt-js/auth/client\` does the protocol: \`oidcClient({ issuer, clientId, clientSecret, redirectUri })\`
+gives \`start\`, \`finish\`, \`verifyLogout\` and \`signOutUrl\`. The context keeps what is its own in two modules:
+
+| Module | What it keeps |
+|---|---|
+| \`user\` | who signed in, by auth's \`sub\` as its id, with a copy of the email and name; made by \`signIn\`, never by a route |
+| \`sign-in-session\` | its sessions, by a cookie whose token it keeps hashed, with the id_token to sign out of auth |
+
+- The client is the session module's, in \`clients/auth/auth-client.ts\` (\`type AuthClient = OidcClient\`), with an
+  adapter that reads \`<CONTEXT>_AUTH_ISSUER\`, \`_CLIENT_ID\` and \`_CLIENT_SECRET\` on first use, and one in memory for
+  its tests. The context takes it as a port: \`initialize(base, router, ports: Partial<<Context>_Ports> = {})\`.
+- Its routes: \`GET /sign-in-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
+  \`GET /sign-in-sessions/callback\` (public: \`signInSession.finish\`, then \`user.signIn\`, then \`signInSession.open\`,
+  each saving only its module, and then the cookie), \`GET\` and \`DELETE /sign-in-sessions/current\`, and
+  \`POST /sign-in-sessions/backchannel-logout\` (public, \`crossOrigin\`: auth posts who signs out).
+- The context authenticates by its own cookie, in its \`open\`: \`router.authenticateWith\` reads it and asks
+  \`signInSession.actorOf(token)\`, in place of \`src/auth.ts\`.
 
 ## Files
 
@@ -79,6 +112,8 @@ the console. To send them, give the context \`email: smtpEmail()\` from \`@newt-
 |---|---|
 | \`PORT\` | where the backend listens |
 ${parts.envRows}| \`<CONTEXT>_HOST\` | a host of its own for a context, if it has one |
+| \`AUTH_DATABASE\`, \`AUTH_FILES\`, \`AUTH_SIGNING_KEYS_SECRET\` | auth's SQLite file, its folder, and 32 random bytes in base64url its signing keys are kept with |
+| \`<CONTEXT>_AUTH_ISSUER\`, \`_CLIENT_ID\`, \`_CLIENT_SECRET\` | the application in auth a context signs in through, and its client there |
 
 Bun loads \`.env\` by itself. Keep \`.env.example\` with the same names, without secrets. Tests read none of it:
 \`startBackend(0, { data: 'memory' })\` keeps everything in memory.

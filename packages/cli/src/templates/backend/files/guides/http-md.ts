@@ -58,6 +58,9 @@ const tries = rateLimits.define('note.shares', { limit: 20, windowMs: 60_000 })
 router.post('/shared-notes', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } })
 \`\`\`
 
+With newt's auth (\`bunx newt add auth\`), each context signs its people in through it, by its own session: see
+[contexts.md](contexts.md#auth). Without it, it is as follows.
+
 \`src/auth.ts\` says who calls, for every context: it returns \`{ userId }\`, or \`null\`. It signs no one in until it is
 written, so every private route answers 401 outside the tests. Read a session cookie or a bearer token there:
 
