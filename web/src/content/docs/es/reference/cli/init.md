@@ -53,8 +53,9 @@ newt init newthub
 ```text
   created  newthub/package.json
   created  newthub/tsconfig.json
-  created  newthub/eslint.config.ts
   created  newthub/AGENTS.md
+  created  newthub/eslint.config.ts
+  created  newthub/docs/newt/README.md
   created  newthub/docs/newt/modules.md
   created  newthub/docs/newt/data.md
   created  newthub/docs/newt/modules-together.md
@@ -86,9 +87,9 @@ Para qué sirve cada fichero: [Estructura de un proyecto](/es/start/project-stru
 
 ### AGENTS.md y las guías
 
-`AGENTS.md` le dice a un agente de código (o a una persona) cómo trabajar en el backend: crear cada pieza con la línea de comandos de newt, hacer los siguientes pasos que imprime, escribir las reglas en la entidad, y pasar `bun run typecheck`, `bun run test` y `bun run lint` tras cada cambio. Tiene una tabla de qué comando añade qué, la estructura del backend, cómo decidir dónde va cada cosa (un campo, un módulo o un contexto; una llamada, un evento o un flow), las reglas a tener en cuenta y enlaces a las guías. `CLAUDE.md` apunta a él.
+`AGENTS.md` empieza con el bloque de newt, entre `<!-- newt:start -->` y `<!-- newt:end -->`: dice que el backend está hecho con newt, las reglas que siempre valen (crear cada pieza con la línea de comandos de newt, hacer los siguientes pasos que imprime, pasar `bun run typecheck`, `bun run test` y `bun run lint` tras cada cambio, no apagar nunca una regla del lint) y manda al agente a `docs/newt/README.md`. Debajo del bloque, el resto de `AGENTS.md` es tuyo: las instrucciones propias de tu proyecto. newt solo reescribe su bloque, y lo pone primero en un `AGENTS.md` que ya existía. `CLAUDE.md` apunta a `AGENTS.md`.
 
-Las guías están en `docs/newt/`, una por tipo de tarea:
+`docs/newt/README.md` le dice a un agente de código (o a una persona) cómo trabajar en el backend: una tabla de qué comando añade qué, la estructura del backend, cómo decidir dónde va cada cosa (un campo, un módulo o un contexto; una llamada, un evento o un flow), las reglas a tener en cuenta, y las guías a su lado, una por tipo de tarea:
 
 | Guía | Léela antes de |
 |---|---|
@@ -108,7 +109,7 @@ Están escritas para el `--db` del backend: `data.md` escribe sus migraciones en
 newt init newthub --monorepo --backend apps/api
 ```
 
-La raíz recibe su `package.json` (workspaces, y los scripts `dev`, `test`, `typecheck` y `lint` que se ejecutan en cada workspace), `AGENTS.md`, `.gitignore` y `CLAUDE.md`, y el backend va en `--backend` con los mismos ficheros de arriba. El `AGENTS.md` de la raíz apunta al `AGENTS.md` y las guías de cada backend, y dice que los comandos de newt se ejecutan en la carpeta del backend o con `--backend <folder>`.
+La raíz recibe su `package.json` (workspaces, y los scripts `dev`, `test`, `typecheck` y `lint` que se ejecutan en cada workspace), `AGENTS.md`, `.gitignore` y `CLAUDE.md`, y el backend va en `--backend` con los mismos ficheros de arriba. El `AGENTS.md` de la raíz también lleva el bloque de newt, con sitio para tus instrucciones debajo: el bloque apunta al `AGENTS.md` y las guías de cada backend, y dice que los comandos de newt se ejecutan en la carpeta del backend o con `--backend <folder>`.
 
 Sin `--backend`, el monorepo queda vacío, con sus workspaces en `apps/`, y el último siguiente paso es `bunx newt add backend apps/<name>`.
 

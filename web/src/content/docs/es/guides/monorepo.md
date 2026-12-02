@@ -22,8 +22,9 @@ newt init newthub --monorepo --backend apps/api
   created  newthub/CLAUDE.md
   created  newthub/apps/api/package.json
   created  newthub/apps/api/tsconfig.json
-  created  newthub/apps/api/eslint.config.ts
   created  newthub/apps/api/AGENTS.md
+  created  newthub/apps/api/eslint.config.ts
+  created  newthub/apps/api/docs/newt/README.md
   created  newthub/apps/api/docs/newt/modules.md
   created  newthub/apps/api/docs/newt/data.md
   created  newthub/apps/api/docs/newt/modules-together.md

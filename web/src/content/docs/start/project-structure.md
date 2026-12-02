@@ -21,7 +21,8 @@ newthub/
 ├── eslint.config.ts
 ├── package.json
 ├── tsconfig.json
-├── docs/newt/                         guides for AI agents, linked from AGENTS.md
+├── docs/newt/                         newt's guides for AI agents, linked from AGENTS.md
+│   ├── README.md                      how to work: commands, layout, rules, which guide to read
 │   ├── modules.md
 │   ├── data.md
 │   ├── modules-together.md
@@ -103,9 +104,9 @@ flowchart TD
 | `.env` | your local settings and secrets |
 | `.env.example` | the same keys, without secrets |
 | `.gitignore` | keeps `node_modules`, `.env` and `data` out of git |
-| `AGENTS.md` | how the project works, for AI agents: the commands, the layout, the rules |
+| `AGENTS.md` | for AI agents: newt's block on top, between `<!-- newt:start -->` and `<!-- newt:end -->`, sends them to `docs/newt/README.md`; below it, your project's own instructions |
 | `CLAUDE.md` | points to `AGENTS.md` |
-| `docs/newt/` | the guides `AGENTS.md` links to: modules, data, modules together, HTTP, testing, contexts and lint |
+| `docs/newt/` | newt's guides: `README.md` (how to work, the commands, the layout, the rules) and one per task: modules, data, modules together, HTTP, testing, contexts and lint |
 
 The scripts in `package.json`:
 

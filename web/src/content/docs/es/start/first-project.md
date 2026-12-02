@@ -18,8 +18,9 @@ bun create newt newthub
 ```txt
   created  newthub/package.json
   created  newthub/tsconfig.json
-  created  newthub/eslint.config.ts
   created  newthub/AGENTS.md
+  created  newthub/eslint.config.ts
+  created  newthub/docs/newt/README.md
   created  newthub/docs/newt/modules.md
   created  newthub/docs/newt/data.md
   created  newthub/docs/newt/modules-together.md

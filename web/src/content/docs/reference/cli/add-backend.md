@@ -49,8 +49,9 @@ newt add backend apps/admin
   skipped  package.json (up to date)
   created  apps/admin/package.json
   created  apps/admin/tsconfig.json
-  created  apps/admin/eslint.config.ts
   created  apps/admin/AGENTS.md
+  created  apps/admin/eslint.config.ts
+  created  apps/admin/docs/newt/README.md
   created  apps/admin/docs/newt/modules.md
   created  apps/admin/docs/newt/data.md
   created  apps/admin/docs/newt/modules-together.md

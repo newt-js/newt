@@ -32,8 +32,9 @@ describe('backendTemplate', () => {
     expect(backendTemplate({ folder: 'apps/shop', name: 'shop', port: 3000, stores: STORES, versions: VERSIONS }).map(change => `${change.action} ${change.path}`)).toEqual([
       'complete-json apps/shop/package.json',
       'create apps/shop/tsconfig.json',
+      'ensure-block apps/shop/AGENTS.md',
       'create apps/shop/eslint.config.ts',
-      'create apps/shop/AGENTS.md',
+      'create apps/shop/docs/newt/README.md',
       'create apps/shop/docs/newt/modules.md',
       'create apps/shop/docs/newt/data.md',
       'create apps/shop/docs/newt/modules-together.md',
@@ -93,7 +94,8 @@ describe('backendTemplate', () => {
 
   test.each(['sqlite', 'postgres', 'mysql', 'memory'] as const)('on %s, every link of AGENTS.md and its guides leads to a file it writes, and a heading in it', database => {
     const written = new Map(backendTemplate({ folder: '.', name: 'shop', port: 3000, stores: { ...STORES, database }, versions: VERSIONS })
-      .flatMap(change => change.action === 'create' && change.path.endsWith('.md') ? [[change.path, change.content] as const] : []))
+      .flatMap(change => change.action === 'create' && change.path.endsWith('.md') ? [[change.path, change.content] as const]
+        : change.action === 'ensure-block' ? [[change.path, change.block] as const] : []))
     const slugOf = (heading: string) => heading.toLowerCase().replace(/[^a-z0-9 -]/g, '').replaceAll(' ', '-')
     const links = [...written].flatMap(([path, content]) => [...content.matchAll(/\]\(([^)#\s]+\.md)(?:#([^)]+))?\)/g)]
       .map(([, target, anchor]) => ({ from: path, to: join(dirname(path), target!), anchor })))

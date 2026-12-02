@@ -5,11 +5,13 @@ import { HTTP_MD }             from './http-md'
 import { LINT_MD }             from './lint-md'
 import { MODULES_MD }          from './modules-md'
 import { MODULES_TOGETHER_MD } from './modules-together-md'
+import { readmeMd }            from './readme-md'
 import { testingMd }           from './testing-md'
 
-/** The guides AGENTS.md links to, each for one kind of task, by their path in the backend. */
+/** docs/newt/: its README, which AGENTS.md sends agents to, and the guides it links to, each for one kind of task, by their path in the backend. */
 export function guides(stores: Stores): Record<string, string> {
   return {
+    'docs/newt/README.md': readmeMd(stores),
     'docs/newt/modules.md': MODULES_MD,
     'docs/newt/data.md': dataMd(stores),
     'docs/newt/modules-together.md': MODULES_TOGETHER_MD,
