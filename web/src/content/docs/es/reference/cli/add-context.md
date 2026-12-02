@@ -56,7 +56,7 @@ Next steps:
 ```
 
 - `<contexto>.context.ts` abre la base de datos y los ficheros del contexto, le da a su router el `authenticate` de `src/auth.ts`, y construye sus módulos en `initialize`.
-- `<contexto>.site.ts` dice dónde responde el contexto: su API en `/<contexto>/api` y su app en `/<contexto>`, o en `<CONTEXTO>_HOST` si `.env` lo da.
+- `<contexto>.site.ts` dice dónde responde el contexto: su API en `/<contexto>/api` y su app en `/<contexto>`, o en `<CONTEXTO>_HOST` si `.env` lo da. Si el backend ya tiene [el auth de newt](/es/reference/cli/add-auth/), en el host de `PUBLIC_URL`, como auth.
 - `migrations/.gitkeep` mantiene la carpeta vacía hasta que el primer módulo escribe sus migraciones.
 - `src/contexts/contexts.ts` recibe la línea que abre el contexto.
 - `src/auth.ts` solo se escribe si falta.

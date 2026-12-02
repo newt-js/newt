@@ -56,7 +56,7 @@ Next steps:
 ```
 
 - `<context>.context.ts` opens the context's database and files, gives its router `authenticate` from `src/auth.ts`, and builds its modules in `initialize`.
-- `<context>.site.ts` says where the context answers: its API at `/<context>/api` and its app at `/<context>`, or at `<CONTEXT>_HOST` if `.env` gives one.
+- `<context>.site.ts` says where the context answers: its API at `/<context>/api` and its app at `/<context>`, or at `<CONTEXT>_HOST` if `.env` gives one. Once the backend has [newt's auth](/reference/cli/add-auth/), at the host of `PUBLIC_URL`, as auth is.
 - `migrations/.gitkeep` keeps the empty folder until the first module writes its migrations.
 - `src/contexts/contexts.ts` gets the line that opens the context.
 - `src/auth.ts` is written only if it is missing.

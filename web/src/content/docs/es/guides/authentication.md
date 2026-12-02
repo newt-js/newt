@@ -192,6 +192,56 @@ setSessionCookie(request, SESSION_COOKIE, session, {
 Una petición que no sea `GET` desde una página de otro origen se rechaza con un 403 (`cross_origin_refused`), salvo que el `cors` de la ruta permita ese origen y la petición no lleve cookies. Las páginas servidas por el mismo backend no se ven afectadas. Una ruta con `crossOrigin: true` se salta esta comprobación.
 :::
 
+## El auth de newt
+
+En vez de escribir tu propio inicio de sesión, usa el de newt: [`newt add auth`](/es/reference/cli/add-auth/) añade `@newt-js/auth`, un proveedor OpenID Connect, como contexto en `src/contexts/auth/`. Después, un contexto inicia la sesión de su gente a través de él, como cliente de una de sus aplicaciones, con `@newt-js/auth/client`, y nunca lee las tablas de auth.
+
+```ts
+import { oidcClient } from '@newt-js/auth/client'
+
+const auth = oidcClient({
+  issuer: Bun.env.STAFF_AUTH_ISSUER!, // http://staff.localhost:3000/auth/api
+  clientId: Bun.env.STAFF_AUTH_CLIENT_ID!,
+  clientSecret: Bun.env.STAFF_AUTH_CLIENT_SECRET!,
+  redirectUri: 'http://localhost:3000/staff/api/sign-in-sessions/callback',
+})
+```
+
+| Método | Qué hace |
+|---|---|
+| `start({ returnTo })` | a dónde de auth mandar al navegador, y el inicio de sesión sellado para una cookie: PKCE, `state` y `nonce` |
+| `finish({ query, pending })` | el inicio de sesión con el que vuelve el navegador, comprobado entero: quién entró, su id_token y a dónde ir; o `null` |
+| `verifyLogout({ logoutToken })` | a quién cierra la sesión el aviso de auth por back-channel, y hasta cuándo; o `null` |
+| `signOutUrl({ idToken })` | a dónde mandar al navegador para cerrar también la sesión de auth |
+
+El contexto guarda lo suyo en dos módulos: `user`, que nace la primera vez que alguien entra, con el `sub` de auth como id, y `sign-in-session`, sus sesiones con su propia cookie. Su callback llama a un caso de uso de cada uno, porque cada uno guarda solo su módulo:
+
+```ts
+router.get('/sign-in-sessions/callback', async request => {
+  const query = Object.fromEntries(new URL(request.url).searchParams)
+  const pending = readSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
+  clearSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
+  const { user, idToken, returnTo } = await signInSessions.finish({ query, pending })
+  const signedIn = await users.signIn(user)
+  const { session, token } = await signInSessions.open({ userId: signedIn.id, idToken })
+  setSessionCookie(request, SESSION_COOKIE, token, { secure: SECURE, maxAgeSeconds: secondsUntil(session.expiresAt) })
+  return new Response(null, { status: 302, headers: { location: returnTo } })
+}, { public: true, rateLimit: { limit: callbacks, by: 'ip' } })
+```
+
+Y el router del contexto lee su propia cookie, en lugar de `src/auth.ts`:
+
+```ts
+router.authenticateWith(async request => {
+  const token = readSessionCookie(request, SESSION_COOKIE, { secure: SECURE })
+  return token ? context.signInSession.actorOf(token) : null
+})
+```
+
+- auth no tiene pantallas: cada app hace las suyas.
+- `POST /sign-in-sessions/backchannel-logout`, público y `crossOrigin`, es donde auth dice a quién cerrar la sesión: cuando se le quita el acceso o cambia su contraseña.
+- El `docs/newt/contexts.md` que se genera en el backend cuenta el resto: dónde va el cliente, sus adaptadores y cada ruta.
+
 ## El actor en tu código
 
 Mientras se ejecuta una ruta privada, el usuario que devolvió el autenticador es el actor actual. Sigue siéndolo en cada `await` y en cada caso de uso que llame la ruta.

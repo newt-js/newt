@@ -31,6 +31,7 @@ These pages write `newt <command>` for short.
 | [`newt init`](/reference/cli/init/) | Creates a backend, or a monorepo with a first backend |
 | [`newt add backend`](/reference/cli/add-backend/) | Adds a backend to a monorepo |
 | [`newt add context`](/reference/cli/add-context/) | Adds a context, with its own database and files |
+| [`newt add auth`](/reference/cli/add-auth/) | Adds newt's auth, the context of sign-in of `@newt-js/auth` |
 | [`newt add module`](/reference/cli/add-module/) | Adds a module: entity, use cases, routes, table, test |
 | [`newt add use-case`](/reference/cli/add-use-case/) | Adds a use case to a module |
 | [`newt add route`](/reference/cli/add-route/) | Adds a route that calls a use case |
