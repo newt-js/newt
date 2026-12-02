@@ -51,6 +51,20 @@ place: the table says where it goes.
 | \`reaction-own-events\` | A module never subscribes to its own events: what its save should also do is a flow it defers. |
 | \`reaction-queue\` | Subscribe with \`<module>.on(event, 'useCase', …)\` in the module's own \`<m>.workers.ts\`, never a \`subscribe\` handler. |
 
+## A context's app
+
+How an app is built is in [front.md](front.md).
+
+| Rule | What it wants |
+|---|---|
+| \`app-files\` | Each thing in its place: at the root \`main.tsx\`, \`app.tsx\`, \`app.routes.tsx\`, \`base.ts\` and \`components/\`, \`services/\`, \`guards/\`, \`pages/\`, \`features/\`; a folder per piece, named after it; only \`*.api.ts\` extends \`Requester\`; a feature imports no other, and is reached only with \`lazy()\`. |
+| \`app-imports\` | Its own files, the shared UI, and only types from its context's modules and newt: never the server's code. |
+| \`app-styles\` | Outside \`components/\`, no \`className\`, \`class\`, \`style\`, class-name tools nor stylesheets but the theme in \`main.tsx\`: compose the kit with its props. |
+| \`app-html\` | Outside \`components/\`, no \`div\`, \`h1\`, \`p\`…: the kit's box, heading and text. |
+| \`app-signal-reads\` | A component reads a signal with \`useValue\`, never \`.value\` while it renders. |
+| \`app-size\` | Split a component past 100 lines, 4 levels of JSX, 1 \`useService\` or 3 \`useValue\`; a service past 150 lines, 7 public methods or 3 \`inject()\`. |
+| \`app-components\` | A component in \`components/\` says on a line \`Why: …\` why nothing of the kit composes it. |
+
 ## Style
 
 | Rule | What it wants |

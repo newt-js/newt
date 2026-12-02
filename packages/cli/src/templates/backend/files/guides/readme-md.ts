@@ -111,6 +111,7 @@ Read the one for what you are about to do. Each is short.
 | [testing.md](testing.md) | writing or fixing a test |
 | [contexts.md](contexts.md) | adding a context, newt's auth or signing in through it, using one context from another, files, email, \`.env\` |
 | [lint.md](lint.md) | a lint error whose fix is not obvious |
+| [front.md](front.md) | building a context's app: its screens, services, requests and look |
 
 The code of newt is in \`node_modules/@newt-js/core/src\`, with its types: read it when a guide is not enough.
 

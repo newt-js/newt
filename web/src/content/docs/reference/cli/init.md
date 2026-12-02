@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-`newt init` creates a new project: one backend, or a monorepo (several packages in one repository) with its first backend. newt makes backends only: the frontend, if any, is the project's own.
+`newt init` creates a new project: one backend, or a monorepo (several packages in one repository) with its first backend. newt makes backends only: the frontend, if any, is the project's own, and may be built on `@newt-js/client` and `@newt-js/react` (see [Serving an app](/guides/app/#build-it-with-newts-packages)).
 
 ## Usage
 
@@ -63,6 +63,7 @@ newt init newthub
   created  newthub/docs/newt/testing.md
   created  newthub/docs/newt/contexts.md
   created  newthub/docs/newt/lint.md
+  created  newthub/docs/newt/front.md
   created  newthub/src/index.test.ts
   created  newthub/src/contexts/contexts.ts
   created  newthub/src/index.ts
@@ -100,6 +101,7 @@ What each file is for: [Project structure](/start/project-structure/). Every var
 | `testing.md` | writing or fixing a test |
 | `contexts.md` | adding a context, using one from another, files, email, `.env` |
 | `lint.md` | a lint error whose fix is not obvious |
+| `front.md` | building a context's app: its screens, services, requests and look |
 
 They are written for the backend's `--db`: `data.md` writes its migrations in that database's SQL, `testing.md` says how the module tests open the database (in memory, or on `TEST_DATABASE_URL` with Postgres and MySQL), and `contexts.md` lists the `.env` rows each context gets. With `--db memory`, they say there are no tables and no migrations.
 

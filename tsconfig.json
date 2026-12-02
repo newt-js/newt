@@ -4,8 +4,10 @@
     { "path": "./packages/auth" },
     { "path": "./packages/core" },
     { "path": "./packages/cli" },
+    { "path": "./packages/client" },
     { "path": "./packages/create-newt" },
     { "path": "./packages/lint" },
+    { "path": "./packages/react" },
     { "path": "./tools" }
   ]
 }

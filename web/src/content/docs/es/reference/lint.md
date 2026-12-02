@@ -33,6 +33,7 @@ bun run lint   # bun --bun eslint
 | `root` | La carpeta de la configuración. Los globs y las carpetas se leen desde ella. | La carpeta de trabajo de ESLint |
 | `files` | Globs de los ficheros que revisa. | `['**/*.ts']` |
 | `contexts` | `{ folder, uses? }`: la carpeta de los contextos y, si quieres, qué contextos usa cada uno (`{ tasks: [], chat: ['tasks'] }`). Sin `uses`, el `<nombre>.context.ts` de cada contexto lo dice con lo que importa. | ninguno: las reglas de contextos no se aplican |
+| `ui` | La carpeta de la UI que comparten las apps del proyecto (`src/ui`): cualquier app puede importarla, y se revisa como `.ts` y `.tsx`. | ninguna |
 
 `uses` debe listar todos los contextos, cada uno con los que usa (`[]` si ninguno), y nunca en ciclo; si no, `newt()` lanza un error al cargar ESLint la configuración.
 
@@ -59,6 +60,7 @@ Si pasas `uses`, lista todos los contextos, también los que no usan ninguno (`[
 | Todos los ficheros revisados | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `worker-one-write`, `entity-updated`, `flow-steps`, `route-body-unchecked`, `route-public-rate-limit`, `framework-tables`, `repository-public-methods`, `no-disable` y las reglas de otros plugins |
 | Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
 | Ficheros en la carpeta de contextos (con `contexts`) | `context-imports`, `published-modules`, `module-place`, `route-context`; `module-imports` para los ficheros fuera de los módulos |
+| La app de un contexto (`<context>/app/**/*.{ts,tsx}`, con `contexts`) | `app-files`, `app-imports`, `app-styles`, `app-html`, `app-signal-reads`, `app-size`, `app-components`, `imports-and-exports`, `no-disable` |
 
 Sin `contexts`, `route-context` se sigue aplicando a los ficheros de los módulos.
 
@@ -537,6 +539,80 @@ base.database.records<TaskRow>('task')       // bien
 ```
 
 Por qué: las tablas `newt_…` son de newt (jobs, ejecuciones de tareas programadas, claves de idempotencia, migraciones aplicadas) y pueden cambiar en cualquier versión.
+
+## La app de un contexto
+
+Con `contexts`, estas reglas revisan cada app bajo `<context>/app/` (`.ts` y `.tsx`), hecha con `@newt-js/client` y `@newt-js/react` y los componentes que eligió el proyecto: mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt). Fuera de los `components/` de la propia app, una app compone y nunca da estilos.
+
+### newt/app-files
+
+Cada cosa en su sitio. En la raíz: `main.tsx`, `app.tsx`, `app.routes.tsx`, `base.ts` y las carpetas `components/`, `services/`, `guards/`, `pages/` y `features/`. En `features/`, `pages/` y `services/`, una carpeta por pieza; cada fichero y carpeta dentro se llama como la carpeta en la que está, y cada componente tiene su propia carpeta. `pages/` no tiene `*.service.ts`, `*.state.ts` ni `*.api.ts`. Solo un fichero de api (`*.api.ts`) y `main.tsx` importan `Requester`. Una feature no importa otra feature, y desde fuera solo se llega a ella con `lazy(() => import(…))`.
+
+```txt
+features/clients/clients-list.tsx               mal: un componente suelto junto a su feature
+features/clients/clients-list/clients-list.tsx  bien
+```
+
+Por qué: nadie tiene que adivinar dónde está algo, y una feature solo se descarga cuando se abre.
+
+### newt/app-imports
+
+Una app importa sus propios ficheros, la UI compartida del proyecto (`ui`) y solo tipos de los módulos de su contexto (su `index.ts`) y de newt. Nunca código del servidor: `bun`, `bun:*` y los módulos de Node, solo como tipos.
+
+```tsx
+import { TaskNotFound } from '../../modules/task'   // mal
+import type { TaskDTO } from '../../modules/task'   // bien
+```
+
+Por qué: el código del servidor nunca debe llegar al navegador.
+
+### newt/app-styles
+
+Fuera de `components/`: ni `className`, ni `class`, ni `style`, tampoco dentro de un objeto `attributes` que se pase a un componente; ni `<style>`; ni `cn`, `class-variance-authority`, `tailwind-merge` o `clsx`; y ninguna hoja de estilos salvo el tema que importa `main.tsx`.
+
+```tsx
+<View className="toolbar" gap={2} />   // mal
+<View direction="row" gap={2} />       // bien: las props del propio componente
+```
+
+Por qué: todas las pantallas se ven igual cuando ninguna da estilos.
+
+### newt/app-html
+
+Fuera de `components/`, ningún elemento propio del navegador (`div`, `h1`, `p`…): una caja, un título y un texto son componentes del proyecto.
+
+Por qué: los componentes llevan el aspecto, el espaciado y la accesibilidad; un `div` desnudo no lleva nada.
+
+### newt/app-signal-reads
+
+Un componente lee un signal con `useValue`, nunca su `.value` mientras pinta. En un handler o un efecto `.value` está bien. Con tipos, solo cuenta el `.value` de un signal.
+
+```tsx
+const items = clients.list.items.value            // mal: nunca repinta
+const items = useValue(clients.list.items)        // bien
+```
+
+Por qué: `.value` leído al pintar da el valor una vez, y el componente no vuelve a pintarse cuando cambia.
+
+### newt/app-size
+
+Una pieza que crece se parte: un fichero de componente en 100 líneas como mucho, su JSX anidado 4 niveles, un componente con 1 `useService` y 3 `useValue`; un servicio en 150 líneas como mucho, 7 métodos públicos y 3 `inject()`. Las líneas en blanco no cuentan.
+
+Por qué: una pieza que hace una sola cosa se lee, se prueba y se cambia por sí sola.
+
+### newt/app-components
+
+Un componente propio de la app, en `components/` (también `components/layouts/`), dice en su comentario de documentación, en una línea `Why: …`, por qué ningún componente del proyecto lo compone.
+
+```tsx
+/**
+ * The map of the open sessions.
+ * Why: none of the project's components is a map.
+ */
+export function SessionsMap() { … }
+```
+
+Por qué: un componente propio es el último recurso, y el motivo queda donde lo lee la siguiente persona.
 
 ## Estilo
 

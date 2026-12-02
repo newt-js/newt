@@ -33,6 +33,7 @@ bun run lint   # bun --bun eslint
 | `root` | The folder of the config. Globs and folders are read from it. | ESLint's working folder |
 | `files` | Globs of the files it lints. | `['**/*.ts']` |
 | `contexts` | `{ folder, uses? }`: the folder of the contexts and, optionally, which contexts each one uses (`{ tasks: [], chat: ['tasks'] }`). Without `uses`, each context's `<name>.context.ts` says it by what it imports. | none: the context rules are off |
+| `ui` | The folder of the UI the project's apps share (`src/ui`): every app may import it, and it is linted as `.ts` and `.tsx`. | none |
 
 `uses` must list every context, each with the ones it uses (`[]` for none), and never in a cycle; otherwise `newt()` throws when ESLint loads the config.
 
@@ -59,6 +60,7 @@ If you pass `uses`, list every context, even those that use none (`[]`). A missi
 | Every linted file | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `worker-one-write`, `entity-updated`, `flow-steps`, `route-body-unchecked`, `route-public-rate-limit`, `framework-tables`, `repository-public-methods`, `no-disable`, and the rules from other plugins |
 | A module's files (`**/modules/<module>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
 | Files in the contexts folder (with `contexts`) | `context-imports`, `published-modules`, `module-place`, `route-context`; `module-imports` for files outside the modules |
+| A context's app (`<context>/app/**/*.{ts,tsx}`, with `contexts`) | `app-files`, `app-imports`, `app-styles`, `app-html`, `app-signal-reads`, `app-size`, `app-components`, `imports-and-exports`, `no-disable` |
 
 Without `contexts`, `route-context` still runs on module files.
 
@@ -537,6 +539,80 @@ base.database.records<TaskRow>('task')       // right
 ```
 
 Why: `newt_…` tables are newt's (jobs, schedule ticks, idempotency keys, applied migrations) and may change in any release.
+
+## A context's app
+
+With `contexts`, these rules check every app under `<context>/app/` (`.ts` and `.tsx`), built on `@newt-js/client` and `@newt-js/react` with the components the project chose: see [Serving an app](/guides/app/#build-it-with-newts-packages). Outside an app's own `components/`, an app composes and never styles.
+
+### newt/app-files
+
+Each thing in its place. At the root: `main.tsx`, `app.tsx`, `app.routes.tsx`, `base.ts` and the folders `components/`, `services/`, `guards/`, `pages/` and `features/`. In `features/`, `pages/` and `services/`, a folder per piece; every file and folder in it is named after the folder it is in, and every component has a folder of its own. `pages/` holds no `*.service.ts`, `*.state.ts` nor `*.api.ts`. Only an api file (`*.api.ts`) and `main.tsx` import `Requester`. A feature imports no other feature, and is reached from outside only with `lazy(() => import(…))`.
+
+```txt
+features/clients/clients-list.tsx               wrong: a component loose beside its feature
+features/clients/clients-list/clients-list.tsx  right
+```
+
+Why: nobody has to guess where something is, and a feature is downloaded only when it is opened.
+
+### newt/app-imports
+
+An app imports its own files, the project's shared UI (`ui`), and only types from its context's modules (their `index.ts`) and from newt. Never server code: `bun`, `bun:*` and Node's modules only as types.
+
+```tsx
+import { TaskNotFound } from '../../modules/task'   // wrong
+import type { TaskDTO } from '../../modules/task'   // right
+```
+
+Why: server code must never reach the browser.
+
+### newt/app-styles
+
+Outside `components/`: no `className`, `class` nor `style`, not even inside an `attributes` object handed to a component; no `<style>`; no `cn`, `class-variance-authority`, `tailwind-merge` nor `clsx`; and no stylesheet but the theme `main.tsx` imports.
+
+```tsx
+<View className="toolbar" gap={2} />   // wrong
+<View direction="row" gap={2} />       // right: the component's own props
+```
+
+Why: every screen looks the same when no screen styles.
+
+### newt/app-html
+
+Outside `components/`, no element of the browser's own (`div`, `h1`, `p`…): a box, a heading and a text are the project's components.
+
+Why: the components carry the look, the spacing and the accessibility; a bare `div` carries none.
+
+### newt/app-signal-reads
+
+A component reads a signal with `useValue`, never its `.value` while it renders. In a handler or an effect `.value` is fine. With types, only a signal's `.value` counts.
+
+```tsx
+const items = clients.list.items.value            // wrong: never repaints
+const items = useValue(clients.list.items)        // right
+```
+
+Why: `.value` read in render gives the value once, and the component never paints again when it changes.
+
+### newt/app-size
+
+A piece that grows is split: a component file in at most 100 lines, its JSX nested 4 deep, a component with 1 `useService` and 3 `useValue`; a service in at most 150 lines, 7 public methods and 3 `inject()`. Blank lines are not counted.
+
+Why: a piece that does one thing is read, tested and changed on its own.
+
+### newt/app-components
+
+A component of the app's own, in `components/` (`components/layouts/` too), says in its doc comment, on a line `Why: …`, why nothing of the project's components composes it.
+
+```tsx
+/**
+ * The map of the open sessions.
+ * Why: none of the project's components is a map.
+ */
+export function SessionsMap() { … }
+```
+
+Why: an app's own component is the last resort, and the reason is kept where the next person reads it.
 
 ## Style
 

@@ -1,6 +1,7 @@
 import type { Stores }         from '../../../stores/stores'
 import { contextsMd }          from './contexts-md'
 import { dataMd }              from './data-md'
+import { FRONT_MD }            from './front-md'
 import { HTTP_MD }             from './http-md'
 import { LINT_MD }             from './lint-md'
 import { MODULES_MD }          from './modules-md'
@@ -19,5 +20,6 @@ export function guides(stores: Stores): Record<string, string> {
     'docs/newt/testing.md': testingMd(stores),
     'docs/newt/contexts.md': contextsMd(stores),
     'docs/newt/lint.md': LINT_MD,
+    'docs/newt/front.md': FRONT_MD,
   }
 }

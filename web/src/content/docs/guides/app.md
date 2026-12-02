@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-newt is a backend: it writes no frontend. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin.
+newt is a backend: it writes no frontend. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
 
 The app is either the folder it was built into, or, while you develop, the address of its dev server.
 
@@ -53,6 +53,10 @@ TASKS_DEV_SERVER=http://localhost:5173 bun run dev
 
 The page is still opened at the backend, http://localhost:3000/tasks, so the app and the API share the origin. Start the dev server with the same base, such as `vite --base=/tasks/`.
 
+:::tip
+An app built into a folder reloads too: with the server's `development` on, its pages listen for a new build and reload when its `index.html` changes. Rebuild on every change, such as `bun build ./app/index.html --outdir dist --watch`.
+:::
+
 :::note
 Hot reloading talks to the dev server over a WebSocket, which newt does not forward. Point it at the dev server itself, such as Vite's `server.hmr.clientPort: 5173`.
 :::
@@ -73,3 +77,24 @@ const page = await fetch(`${api}/tasks`).then(response => response.json())
 :::tip
 Read the `code` of an error answer, such as `task.not_found`, to decide what the page shows. See [errors](/concepts/errors/).
 :::
+
+## Build it with newt's packages
+
+newt brings no components, but it brings the rest of a React app: install `@newt-js/client`, `@newt-js/react` and `react-router` beside the components you choose (shadcn, Reshaped or any other).
+
+- `@newt-js/client`, with no UI framework: a service's state in signals (`Store`), services built with `inject`, API clients that extend `Requester` (JSON, query params, an `ApiError` with each field's issues), `ListStore` for lists paged by cursor, `FormStore` for forms checked with any Standard Schema, the `EventBus`, and `siteOfPage()`, which reads the `newt:app` and `newt:api` meta tags.
+- `@newt-js/react`: `useValue` reads a signal and repaints only when it changes; `Provide` and `useService` give each part of the screen its own services; `Router`, `useQueryParam` and `Guard` keep what a person looks at in the address; `useFormField` ties a control to its field.
+
+```ts title="src/contexts/tasks/app/features/tasks/tasks.api.ts"
+export class TasksApi extends Requester {
+
+  protected readonly path = '/tasks'
+
+  list(params: { status?: string | undefined, cursor?: string | undefined }) {
+    return this.get<Page<TaskDTO>>('', params)
+  }
+
+}
+```
+
+With `contexts`, [newt's lint](/reference/lint/#a-contexts-app) checks every app under `<context>/app/`: each thing in its place, only types from the server, signals read with `useValue`, small pieces, and no styles outside the app's own `components/`. `newt init` writes the guide that explains it, `docs/newt/front.md`.

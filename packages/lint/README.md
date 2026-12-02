@@ -59,6 +59,20 @@ Everything else is its own: its schemas as values (another module never parses, 
 | `newt/module-place` | A module lives in its context, `<context>/modules/<module>/`: a file in `features/` or `module/` says where to move it, and a folder of `modules/` with no `<folder>.module.ts` is none. Needs `contexts`. |
 | `newt/schema-imports` | A module's schema imports only zod, `@newt-js/core` (its root), the module's value objects and other modules' DTO types (`import type`, which `newt/module-imports` checks). |
 
+### A context's app
+
+The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is built is in the guide `docs/newt/front.md` that `newt init` writes. An app is built on `@newt-js/client` and `@newt-js/react`, with the components the project chooses.
+
+| Rule | Checks |
+|---|---|
+| `newt/app-imports` | A context's app (`<context>/app/`, `.ts` and `.tsx`) imports its own files and, as types alone (`import type`), its context's schemas; never the server's code: no module, repository or other context, and newt, Bun and Node (`bun`, `bun:*`, `node:*`) only as types. |
+| `newt/app-files` | Each thing in its place: at the root, `main.tsx`, `app.tsx`, `app.routes.tsx`, `base.ts` and the folders `components/`, `services/`, `guards/`, `pages/` and `features/`. In `features/`, `pages/` and `services/`, a folder per piece, every file and folder in it named after the folder it is in, and every component in a folder of its own, its parts inside it (`clients/clients-list/clients-list.tsx`). `pages/` holds no `*.service.ts`, `*.state.ts` nor `*.api.ts`. Only an api file (`*.api.ts`) imports `Requester`, and `main.tsx`, which says where requests go. A feature imports no other feature: they hear each other through events. Outside `features/`, a feature is reached only with `lazy(() => import(…))`, so it is downloaded when opened. |
+| `newt/app-size` | A piece that grows is split: a component file in at most 100 lines, its JSX nested 4 deep, a component with 1 `useService` and 3 `useValue`; a service in at most 150 lines, 7 public methods and 3 `inject()`. Blank lines are not counted. |
+| `newt/app-styles` | Outside `components/`, no `className`, `class` nor `style` (nor inside an `attributes` handed to a component), no `<style>`, no `cn`, `class-variance-authority`, `tailwind-merge` nor `clsx`, and no stylesheet but the theme `main.tsx` imports: an app composes, never styles. |
+| `newt/app-html` | Outside `components/`, no element of the browser's own (`div`, `h1`, `p`…): a box, a heading or a text is one of the components the project chose. |
+| `newt/app-signal-reads` | A component reads a signal with `useValue`, never its `.value` while it renders, which would never repaint it. In a handler or an effect `.value` is fine. With types, only a signal's `.value` counts. |
+| `newt/app-components` | A component of the app's own, in `components/` (`components/layouts/` too), says in its doc comment, on a line `Why: …`, why nothing of the project's components composes it. |
+
 ### Use cases
 
 | Rule | Checks |

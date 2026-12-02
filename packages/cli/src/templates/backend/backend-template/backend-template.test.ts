@@ -42,6 +42,7 @@ describe('backendTemplate', () => {
       'create apps/shop/docs/newt/testing.md',
       'create apps/shop/docs/newt/contexts.md',
       'create apps/shop/docs/newt/lint.md',
+      'create apps/shop/docs/newt/front.md',
       'create apps/shop/src/index.test.ts',
       'create apps/shop/src/contexts/contexts.ts',
       'create apps/shop/src/index.ts',
