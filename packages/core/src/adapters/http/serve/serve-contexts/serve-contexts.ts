@@ -36,8 +36,8 @@ export function serveContexts(options: ServeOptions, contexts: ServedContexts): 
   const healthPaths = options.health ? [HEALTH_PATH, ...withRouter.map(({ name }) => `/${name}${HEALTH_PATH}`)] : []
   const headers = securityHeadersOf(options.securityHeaders, options.hsts)
   const trustProxy = options.trustProxy ?? 0
-  const frontend = frontendsOf(mountsOf(options.frontend), options.csp)
-  const apps = contextApps(sites, options.csp)
+  const frontend = frontendsOf(mountsOf(options.frontend), options.csp, { development })
+  const apps = contextApps(sites, options.csp, { development })
   const at = sitesAt(sites)
   const answerOwn: Handler = (request, server) => answerOf(own, request) ?? frontend(request, server)
   const answer: Handler = (request, server) => {

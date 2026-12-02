@@ -90,4 +90,17 @@ describe('serveFrontend', () => {
   test('under a prefix, a path names the file at what follows it', async () => {
     expect(await (await serveFrontend(folder, undefined, '/backoffice')(new Request('http://app.test/backoffice/assets/app.js'))).text()).toBe('console.log(1)')
   })
+
+  test('in development its pages load the script that reloads them; otherwise not', async () => {
+    await Bun.write(join(folder, 'headed.html'), '<head></head>')
+    const developing = serveFrontend(folder, undefined, '', { development: true })
+
+    const page = await (await developing(new Request('http://app.test/headed.html'))).text()
+    const script = await developing(new Request('http://app.test/__newt/live-reload.js'))
+
+    expect(page).toBe('<head><script src="/__newt/live-reload.js"></script></head>')
+    expect(await (await get('/headed.html')).text()).toBe('<head></head>')
+    expect(script.headers.get('content-type')).toContain('javascript')
+    expect(await (await get('/__newt/live-reload.js')).text()).toBe('<div id="root"></div>')
+  })
 })
