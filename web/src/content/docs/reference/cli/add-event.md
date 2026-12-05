@@ -42,10 +42,10 @@ newt add event tasks/task completed
 
 ```text
   created  src/contexts/tasks/modules/task/events/task-completed.ts
+  updated  src/contexts/tasks/modules/task/task.module.ts
 
 Next steps:
-  emit it from a method of the entity: this.trackEvent(new Task_Completed({ id: this.id }))
-  let other modules subscribe to it: add completed: Task_Completed to eventsOf in task.module.ts
+  emit it from a method of the entity: this.trackEvent(new Task_Completed(this.data))
 ```
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
@@ -53,24 +53,21 @@ import { defineEvent } from '@newt-js/core'
 // --------------------------------------------------------
 import { TaskSchema }  from '../task.schema'
 
-export const Task_Completed = defineEvent(
-  'task.completed',
-  TaskSchema.pick({ id: true }),
-)
+export const Task_Completed = defineEvent('task.completed', TaskSchema)
 ```
 
-If the module has no `TaskSchema` in `<module>.schema.ts`, the event's schema is written inline instead.
+The event carries the whole entity, as `TaskSchema` says. If the module has no `TaskSchema` in `<module>.schema.ts`, the event's schema is `z.object({ id: z.string() })` instead.
 
 ## Next steps
 
-- Emit it from a method of the entity: `this.trackEvent(new Task_Completed({ id: this.id }))`.
-- To let other modules subscribe, add `completed: Task_Completed` to `eventsOf` in `<module>.module.ts`. [`newt add subscription`](/reference/cli/add-subscription/) does this for you.
+- Emit it from a method of the entity, with the entity's data: `this.trackEvent(new Task_Completed(this.data))`. The module's `create` does the same for `created`: `task.trackEvent(new Task_Created(task.data))`.
+- newt adds it to `eventsOf` in `<module>.module.ts`, as `completed: Task_Completed`, so other modules can subscribe.
 
 ## Errors
 
 - **Missing arguments**: `newt add event takes the module and the event, as in newt add event sales/order shipped`.
 - **A name that repeats the module**: `'task-completed' repeats the module: name it completed, and it becomes Task_Completed in events/task-completed.ts`.
-- **`module`, `repository` or `deps`**: refused; name it by what happened.
+- **`module`, `repository` or `deps`**: `'module' cannot name an event: Task_Module is the module's own; name it by what happened, as in shipped`.
 - **A context or module that is not there**: refused, naming the command that adds it.
 
 See [Events and subscriptions](/concepts/events/).

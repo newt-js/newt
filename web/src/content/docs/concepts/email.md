@@ -104,7 +104,7 @@ Most servers only send from addresses you have verified with them. Change the `n
 
 ## Send it from a job
 
-A server may be down for a moment. Send from a [job](/concepts/jobs-and-workers/), and newt tries again by itself:
+A server may be down for a moment. Send from a [job](/concepts/jobs-and-workers/) or a step of a [flow](/concepts/flows/), and newt tries again by itself:
 
 ```ts title="src/contexts/tasks/modules/reminder/reminder.module.ts"
 @UseCase()

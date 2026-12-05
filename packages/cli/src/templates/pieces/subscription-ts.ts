@@ -20,9 +20,9 @@ ${workersHead(module, withDeps)}
 `
 }
 
-/** The use case runs on the event, its module's own or one it is given (`deps.customer`, `deps.auth.user`), given the id of the entity the event carries when it takes an input: the id itself when that is its input. */
-export function reactionLine({ plural }: ModuleNames, useCase: PieceNames, event: PieceNames, takesInput: boolean, from = plural, takesId = false): string {
-  const input = !takesInput ? [] : takesId ? [`${event.camel} => [${event.camel}.id]`] : [`${event.camel} => [{ id: ${event.camel}.id }]`]
+/** The use case runs on the event, its module's own or one it is given (`deps.customer`, `deps.auth.user`), given the id of the entity the event carries when it takes an input: the id itself when that is its input, or as `field` of it. */
+export function reactionLine({ plural }: ModuleNames, useCase: PieceNames, event: PieceNames, takesInput: boolean, from = plural, takesId = false, field = 'id'): string {
+  const input = !takesInput ? [] : takesId ? [`${event.camel} => [${event.camel}.id]`] : [`${event.camel} => [{ ${field}: ${event.camel}.id }]`]
   return fittedCall('  ', `${plural}.on`, [`${from}.events.${event.camel}`, `'${useCase.camel}'`, ...input])
 }
 

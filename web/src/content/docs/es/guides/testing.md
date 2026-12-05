@@ -11,7 +11,7 @@ Los tests de newt son ficheros normales de `bun test` que ejecutan tus módulos 
 
 | Fichero | Qué prueba |
 |---|---|
-| `src/backend.test.ts` | El backend entero arranca y responde a su ruta de salud |
+| `src/index.test.ts` | El backend entero arranca y responde a su ruta de salud |
 | `<module>.module.test.ts` | Un módulo: sus casos de uso y sus rutas |
 | `<value-object>.test.ts` | Las reglas de un value object |
 | `src/test-database.ts` | No es un test: la base de datos que abren los tests de módulo, solo en Postgres o MySQL |
@@ -60,41 +60,39 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { tasksModules }     from '../../tasks-modules'
+import { Tasks_Context }    from '../../tasks.context'
 import type { Task_Module } from './task.module'
+
+const MIGRATIONS = join(import.meta.dir, '../../migrations')
+const JSON_HEADERS = { 'content-type': 'application/json' }
 
 let context: TestContext
 let router: HttpRouter
+let composed: Tasks_Context
 let tasks: Task_Module
 let signedIn: boolean
 
 beforeEach(async () => {
   const database = await SqliteDatabase.open({
     path: ':memory:',
-    migrations: join(import.meta.dir, '../../migrations'),
+    migrations: MIGRATIONS,
   })
-  context = testContext({
-    name: 'tasks',
-    cluster: new MemoryCluster(),
-    database,
-  })
+  const cluster = new MemoryCluster()
+  context = testContext({ name: 'tasks', cluster, database })
   router = new HttpRouter({ prefix: '/tasks/api', database })
   signedIn = true
-  router.authenticateWith(async () =>
-    signedIn ? { userId: 'tester' } : null,
-  )
-  tasks = tasksModules(context.base, router).task
+  router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
+  composed = Tasks_Context.initialize(context.base, router)
+  tasks = composed['task']
 })
 
 afterEach(() => context.close())
 
-test('creates a task and reads it back', async () => {
+test('creates one and reads it back', async () => {
   const created = await tasks.create({ name: ' First ' })
 
-  expect(await tasks.get(created.id)).toMatchObject({
-    id: created.id,
-    name: 'First',
-  })
+  const read = await tasks.get(created.id)
+  expect(read).toMatchObject({ id: created.id, name: 'First' })
 })
 ```
 
@@ -106,7 +104,7 @@ flowchart TD
   db --> ctx[testContext]
   db --> router[HttpRouter]
   signedIn[autenticador del test] --> router
-  ctx -->|context.base| modules[tasksModules]
+  ctx -->|context.base| modules[Tasks_Context.initialize]
   router --> modules
   modules --> tasks[módulo task]
   test[Tu test] -->|llama a un caso de uso| tasks
@@ -117,7 +115,7 @@ Paso a paso:
 
 1. `SqliteDatabase.open({ path: ':memory:', migrations })` abre una base de datos SQLite nueva y vacía para cada test y ejecuta en ella las migraciones del contexto. Así también se prueba tu SQL.
 2. `testContext(...)` construye el contexto alrededor de esa base de datos, con un [reloj de test](#mover-el-reloj) y un worker que solo ejecuta jobs cuando se lo pides.
-3. `new HttpRouter({ prefix: '/tasks/api', database })` y `tasksModules(context.base, router)` construyen los módulos del contexto y registran sus rutas, igual que el backend real.
+3. `new HttpRouter({ prefix: '/tasks/api', database })` y `Tasks_Context.initialize(context.base, router)` construyen los módulos del contexto y registran sus rutas, igual que el backend real. `composed['task']` llega al módulo que el contexto guarda en un campo privado.
 4. `context.close()` cierra la base de datos después de cada test.
 
 :::note
@@ -163,25 +161,25 @@ Paso a paso:
 `router.answer(request)` pasa una petición por el router sin servidor. Devuelve la respuesta, o `null` si ninguna ruta atiende esa ruta de URL.
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
-test('creates one by its route and reads it by another', async () => {
-  const posted = await router.answer(
-    new Request('http://backend.test/tasks/api/tasks', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ name: 'Second' }),
-    }),
-  )
-  expect(posted?.status).toBe(201)
-  const { id } = (await posted!.json()) as { id: string }
+function call(method: string, path: string, body?: unknown) {
+  const url = `http://backend.test${router.prefix}${path}`
+  const init = body === undefined
+    ? { method }
+    : { method, headers: JSON_HEADERS, body: JSON.stringify(body) }
+  return router.answer(new Request(url, init))
+}
 
-  const read = await router.answer(
-    new Request(`http://backend.test/tasks/api/tasks/${id}`),
-  )
+test('creates one by its route and reads it by another', async () => {
+  const posted = await call('POST', '/tasks', { name: 'Second' })
+  expect(posted?.status).toBe(201)
+  const { id } = await posted!.json() as { id: string }
+
+  const read = await call('GET', `/tasks/${id}`)
   expect(await read?.json()).toMatchObject({ id, name: 'Second' })
 })
 ```
 
-El host (`backend.test`) puede ser cualquiera; solo cuenta la ruta.
+El test generado las envía con `call`, con la ruta bajo el prefijo del contexto. El host (`backend.test`) puede ser cualquiera; solo cuenta la ruta.
 
 Para comprobar que una ruta llama al caso de uso correcto, espíalo:
 
@@ -192,12 +190,7 @@ test('POST /tasks/:id/complete-task calls completeTask', async () => {
   const created = await tasks.create({ name: 'First' })
   const called = spyOn(tasks, 'completeTask')
 
-  const response = await router.answer(
-    new Request(
-      `http://backend.test/tasks/api/tasks/${created.id}/complete-task`,
-      { method: 'POST' },
-    ),
-  )
+  const response = await call('POST', `/tasks/${created.id}/complete-task`)
   expect(response?.status).toBe(200)
   expect(called).toHaveBeenCalledWith({ id: created.id })
 })
@@ -214,16 +207,15 @@ router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
 Para probar una petición de alguien sin sesión, pon `signedIn = false` antes de la petición. Entonces toda ruta privada responde 401:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
-test(
-  'GET /tasks/api/tasks answers 401 to who has not signed in',
-  async () => {
-    signedIn = false
-    const response = await router.answer(
-      new Request('http://backend.test/tasks/api/tasks'),
-    )
-    expect(response?.status).toBe(401)
-  },
-)
+test.each([
+  ['POST', '/tasks'],
+  ['GET', '/tasks'],
+  ['GET', `/tasks/${Bun.randomUUIDv7()}`],
+])('%s %s answers 401 to who has not signed in', async (method, path) => {
+  signedIn = false
+  const response = await call(method, path)
+  expect(response?.status).toBe(401)
+})
 ```
 
 Para probar con dos personas distintas, devuelve otro `userId`, por ejemplo a partir de una cabecera que pongas en el test.
@@ -329,16 +321,16 @@ Para probar la hora exacta, arranca el reloj justo antes con `testContext({ ...,
 
 ## Probar el backend entero
 
-`src/backend.test.ts` arranca el backend real en un puerto libre, con todos los almacenes en memoria:
+`src/index.test.ts` arranca el backend real en un puerto libre, con todos sus datos en memoria:
 
-```ts title="src/backend.test.ts"
+```ts title="src/index.test.ts"
 import { expect }       from 'bun:test'
 import { test }         from 'bun:test'
 // --------------------------------------------------------
-import { startBackend } from './backend'
+import { startBackend } from './index'
 
 test('the backend answers its health', async () => {
-  const backend = await startBackend(0, { stores: 'memory' })
+  const backend = await startBackend(0, { data: 'memory' })
   const response = await fetch(new URL('/health-check', backend.server!.url))
   expect(response.status).toBe(200)
   await backend.stop()
@@ -346,8 +338,8 @@ test('the backend answers its health', async () => {
 ```
 
 - El puerto `0` deja que el sistema elija uno libre.
-- `stores: 'memory'` abre en memoria la base de datos y los ficheros de cada contexto, y también el clúster. En SQLite, las bases de datos son SQLite en memoria con sus migraciones; en Postgres y MySQL, la base de datos en memoria de newt.
-- No lee ningún valor de `.env` que exija `src/stores.ts`, así que funciona en cualquier sitio.
+- `data: 'memory'` abre en memoria la base de datos y los ficheros de cada contexto, y también el clúster. En SQLite, las bases de datos son SQLite en memoria con sus migraciones; en Postgres y MySQL, la base de datos en memoria de newt.
+- No lee ningún valor de `.env` que exija un contexto, así que funciona en cualquier sitio.
 - Termina siempre con `await backend.stop()`.
 
 Úsalo para tests que pasan por el servidor HTTP real, como comprobar cabeceras o un frontend.
@@ -358,15 +350,10 @@ En un backend con Postgres o MySQL, los tests de módulo abren su base de datos 
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 beforeEach(async () => {
-  const { database, drop } = await testDatabase(
-    join(import.meta.dir, '../../migrations'),
-  )
+  const { database, drop } = await testDatabase(MIGRATIONS)
   dropDatabase = drop
-  context = testContext({
-    name: 'tasks',
-    cluster: new MemoryCluster(),
-    database,
-  })
+  const cluster = new MemoryCluster()
+  context = testContext({ name: 'tasks', cluster, database })
   // ...
 })
 

@@ -50,23 +50,18 @@ TASKS_DATABASE_URL=postgres://postgres:postgres@localhost:5432/newthub__tasks
 - The suggested database name is `<backend>__<context>`: the backend's package name and the context's folder, with anything but letters and digits turned into `_`. Two backends on one server never share a database.
 - The variable is required. Without it the backend does not start: `TASKS_DATABASE_URL is not set: see .env.example`.
 
-`src/stores.ts` opens each one:
+`postgres()`, the adapter the context gives `openData` in its `<context>.context.ts`, opens each one:
 
-```ts title="src/stores.ts"
-export async function openDatabase(
-  context: string,
-  migrations: string,
-  stores: Stores,
-): Promise<Database> {
-  if (stores === 'memory') {
-    return new MemoryDatabase()
-  }
-  return PostgresDatabase.open({
-    url: requiredEnv(`${envOf(context)}_DATABASE_URL`),
-    migrations,
-  })
-}
+```ts title="src/contexts/tasks/tasks.context.ts"
+const { database, storage } = await openData('tasks', {
+  database: { adapter: postgres(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 ```
+
+In tests, with `data: 'memory'`, it opens newt's database in memory instead.
 
 :::tip
 The databases may live on one server or on several. Each context only knows its own URL, so you can move one context to another server later by changing one variable.
@@ -116,7 +111,7 @@ For JSON values use `jsonb`, for yes/no values `boolean`, for whole numbers beyo
 
 ## Connection options
 
-`PostgresDatabase.open(options)` takes:
+`postgres()` opens each database with `PostgresDatabase.open(options)`, which takes these, and gives it the defaults:
 
 | Option | Default | What it is |
 |---|---|---|
@@ -129,16 +124,6 @@ newt connects with Bun's SQL client (`Bun.SQL`). Options it reads from the URL w
 
 ```sh title=".env"
 TASKS_DATABASE_URL=postgres://app:secret@db.example.com:5432/newthub__tasks?sslmode=require
-```
-
-To change the pool size, edit `src/stores.ts`:
-
-```ts title="src/stores.ts"
-return PostgresDatabase.open({
-  url: requiredEnv(`${envOf(context)}_DATABASE_URL`),
-  migrations,
-  connections: 20,
-})
 ```
 
 :::note

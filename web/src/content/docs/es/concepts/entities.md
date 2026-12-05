@@ -35,9 +35,7 @@ export class Task extends Entity<typeof TaskSchema> {
 
   static create(props: TaskCreateProps): Task {
     const task = new Task(props, true)
-    task.trackEvent(
-      new Task_Created({ id: task.id, name: task.data.name }),
-    )
+    task.trackEvent(new Task_Created(task.data))
     return task
   }
 
@@ -114,11 +112,12 @@ complete(): void {
     throw new AlreadyDone()
   }
   this.change({ doneAt: now().toISOString() })
-  this.trackEvent(new Task_Completed({ id: this.id }))
+  this.trackEvent(new Task_Completed(this.data))
+  this.trackEvent(new Task_Updated(this.data))
 }
 ```
 
-`now` viene de `@newt-js/core` y lee el reloj del contexto. `AlreadyDone` es un error creado con `newt add error`, y `Task_Completed` un evento creado con `newt add event`. Un caso de uso llama a `task.complete()` antes de `persist` (ver [Casos de uso](/es/concepts/use-cases/#un-caso-de-uso)).
+`now` viene de `@newt-js/core` y lee el reloj del contexto. `AlreadyDone` es un error creado con `newt add error`, y `Task_Completed` y `Task_Updated` eventos creados con `newt add event`. La regla de lint `entity-updated` exige que un método que llama a `change` registre también `<Entity>_Updated`, además del evento que nombra lo que pasó. Un caso de uso llama a `task.complete()` antes de `persist` (ver [Casos de uso](/es/concepts/use-cases/#un-caso-de-uso)).
 
 :::tip
 Pon la regla en la entidad, no en el caso de uso. `complete()` rechaza una tarea ya hecha la llame quien la llame: una ruta, un worker o un test.
@@ -141,6 +140,7 @@ Un método de una entidad recibe sus propias palabras. La regla del lint `entity
 
 `trackEvent(event)` registra un [evento](/es/concepts/events/) en la entidad. El repositorio lo publica cuando `persist` guarda la entidad, en la misma transacción.
 
+- Un evento recibe `this.data` (`task.data` en `create`): los campos tal como se guardan, con los ids de otros módulos. `toDTO()` los tiene resueltos.
 - Registrar un segundo evento con el mismo nombre sustituye al primero.
 - Un evento va con un cambio. Guardar una entidad que registró eventos pero no tiene nada que guardar lanza `EventWithoutChange`: cambia a la vez el campo que dice que pasó (un estado, una fecha).
 
@@ -182,8 +182,8 @@ Un pedido guarda el id de su cliente, `customerId`, y cada una de sus líneas el
 ```ts title="order.schema.ts"
 import type { Resolved }    from '@newt-js/core'
 // --------------------------------------------------------
-import type { ProductDTO }  from '../../catalog'
-import type { CustomerDTO } from '../../customers'
+import type { CustomerDTO } from '../customer'
+import type { ProductDTO }  from '../product'
 
 export const OrderSchema = z.object({
   id: OrderId.schema,
@@ -236,6 +236,7 @@ export class Order extends Entity<
 
   changeCustomer({ customer }: OrderChangeCustomerProps): void {
     this.change({ customer })
+    this.trackEvent(new Order_Updated(this.data))
   }
 
 }

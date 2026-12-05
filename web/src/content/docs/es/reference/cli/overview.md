@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` es la línea de comandos que crea un proyecto y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
+`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt solo crea backends; no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
 
 ## Cómo ejecutarlo
 
@@ -31,6 +31,7 @@ Estas páginas escriben `newt <comando>` para abreviar.
 | [`newt init`](/es/reference/cli/init/) | Crea un backend, o un monorepo con un primer backend |
 | [`newt add backend`](/es/reference/cli/add-backend/) | Añade un backend a un monorepo |
 | [`newt add context`](/es/reference/cli/add-context/) | Añade un contexto, con su propia base de datos y sus ficheros |
+| [`newt add auth`](/es/reference/cli/add-auth/) | Añade el auth de newt, el contexto de inicio de sesión de `@newt-js/auth` |
 | [`newt add module`](/es/reference/cli/add-module/) | Añade un módulo: entidad, casos de uso, rutas, tabla, test |
 | [`newt add use-case`](/es/reference/cli/add-use-case/) | Añade un caso de uso a un módulo |
 | [`newt add route`](/es/reference/cli/add-route/) | Añade una ruta que llama a un caso de uso |
@@ -40,7 +41,8 @@ Estas páginas escriben `newt <comando>` para abreviar.
 | [`newt add error`](/es/reference/cli/add-error/) | Añade un error con su estado HTTP |
 | [`newt add value-object`](/es/reference/cli/add-value-object/) | Añade un value object, su error y su test |
 | [`newt add service`](/es/reference/cli/add-service/) | Añade una función que comparten los casos de uso |
-| [`newt add deps`](/es/reference/cli/add-deps/) | Deja que un módulo use otro módulo de su contexto |
+| [`newt add deps`](/es/reference/cli/add-deps/) | Deja que un módulo use otro módulo de su contexto, u otro contexto |
+| [`newt publish`](/es/reference/cli/publish/) | Deja que otros contextos lleguen a un módulo |
 
 ### Qué necesita cada comando antes
 
@@ -52,6 +54,8 @@ flowchart TD
   context --> module["Módulo: add module"]
   module --> pieces["add error, value-object, service, schedule"]
   module --> deps["add deps, con un segundo módulo"]
+  module --> publish["publish"]
+  publish --> deps
   module --> useCase["Caso de uso: add use-case"]
   module --> event["Evento: add event"]
   useCase --> route["add route"]
@@ -78,12 +82,12 @@ Un comando lista cada fichero que tocó, y luego sus avisos y sus siguientes pas
 
 ```text
   created  src/contexts/chat/chat.context.ts
-  created  src/contexts/chat/chat-modules.ts
+  created  src/contexts/chat/chat.site.ts
   created  src/contexts/chat/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env
   updated  .env.example
-  updated  src/contexts.ts
+  updated  src/contexts/contexts.ts
 
 Next steps:
   bun run dev
@@ -139,10 +143,10 @@ Sin `--json`, el mensaje de un fallo va a stderr.
 
 - **Todo o nada.** Un comando prepara primero todos los cambios en memoria. Si uno no se puede hacer, o dejaría un fichero con errores de sintaxis, no escribe nada y dice por qué.
 - **Nunca sobrescribe.** Un fichero que ya existe se salta (`already exists`). Una variable que ya está en `.env` conserva su valor. Ejecutar un comando dos veces no cambia nada la segunda.
-- **Solo pregunta en una terminal.** Solo `newt init` sin nombre hace preguntas, y solo en una terminal interactiva y sin `--json`.
+- **Solo pregunta en una terminal.** Solo `newt init` sin nombre hace preguntas (el nombre, si es un backend o un monorepo, y el primer backend de un monorepo), y solo en una terminal interactiva y sin `--json`.
 - **Encuentra el backend.** Los comandos trabajan sobre el backend en el que estás. En la raíz de un monorepo con un backend, usan ese; con varios, añade `--backend <carpeta>`.
 
-Un backend es una carpeta cuyo `package.json` depende de `@newt-js/core` y que tiene `src/backend.ts`. Si no encuentra ninguno, el comando se detiene y lo dice:
+Un backend es una carpeta cuyo `package.json` depende de `@newt-js/core` y que tiene `src/contexts/contexts.ts`. Si no encuentra ninguno, el comando se detiene y lo dice:
 
 - `This is not a newt backend` — no hay backend aquí ni en una carpeta superior; crea uno con `newt init`.
 - `This monorepo has no newt backend` — añade uno con `newt add backend`.

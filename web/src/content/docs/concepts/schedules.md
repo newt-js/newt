@@ -16,10 +16,12 @@ readonly remindOverdueSchedule
 
 private constructor(
   base: ContextBase,
-  private readonly tasks: Task_Repository,
+  private readonly repository: Task_Repository,
+  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
   super('task', base.useCaseRunner, deps)
+  this.routes = registerTaskRoutes(router, this, deps)
   this.remindOverdueSchedule = base.schedules.define(
     'task.remindOverdue',
     '0 9 * * *',
@@ -32,7 +34,9 @@ async remindOverdue(): Promise<void> {
 ```
 
 ```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-export function registerTaskWorkers(tasks: Task_Module): void {
+export function registerTaskWorkers(
+  tasks: Task_Module,
+): void {
   tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
 }
 ```
@@ -58,6 +62,8 @@ tasks.on(tasks.remindOverdueSchedule, 'remindOverdue', tick => [
 :::tip
 Use `dueAt`, not the current time, to decide what to process. If the run is late or retried, it still covers the same period.
 :::
+
+The use case runs with no [actor](/concepts/actor-and-scope/) and in no scope. To read the rows of every account from a scoped repository, pass `{ everyScope: true }`.
 
 ## Cron expressions
 

@@ -38,7 +38,7 @@ The generated one returns `null`, so every private route answers 401 until you w
 Each context gives it to its router, in its `<context>.context.ts`:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({ prefix: '/tasks/api', database })
+const router = new HttpRouter({ prefix: site.api, host: site.host })
 router.authenticateWith(authenticate)
 ```
 
@@ -86,7 +86,7 @@ router.post('/sign-in', signIn, { public: true })
 - A public route cannot be idempotent: the router throws when you register one with `idempotency`.
 
 :::note
-The file routes in `src/stores.ts` are public. Their URLs are signed with `FILES_SECRET`, which is what lets them through. See [files](/concepts/files/).
+The routes that serve a context's local files, which `openData` adds to its router, are public. Their URLs are signed with `FILES_SECRET`, which is what lets them through. See [files](/concepts/files/).
 :::
 
 ### Who may go on
@@ -114,11 +114,12 @@ export const authenticate = bearerAuthenticator(async token => {
 
 ## Session cookies
 
-A session cookie suits a frontend served by the same backend. Two helpers write it:
+A session cookie suits a frontend served by the same backend. Two helpers write it, and one reads it:
 
 ```ts
 setSessionCookie(request, name, value, { secure, maxAgeSeconds, path, domain })
 clearSessionCookie(request, name, { secure, path, domain })
+readSessionCookie(request, name, { secure, path, domain })
 ```
 
 | Option | Meaning | Default |
@@ -131,18 +132,21 @@ clearSessionCookie(request, name, { secure, path, domain })
 - The cookie is always `HttpOnly` and `SameSite=Lax`.
 - `clearSessionCookie` writes an empty cookie with a max age of 0.
 - Both set the cookie on `request.cookies`. The router adds it to the response for you.
+- The cookie is named `__Host-<name>` when it can be: `secure`, at path `/` and with no `domain`. Then no other host, and no page over `http`, can plant one of its own.
+- `readSessionCookie` returns its value, or `null`. Read it with the same options it was set with, never by its name.
 
 A sign-in route sets the cookie, and the authenticator reads it:
 
 ```ts title="src/auth.ts"
 import type { Authenticator } from '@newt-js/core/http'
+import { readSessionCookie }  from '@newt-js/core/http'
 // --------------------------------------------------------
 import { userOfSession }      from './user-of-session'
 
 export const SESSION_COOKIE = 'session'
 
 export const authenticate: Authenticator = async request => {
-  const session = request.cookies.get(SESSION_COOKIE)
+  const session = readSessionCookie(request, SESSION_COOKIE, { secure: true })
   const userId = session ? await userOfSession(session) : null
   return userId ? { userId } : null
 }
@@ -157,7 +161,7 @@ router.post(
   async request => {
     const session = await signIn(await bodyOf(request))
     setSessionCookie(request, SESSION_COOKIE, session, {
-      secure: Bun.env.NODE_ENV === 'production',
+      secure: true,
       maxAgeSeconds: 60 * 60 * 24 * 30,
     })
     return new Response(null, { status: 204 })
@@ -180,13 +184,63 @@ setSessionCookie(request, SESSION_COOKIE, session, {
 })
 ```
 
-- Clear it with the same `domain`, or the browser keeps it.
+- Read it and clear it with the same `domain`, or the browser keeps it.
 - The cookie says who the user is, everywhere. What each one may do is still each context's to decide, in its use cases: being signed in to `backoffice` does not open `hr`.
 - Every subdomain of that domain gets the cookie, so give it only a domain whose subdomains are all yours.
 
 :::caution
 A request other than `GET` from a page of another origin is refused with a 403 (`cross_origin_refused`), unless the route's `cors` allows that origin and the request carries no cookie. Pages served by the same backend are not affected. A route with `crossOrigin: true` skips this check.
 :::
+
+## newt's auth
+
+Instead of writing your own sign-in, use newt's: [`newt add auth`](/reference/cli/add-auth/) adds `@newt-js/auth`, an OpenID Connect provider, as a context in `src/contexts/auth/`. A context then signs its people in through it, as a client of one of its applications, with `@newt-js/auth/client`, and never reads auth's tables.
+
+```ts
+import { oidcClient } from '@newt-js/auth/client'
+
+const auth = oidcClient({
+  issuer: Bun.env.STAFF_AUTH_ISSUER!, // http://staff.localhost:3000/auth/api
+  clientId: Bun.env.STAFF_AUTH_CLIENT_ID!,
+  clientSecret: Bun.env.STAFF_AUTH_CLIENT_SECRET!,
+  redirectUri: 'http://localhost:3000/staff/api/sign-in-sessions/callback',
+})
+```
+
+| Method | What it does |
+|---|---|
+| `start({ returnTo })` | where in auth to send the browser, and the sign-in sealed for a cookie: PKCE, `state` and `nonce` |
+| `finish({ query, pending })` | the sign-in the browser comes back with, checked whole: who signed in, its id_token, and where to go; or `null` |
+| `verifyLogout({ logoutToken })` | who auth's back-channel logout signs out, and until when; or `null` |
+| `signOutUrl({ idToken })` | where to send the browser to sign out of auth too |
+
+The context keeps what is its own in two modules: `user`, made the first time someone signs in, with auth's `sub` as its id, and `sign-in-session`, its sessions by their own cookie. Its callback runs one use case of each, as each saves only its module:
+
+```ts
+router.get('/sign-in-sessions/callback', async request => {
+  const query = Object.fromEntries(new URL(request.url).searchParams)
+  const pending = readSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
+  clearSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
+  const { user, idToken, returnTo } = await signInSessions.finish({ query, pending })
+  const signedIn = await users.signIn(user)
+  const { session, token } = await signInSessions.open({ userId: signedIn.id, idToken })
+  setSessionCookie(request, SESSION_COOKIE, token, { secure: SECURE, maxAgeSeconds: secondsUntil(session.expiresAt) })
+  return new Response(null, { status: 302, headers: { location: returnTo } })
+}, { public: true, rateLimit: { limit: callbacks, by: 'ip' } })
+```
+
+And the context's router reads its own cookie, in place of `src/auth.ts`:
+
+```ts
+router.authenticateWith(async request => {
+  const token = readSessionCookie(request, SESSION_COOKIE, { secure: SECURE })
+  return token ? context.signInSession.actorOf(token) : null
+})
+```
+
+- auth has no screens: each app makes its own.
+- `POST /sign-in-sessions/backchannel-logout`, public and `crossOrigin`, is where auth says who signs out: when their access is taken away, or their password changes.
+- The generated `docs/newt/contexts.md` of the backend tells the rest: where the client goes, its adapters, and each route.
 
 ## The actor in your code
 

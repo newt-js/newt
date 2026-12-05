@@ -108,7 +108,7 @@ Un error habitual es poner solo el logger de la plataforma: los errores de las r
 
 Los dos empiezan siendo un `ConsoleLogger`.
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
 import { Platform }   from '@newt-js/core/application'
 import { setLogger }  from '@newt-js/core/application'
 // --------------------------------------------------------
@@ -116,7 +116,7 @@ import { JsonLogger } from './json-logger'
 
 export async function startBackend(
   port: number,
-  { stores = 'configured' }: { stores?: Stores } = {},
+  { data = 'configured' }: { data?: DataPlace } = {},
 ): Promise<RunningContexts> {
   const logger = new JsonLogger()
   setLogger(logger)
@@ -216,22 +216,19 @@ También puedes ponerlo después con `platform.useObservability(timing)`. Si no 
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 test('remindOverdue runs at 0 9 * * *', async () => {
-  const described = describeApplication([context.base]).contexts.find(
-    each => each.name === 'tasks',
-  )
-  const events =
-    described?.modules.find(each => each.name === 'task')?.events ?? []
-  expect(events).toContainEqual(
-    expect.objectContaining({
-      name: 'task.remindOverdue',
-      schedule: { cron: '0 9 * * *' },
-    }),
-  )
+  const { contexts } = describeApplication([context.base])
+  const described = contexts.find(each => each.name === 'tasks')
+  const module = described?.modules.find(each => each.name === 'task')
+  const declared = expect.objectContaining({
+    name: 'task.remindOverdue',
+    schedule: { cron: '0 9 * * *' },
+  })
+  expect(module?.events ?? []).toContainEqual(declared)
   // ...
 })
 ```
 
-Recibe una lista de contextos (cada uno un `BoundedContext` o un `ContextBase`) y devuelve `{ version: 1, contexts }`. Parte de lo que devuelve para el contexto `tasks` del proyecto de ejemplo:
+Recibe una lista de contextos (cada uno un `BoundedContext` o un `ContextBase`) y devuelve `{ version: 3, contexts }`. Parte de lo que devuelve para el contexto `tasks` del proyecto de ejemplo:
 
 ```json
 {
@@ -308,6 +305,7 @@ Una dependencia tiene un `name` y un `kind`:
 | `kind` | Es | `target` |
 |---|---|---|
 | `'module'` | Otro módulo | Su id |
+| `'context'` | Otro contexto, cuyos módulos publicados usa | Su nombre |
 | `'events'` | Eventos de otro módulo, con sus nombres en `events` | El id del módulo, o `null` si no se sabe |
 | `'port'` | Cualquier otra cosa, como un servicio | `null` |
 

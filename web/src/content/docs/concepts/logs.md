@@ -108,7 +108,7 @@ Setting only the platform's logger is a common mistake: errors from routes then 
 
 Both start as a `ConsoleLogger`.
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
 import { Platform }   from '@newt-js/core/application'
 import { setLogger }  from '@newt-js/core/application'
 // --------------------------------------------------------
@@ -116,7 +116,7 @@ import { JsonLogger } from './json-logger'
 
 export async function startBackend(
   port: number,
-  { stores = 'configured' }: { stores?: Stores } = {},
+  { data = 'configured' }: { data?: DataPlace } = {},
 ): Promise<RunningContexts> {
   const logger = new JsonLogger()
   setLogger(logger)
@@ -216,22 +216,19 @@ Use it in tests to check how things are wired, or to feed a tool that draws or c
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 test('remindOverdue runs at 0 9 * * *', async () => {
-  const described = describeApplication([context.base]).contexts.find(
-    each => each.name === 'tasks',
-  )
-  const events =
-    described?.modules.find(each => each.name === 'task')?.events ?? []
-  expect(events).toContainEqual(
-    expect.objectContaining({
-      name: 'task.remindOverdue',
-      schedule: { cron: '0 9 * * *' },
-    }),
-  )
+  const { contexts } = describeApplication([context.base])
+  const described = contexts.find(each => each.name === 'tasks')
+  const module = described?.modules.find(each => each.name === 'task')
+  const declared = expect.objectContaining({
+    name: 'task.remindOverdue',
+    schedule: { cron: '0 9 * * *' },
+  })
+  expect(module?.events ?? []).toContainEqual(declared)
   // ...
 })
 ```
 
-It takes a list of contexts (each a `BoundedContext` or a `ContextBase`) and returns `{ version: 1, contexts }`. Part of what it returns for the demo's `tasks` context:
+It takes a list of contexts (each a `BoundedContext` or a `ContextBase`) and returns `{ version: 3, contexts }`. Part of what it returns for the demo's `tasks` context:
 
 ```json
 {
@@ -308,6 +305,7 @@ A dependency has a `name` and a `kind`:
 | `kind` | Is | `target` |
 |---|---|---|
 | `'module'` | Another module | Its id |
+| `'context'` | Another context, whose published modules it uses | Its name |
 | `'events'` | Events of another module, with their names in `events` | The module's id, or `null` if unknown |
 | `'port'` | Anything else, such as a service | `null` |
 

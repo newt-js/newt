@@ -31,6 +31,7 @@ It also takes the [global flags](/reference/cli/overview/#global-flags).
 
 - Lowercase letters and digits, words joined by `-`, starting with a letter: `tasks`, `web-session`.
 - Not `api`: its app would be served at `/api`, where the routes are.
+- Not `platform` or `place`: `src/contexts/contexts.ts` opens each context in a variable of its name, beside those two.
 - With Postgres or MySQL, the database name is `<backend>__<context>`; with S3, the bucket is `<backend>--<context>`. Each must fit in 63 characters.
 
 From `web-session`, newt makes `WebSession` (class names), `webSession` (variables) and `WEB_SESSION` (environment variables).
@@ -43,18 +44,21 @@ newt add context chat
 
 ```text
   created  src/contexts/chat/chat.context.ts
-  created  src/contexts/chat/chat-modules.ts
+  created  src/contexts/chat/chat.site.ts
   created  src/contexts/chat/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env
   updated  .env.example
-  updated  src/contexts.ts
+  updated  src/contexts/contexts.ts
 
 Next steps:
   bun run dev
 ```
 
-- `src/contexts.ts` gets a line that opens the context.
+- `<context>.context.ts` opens the context's database and files, gives its router `authenticate` from `src/auth.ts`, and builds its modules in `initialize`.
+- `<context>.site.ts` says where the context answers: its API at `/<context>/api` and its app at `/<context>`, or at `<CONTEXT>_HOST` if `.env` gives one. Once the backend has [newt's auth](/reference/cli/add-auth/), at the host of `PUBLIC_URL`, as auth is.
+- `migrations/.gitkeep` keeps the empty folder until the first module writes its migrations.
+- `src/contexts/contexts.ts` gets the line that opens the context.
 - `src/auth.ts` is written only if it is missing.
 - `.env` and `.env.example` get the context's variables, by the backend's database and files:
 
@@ -80,10 +84,12 @@ With Postgres or MySQL, this command does not create the database: create it in 
 
 ## Errors
 
-- **A bad name**: `'<name>' cannot name a context: lowercase words joined by -`.
+- **A bad name**: `'<name>' cannot name a context: lowercase words joined by -, as in shop or web-session`.
 - **`api`**: refused.
 - **A database or bucket name over 63 characters**: refused; give the context a shorter name.
-- **`src/stores.ts` opens no database or storage newt knows**: refused, since newt cannot tell what the context should open.
+- **Missing argument**: `newt add context takes the name of the context, as in newt add context shop`.
+- **`platform` or `place`**: refused.
+- **The backend's `package.json` says no database or storage of newt's** (its `"newt"` key): refused, since newt cannot tell what the context should open. Write it as `newt init` does: `"newt": { "database": "sqlite", "files": "local" }`.
 - **No backend found**: see [Overview](/reference/cli/overview/#rules-every-command-follows).
 
 See [Contexts and modules](/concepts/contexts-and-modules/).

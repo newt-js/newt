@@ -8,7 +8,8 @@ import { BUN_INIT_TSCONFIG_JSON } from '../../backend/bun-init/bun-init'
 import { CLAUDE_MD }              from '../../backend/files/claude-md'
 import type { Stores }            from '../../stores/stores'
 import type { TemplateVersions }  from '../../template-versions/template-versions'
-import { ROOT_AGENTS_MD }         from '../files/root-agents-md'
+import { ROOT_AGENTS_BLOCK }      from '../files/root-agents-md'
+import { ROOT_AGENTS_REST }       from '../files/root-agents-md'
 import { rootPackageJson }        from '../files/root-package-json'
 import { APPS_PATTERN }           from '../workspace-pattern/workspace-pattern'
 import { workspacePattern }       from '../workspace-pattern/workspace-pattern'
@@ -24,7 +25,7 @@ export function monorepoTemplate({ folder, name, backend, port, stores, versions
     { action: 'remove-unchanged', path: at('tsconfig.json'), content: BUN_INIT_TSCONFIG_JSON, why: 'each backend has its own tsconfig.json' },
     { action: 'remove-json-key', path: at('package.json'), in: 'scripts', key: 'typecheck', value: 'bun check', whenMissing: at('tsconfig.json') },
     { action: 'complete-json', path: at('package.json'), values: rootPackageJson(name, backend ? workspacePattern(backend) : APPS_PATTERN, versions) },
-    { action: 'create', path: at('AGENTS.md'), content: ROOT_AGENTS_MD },
+    { action: 'ensure-block', path: at('AGENTS.md'), name: 'newt', block: ROOT_AGENTS_BLOCK, rest: ROOT_AGENTS_REST },
     { action: 'ensure-lines', path: at('.gitignore'), lines: ['node_modules'] },
     { action: 'ensure-lines', path: at('CLAUDE.md'), lines: CLAUDE_MD },
     ...backend ? backendTemplate({ folder: at(backend), name: basename(backend), port, stores, versions, inMonorepo: true }) : [],

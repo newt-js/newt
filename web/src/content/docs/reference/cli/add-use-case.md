@@ -45,9 +45,11 @@ newt add use-case tasks/task complete-task
   updated  src/contexts/tasks/modules/task/task.schema.ts
   updated  src/contexts/tasks/modules/task/task.module.ts
   updated  src/contexts/tasks/modules/task/task.module.test.ts
+  updated  src/contexts/tasks/modules/task/index.ts
 
 Next steps:
   change the task by a method of its entity, in task.ts, and call it before persist in completeTask
+  it reads one task by its id: when it acts by another field (every task of a parent), pick that field in TaskCompleteTaskSchema, read them with find, persist them together, and fix its test
   bun test src/contexts/tasks/modules/task
 ```
 
@@ -62,23 +64,21 @@ export type TaskCompleteTaskDTO = z.input<typeof TaskCompleteTaskSchema>
   @UseCase()
   async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
     const { id } = TaskCompleteTaskSchema.parse(input)
-    const [task] = await this.tasks.find(
-      TaskFilter.toCriteria<TaskRow>({ id }),
-      { limit: 1 },
-    )
+    const [task] = await this.repository.find({ id }, { limit: 1 })
     if (!task) {
       throw new TaskNotFound()
     }
-    await this.tasks.persist(task)
+    await this.repository.persist(task)
     return task.toDTO()
   }
 ```
 
-The test checks that the use case reads the task by its id and returns it. Running the command again for the same use case changes nothing.
+`index.ts` exports its DTO, `TaskCompleteTaskDTO`, for the modules that call it. The test checks that the use case reads the task by its id and returns it. Running the command again for the same use case changes nothing.
 
 ## Next steps
 
 - Change the entity with a method of its own, in `<module>.ts`, and call it before `persist`.
+- It reads one entity by its id. When it acts by another field, such as every task of a project, pick that field in its schema (`TaskSchema.pick({ projectId: true })`), read them with `find`, persist them together, and fix its test.
 - `bun test src/contexts/<context>/modules/<module>`
 
 ## Errors
@@ -86,6 +86,7 @@ The test checks that the use case reads the task by its id and returns it. Runni
 - **Missing arguments**: `newt add use-case takes the module and the use case, as in newt add use-case sales/order mark-paid`.
 - **A context or module that is not there**: refused, naming the command that adds it.
 - **A read's name** (`find`, `get`, `paginate`, `search`): refused; name the use case by what it does.
-- **A name the module already uses**: refused.
+- **A name the module already uses**: `Task_Module has completeTask already: name the use case by what else it does`, or its schema or DTO is already in `<module>.schema.ts`.
+- **A name every module or JavaScript keeps**: `'<name>' cannot name a use case: … is a name every module or JavaScript keeps`.
 
 See [Use cases](/concepts/use-cases/).

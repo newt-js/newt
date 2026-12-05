@@ -16,10 +16,12 @@ readonly remindOverdueSchedule
 
 private constructor(
   base: ContextBase,
-  private readonly tasks: Task_Repository,
+  private readonly repository: Task_Repository,
+  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
   super('task', base.useCaseRunner, deps)
+  this.routes = registerTaskRoutes(router, this, deps)
   this.remindOverdueSchedule = base.schedules.define(
     'task.remindOverdue',
     '0 9 * * *',
@@ -32,7 +34,9 @@ async remindOverdue(): Promise<void> {
 ```
 
 ```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-export function registerTaskWorkers(tasks: Task_Module): void {
+export function registerTaskWorkers(
+  tasks: Task_Module,
+): void {
   tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
 }
 ```
@@ -58,6 +62,8 @@ tasks.on(tasks.remindOverdueSchedule, 'remindOverdue', tick => [
 :::tip
 Usa `dueAt`, no la hora actual, para decidir qué procesar. Si la ejecución llega tarde o se reintenta, cubre el mismo periodo.
 :::
+
+El caso de uso se ejecuta sin [actor](/es/concepts/actor-and-scope/) y en ningún scope. Para leer las filas de todas las cuentas de un repositorio con scope, pasa `{ everyScope: true }`.
 
 ## Expresiones cron
 

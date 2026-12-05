@@ -76,26 +76,24 @@ With `MemoryCluster` on several instances, nothing breaks, but:
 
 ### Use Valkey
 
-Valkey is a fast in-memory store that speaks the Redis protocol. `--cluster valkey` writes this in `src/backend.ts`:
+Valkey is a fast in-memory store that speaks the Redis protocol. `--cluster valkey` writes this in `src/index.ts`:
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
 import { MemoryCluster } from '@newt-js/core/cluster/memory'
 import { ValkeyCluster } from '@newt-js/core/cluster/valkey'
 
 export async function startBackend(
   port: number,
-  { stores = 'configured' }: { stores?: Stores } = {},
+  { data = 'configured' }: { data?: DataPlace } = {},
 ): Promise<RunningContexts> {
-  const platform = new Platform({
-    cluster:
-      stores === 'memory'
-        ? new MemoryCluster()
-        : new ValkeyCluster(Bun.env.VALKEY_URL),
-  })
-  const contexts = await openContexts(platform, stores)
+  const cluster = data === 'memory'
+    ? new MemoryCluster()
+    : new ValkeyCluster(Bun.env.VALKEY_URL)
+  const platform = new Platform({ cluster })
+  const contexts = await openContexts(platform, data)
   return runContexts(contexts, {
     platformWithoutContexts: platform,
-    serve: { port },
+    serve: { port, development: DEVELOPMENT },
   })
 }
 ```
@@ -108,9 +106,9 @@ VALKEY_URL=redis://localhost:6379
 
 - `new ValkeyCluster(url?, options?)` takes the server's URL and, optionally, the options of Bun's Redis client.
 - If the connection drops, it connects again on its own and logs a warning.
-- Tests keep `MemoryCluster`: `stores: 'memory'` never needs Valkey.
+- Tests keep `MemoryCluster`: `data: 'memory'` never needs Valkey.
 
-To add Valkey to an existing backend, change `src/backend.ts` as shown and add `VALKEY_URL` to `.env` and `.env.example`.
+To add Valkey to an existing backend, change `src/index.ts` as shown and add `VALKEY_URL` to `.env` and `.env.example`.
 
 :::note
 The cluster holds no data you need to keep: counters that expire and wake-up messages. Losing the Valkey server does not lose any of your data.
@@ -148,4 +146,4 @@ A scheduled task runs once only if every instance uses the same database. Instan
 2. Files on S3, with the same bucket variables on every instance.
 3. `ValkeyCluster`, with the same `VALKEY_URL` on every instance.
 4. The same other variables and secrets on every instance.
-5. A load balancer that checks `/health-check` at an address that is not a context's host, and `trustProxy` set in `src/backend.ts`. See [Deploying](/guides/deploy/#behind-a-reverse-proxy).
+5. A load balancer that checks `/health-check` at an address that is not a context's host, and `trustProxy` set in `src/index.ts`. See [Deploying](/guides/deploy/#behind-a-reverse-proxy).

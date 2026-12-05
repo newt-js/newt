@@ -1,0 +1,44 @@
+{
+  "name": "@newt-js/react",
+  "version": "0.0.0",
+  "description": "@newt-js/client in a React frontend: signals read in render, services provided where they are used, and the router. Its components are the project's.",
+  "license": "MIT",
+  "author": "Angel Romero",
+  "homepage": "https://newt-js.github.io/newt/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/newt-js/newt.git",
+    "directory": "packages/react"
+  },
+  "bugs": "https://github.com/newt-js/newt/issues",
+  "keywords": [
+    "newt",
+    "react",
+    "signals"
+  ],
+  "type": "module",
+  "files": [
+    "src",
+    "!**/*.test.ts",
+    "LICENSE",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@newt-js/client": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-router": "^8.5.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.3"
+  }
+}

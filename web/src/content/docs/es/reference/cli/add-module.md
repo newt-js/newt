@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-`newt add module` añade un tipo de cosa a un contexto, como `task` en `tasks`. Escribe un módulo que ya funciona: una entidad, su schema, un repositorio, casos de uso para crear, leer y listar, rutas, una tabla y un test.
+`newt add module` añade un tipo de cosa a un contexto, como `task` en `tasks`. Escribe un módulo que ya funciona: una entidad, su schema, un repositorio, casos de uso para crear, leer, buscar y listar una página, rutas, una tabla y un test. El módulo nace sin publicar: solo pueden usarlo los módulos de su propio contexto.
 
 ## Uso
 
@@ -36,10 +36,11 @@ También acepta los [flags globales](/es/reference/cli/overview/#flags-globales)
 
 - Letras minúsculas y dígitos, palabras unidas por `-`, empezando por una letra: `task`, `price-change`. El plural sigue la misma forma.
 - No una palabra que JavaScript se reserva (`class`, `delete`, `new`…).
-- No un nombre que el código generado de newt usa para otra cosa (`module`, `base`, `router`, `events`, `id`, `name`, `entity`, `page`…).
+- No un nombre que el código generado de newt usa para otra cosa (`module`, `base`, `router`, `events`, `id`, `entity`, `page`…).
+- No un campo que tiene todo contexto: `name`, `base`, `start`, `stop`, `stop-worker` o `close`.
 - Su plural no puede ser `files`: `/<contexto>/files` sirve los ficheros del contexto.
 - No puede empezar por `newt-`: las tablas que empiezan por `newt_` son de newt.
-- El nombre de la tabla (`price_change`) cabe en 63 caracteres.
+- El nombre de la tabla (`price_change`) cabe en 63 caracteres, y el de su clase (`PriceChange`) en 50.
 
 De `price-change`, newt saca `PriceChange`, `priceChange`, la tabla `price_change` y el plural `priceChanges` / `price-changes`.
 
@@ -58,19 +59,26 @@ newt add module tasks/task
   created  src/contexts/tasks/modules/task/task.repository.ts
   created  src/contexts/tasks/modules/task/task.module.ts
   created  src/contexts/tasks/modules/task/task.routes.ts
+  created  src/contexts/tasks/modules/task/index.ts
   created  src/contexts/tasks/modules/task/task.module.test.ts
   created  src/contexts/tasks/migrations/00001_task_up.sql
   created  src/contexts/tasks/migrations/00001_task_down.sql
-  updated  src/contexts/tasks/tasks-modules.ts
+  removed  src/contexts/tasks/migrations/.gitkeep (the folder has its migrations now)
+  updated  src/contexts/tasks/tasks.context.ts
 
 Next steps:
   bun test src/contexts/tasks/modules/task
   its routes ask for a session: write authenticate in src/auth.ts to call them from outside the tests
+  other contexts reach it only once tasks publishes it: newt publish tasks/task
 ```
 
 - Las migraciones reciben el siguiente número de la carpeta `migrations/` del contexto, y se escriben en el SQL del backend (SQLite, Postgres o MySQL).
-- `<contexto>-modules.ts` recibe la línea que arranca el módulo.
-- Las rutas son `POST /<plural>`, `GET /<plural>` y `GET /<plural>/:id`, bajo `/<contexto>/api`.
+- `<contexto>.context.ts` recibe la línea que arranca el módulo en `initialize`, y lo guarda en un campo privado.
+- El primer módulo de un contexto borra `migrations/.gitkeep`.
+- `index.ts` es lo que otros módulos pueden importar de él: el tipo de su módulo, sus DTOs y sus errores.
+- Los casos de uso son `create`, `get`, `find` y `paginate`, y el evento `created` está en `eventsOf`.
+- Las rutas son `POST /<plural>`, `GET /<plural>` y `GET /<plural>/:id`, bajo `/<contexto>/api`. `register<Module>Routes` devuelve `{ one: router.group('/<plural>/:<module>Id') }`: el grupo del que cuelgan las rutas de los módulos que viven bajo una de sus entidades (mira [`newt add route`](/es/reference/cli/add-route/#bajo-la-ruta-de-otro-módulo)).
+- Ejecutar el comando otra vez para el mismo módulo se salta todos los ficheros.
 
 :::note
 Las rutas generadas piden a alguien con sesión iniciada. Hasta que `authenticate` en `src/auth.ts` diga quién llama, responden 401 fuera de los tests. Mira [Autenticación](/es/guides/authentication/).
@@ -80,13 +88,14 @@ Las rutas generadas piden a alguien con sesión iniciada. Hasta que `authenticat
 
 - `bun test src/contexts/<contexto>/modules/<módulo>`
 - Escribe `authenticate` en `src/auth.ts` para llamar a las rutas desde fuera de los tests.
+- Para que lo usen otros contextos, publícalo con [`newt publish`](/es/reference/cli/publish/).
 
 ## Errores
 
-- **No es `<contexto>/<módulo>`**: `newt add module takes the context and the module, as in newt add module sales/order`.
-- **Un contexto que el backend no tiene**: se rechaza; añádelo con [`newt add context`](/es/reference/cli/add-context/).
+- **No es `<contexto>/<módulo>`**: `newt add module takes the context and the module, as in newt add module auth/oauth-signing-key`.
+- **Un contexto que el backend no tiene**: `The backend has no context <context>: add it with newt add context <context>`.
 - **Un nombre que incumple las reglas**: `'<name>' cannot name a module: …`, diciendo qué regla.
 - **Un `--plural` no válido**: `'<plural>' cannot be the plural of <module>`.
-- **`src/stores.ts` no abre ninguna base de datos que newt conozca**: se rechaza, porque newt no sabe en qué SQL escribir.
+- **`<contexto>.context.ts` no abre ninguna base de datos de newt**: se rechaza, porque newt no sabe en qué SQL escribir la tabla.
 
 Mira [Contextos y módulos](/es/concepts/contexts-and-modules/) y [Entidades](/es/concepts/entities/).

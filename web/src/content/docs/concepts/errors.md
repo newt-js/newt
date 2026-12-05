@@ -206,13 +206,13 @@ See [HTTP and routes](/concepts/http/) for when each one happens, and for a rout
 
 ## Another module's errors
 
-A module's errors are part of what it offers the other modules of its context: how its use cases fail. A module that calls another's use case may import its errors, as they are, to tell one apart:
+A module's errors are part of what it offers the other modules of its context: how its use cases fail. A module that calls another's use case may import its errors, from its folder, to tell one apart:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
-import { ProjectNotFound } from '../project/errors/project-not-found'
+import { ProjectNotFound } from '../project'
 
 try {
-  await this.deps.project.get({ id: projectId })
+  await this.deps.project.get(projectId)
 } catch (error) {
   if (error instanceof ProjectNotFound) {
     // ...
@@ -221,7 +221,7 @@ try {
 }
 ```
 
-The lint rule [`module-imports`](/reference/lint/) lets it: of another module, only its errors are imported as values; its module, schema and events come as types only.
+The lint rule [`module-imports`](/reference/lint/) lets it: of another module, it imports only what its `index.ts` offers. Its errors are the only values there; its module, its DTOs and its events come as types only.
 
 ## With the CLI
 

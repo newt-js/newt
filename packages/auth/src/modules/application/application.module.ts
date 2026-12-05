@@ -37,12 +37,14 @@ const SLUGS_AT_ONCE = 10
 
 export class Application_Module extends Module {
 
+  /** `app`: where auth's app is at each application's address (its site's `app`), which its pages' links start with. */
   static initialize(
     base: ContextBase,
     router: HttpRouter,
+    { app = '/' }: { app?: string } = {},
   ): Application_Module {
     const repository = new Application_Repository(base)
-    const module = new Application_Module(base, repository, router)
+    const module = new Application_Module(base, repository, router, app)
     return module
   }
 
@@ -53,6 +55,7 @@ export class Application_Module extends Module {
     base: ContextBase,
     private readonly repository: Application_Repository,
     router: HttpRouter,
+    private readonly app: string,
   ) {
     super('application', base.useCaseRunner)
     this.events = eventsOf(base.bus, {
@@ -163,7 +166,7 @@ export class Application_Module extends Module {
   /** Where an application's people sign in: auth's login page, at its subdomain. */
   @UseCase()
   async signInUrl(slug: string): Promise<string> {
-    return signInUrlOf(slug)
+    return signInUrlOf(slug, this.app)
   }
 
   /** The address of an application: auth's own at its base, each other at a subdomain of it. */
@@ -175,7 +178,7 @@ export class Application_Module extends Module {
   /** Where an application's people set their password from an email link: auth's page, at its subdomain. */
   @UseCase()
   async accessUrl(slug: string): Promise<string> {
-    return accessUrlOf(slug)
+    return accessUrlOf(slug, this.app)
   }
 
 }

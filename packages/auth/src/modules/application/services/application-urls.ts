@@ -28,12 +28,17 @@ export function applicationUrlOf(slug: string): string {
   return slug === AUTH_SLUG ? url.origin : `${url.protocol}//${slug}.${url.host}`
 }
 
-/** auth's login page at an application's address. */
-export function signInUrlOf(slug: string): string {
-  return `${applicationUrlOf(slug)}/sign-in`
+/** Where auth's app is at each address: `/auth` gives `/auth/sign-in`; the root, `/sign-in`. */
+function pageOf(slug: string, app: string, page: string): string {
+  return `${applicationUrlOf(slug)}${app.replace(/\/+$/, '')}/${page}`
+}
+
+/** auth's login page at an application's address, in auth's app at `app`. */
+export function signInUrlOf(slug: string, app = '/'): string {
+  return pageOf(slug, app, 'sign-in')
 }
 
 /** auth's page to set a password from an email link, at an application's address: the token goes in the fragment. */
-export function accessUrlOf(slug: string): string {
-  return `${applicationUrlOf(slug)}/access`
+export function accessUrlOf(slug: string, app = '/'): string {
+  return pageOf(slug, app, 'access')
 }

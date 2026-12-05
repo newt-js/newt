@@ -17,18 +17,17 @@ Routes, workers, scheduled tasks and tests all call use cases. newt runs every c
 @UseCase()
 async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
   const { id } = TaskCompleteTaskSchema.parse(input)
-  const [task] = await this.tasks.find(
-    TaskFilter.toCriteria<TaskRow>({ id }),
-    { limit: 1 },
-  )
+  const [task] = await this.repository.find({ id }, { limit: 1 })
   if (!task) {
     throw new TaskNotFound()
   }
   task.complete()
-  await this.tasks.persist(task)
+  await this.repository.persist(task)
   return task.toDTO()
 }
 ```
+
+It reads one task by its id. One that acts by another field (every task of a project) picks that field in its schema, reads them with `find`, and saves them with one `persist([…])`.
 
 :::caution
 Until you add the change, the generated use case saves nothing and emits no event. Saving an entity that did not change writes nothing.
@@ -154,14 +153,18 @@ When the retries run out, the conflict reaches the caller: HTTP answers it with 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
 async create(input: TaskCreateDTO): Promise<TaskDTO> {
-  const task = Task.create(TaskCreateSchema.parse(input))
-  await this.tasks.persist(task)
+  const props = TaskCreateSchema.parse(input)
+  const task = Task.create(props)
+  await this.repository.persist(task)
   return task.toDTO()
 }
 
 @UseCase()
 async get(id: string): Promise<TaskDTO> {
-  const [task] = await this.tasks.find({ id: TaskId.from(id) }, { limit: 1 })
+  const [task] = await this.repository.find(
+    { id: TaskId.from(id) },
+    { limit: 1 },
+  )
   if (!task) {
     throw new TaskNotFound()
   }
@@ -173,12 +176,9 @@ async find(
   criteria: TaskFilterDTO,
   sort?: TaskSortDTO,
 ): Promise<TaskDTO[]> {
-  const orderBy = TaskFilter.toOrder<TaskRow>(
-    sort === undefined ? undefined : TaskFilter.sortSchema.parse(sort),
-  )
-  const found = await this.tasks.find(
-    TaskFilter.toCriteria<TaskRow>(TaskFilter.schema.parse(criteria)),
-    { orderBy },
+  const found = await this.repository.find(
+    TaskFilter.toCriteria(criteria),
+    { orderBy: TaskFilter.toOrder(sort) },
   )
   return found.map(each => each.toDTO())
 }
@@ -188,8 +188,8 @@ async paginate(
   criteria: TaskFilterDTO,
   page: PageRequest,
 ): Promise<Page<TaskDTO>> {
-  const found = await this.tasks.paginate(
-    TaskFilter.toCriteria<TaskRow>(TaskFilter.schema.parse(criteria)),
+  const found = await this.repository.paginate(
+    TaskFilter.toCriteria(criteria),
     page,
     { newestFirst: true },
   )
@@ -204,7 +204,7 @@ A search by text has its own shape: `search(text, page)`, where `text` is a `Sea
 - **Every public method of a module is a use case** (`use-case-public-methods`). A method only the module calls is `private`.
 - **Another module is called once for a batch, never once per item** (`use-case-batched`).
 - **Outputs show entities, never the ids they keep** (`use-case-resolved`). See [References to other modules](#references-to-other-modules).
-- **Inputs say what they are** (`use-case-params`). A parameter is a DTO of the module's schema or a value object, never `unknown`, `any`, an object written in place, or a bare `string`, `number`, `boolean` or `bigint`. An input DTO (`z.input<typeof XSchema>`) is parsed with `XSchema` in the use case, or in a private method it hands it to.
+- **Inputs say what they are** (`use-case-params`). A parameter is a DTO of the module's schema, or one attribute (an id) as a plain `string` or `number`; never `unknown`, `any` or an object written in place. An input DTO (`z.input<typeof XSchema>`) is parsed with `XSchema` in the use case, or in a private method it hands it to.
 
 ## Calling one use case from another
 
@@ -251,29 +251,28 @@ Reads come whole from the repository. A write gives the entity what its input na
 ```ts title="order.module.ts"
 @UseCase()
 async create(input: OrderCreateDTO): Promise<OrderDTO> {
-  const { name, customerId, lines } = OrderCreateSchema.parse(input)
-  const customers = await this.deps.customers.customer.find({ id: customerId })
-  const products = await this.deps.catalog.product.find({ field: 'id', op: 'in', value: lines.map(line => line.productId) })
+  const { customerId, lines } = OrderCreateSchema.parse(input)
+  const customers = await this.deps.customer.find({ id: customerId })
+  const products = await this.deps.product.find({ field: 'id', op: 'in', value: lines.map(line => line.productId) })
 
   const order = Order.create({
-    name,
     customer: referenced(customers, customerId, 'customer'),
     lines: lines.map(({ productId, quantity }) => ({ product: referenced(products, productId, 'product'), quantity })),
   })
-  await this.orders.persist(order)
+  await this.repository.persist(order)
   return order.toDTO()
 }
 
 @UseCase()
 async changeCustomer(input: OrderChangeCustomerDTO): Promise<OrderDTO> {
   const { id, customerId } = OrderChangeCustomerSchema.parse(input)
-  const [order] = await this.orders.find({ id: OrderId.from(id) }, { limit: 1 })   // whole, as every read
+  const [order] = await this.repository.find({ id }, { limit: 1 })   // whole, as every read
   if (!order) {
     throw new OrderNotFound()
   }
-  const customers = await this.deps.customers.customer.find({ id: customerId })
+  const customers = await this.deps.customer.find({ id: customerId })
   order.changeCustomer({ customer: referenced(customers, customerId, 'customer') })
-  await this.orders.persist(order)   // stores the new customerId
+  await this.repository.persist(order)   // stores the new customerId
   return order.toDTO()
 }
 ```
@@ -290,7 +289,7 @@ The lint rule `use-case-resolved` refuses a use case that returns an id it keeps
 newt add use-case tasks/task complete-task
 ```
 
-It adds the method to `task.module.ts`, its input schema to `task.schema.ts` and a test. It refuses the names `find`, `get`, `paginate` and `search`. To call it over HTTP, add a route with `newt add route`. See [`newt add use-case`](/reference/cli/add-use-case/) and [`newt add route`](/reference/cli/add-route/).
+It adds the method to `task.module.ts`, its input schema to `task.schema.ts`, its DTO to `index.ts` and a test. It refuses the names `find`, `get`, `paginate` and `search`. To call it over HTTP, add a route with `newt add route`. See [`newt add use-case`](/reference/cli/add-use-case/) and [`newt add route`](/reference/cli/add-route/).
 
 ```ts title="src/contexts/tasks/modules/task/task.schema.ts"
 export const TaskCompleteTaskSchema = TaskSchema.pick({ id: true })

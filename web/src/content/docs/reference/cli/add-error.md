@@ -51,6 +51,7 @@ newt add error tasks/task already-done --kind conflict
 
 ```text
   created  src/contexts/tasks/modules/task/errors/already-done.ts
+  updated  src/contexts/tasks/modules/task/index.ts
 
 Next steps:
   throw it where it happens: throw new AlreadyDone()
@@ -70,6 +71,8 @@ export class AlreadyDone extends ConflictError {
 }
 ```
 
+`index.ts` exports it, so the modules that call this one can tell it apart with `instanceof`.
+
 ## Next steps
 
 - Throw it where it happens: `throw new AlreadyDone()`.
@@ -79,7 +82,8 @@ export class AlreadyDone extends ConflictError {
 - **No `--kind`**: `newt add error needs --kind, which says what HTTP answers it with: validation, unauthorized, forbidden, not-found, conflict`.
 - **An unknown kind**: refused, listing the five.
 - **The file exists and extends another kind**: refused; change it by hand.
-- **A code another error has**: refused; name the error by what else went wrong.
+- **Missing arguments**: `newt add error takes the module and the error, as in newt add error sales/order order-already-paid --kind conflict`.
+- **A code another error has**: `errors/already-done.ts has the code task.already_done already: name the error by what else went wrong`.
 - **A context or module that is not there**: refused, naming the command that adds it.
 
 See [Errors](/concepts/errors/).

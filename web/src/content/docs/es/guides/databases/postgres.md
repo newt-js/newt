@@ -50,23 +50,18 @@ TASKS_DATABASE_URL=postgres://postgres:postgres@localhost:5432/newthub__tasks
 - El nombre de base de datos que propone es `<backend>__<context>`: el nombre del paquete del backend y la carpeta del contexto, con todo lo que no sea letra o número cambiado por `_`. Dos backends en un mismo servidor nunca comparten base de datos.
 - La variable es obligatoria. Sin ella el backend no arranca: `TASKS_DATABASE_URL is not set: see .env.example`.
 
-`src/stores.ts` abre cada una:
+`postgres()`, el adaptador que el contexto da a `openData` en su `<context>.context.ts`, abre cada una:
 
-```ts title="src/stores.ts"
-export async function openDatabase(
-  context: string,
-  migrations: string,
-  stores: Stores,
-): Promise<Database> {
-  if (stores === 'memory') {
-    return new MemoryDatabase()
-  }
-  return PostgresDatabase.open({
-    url: requiredEnv(`${envOf(context)}_DATABASE_URL`),
-    migrations,
-  })
-}
+```ts title="src/contexts/tasks/tasks.context.ts"
+const { database, storage } = await openData('tasks', {
+  database: { adapter: postgres(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 ```
+
+En los tests, con `data: 'memory'`, abre en su lugar la base de datos en memoria de newt.
 
 :::tip
 Las bases de datos pueden estar en un servidor o en varios. Cada contexto solo conoce su propia URL, así que más adelante puedes mover un contexto a otro servidor cambiando una variable.
@@ -116,7 +111,7 @@ Para valores JSON usa `jsonb`, para valores sí/no `boolean` y para números ent
 
 ## Opciones de conexión
 
-`PostgresDatabase.open(options)` recibe:
+`postgres()` abre cada base de datos con `PostgresDatabase.open(options)`, que recibe estas opciones, y le da los valores por defecto:
 
 | Opción | Por defecto | Qué es |
 |---|---|---|
@@ -129,16 +124,6 @@ newt se conecta con el cliente SQL de Bun (`Bun.SQL`). También funcionan las op
 
 ```sh title=".env"
 TASKS_DATABASE_URL=postgres://app:secret@db.example.com:5432/newthub__tasks?sslmode=require
-```
-
-Para cambiar el tamaño del pool, edita `src/stores.ts`:
-
-```ts title="src/stores.ts"
-return PostgresDatabase.open({
-  url: requiredEnv(`${envOf(context)}_DATABASE_URL`),
-  migrations,
-  connections: 20,
-})
 ```
 
 :::note

@@ -206,13 +206,13 @@ Mira [HTTP y rutas](/es/concepts/http/) para saber cuándo pasa cada uno, y para
 
 ## Los errores de otro módulo
 
-Los errores de un módulo son parte de lo que ofrece a los demás módulos de su contexto: cómo fallan sus casos de uso. Un módulo que llama a un caso de uso de otro puede importar sus errores, tal cual, para distinguirlos:
+Los errores de un módulo son parte de lo que ofrece a los demás módulos de su contexto: cómo fallan sus casos de uso. Un módulo que llama a un caso de uso de otro puede importar sus errores, desde su carpeta, para distinguirlos:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
-import { ProjectNotFound } from '../project/errors/project-not-found'
+import { ProjectNotFound } from '../project'
 
 try {
-  await this.deps.project.get({ id: projectId })
+  await this.deps.project.get(projectId)
 } catch (error) {
   if (error instanceof ProjectNotFound) {
     // ...
@@ -221,7 +221,7 @@ try {
 }
 ```
 
-La regla del lint [`module-imports`](/es/reference/lint/) lo permite: de otro módulo, solo sus errores se importan como valores; su módulo, su schema y sus eventos llegan solo como tipos.
+La regla del lint [`module-imports`](/es/reference/lint/) lo permite: de otro módulo, importa solo lo que ofrece su `index.ts`. Sus errores son los únicos valores ahí; su módulo, sus DTOs y sus eventos llegan solo como tipos.
 
 ## Con el CLI
 

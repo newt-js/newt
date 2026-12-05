@@ -55,7 +55,9 @@ async function moduleOfItsContext(found: FoundModule, other: string, cwd: string
     { action: 'add-object-property', path: contextFile, call: `${module.type}_Module.initialize`, argument: 2, key: used.module, value: used.module, imports: [], createArgument: true },
     { action: 'order-modules', path: contextFile },
   ]
-  return { changes, nextSteps: [`call it in a use case of ${module.folder}: this.deps.${used.module}`, `bun test ${found.folder}`] }
+  const under = `when ${module.plural} live under a ${used.words}, hang ${module.folder}'s routes from deps.${used.module}.routes.one in ${module.folder}.routes.ts, keeping router in its head; `
+    + `newt add route takes such paths, as --path /${used.path}/:${used.module}Id/${module.path}`
+  return { changes, nextSteps: [`call it in a use case of ${module.folder}: this.deps.${used.module}`, under, `bun test ${found.folder}`] }
 }
 
 /** That a key of a module's deps names one thing: a module of its context or another context, never both. */

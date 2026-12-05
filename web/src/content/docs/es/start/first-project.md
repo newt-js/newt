@@ -18,13 +18,18 @@ bun create newt newthub
 ```txt
   created  newthub/package.json
   created  newthub/tsconfig.json
-  created  newthub/eslint.config.ts
   created  newthub/AGENTS.md
-  created  newthub/src/backend.ts
-  created  newthub/src/stores.ts
-  created  newthub/src/env.ts
-  created  newthub/src/backend.test.ts
-  created  newthub/src/contexts.ts
+  created  newthub/eslint.config.ts
+  created  newthub/docs/newt/README.md
+  created  newthub/docs/newt/modules.md
+  created  newthub/docs/newt/data.md
+  created  newthub/docs/newt/modules-together.md
+  created  newthub/docs/newt/http.md
+  created  newthub/docs/newt/testing.md
+  created  newthub/docs/newt/contexts.md
+  created  newthub/docs/newt/lint.md
+  created  newthub/src/index.test.ts
+  created  newthub/src/contexts/contexts.ts
   created  newthub/src/index.ts
   created  newthub/src/auth.ts
   created  newthub/.env
@@ -49,7 +54,7 @@ bun run dev
 ```
 
 ```txt
-$ bun --watch src/index.ts
+$ NODE_ENV=development bun --watch src/index.ts
 Listening on http://localhost:3000/
 ```
 
@@ -79,12 +84,12 @@ bunx newt add context tasks
 
 ```txt
   created  src/contexts/tasks/tasks.context.ts
-  created  src/contexts/tasks/tasks-modules.ts
+  created  src/contexts/tasks/tasks.site.ts
   created  src/contexts/tasks/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env
   updated  .env.example
-  updated  src/contexts.ts
+  updated  src/contexts/contexts.ts
 
 Next steps:
   bun run dev
@@ -116,14 +121,17 @@ bunx newt add module tasks/task
   created  src/contexts/tasks/modules/task/task.repository.ts
   created  src/contexts/tasks/modules/task/task.module.ts
   created  src/contexts/tasks/modules/task/task.routes.ts
+  created  src/contexts/tasks/modules/task/index.ts
   created  src/contexts/tasks/modules/task/task.module.test.ts
   created  src/contexts/tasks/migrations/00001_task_up.sql
   created  src/contexts/tasks/migrations/00001_task_down.sql
-  updated  src/contexts/tasks/tasks-modules.ts
+  removed  src/contexts/tasks/migrations/.gitkeep (the folder has its migrations now)
+  updated  src/contexts/tasks/tasks.context.ts
 
 Next steps:
   bun test src/contexts/tasks/modules/task
   its routes ask for a session: write authenticate in src/auth.ts to call them from outside the tests
+  other contexts reach it only once tasks publishes it: newt publish tasks/task
 ```
 
 El módulo trae cuatro casos de uso (`create`, `get`, `find`, `paginate`), una tabla y tres rutas:
@@ -133,19 +141,19 @@ export function registerTaskRoutes(
   router: HttpRouter,
   tasks: Task_Module,
 ) {
-  router.post('/tasks', async request =>
-    Response.json(await tasks.create(await bodyOf(request)), {
-      status: 201,
-    }),
-  )
-  router.get('/tasks', async request =>
-    Response.json(await tasks.paginate({}, pageRequestFrom(request))),
-  )
-  router.get('/tasks/:id', async request =>
-    Response.json(
-      await tasks.get(request.params.id),
-    ),
-  )
+  router.post('/tasks', async request => {
+    const body = await bodyOf(request)
+    const created = await tasks.create(body)
+    return Response.json(created, { status: 201 })
+  })
+  router.get('/tasks', async request => {
+    const page = pageRequestFrom(request)
+    return Response.json(await tasks.paginate({}, page))
+  })
+  router.get('/tasks/:id', async request => {
+    const found = await tasks.get(request.params.id)
+    return Response.json(found)
+  })
   return { one: router.group('/tasks/:taskId') }
 }
 ```

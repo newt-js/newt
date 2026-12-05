@@ -33,24 +33,18 @@ La variable es el nombre de la carpeta del contexto en mayúsculas, con `-` camb
 TASKS_DATABASE=data/databases/tasks/tasks.sqlite
 ```
 
-`src/stores.ts` la lee, y usa `data/databases/<context>/<context>.sqlite` si no está definida:
+`sqlite()`, el adaptador que el contexto da a `openData` en su `<context>.context.ts`, la lee, y usa `data/databases/<context>/<context>.sqlite` si no está definida:
 
-```ts title="src/stores.ts"
-export async function openDatabase(
-  context: string,
-  migrations: string,
-  stores: Stores,
-): Promise<Database> {
-  if (stores === 'memory') {
-    return SqliteDatabase.open({ path: ':memory:', migrations })
-  }
-  return SqliteDatabase.open({
-    path:
-      Bun.env[`${envOf(context)}_DATABASE`] ?? `data/databases/${context}/${context}.sqlite`,
-    migrations,
-  })
-}
+```ts title="src/contexts/tasks/tasks.context.ts"
+const { database, storage } = await openData('tasks', {
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 ```
+
+En los tests, con `data: 'memory'`, abre `':memory:'` en su lugar, con las mismas migraciones.
 
 - Una ruta relativa parte de la carpeta desde la que arrancas el backend.
 - newt crea la carpeta del fichero si no existe.

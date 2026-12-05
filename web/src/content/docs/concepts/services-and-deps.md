@@ -33,7 +33,7 @@ Write a service when two use cases repeat the same steps, such as a calculation 
 A service is a plain function. It needs no class, no decorator and no registration, and you test it by calling it.
 :::
 
-A service belongs to its module. The lint rule `module-imports` lets other modules import only the types of a module's `*.module.ts`, `*.schema.ts` and `events/`, and its `errors/`, so no other module can import its services.
+A service belongs to its module. The lint rule `module-imports` lets other modules import only what a module's `index.ts` offers (the types of its module, its DTOs and its events, and its errors), so no other module can import its services.
 
 ## Dependencies
 
@@ -42,23 +42,25 @@ A module that needs another module of its context gets it as a dependency. In Ne
 Its dependencies are a type in `<module>.deps.ts`:
 
 ```ts title="src/contexts/tasks/modules/task/task.deps.ts"
-import type { Project_Module } from '../project/project.module'
+import type { Project_Module } from '../project'
 
 export type Task_Deps = {
   project: Project_Module
 }
 ```
 
-The context's `-modules.ts` builds `project` first and hands it to `task`:
+The context's `initialize`, in `tasks.context.ts`, builds `project` first and hands it to `task`:
 
-```ts title="src/contexts/tasks/tasks-modules.ts"
-export function tasksModules(base: ContextBase, router: HttpRouter) {
+```ts title="src/contexts/tasks/tasks.context.ts"
+static initialize(
+  base: ContextBase,
+  router: HttpRouter,
+): Tasks_Context {
   const project = Project_Module.initialize(base, router)
-  const task = Task_Module.initialize(base, router, { project })
-  return {
-    task,
+  const task = Task_Module.initialize(base, router, {
     project,
-  }
+  })
+  return new Tasks_Context(base, { project, task })
 }
 ```
 
@@ -67,7 +69,8 @@ The module keeps them and passes them to `Module`'s constructor:
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 private constructor(
   base: ContextBase,
-  private readonly tasks: Task_Repository,
+  private readonly repository: Task_Repository,
+  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
   super('task', base.useCaseRunner, deps)
@@ -86,23 +89,22 @@ async moveToProject(input: TaskMoveToProjectDTO): Promise<TaskDTO> {
 }
 ```
 
-Passing `deps` to `super` lets newt describe the app: `describeApplication` lists, for each module, the modules it uses. A dependency may also be another module's events, or any object your module needs, such as a client for an outside service.
+Passing `deps` to `super` lets newt describe the app: `describeApplication` lists, for each module, the modules it uses. A dependency may also be another context, whole, or any object your module needs, such as a client for an outside service.
 
 ## What is allowed
 
 - **Read through another module's use cases.** `this.deps.project.get(...)`, `find(...)` and `paginate(...)` are fine.
 - **Do not save through them.** A use case saves only its own module: a use case of `project` that saves, called from `task`, breaks the [write rule](/concepts/use-cases/#the-write-rule) and throws. To change a project when something happens to a task, publish an event and let `project` react to it in a worker (see [Events and subscriptions](/concepts/events/)).
 - **No cycles.** If `task` uses `project`, `project` cannot use `task`, even through a third module. `newt add deps` refuses a cycle.
-- **Modules of the same context.** A module uses another context's modules only once its context is opened with that context, and the CLI does not write that yet. See [how contexts talk to each other](/concepts/contexts-and-modules/#how-contexts-talk-to-each-other).
+- **Another context, whole.** `newt add deps chat/message tasks` gives `message` the `tasks` context, and it calls the modules `tasks` publishes: `this.deps.tasks.project.get(id)`. See [how contexts talk to each other](/concepts/contexts-and-modules/#how-contexts-talk-to-each-other).
 
 This is what `task` may reach of `project`, and what the lint refuses:
 
 ```mermaid
 flowchart TD
   T["task module"] -->|"this.deps.project: use cases, events"| P["project.module.ts"]
-  T -->|"import type"| S["project.module.ts, project.schema.ts, events/"]
-  T -->|"imports"| E["project errors/"]
-  T -.->|"refused by lint"| X["project's schemas as values, entity, repository, value objects, routes, workers, services"]
+  T -->|"imports from '../project'"| S["project's index.ts: types of its module, DTOs and events; its errors"]
+  T -.->|"refused by lint"| X["project's schemas, entity, repository, value objects, routes, workers, services"]
   P -.->|"refused: a cycle"| T
 ```
 
@@ -110,7 +112,8 @@ What the lint checks:
 
 | Rule | What it refuses |
 |---|---|
-| `module-imports` | Importing another module's entity, repository, value objects, routes, workers or services, or its module, schema or events as values (they come as `import type`). |
+| `module-imports` | Importing anything of another module but what its `index.ts` offers: its entity, repository, schemas, value objects, routes, workers or services. |
+| `module-index` | An `index.ts` that offers more than the types of its module, its DTOs and its events, and its errors. |
 | `module-files` | A file or folder a module does not have. `services/` and `<module>.deps.ts` are allowed. |
 | `module-transactions` | A module opening a transaction of its own. |
 
@@ -147,14 +150,10 @@ export function registerNoteRoutes(
   notes: Note_Module,
   deps: Note_Deps,
 ) {
-  deps.folder.routes.one.get('/notes', async request =>
-    Response.json(
-      await notes.paginateInFolder(
-        FolderId.from(request.params.folderId),
-        pageRequestFrom(request),
-      ),
-    ),
-  )
+  deps.folder.routes.one.get('/notes', async request => {
+    const page = pageRequestFrom(request)
+    return Response.json(await notes.paginateInFolder(request.params.folderId, page))
+  })
   // ...
 }
 ```
@@ -164,10 +163,10 @@ If `folder` moves its URL, its notes move with it. Its use case reads the folder
 ```ts title="src/contexts/notes/modules/note/note.module.ts"
 @UseCase()
 async paginateInFolder(
-  folderId: FolderId,
+  folderId: string,
   page: PageRequest,
 ): Promise<Page<NoteDTO>> {
-  await this.deps.folder.get({ id: folderId })
+  await this.deps.folder.get(folderId)
   return this.paginate({ folderId }, page)
 }
 ```
@@ -210,8 +209,7 @@ export function registerNoteWorkers(
 Say a folder shows how many notes it has. `folder` cannot listen to `note`, which it does not use, and `note` never listens to its own events. So the save of a note defers a [flow](/concepts/flows/) that counts the folder's notes and tells `folder`, each in a step:
 
 ```ts title="src/contexts/notes/modules/note/note.module.ts"
-private async save(note: Note): Promise<void> {
-  const { folderId } = note.toDTO()
+private async save(note: Note, folderId: string): Promise<void> {
   await this.repository.persist(note, {
     defer: [this.flow(this.countInFolder, { folderId }, { key: `folder:${folderId}` })],
   })
@@ -234,4 +232,4 @@ newt add service tasks/task due-dates
 newt add deps tasks/task project
 ```
 
-`newt add service` writes `services/due-dates.ts`, a function on the module's DTO. `newt add deps` writes `task.deps.ts` (or adds a line to it), passes `{ project }` in `tasks-modules.ts` and wires the module's constructor. It refuses a module of another context, a module using itself, and a cycle. See [`newt add service`](/reference/cli/add-service/) and [`newt add deps`](/reference/cli/add-deps/).
+`newt add service` writes `services/due-dates.ts`, a function on the module's DTO. `newt add deps` writes `task.deps.ts` (or adds a line to it), passes `{ project }` in `Tasks_Context.initialize` and wires the module's constructor and its routes. Given a context instead of a module, it gives the module that whole context. It refuses a module using itself, and a cycle. See [`newt add service`](/reference/cli/add-service/) and [`newt add deps`](/reference/cli/add-deps/).

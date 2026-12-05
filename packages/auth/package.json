@@ -12,7 +12,8 @@
     "LICENSE"
   ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./client": "./src/client/index.ts"
   },
   "dependencies": {
     "@newt-js/core": "workspace:*",

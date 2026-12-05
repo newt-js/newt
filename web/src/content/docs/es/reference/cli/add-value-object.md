@@ -32,6 +32,7 @@ También acepta los [flags globales](/es/reference/cli/overview/#flags-globales)
 
 - Letras minúsculas y dígitos, palabras unidas por `-`, empezando por una letra.
 - No `<module>-id`: cada módulo ya tiene su id (`TaskId`).
+- `<otro-módulo>-id`, el id de otro módulo de su contexto, escribe ese id en su lugar: mira [El id de otro módulo](#el-id-de-otro-módulo).
 
 ## Qué escribe
 
@@ -64,6 +65,29 @@ export type Priority = z.output<typeof Priority.schema>
 
 El error es un `ValidationError` (HTTP 400) con el código `<module>.invalid_<nombre>`.
 
+### El id de otro módulo
+
+Cuando el nombre es el id de otro módulo del contexto, como `project-id` en `tasks/task`, newt escribe solo ese id, para que el módulo lo guarde en su schema:
+
+```sh
+newt add value-object tasks/task project-id
+```
+
+```text
+  created  src/contexts/tasks/modules/task/value-objects/project-id.ts
+
+Next steps:
+  keep it in the module's schema, ProjectId.schema, and give it as it is to the use cases of project
+```
+
+```ts title="src/contexts/tasks/modules/task/value-objects/project-id.ts"
+import type { Uuid }   from '@newt-js/core'
+import { uuidFactory } from '@newt-js/core'
+
+export const ProjectId = uuidFactory('ProjectId')
+export type ProjectId = Uuid<'ProjectId'>
+```
+
 ## Siguientes pasos
 
 - Dale sus reglas, en lugar de `z.string().trim().min(1).max(100)`.
@@ -72,7 +96,7 @@ El error es un `ValidationError` (HTTP 400) con el código `<module>.invalid_<no
 ## Errores
 
 - **Faltan argumentos**: `newt add value-object takes the module and the value object, as in newt add value-object sales/order sku`.
-- **`<module>-id`**: rechazado; el módulo ya tiene su id.
+- **`<module>-id`**: `TaskId is there already: every module has its id`.
 - **Existen algunos de sus tres ficheros, pero no todos**: rechazado; un value object son sus ficheros juntos. Ponle otro nombre o quítalos.
 - **Un contexto o módulo que no existe**: rechazado, indicando el comando que lo añade.
 

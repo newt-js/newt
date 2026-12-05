@@ -6,10 +6,12 @@ import type { Stores }           from '../../stores/stores'
 import type { TemplateVersions } from '../../template-versions/template-versions'
 import { BUN_INIT_INDEX_TS }     from '../bun-init/bun-init'
 import { CLUSTERS }              from '../clusters'
-import { agentsMd }              from '../files/agents-md'
+import { AGENTS_BLOCK }          from '../files/agents-md'
+import { AGENTS_REST }           from '../files/agents-md'
 import { CLAUDE_MD }             from '../files/claude-md'
 import { ESLINT_CONFIG_TS }      from '../files/eslint-config-ts'
 import { GITIGNORE }             from '../files/gitignore'
+import { guides }                from '../files/guides/guides'
 import { packageJson }           from '../files/package-json'
 import { AUTH_KEPT }             from '../files/src-auth-ts'
 import { SRC_AUTH_TS }           from '../files/src-auth-ts'
@@ -30,7 +32,7 @@ export function backendTemplate({ folder, name, port, stores, versions, inMonore
   const variables = (example: boolean) => ({ PORT: String(port), ...CLUSTERS[stores.cluster].env, ...STORE_FILES[stores.files].env(port, example) })
   const created: Record<string, string> = {
     'eslint.config.ts': ESLINT_CONFIG_TS,
-    'AGENTS.md': agentsMd(stores.database),
+    ...guides(stores),
     'src/index.test.ts': SRC_INDEX_TEST_TS,
     'src/contexts/contexts.ts': SRC_CONTEXTS_TS,
   }
@@ -39,6 +41,7 @@ export function backendTemplate({ folder, name, port, stores, versions, inMonore
   return [
     { action: 'complete-json', path: at('package.json'), values: packageJson(name, versions, inMonorepo, stores) },
     { action: 'create', path: at('tsconfig.json'), content: TSCONFIG_JSON, kept: TSCONFIG_KEPT },
+    { action: 'ensure-block', path: at('AGENTS.md'), name: 'newt', block: AGENTS_BLOCK, rest: AGENTS_REST },
     ...Object.entries(created).map(([path, content]): FileChange => ({ action: 'create', path: at(path), content })),
     { action: 'create', path: at('src/index.ts'), content: srcIndexTs(CLUSTERS[stores.cluster]), kept: INDEX_KEPT },
     { action: 'create', path: at('src/auth.ts'), content: SRC_AUTH_TS, kept: AUTH_KEPT },

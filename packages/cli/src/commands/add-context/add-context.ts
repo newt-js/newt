@@ -23,6 +23,12 @@ async function migrated(folder: string): Promise<boolean> {
   return files.some(file => file.endsWith('.sql'))
 }
 
+/** Whether the backend has newt's auth, from @newt-js/auth, which takes the host of PUBLIC_URL; not a context of its own named auth. */
+async function besideAuth(backend: string): Promise<boolean> {
+  const context = await Bun.file(join(backend, CONTEXTS_FOLDER, 'auth', 'auth.context.ts')).text().catch(() => '')
+  return context.includes("from '@newt-js/auth'")
+}
+
 export const ADD_CONTEXT = defineCommand({
   name: 'add context',
   summary: "Adds a bounded context to the backend, on a database of its own and with its files, of the backend's kinds",
@@ -59,7 +65,7 @@ export const ADD_CONTEXT = defineCommand({
       throw new CommandError(`The ${tooLong.what} of ${name} would be ${tooLong.name}, ${tooLong.name.length} characters, and servers take ${MAX_NAME} at most: give the context a shorter name`)
     }
     return {
-      changes: contextTemplate({ backend: relative(cwd, backend), packageName, names, stores, migrated: await migrated(join(backend, CONTEXTS_FOLDER, names.folder, 'migrations')) }),
+      changes: contextTemplate({ backend: relative(cwd, backend), packageName, names, stores, migrated: await migrated(join(backend, CONTEXTS_FOLDER, names.folder, 'migrations')), besideAuth: await besideAuth(backend) }),
       nextSteps: [
         ...STORE_DATABASES[stores.database].needsEnv ? [`create the database of ${name} in your ${stores.database} server, as ${names.env}_DATABASE_URL in .env says`] : [],
         ...stores.files === 's3' ? [`set ${names.env}_S3_BUCKET in .env to its bucket`] : [],

@@ -11,7 +11,7 @@ Desplegar un backend de newt consiste en ejecutar `bun src/index.ts` en un servi
 
 - Bun 1.4 o posterior en el servidor, o una imagen de contenedor que lo tenga.
 - El código de tu proyecto y sus dependencias (`bun install`).
-- Las variables de entorno que necesitan tus almacenes.
+- Las variables de entorno que necesitan tus contextos.
 - En SQLite o con ficheros locales: una carpeta persistente para `data/`.
 
 Un backend en una sola máquina, con SQLite y ficheros locales, tiene esta forma:
@@ -158,12 +158,12 @@ Genera `FILES_SECRET` una vez y guárdalo en la configuración de secretos de tu
 
 ## Detrás de un proxy inverso
 
-La mayoría de proveedores ponen un proxy o un balanceador delante de tu backend, que se encarga de HTTPS. Entonces importan estas opciones de `serve` en `src/backend.ts`:
+La mayoría de proveedores ponen un proxy o un balanceador delante de tu backend, que se encarga de HTTPS. Entonces importan estas opciones de `serve` en `src/index.ts`:
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
 return runContexts(contexts, {
   platformWithoutContexts: platform,
-  serve: { port, trustProxy: 1, drainMs: 5000 },
+  serve: { port, development: DEVELOPMENT, trustProxy: 1, drainMs: 5000 },
 })
 ```
 

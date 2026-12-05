@@ -54,23 +54,18 @@ TASKS_DATABASE_URL=mysql://root:root@localhost:3306/newthub__tasks
 - The suggested database name is `<backend>__<context>`: the backend's package name and the context's folder, with anything but letters and digits turned into `_`. Two backends on one server never share a database.
 - The variable is required. Without it the backend does not start: `TASKS_DATABASE_URL is not set: see .env.example`.
 
-`src/stores.ts` opens each one:
+`mysql()`, the adapter the context gives `openData` in its `<context>.context.ts`, opens each one:
 
-```ts title="src/stores.ts"
-export async function openDatabase(
-  context: string,
-  migrations: string,
-  stores: Stores,
-): Promise<Database> {
-  if (stores === 'memory') {
-    return new MemoryDatabase()
-  }
-  return MysqlDatabase.open({
-    url: requiredEnv(`${envOf(context)}_DATABASE_URL`),
-    migrations,
-  })
-}
+```ts title="src/contexts/tasks/tasks.context.ts"
+const { database, storage } = await openData('tasks', {
+  database: { adapter: mysql(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  router,
+  place,
+})
 ```
+
+In tests, with `data: 'memory'`, it opens newt's database in memory instead.
 
 ## Create the databases
 
@@ -114,7 +109,7 @@ For JSON values use `JSON`, for yes/no values `BOOLEAN` (MySQL stores it as `TIN
 
 ## Connection options
 
-`MysqlDatabase.open(options)` takes:
+`mysql()` opens each database with `MysqlDatabase.open(options)`, which takes these, and gives it the defaults:
 
 | Option | Default | What it is |
 |---|---|---|
@@ -124,16 +119,6 @@ For JSON values use `JSON`, for yes/no values `BOOLEAN` (MySQL stores it as `TIN
 | `waitTimeoutMs` | `30000` | How long a save waits for a lock |
 
 newt connects with Bun's SQL client (`Bun.SQL`), which reads the URL. Its documentation lists what else the URL can carry: https://bun.com/docs/runtime/sql
-
-To change the pool size, edit `src/stores.ts`:
-
-```ts title="src/stores.ts"
-return MysqlDatabase.open({
-  url: requiredEnv(`${envOf(context)}_DATABASE_URL`),
-  migrations,
-  connections: 20,
-})
-```
 
 :::note
 Each context has its own pool. Three contexts with the default open up to 30 connections per instance. Count them against your server's `max_connections`.

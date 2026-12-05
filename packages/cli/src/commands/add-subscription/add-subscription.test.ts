@@ -53,6 +53,18 @@ describe('newt add subscription', () => {
     expect((await run(ADD_SUBSCRIPTION, ['sales/order', 'notify', '--on', 'customer/paid'], backend)).text).toBe('customer has no event paid')
   })
 
+  test("a use case whose input picks the other module's id is given it from the event", async () => {
+    const backend = await moduleProject()
+    await run(ADD_MODULE, ['sales/customer'], backend)
+    await run(ADD_DEPS, ['sales/order', 'customer'], backend)
+    await run(ADD_USE_CASE, ['sales/order', 'close-all'], backend)
+    const schema = join(backend, ORDER_MODULE, 'order.schema.ts')
+    await Bun.write(schema, (await Bun.file(schema).text()).replace('OrderCloseAllSchema = OrderSchema.pick({ id: true })', 'OrderCloseAllSchema = OrderSchema.pick({ customerId: true })'))
+    const result = await run(ADD_SUBSCRIPTION, ['sales/order', 'close-all', '--on', 'customer/created'], backend)
+    expect(await read(backend, 'order.workers.ts')).toContain("created => [{ customerId: created.id }]")
+    expect(result.text).not.toContain('is given the id')
+  })
+
   test("a use case that runs on an event of other modules of its context, given to its workers, whose lint, types and tests pass", async () => {
     const backend = await moduleProject()
     await run(ADD_MODULE, ['sales/customer'], backend)

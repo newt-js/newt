@@ -22,13 +22,18 @@ newt init newthub --monorepo --backend apps/api
   created  newthub/CLAUDE.md
   created  newthub/apps/api/package.json
   created  newthub/apps/api/tsconfig.json
-  created  newthub/apps/api/eslint.config.ts
   created  newthub/apps/api/AGENTS.md
-  created  newthub/apps/api/src/backend.ts
-  created  newthub/apps/api/src/stores.ts
-  created  newthub/apps/api/src/env.ts
-  created  newthub/apps/api/src/backend.test.ts
-  created  newthub/apps/api/src/contexts.ts
+  created  newthub/apps/api/eslint.config.ts
+  created  newthub/apps/api/docs/newt/README.md
+  created  newthub/apps/api/docs/newt/modules.md
+  created  newthub/apps/api/docs/newt/data.md
+  created  newthub/apps/api/docs/newt/modules-together.md
+  created  newthub/apps/api/docs/newt/http.md
+  created  newthub/apps/api/docs/newt/testing.md
+  created  newthub/apps/api/docs/newt/contexts.md
+  created  newthub/apps/api/docs/newt/lint.md
+  created  newthub/apps/api/src/index.test.ts
+  created  newthub/apps/api/src/contexts/contexts.ts
   created  newthub/apps/api/src/index.ts
   created  newthub/apps/api/src/auth.ts
   created  newthub/apps/api/.env
@@ -71,7 +76,7 @@ newthub/
     └── admin/          another one, added later
 ```
 
-Each backend folder is the same as a project made by `newt init`: its own `package.json`, `.env`, `src/` and `data/`. See [project structure](/start/project-structure/).
+Each backend folder is the same as a project made by `newt init`: its own `package.json`, `.env`, `src/` and `data/`, and its own `AGENTS.md` with its guides in `docs/newt/`. The root's `AGENTS.md` sends AI agents to each backend's. See [project structure](/start/project-structure/).
 
 The root `package.json`:
 

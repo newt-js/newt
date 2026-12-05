@@ -35,11 +35,13 @@ export type Auth_Person = { id: string, email: string | null, emailVerified: boo
 
 export class Auth_Context extends BoundedContext {
 
+  /** `app`: where its site serves the app with its screens, which the links it sends (login, access) go to. */
   static initialize(
     base: ContextBase,
     router: HttpRouter,
+    { app = '/' }: { app?: string } = {},
   ): Auth_Context {
-    const application = Application_Module.initialize(base, router)
+    const application = Application_Module.initialize(base, router, { app })
     const userSignUp = UserSignUp_Module.initialize(base, router, {
       application,
     })
@@ -160,7 +162,7 @@ export class Auth_Context extends BoundedContext {
       storage,
       email,
     })
-    const context = Auth_Context.initialize(base, router)
+    const context = Auth_Context.initialize(base, router, { app: site.app })
     // Tokens are signed by a key made here, once: signing one never writes.
     await context.oauthSigningKey.ensureActiveKey()
     router.authenticateWith(authenticate(context.signInSession))

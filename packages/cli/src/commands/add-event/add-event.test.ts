@@ -40,13 +40,13 @@ describe('newt add event', () => {
     expect(await Bun.file(join(backend, ORDER_MODULE, 'events/order-shipped.ts')).text()).toContain("defineEvent(\n  'order.shipped',\n  z.object({ id: z.string() }),\n)")
   })
 
-  test('says how to emit it and let other modules hear it', async () => {
-    const output = await addEvent(['sales/order', 'shipped', '--dry-run'], await moduleProject())
-    expect(output.text).toEndWith([
-      'Next steps:',
-      '  emit it from a method of the entity: this.trackEvent(new Order_Shipped(this.toDTO()))',
-      '  let other modules subscribe to it: add shipped: Order_Shipped to eventsOf in order.module.ts',
-    ].join('\n'))
+  test('adds it to the module\'s events, for other modules to hear, and says how to emit it', async () => {
+    const backend = await moduleProject()
+    const output = await addEvent(['sales/order', 'shipped'], backend)
+    expect(output.text).toEndWith('Next steps:\n  emit it from a method of the entity: this.trackEvent(new Order_Shipped(this.data))')
+    const module = await Bun.file(join(backend, 'src/contexts/sales/modules/order/order.module.ts')).text()
+    expect(module).toContain('shipped: Order_Shipped')
+    expect(module).toMatch(/import \{ Order_Shipped \} +from '\.\/events\/order-shipped'/)
   })
 
   test('refuses a module the context has not, and says how to add it', async () => {

@@ -11,7 +11,7 @@ Deploying a newt backend means running `bun src/index.ts` on a server, with the 
 
 - Bun 1.4 or later on the server, or a container image with it.
 - Your project's code and its dependencies (`bun install`).
-- The environment variables your stores need.
+- The environment variables your contexts need.
 - On SQLite or local files: a persistent folder for `data/`.
 
 A backend on one machine, with SQLite and local files, looks like this:
@@ -158,12 +158,12 @@ Generate `FILES_SECRET` once and keep it in your host's secret settings. A new s
 
 ## Behind a reverse proxy
 
-Most hosts put a proxy or load balancer in front of your backend, which handles HTTPS. These serve options in `src/backend.ts` matter then:
+Most hosts put a proxy or load balancer in front of your backend, which handles HTTPS. These serve options in `src/index.ts` matter then:
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
 return runContexts(contexts, {
   platformWithoutContexts: platform,
-  serve: { port, trustProxy: 1, drainMs: 5000 },
+  serve: { port, development: DEVELOPMENT, trustProxy: 1, drainMs: 5000 },
 })
 ```
 

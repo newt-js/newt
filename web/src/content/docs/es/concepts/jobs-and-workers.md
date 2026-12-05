@@ -36,7 +36,7 @@ Un job guarda el evento como JSON y la cola a la que pertenece. Sus campos:
 
 ### Colas
 
-Cada suscripción tiene su propia cola, llamada `<módulo>.<caso de uso>_on_<evento>`: `notification.notifyAssignee_on_task.completed`. Dos suscripciones al mismo evento generan dos jobs, uno en cada cola, que fallan o salen bien por separado.
+Cada suscripción tiene su propia cola, llamada `<módulo>.<caso de uso>_on_<evento>`: `notification.notifyAssignee_on_task.completed`. Dos suscripciones al mismo evento generan dos jobs, uno en cada cola, que fallan o salen bien por separado. Un [flujo](/es/concepts/flows/) también tiene su propia cola, `<módulo>.<flujo>`: `task.countDone`.
 
 Los workers apuntan las colas que atienden en `newt_job_queue`, con la última vez que vieron cada una.
 
@@ -47,7 +47,7 @@ Cada contexto tiene un worker, `base.worker`, que [`runContexts`](/es/concepts/h
 El worker:
 
 1. Coge hasta `concurrency` jobs que ya tocan, de las colas que atiende. Coger un job lo marca como `running`, suma uno a `attempts` y lo bloquea durante `leaseMs`.
-2. Ejecuta el caso de uso suscrito de cada uno, sin [actor](/es/concepts/actor-and-scope/).
+2. Ejecuta el caso de uso suscrito de cada uno, sin [actor](/es/concepts/actor-and-scope/) y en ningún scope.
 3. Si sale bien, marca el job como `done`.
 4. Si hay un error, lo devuelve a `pending` para ejecutarlo tras una espera. Tras el último intento, lo marca como `dead`.
 
@@ -99,15 +99,15 @@ Un caso de uso que lanza un [error conocido](/es/concepts/errors/), como `TaskNo
 
 ## Opciones del worker
 
-Se pasan a la base del contexto, como `worker`:
+Se pasan a la base del contexto, como `worker`, en el `open` del contexto:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const base = new ContextBase({
   name: 'tasks',
   platform,
   database,
+  storage,
   worker: { concurrency: 4 },
-  storage: await openStorage('tasks', router, stores, host),
 })
 ```
 

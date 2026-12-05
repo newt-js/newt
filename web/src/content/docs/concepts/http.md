@@ -25,24 +25,23 @@ export function registerTaskRoutes(
   router: HttpRouter,
   tasks: Task_Module,
 ) {
-  router.post('/tasks/:id/complete-task', async request =>
-    Response.json(
-      await tasks.completeTask({ id: TaskId.from(request.params.id) }),
-    ),
-  )
-  router.post('/tasks', async request =>
-    Response.json(await tasks.create(await bodyOf(request)), {
-      status: 201,
-    }),
-  )
-  router.get('/tasks', async request =>
-    Response.json(await tasks.paginate({}, pageRequestFrom(request))),
-  )
-  router.get('/tasks/:id', async request =>
-    Response.json(
-      await tasks.get(request.params.id),
-    ),
-  )
+  router.post('/tasks/:id/complete-task', async request => {
+    const id = TaskId.from(request.params.id)
+    return Response.json(await tasks.completeTask({ id }))
+  })
+  router.post('/tasks', async request => {
+    const body = await bodyOf(request)
+    const created = await tasks.create(body)
+    return Response.json(created, { status: 201 })
+  })
+  router.get('/tasks', async request => {
+    const page = pageRequestFrom(request)
+    return Response.json(await tasks.paginate({}, page))
+  })
+  router.get('/tasks/:id', async request => {
+    const found = await tasks.get(request.params.id)
+    return Response.json(found)
+  })
   return { one: router.group('/tasks/:taskId') }
 }
 ```
@@ -56,12 +55,13 @@ The function returns the module's groups: `one`, at `/tasks/:taskId`, is where t
 Each context has one `HttpRouter`. The context creates it and hands it to every module:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({ prefix: '/tasks/api', database })
+const site = tasksSite()
+const router = new HttpRouter({ prefix: site.api, host: site.host })
 router.authenticateWith(authenticate)
 ```
 
-- **Prefix.** A context's router puts `/<context>/api` before every path: the route `/tasks` answers at `/tasks/api/tasks`. Since each context has its own prefix, two contexts never take the same path. A route never repeats its context's name (the [`route-context`](/reference/lint/#newtroute-context) rule checks it). Without a `prefix`, `HttpRouter` uses `/api`. A context's router takes its prefix from its site, `siteOf('<context>').api`, `/<context>/api` unless `.env` moves it, and `runContexts` refuses one that is elsewhere: see [Where a context answers](/guides/deploy/#where-a-context-answers).
-- **Database.** The router needs the context's database only for [idempotency keys](#idempotency-keys).
+- **Prefix.** A context's router puts `/<context>/api` before every path: the route `/tasks` answers at `/tasks/api/tasks`. Since each context has its own prefix, two contexts never take the same path. A route never repeats its context's name, unless it is its module's plural, as `/tasks` of `task` (the [`route-context`](/reference/lint/#newtroute-context) rule checks it). Without a `prefix`, `HttpRouter` uses `/api`. A context's router takes its prefix from its site, `siteOf('<context>').api`, `/<context>/api` unless `.env` moves it, and `runContexts` refuses one that is elsewhere: see [Where a context answers](/guides/deploy/#where-a-context-answers).
+- **Database.** The router keeps the answers of [idempotency keys](#idempotency-keys) in the context's database: `openData` hands it over when it opens it.
 - **Defaults.** Any [route option](#route-options) given to the router applies to all its routes.
 
 Methods: `get`, `post`, `put`, `patch`, `delete`. Registering the same method and path twice throws.
@@ -258,8 +258,8 @@ To let pages on other origins call your API, give the router or the route a `cor
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const router = new HttpRouter({
-  prefix: '/tasks/api',
-  database,
+  prefix: site.api,
+  host: site.host,
   cors: { origin: ['https://newthub.app'] },
 })
 ```
@@ -305,6 +305,14 @@ A limit is named `<module>.<name>` and takes `limit` (requests) and `windowMs` (
 - Under it, the answer carries `RateLimit-Limit` and `RateLimit-Remaining`.
 - A route's limits add to its group's and router's; `rateLimit: false` removes them all.
 
+A public route that writes (`POST`, `PUT`, `PATCH`, `DELETE`) must have a rate limit: the lint rule `route-public-rate-limit` refuses it without one. The module hands its routes function the context's `base.rateLimits`, and the limit counts by IP:
+
+```ts
+// task.module.ts: this.routes = registerTaskRoutes(router, this, base.rateLimits)
+const tries = rateLimits.define('task.shares', { limit: 20, windowMs: 60_000 })
+router.post('/shared-tasks', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } })
+```
+
 The counters live in the platform's cluster, so they are shared by every instance when the cluster is shared. See [Jobs and workers](/concepts/jobs-and-workers/) for rate limits in general.
 
 ## Idempotency keys
@@ -331,7 +339,7 @@ router.post(
 - Errors and `5xx` answers are not kept: a retry runs again.
 - Answers over 1 MiB and event streams are not kept: a retry answers `409`, code `idempotency_answer_not_kept`.
 
-Rules: `POST` only, private routes only (keys are kept per signed-in user, so newt throws if the route is public), and the router needs its `database`. A request without the header runs as usual.
+Rules: `POST` only, private routes only (keys are kept per signed-in user, so newt throws if the route is public), and the router needs the context's database, which `openData` gives it. A request without the header runs as usual.
 
 ## Sessions
 
@@ -351,10 +359,10 @@ clearSessionCookie(request, 'session', { secure: true })
 
 `runContexts` opens one Bun server for every context's router, starts their workers, and stops it all cleanly on `SIGINT` or `SIGTERM`:
 
-```ts title="src/backend.ts"
+```ts title="src/index.ts"
 return runContexts(contexts, {
   platformWithoutContexts: platform,
-  serve: { port },
+  serve: { port, development: DEVELOPMENT },
 })
 ```
 
@@ -387,4 +395,4 @@ The full list of `serve` and `runContexts` options is in the [HTTP API reference
 newt add route tasks/task complete-task
 ```
 
-By default it is a `POST` on `/<context>/<module plural>/:id/<use case>`. Pick another with `--method` and `--path`. See [newt add route](/reference/cli/add-route/).
+By default it is a `POST` on `/<module plural>/:id/<use case>`, under the context's prefix. Pick another with `--method` and `--path`. A `--path` under another module's, as `--path /projects/:projectId/tasks/:id/complete`, hangs the route from that module's group, `deps.project.routes.one`, once the module uses it (`newt add deps tasks/task project`). See [newt add route](/reference/cli/add-route/).

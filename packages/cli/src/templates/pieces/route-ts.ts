@@ -2,11 +2,11 @@ import type { ModuleNames } from '../../names/module-names/module-names'
 import type { PieceNames }  from '../../names/piece-names/piece-names'
 import { quoted }           from '../quoted/quoted'
 
-/** `takesId`: its input is the entity's id itself, a string it parses (`get(id: string)`), not a DTO that carries it. */
-export type RouteShape = { method: string, path: string, takesInput: boolean, takesId: boolean, returnsNothing: boolean }
+/** `takesId`: its input is the entity's id itself, a string it parses (`get(id: string)`), not a DTO that carries it. `on`: the group it hangs from, `router` by default. */
+export type RouteShape = { method: string, path: string, takesInput: boolean, takesId: boolean, returnsNothing: boolean, on?: string }
 
 /** A route that calls a use case: with the id of its path, or its body as it came, and answers what it tells. */
-export function routeLine({ type, plural }: ModuleNames, useCase: PieceNames, { method, path, takesInput, takesId, returnsNothing }: RouteShape): string {
+export function routeLine({ type, plural }: ModuleNames, useCase: PieceNames, { method, path, takesInput, takesId, returnsNothing, on = 'router' }: RouteShape): string {
   const byId = path.split('/').includes(':id')
   const read = !takesInput ? [] : byId ? (takesId ? [] : [`const id = ${type}Id.from(request.params.id)`]) : ['const body = await bodyOf(request)']
   const input = !takesInput ? '' : byId ? (takesId ? 'request.params.id' : '{ id }') : 'body'
@@ -16,7 +16,7 @@ export function routeLine({ type, plural }: ModuleNames, useCase: PieceNames, { 
     : fits ? [`return Response.json(${call})`] : [`const answer = ${call}`, 'return Response.json(answer)']
   const uses = takesInput ? 'request' : '()'
   const body = [...read, ...answer].map(line => `    ${line}`).join('\n')
-  return `  router.${method}(${quoted(path)}, async ${uses} => {\n${body}\n  })`
+  return `  ${on}.${method}(${quoted(path)}, async ${uses} => {\n${body}\n  })`
 }
 
 /** Tests that call the route, on a new entity when its path takes an id: it calls its use case with it, and refuses who has not signed in. */

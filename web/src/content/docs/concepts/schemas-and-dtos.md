@@ -28,13 +28,10 @@ export const TaskSchema = z.object({
 
 export const TaskCreateSchema = TaskSchema.pick({ name: true })
 
-export const TaskFilter = defineFilter(
-  {
-    id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
-    name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
-  },
-  { sort: ['name', 'createdAt'] },
-)
+export const TaskFilter = defineFilter({
+  id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
+  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
+}, { sort: ['name', 'createdAt'] })
 
 export type TaskDTO = z.infer<typeof TaskSchema>
 export type TaskCreateDTO = z.input<typeof TaskCreateSchema>
@@ -45,7 +42,7 @@ export const TaskCompleteTaskSchema = TaskSchema.pick({ id: true })
 export type TaskCompleteTaskDTO = z.input<typeof TaskCompleteTaskSchema>
 ```
 
-The lint rule `schema-imports` keeps it a contract. A schema file imports only `zod`, `@newt-js/core`, the module's own `value-objects/` and other modules' DTO types (`import type` from their `*.schema.ts`). Never the entity, the repository or the module, nor another module's schema as a value: a field that holds another module's id takes a value object of its own module (see [Value objects](/concepts/value-objects/)).
+The lint rule `schema-imports` keeps it a contract. A schema file imports only `zod`, `@newt-js/core`, the module's own `value-objects/` and other modules' DTO types, from their folder: `import type { ProjectDTO } from '../project'`. Never the entity, the repository or the module, nor another module's schema as a value: a field that holds another module's id takes a value object of its own module (see [Value objects](/concepts/value-objects/)).
 
 This is how everything in the file comes from `TaskSchema` and the id's value object:
 
@@ -173,11 +170,11 @@ A sort is a list of at most three fields, each with an optional direction:
 | `sortSchema` | The zod schema of a sort. |
 | `parse(input)` | Checks a filter, or throws `InvalidFilter`. |
 | `parseSort(input)` | Checks a sort, or throws `InvalidSort`. |
-| `toCriteria<Row>(filter)` | Turns a checked filter into repository criteria. |
-| `toOrder<Row>(sort)` | Turns a checked sort into the repository's `orderBy`. |
+| `toCriteria<Row>(filter)` | Checks a filter, as `parse`, and turns it into repository criteria. |
+| `toOrder<Row>(sort)` | Checks a sort, as `parseSort`, and turns it into the repository's `orderBy`. |
 | `fieldOf(name)` | The entity's field behind a name. |
 
-The generated use cases call `TaskFilter.schema.parse`, which throws a `ZodError` (`400`, code `validation`). `TaskFilter.parse` throws `InvalidFilter` instead (`400`, code `invalid_filter`, with the issues in `params`). See [Repositories](/concepts/repositories/#criteria) for what the criteria do.
+The generated use cases call `TaskFilter.toCriteria(criteria)` and `TaskFilter.toOrder(sort)`. A filter that does not pass throws `InvalidFilter` (`400`, code `invalid_filter`, with the issues in `params`), and a sort `InvalidSort` (`400`, code `invalid_sort`). See [Repositories](/concepts/repositories/#criteria) for what the criteria do.
 
 :::tip
 List only the fields and operators clients need. A filter is also a limit on which queries your database has to answer.

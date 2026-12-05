@@ -6,10 +6,10 @@ import { proxyTo }           from '../proxy-to/proxy-to'
 import type { ServeOptions } from '../serve-options'
 
 /** Serves each frontend at its prefix: a built app's folder, or the server at its address, asked for it. */
-export function frontendsOf(mounts: Mount[], csp: ServeOptions['csp']): Handler {
+export function frontendsOf(mounts: Mount[], csp: ServeOptions['csp'], { development = false } = {}): Handler {
   const served = mounts
     .map(({ prefix, app }) => {
-      const folder = isAddress(app) ? undefined : serveFrontend(app, csp, prefix)
+      const folder = isAddress(app) ? undefined : serveFrontend(app, csp, prefix, { development })
       return { prefix, answer: folder ? (request: Request) => folder(request) : proxyTo(app) }
     })
     .sort((a, b) => b.prefix.length - a.prefix.length)

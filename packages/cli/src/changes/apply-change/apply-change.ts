@@ -9,6 +9,7 @@ import type { ChangeOutcome }      from '../change-outcome'
 import { completeEnv }             from '../complete-env/complete-env'
 import { completeJson }            from '../complete-json/complete-json'
 import { createFile }              from '../create-file/create-file'
+import { ensureBlock }             from '../ensure-block/ensure-block'
 import { ensureLines }             from '../ensure-lines/ensure-lines'
 import { insertLines }             from '../insert-lines/insert-lines'
 import { openUsedContexts }        from '../open-used-contexts/open-used-contexts'
@@ -24,6 +25,7 @@ export function applyChange(change: FileChange, files: VirtualFiles): Promise<Ch
     case 'create': return createFile(change, files)
     case 'complete-json': return completeJson(change.path, change.values, files)
     case 'ensure-lines': return ensureLines(change.path, change.lines, files)
+    case 'ensure-block': return ensureBlock(change, files)
     case 'remove-unchanged': return removeUnchanged(change, files)
     case 'remove-json-key': return removeJsonKey(change, files)
     case 'complete-env': return completeEnv(change.path, change.variables, files)
