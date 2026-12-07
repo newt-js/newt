@@ -15,6 +15,7 @@ export const sqliteDialect: SqlDialect = {
   never: '0',
   distinct: (column, param) => `${column} IS NOT ${param}`,
   ieq: (column, next) => `lower(${column}) = lower(${next()})`,
+  icontains: (column, next) => `instr(lower(${column}), lower(${next()})) > 0`,
   boolean: value => (value ? 1 : 0),
   columns: async (run, table) => {
     const rows = await run('SELECT name, "notnull" AS required, type, pk FROM pragma_table_info(?)', [table])

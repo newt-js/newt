@@ -128,6 +128,7 @@ The name and the field can differ: `project: { field: 'projectId', value: Projec
 | `gt` / `gte` | greater than / greater than or equal to it |
 | `lt` / `lte` | less than / less than or equal to it |
 | `ieq` | equal to it, ignoring the case of the letters A to Z |
+| `icontains` | text that holds it, ignoring the case of the letters A to Z; `%` and `_` are themselves |
 
 ### Limits
 

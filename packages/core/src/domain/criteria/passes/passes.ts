@@ -15,6 +15,7 @@ export function passes(value: unknown, condition: Condition<unknown>): boolean {
       case 'lt': return comparable && compare(value, operand) < 0
       case 'lte': return comparable && compare(value, operand) <= 0
       case 'ieq': return typeof value === 'string' && typeof operand === 'string' && lowerAscii(value) === lowerAscii(operand)
+      case 'icontains': return typeof value === 'string' && typeof operand === 'string' && lowerAscii(value).includes(lowerAscii(operand))
     }
   })
 }

@@ -7,4 +7,5 @@ export type Condition<V> = {
   lt?: V | undefined
   lte?: V | undefined
   ieq?: V | undefined
+  icontains?: V | undefined
 }

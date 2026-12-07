@@ -1,5 +1,6 @@
 import { GuardTimeout }          from '../../../../domain/repository/transactions/guard-timeout/guard-timeout'
 import { errorCode }             from '../../sql/dialect/error-code/error-code'
+import { icontainsFoldingAToZ }  from '../../sql/dialect/icontains-folding-a-to-z/icontains-folding-a-to-z'
 import { ieqFoldingAToZ }        from '../../sql/dialect/ieq-folding-a-to-z/ieq-folding-a-to-z'
 import { MIGRATION_TABLES }      from '../../sql/dialect/odd-text/odd-text'
 import { splitStatements }       from '../../sql/migrations/split-statements/split-statements'
@@ -29,6 +30,7 @@ export const postgresDialect: SqlServerDialect = {
   never: 'FALSE',
   distinct: (column, param) => `${column} IS DISTINCT FROM ${param}`,
   ieq: ieqFoldingAToZ,
+  icontains: icontainsFoldingAToZ,
   boolean: value => value,
   nullsLast: true,
   json: param => `${param}::text::jsonb`,

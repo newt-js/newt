@@ -100,6 +100,21 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
       expect((await items.find({ name: { ieq: 'É' } })).map(each => each.id)).toEqual([])
     })
 
+    test('finds text inside text, ignoring the case of A to Z alone, and % and _ as themselves', async () => {
+      await items.insert(item('a', { name: 'Ana Pérez' }))
+      await items.insert(item('b', { name: 'Mariana' }))
+      await items.insert(item('c', { name: 'ÁNA' }))
+      await items.insert(item('d', { name: '10%_off' }))
+      await items.insert(item('e', { name: null }))
+
+      expect((await items.find({ name: { icontains: 'ANA' } })).map(each => each.id)).toEqual(['a', 'b'])
+      expect((await items.find({ name: { icontains: 'pérez' } })).map(each => each.id)).toEqual(['a'])
+      expect((await items.find({ name: { icontains: 'á' } })).map(each => each.id)).toEqual([])
+      expect((await items.find({ name: { icontains: '%_' } })).map(each => each.id)).toEqual(['d'])
+      expect((await items.find({ name: { icontains: '_' } })).map(each => each.id)).toEqual(['d'])
+      expect((await items.find({ name: { icontains: '' } })).map(each => each.id)).toEqual(['a', 'b', 'c', 'd'])
+    })
+
     test('finds by lists, differences and ranges as memory does, null among them', async () => {
       await items.insert(item('a', { name: null, amount: 1 }))
       await items.insert(item('b', { name: 'x', amount: 2 }))

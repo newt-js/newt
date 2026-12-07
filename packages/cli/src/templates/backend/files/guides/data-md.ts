@@ -114,8 +114,9 @@ const page = await this.repository.paginate({}, page, { newestFirst: true })
 These are the repository's criteria, inside a module. Another module's \`find\` takes its filter's shape instead
 (see below): \`{ id }\`, or \`{ field: 'id', op: 'in', value: ids }\`.
 
-Operators: \`eq\`, \`ne\`, \`in\`, \`gt\`, \`gte\`, \`lt\`, \`lte\`, \`ieq\` (equal, ignoring case). A field set to \`undefined\`
-is left out; \`{}\` matches every row. A page is \`{ items, nextCursor?, total? }\`, read with \`{ size, cursor? }\`;
+Operators: \`eq\`, \`ne\`, \`in\`, \`gt\`, \`gte\`, \`lt\`, \`lte\`, \`ieq\` (equal, ignoring case),
+\`icontains\` (holds it, ignoring case: what a list's search box asks). A field set to \`undefined\` is left out;
+\`{}\` matches every row. A page is \`{ items, nextCursor?, total? }\`, read with \`{ size, cursor? }\`;
 \`mapPage(page, each => each.toDTO())\` maps it.
 
 The repository has no methods of its own: \`find\`, \`count\`, \`paginate\`, \`persist\` and \`purge\` are all it offers, and
@@ -128,7 +129,7 @@ The module's filter says which fields a client may read by, with which operators
 \`\`\`ts
 export const NoteFilter = defineFilter({
   id: { field: 'id', value: NoteId.schema, ops: ['eq', 'in'] },
-  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
+  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq', 'icontains'] },
   archived: { field: 'archivedAt', value: z.string().nullable(), ops: ['eq', 'ne'] },
 }, { sort: ['name', 'createdAt'] })
 \`\`\`

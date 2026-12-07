@@ -14,6 +14,7 @@ const dialect = {
   never: 'FALSE',
   distinct: (column: string, param: string) => `${column} IS DISTINCT FROM ${param}`,
   ieq: (column: string, next: () => string) => `lower(${column}) = lower(${next()})`,
+  icontains: (column: string, next: () => string) => `instr(lower(${column}), lower(${next()})) > 0`,
 } as SqlDialect
 
 type Row = { name: string | null, size: number, workspaceId: string }

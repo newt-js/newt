@@ -94,6 +94,7 @@ Los operadores son los de los [filtros](/es/concepts/schemas-and-dtos/#operadore
 | `gt` / `gte` | mayor / mayor o igual |
 | `lt` / `lte` | menor / menor o igual |
 | `ieq` | igual, sin distinguir mayúsculas de la A a la Z |
+| `icontains` | un texto que lo contiene, sin distinguir mayúsculas de la A a la Z: lo que pide un buscador |
 
 Un campo con `undefined` se ignora, así que puedes escribir criterios opcionales en línea. Un `{}` vacío coincide con todas las filas.
 

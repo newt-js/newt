@@ -94,6 +94,7 @@ The operators are those of [filters](/concepts/schemas-and-dtos/#operators):
 | `gt` / `gte` | greater than / greater than or equal to it |
 | `lt` / `lte` | less than / less than or equal to it |
 | `ieq` | equal to it, ignoring the case of A to Z |
+| `icontains` | text that holds it, ignoring the case of A to Z: what a search box asks |
 
 A field set to `undefined` is ignored, so optional criteria can be written inline. An empty `{}` matches every row.
 

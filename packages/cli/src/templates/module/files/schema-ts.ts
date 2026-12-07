@@ -20,7 +20,7 @@ ${fitting(`export const ${type}CreateSchema = ${type}Schema.pick({ name: true })
 
 export const ${type}Filter = defineFilter({
 ${fitting(`  id: { field: 'id', value: ${type}Id.schema, ops: ['eq', 'in'] },`, `  id: {\n    field: 'id',\n    value: ${type}Id.schema,\n    ops: ['eq', 'in'],\n  },`)}
-  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
+  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq', 'icontains'] },
 }, { sort: ['name', 'createdAt'] })
 
 ${typeLine(`${type}DTO`, `z.infer<typeof ${type}Schema>`)}
