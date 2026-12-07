@@ -542,11 +542,11 @@ Por qué: las tablas `newt_…` son de newt (jobs, ejecuciones de tareas program
 
 ## La app de un contexto
 
-Con `contexts`, estas reglas revisan cada app bajo `<context>/app/` (`.ts` y `.tsx`), hecha con `@newt-js/client` y `@newt-js/react` y los componentes que eligió el proyecto: mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt). Fuera de los `components/` de la propia app, una app compone y nunca da estilos.
+Con `contexts`, estas reglas revisan cada app bajo `<context>/app/` (`.ts` y `.tsx`), hecha con `@newt-js/client` y `@newt-js/react` y los componentes que eligió el proyecto: mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt). Fuera de los `components/ui/` de la propia app, una app compone y nunca da estilos.
 
 ### newt/app-files
 
-Cada cosa en su sitio. En la raíz: `main.tsx`, `app.tsx`, `app.routes.tsx`, `base.ts` y las carpetas `components/`, `services/`, `guards/`, `pages/` y `features/`. En `features/`, `pages/` y `services/`, una carpeta por pieza; cada fichero y carpeta dentro se llama como la carpeta en la que está, y cada componente tiene su propia carpeta. `pages/` no tiene `*.service.ts`, `*.state.ts` ni `*.api.ts`. Solo un fichero de api (`*.api.ts`) y `main.tsx` importan `Requester`. Una feature no importa otra feature, y desde fuera solo se llega a ella con `lazy(() => import(…))`.
+Cada cosa en su sitio. En la raíz: `main.tsx`, `app.tsx`, `app.routes.tsx`, `base.ts` y las carpetas `components/`, `services/`, `guards/`, `pages/` y `features/`. `components/` tiene `ui/` (lo que tiene aspecto propio), `blocks/` (piezas que se reutilizan en varias pantallas) y `layouts/` (las estructuras de las pantallas). En `features/`, `pages/`, `services/` y cada una de esas, una carpeta por pieza; cada fichero y carpeta dentro se llama como la carpeta en la que está, y cada componente tiene su propia carpeta. `components/ui/` no importa ninguna de las otras; `blocks/` y `layouts/` solo importan `ui/`. `pages/` no tiene `*.service.ts`, `*.state.ts` ni `*.api.ts`. Solo un fichero de api (`*.api.ts`) y `main.tsx` importan `Requester`. Una feature no importa otra feature, y desde fuera solo se llega a ella con `lazy(() => import(…))`.
 
 ```txt
 features/clients/clients-list.tsx               mal: un componente suelto junto a su feature
@@ -568,7 +568,7 @@ Por qué: el código del servidor nunca debe llegar al navegador.
 
 ### newt/app-styles
 
-Fuera de `components/`: ni `className`, ni `class`, ni `style`, tampoco dentro de un objeto `attributes` que se pase a un componente; ni `<style>`; ni `cn`, `class-variance-authority`, `tailwind-merge` o `clsx`; y ninguna hoja de estilos salvo el tema que importa `main.tsx`.
+Fuera de `components/ui/`: ni `className`, ni `class`, ni `style`, tampoco dentro de un objeto `attributes` que se pase a un componente; ni `<style>`; ni `cn`, `class-variance-authority`, `tailwind-merge` o `clsx`; y ninguna hoja de estilos salvo el tema que importa `main.tsx`.
 
 ```tsx
 <View className="toolbar" gap={2} />   // mal
@@ -579,7 +579,7 @@ Por qué: todas las pantallas se ven igual cuando ninguna da estilos.
 
 ### newt/app-html
 
-Fuera de `components/`, ningún elemento propio del navegador (`div`, `h1`, `p`…): una caja, un título y un texto son componentes del proyecto.
+Fuera de `components/ui/`, ningún elemento propio del navegador (`div`, `h1`, `p`…): una caja, un título y un texto son componentes del proyecto.
 
 Por qué: los componentes llevan el aspecto, el espaciado y la accesibilidad; un `div` desnudo no lleva nada.
 
@@ -602,7 +602,7 @@ Por qué: una pieza que hace una sola cosa se lee, se prueba y se cambia por sí
 
 ### newt/app-components
 
-Un componente propio de la app, en `components/` (también `components/layouts/`), dice en su comentario de documentación, en una línea `Why: …`, por qué ningún componente del proyecto lo compone.
+Un componente con aspecto propio, en `components/ui/`, dice en su comentario de documentación, en una línea `Why: …`, por qué ningún componente del proyecto lo compone.
 
 ```tsx
 /**
@@ -612,7 +612,7 @@ Un componente propio de la app, en `components/` (también `components/layouts/`
 export function SessionsMap() { … }
 ```
 
-Por qué: un componente propio es el último recurso, y el motivo queda donde lo lee la siguiente persona.
+Por qué: un componente con aspecto propio es el último recurso, hecho con la aprobación de una persona, y el motivo queda donde lo lee la siguiente persona. `blocks/` y `layouts/` solo componen, y no lo necesitan.
 
 ## Estilo
 

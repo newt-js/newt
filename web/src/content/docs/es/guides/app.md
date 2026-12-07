@@ -97,4 +97,4 @@ export class TasksApi extends Requester {
 }
 ```
 
-Con `contexts`, [el lint de newt](/es/reference/lint/#la-app-de-un-contexto) revisa cada app bajo `<context>/app/`: cada cosa en su sitio, solo tipos del servidor, signals leídos con `useValue`, piezas pequeñas y ningún estilo fuera de los `components/` de la propia app. `newt init` escribe la guía que lo explica, `docs/newt/front.md`.
+Con `contexts`, [el lint de newt](/es/reference/lint/#la-app-de-un-contexto) revisa cada app bajo `<context>/app/`: cada cosa en su sitio, solo tipos del servidor, signals leídos con `useValue`, piezas pequeñas y ningún estilo fuera de los `components/ui/` de la propia app. `newt init` escribe la guía que lo explica, `docs/newt/front.md`.

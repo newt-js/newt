@@ -10,7 +10,19 @@ const ROOT_FILES = new Set(['main.tsx', 'app.tsx', 'app.routes.tsx', 'base.ts'])
 const ROOT_FOLDERS = new Set(['components', 'services', 'guards', 'pages', 'features'])
 
 /** The folders whose pieces live each in a folder of their own, named as it: `features/clients/clients-list.tsx`. */
-const NAMED = new Set(['services', 'pages', 'features'])
+const NAMED = new Set(['services', 'pages', 'features', 'components'])
+
+/**
+ * What components/ holds, one folder for each kind: ui/ looks its own way, blocks/ and layouts/ compose the kit and
+ * ui/. Each kind reaches only those it may: ui/ none, blocks/ and layouts/ ui/ alone.
+ */
+const KINDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
+  ['ui', new Set<string>()],
+  ['blocks', new Set(['ui'])],
+  ['layouts', new Set(['ui'])],
+])
+
+const KIND_LIST = 'ui/, blocks/ and layouts/'
 
 /** What holds state or talks to the backend: never in pages/. */
 const STATEFUL = /\.(service|state|api)\.ts$/
@@ -26,6 +38,9 @@ const stem = (file: string) => file.slice(0, file.indexOf('.') === -1 ? undefine
 /** The feature a path of the app is in: `clients` of `features/clients/clients.tsx`, or `null`. */
 const featureOf = (path: string) => /^features\/([^/]+)/.exec(path)?.[1] ?? null
 
+/** The kind of component a path of the app is in: `ui` of `components/ui/date-picker/date-picker.tsx`, or `null`. */
+const kindOf = (path: string) => /^components\/([^/]+)\//.exec(path)?.[1] ?? null
+
 const isPrefixed = (name: string, folder: string) => name === folder || name.startsWith(`${folder}-`)
 
 /** A component: it lives in a folder of its own, so that it splits by adding a file beside it, never by moving. */
@@ -33,17 +48,20 @@ const COMPONENT = /\.tsx$/
 
 /**
  * A context's app keeps each thing in its place: at its root, its start and a folder per kind of piece; in
- * features/, pages/ and services/, a folder per piece, whose files and folders are named after it, and a folder of
- * its own for every component, its parts inside it; pages/ holds
- * no state; only an api file talks to the backend (and main.tsx says where); a feature is reached only lazily.
+ * features/, pages/, services/ and each kind of components/ (ui/, blocks/, layouts/), a folder per piece, whose
+ * files and folders are named after it, and a folder of its own for every component, its parts inside it; pages/
+ * holds no state; only an api file talks to the backend (and main.tsx says where); a feature is reached only
+ * lazily; ui/ reaches no other kind of components/, and blocks/ and layouts/ only ui/.
  */
-export const appFiles: TSESLint.RuleModule<'root' | 'loose' | 'prefix' | 'own' | 'pages' | 'requester' | 'feature' | 'lazy', [{ folder: string }]> = {
+export const appFiles: TSESLint.RuleModule<'root' | 'kind' | 'kinds' | 'loose' | 'prefix' | 'own' | 'pages' | 'requester' | 'feature' | 'lazy', [{ folder: string }]> = {
   defaultOptions: [{ folder: 'src/contexts' }],
   meta: {
     type: 'problem',
     docs: { description: "A context's app keeps each thing in its place, named after where it lives." },
     messages: {
       root: "'{{inside}}' is not a place of {{context}}'s app: its root holds " + ROOT_LIST + '.',
+      kind: "'{{inside}}' is not a kind of {{context}}'s components: components/ holds " + KIND_LIST + ': ui/ for what looks its own way (the last resort, with a person\'s approval), blocks/ for what is reused, made of the kit and ui/, layouts/ for the structures of screens.',
+      kinds: "'{{inside}}' imports components/{{other}}/: {{kind}}/ reaches {{allowed}}. Compose it where both meet, in a feature or a page.",
       loose: "'{{inside}}' sits loose in {{top}}/: {{top}}/ holds a folder for each, `{{top}}/<name>/<name>.tsx`.",
       prefix: "'{{name}}' is in {{folder}}/: name it {{folder}} or {{folder}}-<part>, so where it lives is in its name.",
       own: "'{{inside}}' is a component beside {{folder}}: each one lives in a folder of its own, `{{name}}/{{name}}.tsx`, and its parts inside it, so that it splits by adding a file, never by moving it.",
@@ -73,9 +91,15 @@ export const appFiles: TSESLint.RuleModule<'root' | 'loose' | 'prefix' | 'own' |
         if (!ROOT_FOLDERS.has(top)) return context.report({ node, messageId: 'root', data })
         if (top === 'pages' && STATEFUL.test(file)) context.report({ node, messageId: 'pages', data })
         if (!NAMED.has(top)) return
-        if (segments.length === 2) return context.report({ node, messageId: 'loose', data })
+        // In components/, the pieces are one folder down, in their kind: components/ui/date-picker/date-picker.tsx.
+        const depth = top === 'components' ? 2 : 1
+        if (top === 'components' && (segments.length === 2 || !KINDS.has(segments[1] ?? ''))) {
+          return context.report({ node, messageId: 'kind', data })
+        }
+        const area = segments.slice(0, depth).join('/')
+        if (segments.length === depth + 1) return context.report({ node, messageId: 'loose', data: { ...data, top: area } })
         // Below the piece's folder, every folder and file is named after the folder it is in.
-        for (let index = 2; index < segments.length; index++) {
+        for (let index = depth + 1; index < segments.length; index++) {
           const parent = segments[index - 1] ?? ''
           const name = index === segments.length - 1 ? stem(file) : segments[index] ?? ''
           if (!isPrefixed(name, parent)) context.report({ node, messageId: 'prefix', data: { name, folder: parent } })
@@ -86,6 +110,13 @@ export const appFiles: TSESLint.RuleModule<'root' | 'loose' | 'prefix' | 'own' |
         }
       },
       ImportDeclaration(node) {
+        const kind = kindOf(inside)
+        const reached = node.source.value.startsWith('.') ? kindOf(posix.join(posix.dirname(inside), node.source.value)) : null
+        const allowed = kind === null ? undefined : KINDS.get(kind)
+        if (allowed && reached !== null && reached !== kind && !allowed.has(reached)) {
+          const may = [...allowed].map(each => `${each}/`).join(', ')
+          context.report({ node, messageId: 'kinds', data: { inside, other: reached, kind, allowed: may ? `the kit and ${may} alone` : 'the kit alone' } })
+        }
         const other = featureOf(posix.join(posix.dirname(inside), node.source.value))
         if (top === 'features' && node.source.value.startsWith('.') && other !== null && other !== segments[1]) {
           context.report({ node, messageId: 'feature', data: { inside, other } })

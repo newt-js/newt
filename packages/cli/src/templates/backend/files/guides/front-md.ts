@@ -38,7 +38,7 @@ Ask what it is, and take the first answer that fits:
 | What the whole app needs: the session, the user and permissions | **\`services/<name>/\`**, the app's own |
 | That something changed, which another feature shows | **an event** on the \`EventBus\`, named as the backend's (\`client.updated\`) |
 | A request to the backend | **\`<feature>.api.ts\`**, beside its service |
-| How something looks | **the kit**, composed; a structure in \`components/layouts/\`; in the end, \`components/\` |
+| How something looks | **the kit**, composed; what is reused, in \`components/blocks/\` or \`components/layouts/\`; in the end, with a person's approval, \`components/ui/\` |
 
 The URL comes first on purpose. A screen whose state is in the address can be shared, kept, opened in another
 tab and gone back to (no lint).
@@ -56,8 +56,10 @@ app/
   features/<feature>/  one folder per part of the business: clients, sessions, home…
   services/<name>/     what belongs to the whole app
   guards/              who may see which routes: a \`Guard\` with the app's own rule
-  components/          the app's own components: the one place with class names
-    layouts/           the app's structures
+  components/          the app's own components, only what is reused
+    ui/<name>/         what looks its own way: the one place with class names, with a person's approval
+    blocks/<name>/     pieces reused on several screens, made of the kit and ui/
+    layouts/<name>/    the structures of screens, made of the kit and ui/
 \`\`\`
 
 Nothing else goes at the root. An app imports its own files, the project's shared UI (\`ui\` in the lint's config),
@@ -136,7 +138,7 @@ features/clients/
 
 ### How it looks
 
-The app composes the kit and never styles it. Outside \`components/\` it writes:
+The app composes the kit and never styles it. Outside \`components/ui/\` it writes:
 - no \`className\`, \`class\` nor \`style\`, not even inside an \`attributes\` handed to a component;
 - no element of the browser's own (\`div\`, \`h1\`, \`p\`…): a box, a heading and a text are the kit's;
 - no tool that makes class names (\`cn\`, \`clsx\`…), and no stylesheet but the kit's theme, in \`main.tsx\`.
@@ -144,12 +146,21 @@ The app composes the kit and never styles it. Outside \`components/\` it writes:
 So every screen looks the same. When something is missing, take the first step that solves it:
 
 1. **A component of the kit as it is**, with its own props: spacing, alignment and variants are props, not classes.
-2. **A structure of the app's**, in \`components/layouts/\`: a list page, a detail page, a form. Look there before
-   building a screen. When a shape comes back on a second screen, make it a structure and build both with it,
-   after proposing its shape to whoever asked (no lint). None is made ahead of need.
-3. **A component of the app's own**, in \`components/\`, with a look of its own: the last resort. Its doc comment
-   says, on a line \`Why: …\`, why nothing of the kit composes it. What several apps share goes in the project's
-   shared UI (\`ui\` in the lint's config).
+2. **What is reused, composed**, in \`components/\`: a structure of screens (a list page, a detail page) in
+   \`components/layouts/\`, any other piece (a form, a field) in \`components/blocks/\`. Both are made of the kit
+   and of \`components/ui/\`, and style nothing. Look there before building a screen.
+3. **A component with a look of its own**, in \`components/ui/\`: the last resort, made only with the explicit
+   approval of a person, asked for before it is written (no lint). It follows the kit's look. Its doc comment says,
+   on a line \`Why: …\`, why nothing of the kit composes it.
+
+\`components/\` holds only what is reused (no lint). A piece used on one screen stays in its feature, however
+general it looks; when it comes back on a second screen, move it to \`blocks/\` or \`layouts/\` and build both with
+it, after proposing its shape to whoever asked. None is made ahead of need, and DRY is not taken to the extreme: two
+screens that look alike are not yet a reason to share one piece.
+
+Each kind reaches only those below it: \`ui/\` imports the kit alone; \`blocks/\` and \`layouts/\` the kit and
+\`ui/\`, never each other. A layout that needs a block takes it as a child, from the feature that uses both. What
+several apps share goes in the project's shared UI (\`ui\` in the lint's config).
 
 ## Growing
 
