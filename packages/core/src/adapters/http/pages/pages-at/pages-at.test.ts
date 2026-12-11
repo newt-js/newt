@@ -1,20 +1,22 @@
-import { afterEach }      from 'bun:test'
-import { describe }       from 'bun:test'
-import { expect }         from 'bun:test'
-import { test }           from 'bun:test'
-import { mkdtemp }        from 'node:fs/promises'
-import { rm }             from 'node:fs/promises'
-import { tmpdir }         from 'node:os'
-import { join }           from 'node:path'
+import { DATASTAR_FILE }    from '@newt-js/html'
+import { DATASTAR_VERSION } from '@newt-js/html'
+import { afterEach }        from 'bun:test'
+import { describe }         from 'bun:test'
+import { expect }           from 'bun:test'
+import { test }             from 'bun:test'
+import { mkdtemp }          from 'node:fs/promises'
+import { rm }               from 'node:fs/promises'
+import { tmpdir }           from 'node:os'
+import { join }             from 'node:path'
 // --------------------------------------------------------
-import { MemoryCluster }  from '../../../../application/cluster/memory-cluster/memory-cluster'
-import { BoundedContext } from '../../../../application/context/bounded-context/bounded-context'
-import { ContextBase }    from '../../../../application/context/context-base/context-base'
-import { Platform }       from '../../../../application/platform/platform/platform'
-import { Module }         from '../../../../domain/module/module/module'
-import { MemoryDatabase } from '../../../database/memory/memory-database/memory-database'
-import { answerOf }       from '../../serve/answer-of/answer-of'
-import { pagesAt }        from './pages-at'
+import { MemoryCluster }    from '../../../../application/cluster/memory-cluster/memory-cluster'
+import { BoundedContext }   from '../../../../application/context/bounded-context/bounded-context'
+import { ContextBase }      from '../../../../application/context/context-base/context-base'
+import { Platform }         from '../../../../application/platform/platform/platform'
+import { Module }           from '../../../../domain/module/module/module'
+import { MemoryDatabase }   from '../../../database/memory/memory-database/memory-database'
+import { answerOf }         from '../../serve/answer-of/answer-of'
+import { pagesAt }          from './pages-at'
 
 const folders: string[] = []
 
@@ -139,6 +141,92 @@ describe('pagesAt', () => {
     await Bun.write(join(folder, 'mine.css'), '.mine { color: green }')
     expect(await href()).not.toBe(first)
     expect(await (await at(await href())).text()).toContain('green')
+  })
+
+  test('Datastar is served at a path with its version, as it was released, and every layout is told where', async () => {
+    const router = await pagesAt(await pages({
+      'layout.tsx': 'export default async ({ children, datastar }) => `<script src="${datastar}"></script>${await children}`\n',
+      'page.tsx': painting('home'),
+    }), '/auth')
+    const at = (path: string) => answerOf([router], new Request(`http://ws.test${path}`))!
+
+    const src = /src="([^"]+)"/.exec(await (await at('/auth'))!.text())![1]!
+    expect(src).toBe(`/auth/_newt/datastar@${DATASTAR_VERSION}.js`)
+    const bundle = (await at(src))!
+    expect([bundle.headers.get('content-type'), bundle.headers.get('cache-control')]).toEqual(['text/javascript; charset=utf-8', 'public, max-age=31536000, immutable'])
+    expect(await bundle.text()).toBe(await Bun.file(DATASTAR_FILE).text())
+  })
+
+  test('a region is painted in its page with its id, and again on its own as an event, guarded as a page of its folder', async () => {
+    const regionFile = (name: string) => [
+      `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+      `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+      `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+      `export const Rows = region('${name}', {`,
+      '  signals: z.object({ search: z.string().default("") }),',
+      '  render: async ({ search }, { modules, actor }) => new Html(`<tbody>${await modules.contacts.list(search)} for ${actor?.userId}</tbody>`),',
+      '})',
+    ].join('\n')
+    const folder = await pages({
+      'guard.ts': 'export default ({ actor }) => actor ? undefined : new Response("sign in", { status: 302 })\n',
+      'contacts/rows.region.ts': regionFile('contact-rows'),
+      'contacts/page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `<table>${await Rows({})}</table>`\n',
+    })
+    class Contact_Module extends Module {
+      list = async (search: string) => ['Ana', 'Luis'].filter(name => name.toLowerCase().includes(search)).join(', ')
+    }
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, { contacts: new Contact_Module('contacts', base.useCaseRunner) })
+      }
+    }
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
+    const router = await pagesAt(folder, '', { context, authenticate: async request => request.headers.get('x-user') ? { userId: request.headers.get('x-user')! } : null })
+    const at = (path: string, user?: string) => answerOf([router], new Request(`http://ws.test${path}`, { headers: user ? { 'x-user': user } : {} }))!
+    const again = (signals: string, user = 'ana') => at(`/_newt/regions/contact-rows?datastar=${encodeURIComponent(signals)}`, user)
+
+    expect(await (await at('/contacts', 'ana'))!.text()).toBe('<table><tbody id="contact-rows">Ana, Luis for ana</tbody></table>')
+    const painted = (await again('{"search":"lu","other":true}'))!
+    expect(painted.headers.get('content-type')).toBe('text/event-stream')
+    expect(await painted.text()).toBe('event: datastar-patch-elements\ndata: elements <tbody id="contact-rows">Luis for ana</tbody>\n\n')
+    // Its guard sends whoever is not signed in to sign in: from a region, the browser loads its page again instead.
+    const away = (await at('/_newt/regions/contact-rows'))!
+    expect([away.status, away.headers.get('content-type')]).toEqual([200, 'text/event-stream'])
+    expect(await away.text()).toContain('window.location.reload()')
+    expect((await again('{"search":'))!.status).toBe(400)
+    expect((await again('{"search":3}'))!.status).toBe(400)
+    await expect(pagesAt(await pages({ 'a.region.ts': regionFile('rows'), 'b/c.region.ts': regionFile('rows') }), '')).rejects.toThrow('a.region.ts and b/c.region.ts both give a region named rows')
+  })
+
+  test('a region refreshed to append adds what is inside its element to the one in the page: two pages leave the rows of both', async () => {
+    const folder = await pages({
+      'rows.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'const PAGES = [["Ana", "Luis"], ["Marta", "Pau"]]',
+        'export const Rows = region("rows", {',
+        '  signals: z.object({ page: z.number().default(0) }),',
+        '  render: ({ page }) => new Html(`<tbody>${PAGES[page].map(name => `<tr><td>${name}</td></tr>`).join("")}</tbody>`),',
+        '})',
+      ].join('\n'),
+      'page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `<table>${await Rows({})}</table>`\n',
+    })
+    const router = await pagesAt(folder, '')
+    const text = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
+    // What Datastar does with mode append: what it is sent, at the end of the element the selector names.
+    const appended = (page: string, event: string) => {
+      const [, id] = /data: selector #(\S+)/.exec(event)!
+      const added = [...event.matchAll(/^data: elements (.*)$/gm)].map(line => line[1]).join('\n')
+      const start = page.indexOf(`id="${id}"`)
+      const tag = /<(\w+)[^<]*$/.exec(page.slice(0, start))![1]!
+      const end = page.indexOf(`</${tag}>`, start)
+      return `${page.slice(0, end)}${added}${page.slice(end)}`
+    }
+
+    const next = await text(`/_newt/regions/rows?append&datastar=${encodeURIComponent('{"page":1}')}`)
+    expect(next).toBe('event: datastar-patch-elements\ndata: selector #rows\ndata: mode append\ndata: elements <tr><td>Marta</td></tr><tr><td>Pau</td></tr>\n\n')
+    expect(appended(await text('/'), next)).toBe('<table><tbody id="rows"><tr><td>Ana</td></tr><tr><td>Luis</td></tr><tr><td>Marta</td></tr><tr><td>Pau</td></tr></tbody></table>')
   })
 
   test('styles that name a file that is not there stop it', async () => {
