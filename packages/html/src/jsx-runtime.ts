@@ -1,7 +1,8 @@
-import { escape }     from './escape/escape'
-import { Html }       from './html/html'
-import type { Child } from './render/child'
-import { render }     from './render/render'
+import type { IntrinsicElements as Elements } from './attributes/html-attributes'
+import { escape }                             from './escape/escape'
+import { Html }                               from './html/html'
+import type { Child }                         from './render/child'
+import { render }                             from './render/render'
 
 /** The elements that have no closing tag, nor children. */
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
@@ -11,13 +12,20 @@ type Props = { children?: Child, [name: string]: unknown }
 /** A component: its props, and what it paints, at once or once it has read what it shows. */
 export type Component<P = Record<string, unknown>> = (props: P) => Child | Promise<Child>
 
-/** `true` is the attribute alone; `false`, null and undefined leave it out; any other value is escaped. */
+/**
+ * `true` is the attribute alone; `false`, null and undefined leave it out; an object or a list is written as JSON
+ * (`data-signals`); any other value as text. Every value is escaped.
+ */
 function attributesOf(props: Record<string, unknown>): string {
   return Object.entries(props).map(([name, value]) => {
     if (value === false || value === null || value === undefined) {
       return ''
     }
-    return value === true ? ` ${name}` : ` ${name}="${escape(String(value))}"`
+    if (value === true) {
+      return ` ${name}`
+    }
+    const text = typeof value === 'object' ? JSON.stringify(value) : String(value)
+    return ` ${name}="${escape(text)}"`
   }).join('')
 }
 
@@ -48,6 +56,6 @@ export declare namespace JSX {
   /** What a component may give: a component returns any child, not only an element. */
   type ElementType = string | Component<any>
   interface ElementChildrenAttribute { children: object }
-  /** Any tag, with any attribute, for now: each tag's own attributes come next. */
-  interface IntrinsicElements { [tag: string]: Record<string, unknown> }
+  /** Each tag with its own attributes, Datastar's, and none of React's. */
+  type IntrinsicElements = Elements
 }
