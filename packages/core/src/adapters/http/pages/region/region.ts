@@ -87,3 +87,24 @@ export async function paintRegion({ name, signals, render }: RegionDefinition, g
   const { Html } = await import('@newt-js/html')
   return new Html(`<${opening[1]} id="${name}"${opening[2]}>${painted.slice(opening[0].length)}`)
 }
+
+/** Where each region is painted again, as pagesAt serves it: under its pages' prefix. */
+const endpoints = new WeakMap<RegionDefinition, string>()
+
+/** That pagesAt paints this region again at this path. */
+export function servedAt(definition: RegionDefinition, path: string): void {
+  endpoints.set(definition, path)
+}
+
+/**
+ * What has Datastar paint a region again, for a `data-on:…` of the page: `@get` of its endpoint, which sends the page's
+ * signals and puts the element it answers where the region's id is. `on('input', refresh(ContactRows))`.
+ */
+export function refresh(region: Region): string {
+  const { name } = definitionOf(region)
+  const path = endpoints.get(definitionOf(region))
+  if (path === undefined) {
+    throw new Error(`The region ${name} has no endpoint: it is painted again only when a *.region.tsx in the pages' folder exports it`)
+  }
+  return `@get('${path}')`
+}

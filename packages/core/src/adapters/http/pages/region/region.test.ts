@@ -6,7 +6,10 @@ import { z }              from 'zod'
 // --------------------------------------------------------
 import { inPage }         from '../page-scope/page-scope'
 import type { PageProps } from '../page/page'
+import { definitionOf }   from './region'
+import { refresh }        from './region'
 import { region }         from './region'
+import { servedAt }       from './region'
 
 const page = (modules: Record<string, unknown> = {}): PageProps =>
   ({ request: new Request('http://ws.test/contacts') as PageProps['request'], params: {}, actor: { userId: 'ana' }, stylesheet: null, datastar: '/d.js', modules })
@@ -29,5 +32,13 @@ describe('region', () => {
     await expect(inPage(page(), () => painting('<p id="mine"></p>')({}))).rejects.toThrow('paints an element with an id of its own')
     await expect(inPage(page(), () => painting('just text')({}))).rejects.toThrow('paints no element')
     await expect(painting('<p></p>')({})).rejects.toThrow('painted outside a page')
+  })
+
+  test('refresh is the @get of its endpoint, once pagesAt serves it; before, it says why it has none', () => {
+    const Rows = region('rows', { render: () => new Html('<tbody></tbody>') })
+
+    expect(() => refresh(Rows)).toThrow('The region rows has no endpoint')
+    servedAt(definitionOf(Rows), '/auth/_newt/regions/rows')
+    expect(refresh(Rows)).toBe("@get('/auth/_newt/regions/rows')")
   })
 })

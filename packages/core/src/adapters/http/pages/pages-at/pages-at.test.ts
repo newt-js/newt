@@ -157,7 +157,7 @@ describe('pagesAt', () => {
     expect(await bundle.text()).toBe(await Bun.file(DATASTAR_FILE).text())
   })
 
-  test('a region is painted in its page with its id, and again on its own, guarded as a page of its folder', async () => {
+  test('a region is painted in its page with its id, and again on its own as an event, guarded as a page of its folder', async () => {
     const regionFile = (name: string) => [
       `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
       `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
@@ -187,9 +187,12 @@ describe('pagesAt', () => {
 
     expect(await (await at('/contacts', 'ana'))!.text()).toBe('<table><tbody id="contact-rows">Ana, Luis for ana</tbody></table>')
     const painted = (await again('{"search":"lu","other":true}'))!
-    expect(painted.headers.get('content-type')).toBe('text/html; charset=utf-8')
-    expect(await painted.text()).toBe('<tbody id="contact-rows">Luis for ana</tbody>')
-    expect((await at('/_newt/regions/contact-rows'))!.status).toBe(302)
+    expect(painted.headers.get('content-type')).toBe('text/event-stream')
+    expect(await painted.text()).toBe('event: datastar-patch-elements\ndata: elements <tbody id="contact-rows">Luis for ana</tbody>\n\n')
+    // Its guard sends whoever is not signed in to sign in: from a region, the browser loads its page again instead.
+    const away = (await at('/_newt/regions/contact-rows'))!
+    expect([away.status, away.headers.get('content-type')]).toEqual([200, 'text/event-stream'])
+    expect(await away.text()).toContain('window.location.reload()')
     expect((await again('{"search":'))!.status).toBe(400)
     expect((await again('{"search":3}'))!.status).toBe(400)
     await expect(pagesAt(await pages({ 'a.region.ts': regionFile('rows'), 'b/c.region.ts': regionFile('rows') }), '')).rejects.toThrow('a.region.ts and b/c.region.ts both give a region named rows')
