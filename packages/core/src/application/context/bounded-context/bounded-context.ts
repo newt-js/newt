@@ -1,5 +1,6 @@
 import type { Module } from '../../../domain/module/module/module'
 import { ContextBase } from '../context-base/context-base'
+import { holdModules } from '../modules-of/modules-of'
 
 export const CONTEXT_BRAND: unique symbol = Symbol.for('@newt-js/core/context')
 
@@ -33,6 +34,7 @@ export abstract class BoundedContext<B extends ContextBase = ContextBase> {
         throw new Error(`The context ${name}: ${module.name} is given as ${key}: each module goes under its own name, ${module.name}`)
       }
     }
+    holdModules(this, modules)
   }
 
   start(): void {

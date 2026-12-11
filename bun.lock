@@ -47,16 +47,19 @@
       "version": "0.0.0",
       "devDependencies": {
         "@anthropic-ai/sdk": "1.14.0",
+        "@newt-js/html": "workspace:*",
         "nodemailer": "10.6.1",
         "zod": "4.3.6",
       },
       "peerDependencies": {
         "@anthropic-ai/sdk": "^1.14.0",
+        "@newt-js/html": "workspace:*",
         "nodemailer": "^10.6.1",
         "zod": "^4.3.6",
       },
       "optionalPeers": [
         "@anthropic-ai/sdk",
+        "@newt-js/html",
         "nodemailer",
       ],
     },

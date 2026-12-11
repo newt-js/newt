@@ -1,0 +1,153 @@
+import { afterEach }      from 'bun:test'
+import { describe }       from 'bun:test'
+import { expect }         from 'bun:test'
+import { test }           from 'bun:test'
+import { mkdtemp }        from 'node:fs/promises'
+import { rm }             from 'node:fs/promises'
+import { tmpdir }         from 'node:os'
+import { join }           from 'node:path'
+// --------------------------------------------------------
+import { MemoryCluster }  from '../../../../application/cluster/memory-cluster/memory-cluster'
+import { BoundedContext } from '../../../../application/context/bounded-context/bounded-context'
+import { ContextBase }    from '../../../../application/context/context-base/context-base'
+import { Platform }       from '../../../../application/platform/platform/platform'
+import { Module }         from '../../../../domain/module/module/module'
+import { MemoryDatabase } from '../../../database/memory/memory-database/memory-database'
+import { answerOf }       from '../../serve/answer-of/answer-of'
+import { pagesAt }        from './pages-at'
+
+const folders: string[] = []
+
+afterEach(async () => {
+  for (const each of folders.splice(0)) {
+    await rm(each, { recursive: true })
+  }
+})
+
+/** A folder of pages: each file's path, and its code. */
+async function pages(files: Record<string, string>): Promise<string> {
+  const folder = await mkdtemp(join(tmpdir(), 'newt-pages-'))
+  folders.push(folder)
+  for (const [file, code] of Object.entries(files)) {
+    await Bun.write(join(folder, file), code)
+  }
+  return folder
+}
+
+const painting = (text: string) => `export default () => ${JSON.stringify(text)}\n`
+
+describe('pagesAt', () => {
+  test('each page.tsx answers HTML at the path of its folders, a [param] folder one of its segments', async () => {
+    const folder = await pages({
+      'page.tsx': painting('<h1>home</h1>'),
+      'contacts/page.tsx': painting('<h1>contacts</h1>'),
+      'contacts/[contactId]/page.tsx': 'export default ({ params }) => `<h1>${params.contactId}</h1>`\n',
+      'contacts/contact-row.tsx': painting('not a page'),
+      'contacts/contact-row/row.tsx': painting('not a page'),
+    })
+    const router = await pagesAt(folder, '')
+    const at = async (path: string) => answerOf([router], new Request(`http://ws.test${path}`))
+
+    const home = (await at('/'))!
+    expect(home.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    expect(await home.text()).toBe('<h1>home</h1>')
+    expect(await (await at('/contacts'))!.text()).toBe('<h1>contacts</h1>')
+    expect(await (await at('/contacts/c-1'))!.text()).toBe('<h1>c-1</h1>')
+    expect(await (await at('/contacts/contact-row'))!.text()).toBe('<h1>contact-row</h1>')
+    expect(await at('/contacts/contact-row/row')).toBeNull()
+  })
+
+  test('under a prefix, its root page answers at the prefix', async () => {
+    const router = await pagesAt(await pages({ 'page.tsx': painting('auth'), 'sign-in/page.tsx': painting('sign in') }), '/auth')
+
+    expect(await (await answerOf([router], new Request('http://ws.test/auth')))!.text()).toBe('auth')
+    expect(await (await answerOf([router], new Request('http://ws.test/auth/sign-in')))!.text()).toBe('sign in')
+  })
+
+  test('a page that answers a Response of its own answers it as it is', async () => {
+    const router = await pagesAt(await pages({ 'page.tsx': 'export default () => Response.redirect("http://ws.test/contacts", 302)\n' }), '')
+
+    expect((await answerOf([router], new Request('http://ws.test/')))!.status).toBe(302)
+  })
+
+  test('each layout.tsx frames every page in its folder and under it, the outermost first', async () => {
+    const framing = (tag: string) => `export default async ({ children }) => \`<${tag}>\${await children}</${tag}>\`\n`
+    const router = await pagesAt(await pages({
+      'layout.tsx': framing('html'),
+      'page.tsx': painting('home'),
+      'contacts/layout.tsx': framing('main'),
+      'contacts/[contactId]/page.tsx': 'export default ({ params }) => params.contactId\n',
+    }), '')
+    const at = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
+
+    expect(await at('/')).toBe('<html>home</html>')
+    expect(await at('/contacts/c-1')).toBe('<html><main>c-1</main></html>')
+  })
+
+  test('each guard.ts guards every page in its folder and under it, before any is painted: a Response it gives is the answer', async () => {
+    const folder = await pages({
+      'page.tsx': 'export default () => "home"\n',
+      'contacts/guard.ts': 'export default ({ actor, request }) => actor ? undefined : Response.redirect(`http://ws.test/sign-in?return_to=${new URL(request.url).pathname}`, 302)\n',
+      'contacts/page.tsx': 'import { currentActor } from "' + join(import.meta.dir, '../../../../domain/actor/current-actor/current-actor') + '"\nexport default ({ actor }) => `${actor.userId} as ${currentActor().userId}`\n',
+    })
+    const router = await pagesAt(folder, '', { authenticate: async request => request.headers.get('x-user') ? { userId: request.headers.get('x-user')! } : null })
+    const at = (path: string, user?: string) => answerOf([router], new Request(`http://ws.test${path}`, { headers: user ? { 'x-user': user } : {} }))!
+
+    const away = await at('/contacts')
+    expect([away.status, away.headers.get('location')]).toEqual([302, 'http://ws.test/sign-in?return_to=/contacts'])
+    expect(await (await at('/contacts', 'ana')).text()).toBe('ana as ana')
+    expect(await (await at('/')).text()).toBe('home')
+  })
+
+  test('every page, layout and guard is given the modules of its context, published or not', async () => {
+    class Contact_Module extends Module {
+      list = async () => 'Ana, Luis'
+    }
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, { contact: new Contact_Module('contact', base.useCaseRunner) })
+      }
+    }
+    const platform = new Platform({ cluster: new MemoryCluster() })
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform, database: new MemoryDatabase() }))
+    const router = await pagesAt(await pages({
+      'guard.ts': 'export default ({ modules }) => modules.contact ? undefined : new Response("no modules", { status: 500 })\n',
+      'layout.tsx': 'export default async ({ children, modules }) => `<main data-modules="${Object.keys(modules)}">${await children}</main>`\n',
+      'page.tsx': 'export default async ({ modules }) => modules.contact.list()\n',
+    }), '', { context })
+
+    expect(await (await answerOf([router], new Request('http://ws.test/')))!.text()).toBe('<main data-modules="contact">Ana, Luis</main>')
+  })
+
+  test('its styles are one stylesheet, at a path that changes with what they say, which every layout is told', async () => {
+    const folder = await pages({
+      'layout.tsx': 'export default async ({ children, stylesheet }) => `<link href="${stylesheet}">${await children}`\n',
+      'page.tsx': painting('home'),
+      'base.css': '.btn { color: red }',
+      'mine.css': '.mine { color: blue }',
+    })
+    const router = await pagesAt(folder, '/auth', { styles: [join(folder, 'base.css'), join(folder, 'mine.css')] })
+    const at = (path: string) => answerOf([router], new Request(`http://ws.test${path}`))!
+    const href = () => at('/auth').then(async page => /href="([^"]+)"/.exec(await page.text())![1]!)
+
+    const first = await href()
+    expect(first).toMatch(/^\/auth\/_newt\/styles\/\w+\.css$/)
+    const css = await at(first)
+    expect([css.headers.get('content-type'), css.headers.get('cache-control')]).toEqual(['text/css; charset=utf-8', 'public, max-age=31536000, immutable'])
+    expect(await css.text()).toBe('.btn { color: red }\n.mine { color: blue }')
+    await Bun.sleep(5)
+    await Bun.write(join(folder, 'mine.css'), '.mine { color: green }')
+    expect(await href()).not.toBe(first)
+    expect(await (await at(await href())).text()).toContain('green')
+  })
+
+  test('styles that name a file that is not there stop it', async () => {
+    await expect(pagesAt(await pages({ 'page.tsx': painting('a') }), '', { styles: ['/nowhere/base.css'] })).rejects.toThrow('The pages\' styles name /nowhere/base.css, which is not there')
+  })
+
+  test('two pages at one path, or a page.tsx that gives no page, stop it', async () => {
+    await expect(pagesAt(await pages({ '[a]/page.tsx': painting('a'), '[b]/page.tsx': painting('b') }), '')).rejects.toThrow('[a]/page.tsx and [b]/page.tsx are both the page at /:b')
+    await expect(pagesAt(await pages({ 'page.tsx': 'export const x = 1\n' }), '')).rejects.toThrow('page.tsx gives no page: export default page(…)')
+    await expect(pagesAt(await pages({ 'page.tsx': painting('a'), 'guard.ts': 'export const x = 1\n' }), '')).rejects.toThrow('guard.ts gives no guard: export default guard(…)')
+  })
+})
