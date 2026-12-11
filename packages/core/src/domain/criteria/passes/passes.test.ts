@@ -26,6 +26,16 @@ describe('passes', () => {
     expect(passes(1, { ieq: 1 })).toBe(false)
   })
 
+  // -----
+
+  test('icontains finds the text inside, ignoring ASCII case, only on text', () => {
+    expect(passes('Bodegas Peñaroja', { icontains: 'GAS PE' })).toBe(true)
+    expect(passes('Bodegas', { icontains: '' })).toBe(true)
+    expect(passes('Ñandú', { icontains: 'ñ' })).toBe(false)
+    expect(passes('a_b', { icontains: '%' })).toBe(false)
+    expect(passes(12, { icontains: 1 })).toBe(false)
+  })
+
   test('every operator must pass; none passes all', () => {
     expect(passes(5, { gt: 1, ne: 5 })).toBe(false)
     expect(passes(5, {})).toBe(true)

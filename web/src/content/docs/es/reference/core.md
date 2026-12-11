@@ -299,11 +299,12 @@ await tasks.find({
 | `in` | Uno de una lista. |
 | `gt`, `gte`, `lt`, `lte` | Mayor / menor que. Nunca se cumple con `null`. |
 | `ieq` | Igual, sin distinguir mayúsculas ASCII. |
+| `icontains` | Lo contiene, sin distinguir mayúsculas ASCII. |
 
 | Export | Firma |
 |---|---|
 | `Criteria<Row>` | `{ [campo]?: valor \| Condition } & { and?: Criteria[], or?: Criteria[] }` |
-| `Condition<V>` | `{ eq?, ne?, in?, gt?, gte?, lt?, lte?, ieq? }` |
+| `Condition<V>` | `{ eq?, ne?, in?, gt?, gte?, lt?, lte?, ieq?, icontains? }` |
 | `Operator` | `keyof Condition` |
 | `CriteriaNode` | La forma de árbol: `{ kind: 'all' \| 'any', of }` o `{ kind: 'field', field, condition }` |
 | `allOf(a, b)` | Ambos criterios. |

@@ -24,6 +24,7 @@ export const mysqlDialect: SqlServerDialect = {
   never: 'FALSE',
   distinct: (column, param) => `NOT (${column} <=> ${param})`,
   ieq: (column, next) => `${foldingAToZ(column)} = ${foldingAToZ(next())}`,
+  icontains: (column, next) => `LOCATE(${foldingAToZ(next())}, ${foldingAToZ(column)}) > 0`,
   boolean: value => (value ? 1 : 0),
   parsesJson: true,
   columns: async (run, table) => {

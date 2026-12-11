@@ -542,11 +542,11 @@ Why: `newt_…` tables are newt's (jobs, schedule ticks, idempotency keys, appli
 
 ## A context's app
 
-With `contexts`, these rules check every app under `<context>/app/` (`.ts` and `.tsx`), built on `@newt-js/client` and `@newt-js/react` with the components the project chose: see [Serving an app](/guides/app/#build-it-with-newts-packages). Outside an app's own `components/`, an app composes and never styles.
+With `contexts`, these rules check every app under `<context>/app/` (`.ts` and `.tsx`), built on `@newt-js/client` and `@newt-js/react` with the components the project chose: see [Serving an app](/guides/app/#build-it-with-newts-packages). Outside an app's own `components/ui/`, an app composes and never styles.
 
 ### newt/app-files
 
-Each thing in its place. At the root: `main.tsx`, `app.tsx`, `app.routes.tsx`, `base.ts` and the folders `components/`, `services/`, `guards/`, `pages/` and `features/`. In `features/`, `pages/` and `services/`, a folder per piece; every file and folder in it is named after the folder it is in, and every component has a folder of its own. `pages/` holds no `*.service.ts`, `*.state.ts` nor `*.api.ts`. Only an api file (`*.api.ts`) and `main.tsx` import `Requester`. A feature imports no other feature, and is reached from outside only with `lazy(() => import(…))`.
+Each thing in its place. At the root: `main.tsx`, `app.tsx`, `app.routes.tsx`, `base.ts` and the folders `components/`, `services/`, `guards/`, `pages/` and `features/`. `components/` holds `ui/` (what looks its own way), `blocks/` (pieces reused on several screens) and `layouts/` (the structures of screens). In `features/`, `pages/`, `services/` and each of those, a folder per piece; every file and folder in it is named after the folder it is in, and every component has a folder of its own. `components/ui/` imports none of the others; `blocks/` and `layouts/` import only `ui/`. `pages/` holds no `*.service.ts`, `*.state.ts` nor `*.api.ts`. Only an api file (`*.api.ts`) and `main.tsx` import `Requester`. A feature imports no other feature, and is reached from outside only with `lazy(() => import(…))`.
 
 ```txt
 features/clients/clients-list.tsx               wrong: a component loose beside its feature
@@ -568,7 +568,7 @@ Why: server code must never reach the browser.
 
 ### newt/app-styles
 
-Outside `components/`: no `className`, `class` nor `style`, not even inside an `attributes` object handed to a component; no `<style>`; no `cn`, `class-variance-authority`, `tailwind-merge` nor `clsx`; and no stylesheet but the theme `main.tsx` imports.
+Outside `components/ui/`: no `className`, `class` nor `style`, not even inside an `attributes` object handed to a component; no `<style>`; no `cn`, `class-variance-authority`, `tailwind-merge` nor `clsx`; and no stylesheet but the theme `main.tsx` imports.
 
 ```tsx
 <View className="toolbar" gap={2} />   // wrong
@@ -579,7 +579,7 @@ Why: every screen looks the same when no screen styles.
 
 ### newt/app-html
 
-Outside `components/`, no element of the browser's own (`div`, `h1`, `p`…): a box, a heading and a text are the project's components.
+Outside `components/ui/`, no element of the browser's own (`div`, `h1`, `p`…): a box, a heading and a text are the project's components.
 
 Why: the components carry the look, the spacing and the accessibility; a bare `div` carries none.
 
@@ -602,7 +602,7 @@ Why: a piece that does one thing is read, tested and changed on its own.
 
 ### newt/app-components
 
-A component of the app's own, in `components/` (`components/layouts/` too), says in its doc comment, on a line `Why: …`, why nothing of the project's components composes it.
+A component with a look of its own, in `components/ui/`, says in its doc comment, on a line `Why: …`, why nothing of the project's components composes it.
 
 ```tsx
 /**
@@ -612,7 +612,7 @@ A component of the app's own, in `components/` (`components/layouts/` too), says
 export function SessionsMap() { … }
 ```
 
-Why: an app's own component is the last resort, and the reason is kept where the next person reads it.
+Why: a component that looks its own way is the last resort, made with a person's approval, and the reason is kept where the next person reads it. `blocks/` and `layouts/` only compose, and need none.
 
 ## Style
 

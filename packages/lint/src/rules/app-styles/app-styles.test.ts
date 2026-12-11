@@ -16,9 +16,9 @@ tester.run('app-styles', asRule(appStyles), {
     at('const page = <View direction="row" gap={2} padding={4}>{children}</View>'),
     at("const page = <Button attributes={{ 'aria-label': 'Send' }}>Send</Button>"),
     at("import 'reshaped/themes/slate/theme.css'", `${APP}/main.tsx`),
-    at("const own = <div className='toolbar'>{children}</div>", `${APP}/components/toolbar/toolbar.tsx`),
-    at("import './toolbar.css'", `${APP}/components/toolbar/toolbar.tsx`),
-    at("import { cn } from 'cn'", `${APP}/components/toolbar/toolbar.tsx`),
+    at("const own = <div className='toolbar'>{children}</div>", `${APP}/components/ui/toolbar/toolbar.tsx`),
+    at("import './toolbar.css'", `${APP}/components/ui/toolbar/toolbar.tsx`),
+    at("import { cn } from 'cn'", `${APP}/components/ui/toolbar/toolbar.tsx`),
     at("const server = <div className='x' />", `${FOLDER}/sales/emails/welcome.tsx`),
   ],
   invalid: [
@@ -36,5 +36,8 @@ tester.run('app-styles', asRule(appStyles), {
     { ...at("import './app.css'"), errors: [{ messageId: 'sheet', data: { context: 'sales', path: './app.css' } }] },
     { ...at("import 'reshaped/themes/slate/theme.css'", `${APP}/pages/shell/shell.tsx`), errors: [{ messageId: 'sheet' }] },
     { ...at("const page = <Button className='wide'>Send</Button>", `${APP}/pages/orders.tsx`), errors: [{ messageId: 'style' }] },
+    { ...at("const own = <View className='wide' />", `${APP}/components/blocks/form/form.tsx`), errors: [{ messageId: 'style' }] },
+    { ...at("import './list-page.css'", `${APP}/components/layouts/list-page/list-page.tsx`), errors: [{ messageId: 'sheet' }] },
+    { ...at("import { cn } from 'cn'", `${APP}/components/blocks/form/form.tsx`), errors: [{ messageId: 'tools' }] },
   ],
 })

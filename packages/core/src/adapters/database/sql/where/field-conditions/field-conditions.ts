@@ -25,6 +25,7 @@ export function fieldConditions(field: string, condition: Condition<unknown>, di
       case 'lt': return nul(operand) ? `${column} <= ${beforeNul(operand)}` : `${column} < ${value(operand)}`
       case 'lte': return nul(operand) ? `${column} <= ${beforeNul(operand)}` : `${column} <= ${value(operand)}`
       case 'ieq': return typeof operand !== 'string' || nul(operand) ? dialect.never : dialect.ieq(column, () => value(operand))
+      case 'icontains': return typeof operand !== 'string' || nul(operand) ? dialect.never : dialect.icontains(column, () => value(operand))
       default: throw new Error(`Unknown operator '${operator}' on '${field}'`)
     }
   })

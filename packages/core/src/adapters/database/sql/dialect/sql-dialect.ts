@@ -10,6 +10,7 @@ export type SqlDialect = {
   never: string
   distinct(column: string, param: string): string
   ieq(column: string, next: () => string): string
+  icontains(column: string, next: () => string): string
   boolean(value: boolean): unknown
   nullsLast?: boolean | undefined
   json?(param: string): string

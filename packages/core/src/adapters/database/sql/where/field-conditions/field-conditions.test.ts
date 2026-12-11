@@ -12,6 +12,7 @@ const dialect = {
   param: (n: number) => `$${n}`,
   distinct: (column: string, value: string) => `${column} IS DISTINCT FROM ${value}`,
   ieq: (column: string, next: () => string) => `lower(${column}) = lower(${next()})`,
+  icontains: (column: string, next: () => string) => `instr(lower(${column}), lower(${next()})) > 0`,
 } as unknown as SqlDialect
 
 const context = {
@@ -84,6 +85,17 @@ describe('fieldConditions', () => {
 
     expect(fieldConditions('n', { ieq: 'Ana' }, dialect, context, params)).toEqual(['lower("N") = lower($1)'])
     expect(fieldConditions('n', { ieq: 3 } as never, dialect, context, params)).toEqual(['FALSE'])
+  })
+
+  // -----
+
+  test('icontains looks inside through the dialect, and on anything but text or with a NUL matches nothing', () => {
+    const params: unknown[] = []
+
+    expect(fieldConditions('n', { icontains: 'an' }, dialect, context, params)).toEqual(['instr(lower("N"), lower($1)) > 0'])
+    expect(fieldConditions('n', { icontains: 3 } as never, dialect, context, params)).toEqual(['FALSE'])
+    expect(fieldConditions('n', { icontains: 'a\u0000' }, dialect, context, params)).toEqual(['FALSE'])
+    expect(params).toEqual(['an'])
   })
 
   // -----
