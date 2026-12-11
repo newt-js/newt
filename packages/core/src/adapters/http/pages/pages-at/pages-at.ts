@@ -11,11 +11,21 @@ import type { Page }          from '../page/page'
 import type { PageProps }     from '../page/page'
 import { routeOfPage }        from '../route-of-page/route-of-page'
 import { shapeOf }            from '../route-of-page/route-of-page'
+import type { Stylesheet }    from '../stylesheet/stylesheet'
+import { stylesheetOf }       from '../stylesheet/stylesheet'
 
 export type PagesOptions = {
   /** How to know who asks, as the context's API knows it: each page runs as them, and its guards see them. */
   authenticate?: Authenticator
+  /**
+   * The CSS files of its stylesheet, in order, as a browser reads them: nothing compiles them. They are served as one,
+   * at a path that changes with what they say, so a browser keeps it until it does.
+   */
+  styles?: string[]
 }
+
+/** Where a stylesheet is served, under the pages' prefix. */
+const STYLESHEET = '/_newt/styles'
 
 /** A page with what frames and guards it: the layouts and guards of its folder and every folder above, outermost first. */
 type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[] }
@@ -25,7 +35,7 @@ type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[] }
  * the path and a `[param]` one of its segments. A `guard.ts` guards, and a `layout.tsx` frames, every page in its folder
  * and under it. Two pages at one path stop it, naming both.
  */
-export async function pagesAt(folder: string, prefix: string, { authenticate }: PagesOptions = {}): Promise<HttpRouter> {
+export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [] }: PagesOptions = {}): Promise<HttpRouter> {
   const files = [...new Bun.Glob('**/{page.tsx,layout.tsx,guard.ts}').scanSync({ cwd: folder })].map(file => file.replaceAll('\\', '/'))
   const given = async <T>(file: string, what: string): Promise<T> => {
     const { default: given } = await import(`${folder}/${file}`) as { default?: T }
@@ -38,6 +48,14 @@ export async function pagesAt(folder: string, prefix: string, { authenticate }: 
   const layouts = at('layout.tsx')
   const guards = at('guard.ts')
   const router = new HttpRouter({ prefix })
+  const stylesheet = styles.length > 0 ? stylesheetOf(styles) : null
+  if (stylesheet) {
+    await stylesheet.now()
+    router.get(`${STYLESHEET}/:hash`, async () => {
+      const { css } = await stylesheet.now()
+      return new Response(css, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } })
+    }, { public: true })
+  }
   const taken = new Map<string, string>()
   for (const file of [...at('page.tsx').values()].sort()) {
     const path = routeOfPage(file, prefix)
@@ -53,14 +71,17 @@ export async function pagesAt(folder: string, prefix: string, { authenticate }: 
       guards: await Promise.all(above.flatMap(each => guards.has(each) ? [given<Guard>(guards.get(each)!, 'guard')] : [])),
     }
     // Who may see it is its guards' to say, not the router's.
-    router.get(path, request => answer(found, request, authenticate), { public: true })
+    router.get(path, request => answer(found, request, { authenticate, stylesheet, prefix }), { public: true })
   }
   return router
 }
 
-async function answer({ paint, layouts, guards }: FoundPage, request: HttpRequest, authenticate?: Authenticator): Promise<Response> {
+type Answering = { authenticate: Authenticator | undefined, stylesheet: Stylesheet | null, prefix: string }
+
+async function answer({ paint, layouts, guards }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix }: Answering): Promise<Response> {
   const actor = authenticate ? await authenticate(request) : null
-  const props: PageProps = { request, params: request.params as Record<string, string>, actor }
+  const href = stylesheet ? `${prefix}${STYLESHEET}/${(await stylesheet.now()).hash}.css` : null
+  const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href }
   const run = async () => {
     for (const each of guards) {
       const stopped = await each(props)

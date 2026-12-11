@@ -9,6 +9,8 @@ export type PageProps = {
   params: Record<string, string>
   /** Who is signed in, if the pages were given how to know it; null for nobody. */
   actor: Actor | null
+  /** Where the pages' stylesheet is, for a layout's <link rel="stylesheet">: null without styles. */
+  stylesheet: string | null
 }
 
 /** What a page paints: HTML, the JSX of `@newt-js/html`, or a Response of its own, such as a redirect. */

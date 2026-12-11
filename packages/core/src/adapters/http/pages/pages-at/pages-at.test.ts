@@ -93,6 +93,32 @@ describe('pagesAt', () => {
     expect(await (await at('/')).text()).toBe('home')
   })
 
+  test('its styles are one stylesheet, at a path that changes with what they say, which every layout is told', async () => {
+    const folder = await pages({
+      'layout.tsx': 'export default async ({ children, stylesheet }) => `<link href="${stylesheet}">${await children}`\n',
+      'page.tsx': painting('home'),
+      'base.css': '.btn { color: red }',
+      'mine.css': '.mine { color: blue }',
+    })
+    const router = await pagesAt(folder, '/auth', { styles: [join(folder, 'base.css'), join(folder, 'mine.css')] })
+    const at = (path: string) => answerOf([router], new Request(`http://ws.test${path}`))!
+    const href = () => at('/auth').then(async page => /href="([^"]+)"/.exec(await page.text())![1]!)
+
+    const first = await href()
+    expect(first).toMatch(/^\/auth\/_newt\/styles\/\w+\.css$/)
+    const css = await at(first)
+    expect([css.headers.get('content-type'), css.headers.get('cache-control')]).toEqual(['text/css; charset=utf-8', 'public, max-age=31536000, immutable'])
+    expect(await css.text()).toBe('.btn { color: red }\n.mine { color: blue }')
+    await Bun.sleep(5)
+    await Bun.write(join(folder, 'mine.css'), '.mine { color: green }')
+    expect(await href()).not.toBe(first)
+    expect(await (await at(await href())).text()).toContain('green')
+  })
+
+  test('styles that name a file that is not there stop it', async () => {
+    await expect(pagesAt(await pages({ 'page.tsx': painting('a') }), '', { styles: ['/nowhere/base.css'] })).rejects.toThrow('The pages\' styles name /nowhere/base.css, which is not there')
+  })
+
   test('two pages at one path, or a page.tsx that gives no page, stop it', async () => {
     await expect(pagesAt(await pages({ '[a]/page.tsx': painting('a'), '[b]/page.tsx': painting('b') }), '')).rejects.toThrow('[a]/page.tsx and [b]/page.tsx are both the page at /:b')
     await expect(pagesAt(await pages({ 'page.tsx': 'export const x = 1\n' }), '')).rejects.toThrow('page.tsx gives no page: export default page(…)')
