@@ -7,6 +7,9 @@ import { MalformedBody }       from '../../errors/malformed-body/malformed-body'
 import type { HttpRequest }    from '../../request/http-request'
 import { HttpRouter }          from '../../router/http-router/http-router'
 import type { Authenticator }  from '../../session/authenticator'
+import { actionServedAt }      from '../action/action'
+import { definitionOfAction }  from '../action/action'
+import { isAction }            from '../action/action'
 import { eventStream }         from '../datastar-events/datastar-events'
 import { patchElements }       from '../datastar-events/datastar-events'
 import { reloadPage }          from '../datastar-events/datastar-events'
@@ -49,9 +52,15 @@ const IMMUTABLE = 'public, max-age=31536000, immutable'
 /** Where a region is painted again, under the pages' prefix: at its name. */
 const REGIONS = '/_newt/regions'
 
+/** Where an action is answered, under the pages' prefix: at the path of its file, and its name in it. */
+const ACTIONS = '/_newt/actions'
+
 /** A page with what frames and guards it: the layouts and guards of its folder and every folder above, outermost first. */
-/** `region`, its name when it is a region's endpoint and not a page. */
-type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: string }
+/**
+ * `region`, its name when it is a region's endpoint and not a page. `fromDatastar`, when Datastar asks for it from its
+ * page, as it asks for a region or an action: a guard that sends it elsewhere has the page loaded again instead.
+ */
+type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: string, fromDatastar?: true }
 
 /**
  * The router of a context's pages, from its folder: each `**\/page.tsx` is a GET at its path under `prefix`, its folders
@@ -59,11 +68,12 @@ type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: str
  * and under it. Two pages at one path stop it, naming both.
  *
  * Each region a `*.region.tsx` exports is painted again, on its own, at `/_newt/regions/<its name>`: guarded as a page
- * of its folder, and given its signals as Datastar sends them.
+ * of its folder, and given its signals as Datastar sends them. Each action a `*.action.ts` exports is a POST at
+ * `/_newt/actions/<its file>/<its name>`, guarded the same way.
  */
 export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
   const modules: PageModules = context ? modulesOf(context) : {}
-  const files = [...new Bun.Glob('**/{page.tsx,layout.tsx,guard.ts,*.region.ts,*.region.tsx}').scanSync({ cwd: folder })].map(file => file.replaceAll('\\', '/'))
+  const files = [...new Bun.Glob('**/{page.tsx,layout.tsx,guard.ts,*.region.ts,*.region.tsx,*.action.ts}').scanSync({ cwd: folder })].map(file => file.replaceAll('\\', '/'))
   const exported = async <T>(file: string, what: string): Promise<T> => {
     const { default: found } = await import(`${folder}/${file}`) as { default?: T }
     if (typeof found !== 'function') {
@@ -121,12 +131,48 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       }
       regions.set(definition.name, file)
       // A region is a page of its own, with no layout: its element alone, for Datastar to put where its id is.
-      const found: FoundPage = { paint: props => paintRegion(definition, signalsOf(props.request), props), layouts: [], guards: fileGuards, region: definition.name }
+      const found: FoundPage = { paint: props => paintRegion(definition, signalsOf(props.request), props), layouts: [], guards: fileGuards, region: definition.name, fromDatastar: true }
       router.get(`${REGIONS}/${definition.name}`, request => answer(found, request, answering), { public: true })
       servedAt(definition, `${prefix}${REGIONS}/${definition.name}`)
     }
   }
+  for (const file of files.filter(each => each.endsWith('.action.ts')).sort()) {
+    const above = foldersAbove(folderOf(file))
+    const fileGuards = await Promise.all(above.flatMap(each => guards.has(each) ? [exported<Guard>(guards.get(each)!, 'guard')] : []))
+    for (const [name, exportedAction] of Object.entries(await import(`${folder}/${file}`) as Record<string, unknown>)) {
+      if (!isAction(exportedAction)) {
+        continue
+      }
+      const { input, run } = definitionOfAction(exportedAction)
+      const path = `${ACTIONS}/${file.slice(0, -'.action.ts'.length)}/${name}`
+      // It answers no events yet: what it changed is painted again by what listens to its use case.
+      const found: FoundPage = {
+        paint: async ({ modules: given, actor, request }) => {
+          await run(input.parse(await sentSignalsOf(request)), { modules: given, actor, request })
+          return eventStream()
+        },
+        layouts: [],
+        guards: fileGuards,
+        fromDatastar: true,
+      }
+      router.post(path, request => answer(found, request, answering), { public: true })
+      actionServedAt(definitionOfAction(exportedAction), `${prefix}${path}`)
+    }
+  }
   return router
+}
+
+/** The signals Datastar sends with a POST, as JSON in its body: none, with an empty one. */
+async function sentSignalsOf(request: Request): Promise<unknown> {
+  const sent = await request.text()
+  if (sent.trim() === '') {
+    return {}
+  }
+  try {
+    return JSON.parse(sent)
+  } catch (error) {
+    throw new MalformedBody(error)
+  }
 }
 
 /** The signals Datastar sends with a GET, as JSON in its `datastar` parameter: none, without it. */
@@ -144,7 +190,7 @@ function signalsOf(request: Request): unknown {
 
 type Answering = { authenticate: Authenticator | undefined, stylesheet: Stylesheet | null, prefix: string, modules: PageModules, datastar: string }
 
-async function answer({ paint, layouts, guards, region }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix, modules, datastar }: Answering): Promise<Response> {
+async function answer({ paint, layouts, guards, region, fromDatastar }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix, modules, datastar }: Answering): Promise<Response> {
   const actor = authenticate ? await authenticate(request) : null
   const href = stylesheet ? `${prefix}${STYLESHEET}/${(await stylesheet.now()).hash}.css` : null
   const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href, datastar, modules }
@@ -154,7 +200,7 @@ async function answer({ paint, layouts, guards, region }: FoundPage, request: Ht
       if (stopped) {
         // A region is asked for by Datastar, from its page: sent elsewhere, the browser loads its page again, whose own
         // guards send it on, back to that page and not to the region.
-        return region !== undefined && stopped.status >= 300 && stopped.status < 400 ? eventStream(reloadPage()) : stopped
+        return fromDatastar && stopped.status >= 300 && stopped.status < 400 ? eventStream(reloadPage()) : stopped
       }
     }
     const painted = await paint(props)
