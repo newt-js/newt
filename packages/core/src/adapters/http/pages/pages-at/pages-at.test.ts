@@ -229,6 +229,59 @@ describe('pagesAt', () => {
     expect(appended(await text('/'), next)).toBe('<table><tbody id="rows"><tr><td>Ana</td></tr><tr><td>Luis</td></tr><tr><td>Marta</td></tr><tr><td>Pau</td></tr></tbody></table>')
   })
 
+  test('an action is a POST at the path of its file: it parses the signals with its schema and runs, its errors painted by field, guarded as a page of its folder', async () => {
+    const folder = await pages({
+      'guard.ts': 'export default ({ actor }) => actor ? undefined : new Response("sign in", { status: 302 })\n',
+      'contacts/create-contact.action.ts': [
+        `import { action } from ${JSON.stringify(join(import.meta.dir, '../action/action'))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'export const createContact = action(z.object({ name: z.string().trim().min(1) }), (input, { modules, actor }) => modules.contacts.create(input, actor))',
+        'export const notAnAction = 1',
+      ].join('\n'),
+    })
+    const made: unknown[] = []
+    class Contact_Module extends Module {
+      create = async (input: unknown, actor: unknown) => void made.push([input, actor])
+    }
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, { contacts: new Contact_Module('contacts', base.useCaseRunner) })
+      }
+    }
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
+    const router = await pagesAt(folder, '/app', { context, authenticate: async request => request.headers.get('x-user') ? { userId: request.headers.get('x-user')! } : null })
+    const send = (body: string, { user = 'ana', site = 'same-origin', query = '?form' } = {}) => answerOf([router], new Request(`http://ws.test/app/_newt/actions/contacts/create-contact/createContact${query}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'sec-fetch-site': site, ...user ? { 'x-user': user } : {} },
+      body,
+    }))!
+
+    const done = (await send('{"name":" Acme ","search":"a"}'))!
+    expect([done.status, done.headers.get('content-type')]).toEqual([200, 'text/event-stream'])
+    // Done: the alerts of its form emptied, that of its field and that of the whole form.
+    const form = '#form-contacts-create-contact-createContact'
+    const alerts = (events: string) => [...events.matchAll(/data: selector (.+)\ndata: mode inner\ndata: elements (.*)\n/g)].map(([, at, html]) => [at, html])
+    expect(alerts(await done.text())).toEqual([[`${form} [data-error-for="name"]`, '<span></span>'], [`${form} [data-error-for="_form"]`, '<span></span>']])
+    expect(made).toEqual([[{ name: 'Acme' }, { userId: 'ana' }]])
+    const refused = alerts(await (await send('{"name":" "}'))!.text())
+    expect(refused[0]![0]).toBe(`${form} [data-error-for="name"]`)
+    expect(refused[0]![1]).toMatch(/^<span>.+<\/span>$/)
+    expect(refused[1]).toEqual([`${form} [data-error-for="_form"]`, '<span></span>'])
+    expect((await send('{"name":'))!.status).toBe(400)
+    // Done, the page takes the signals its form asked for; refused, it takes none.
+    const closing = `?form&done=${encodeURIComponent('{"creating":false,"name":""}')}`
+    expect(await (await send('{"name":"Pau"}', { query: closing }))!.text()).toEndWith('event: datastar-patch-signals\ndata: signals {"creating":false,"name":""}\n\n')
+    expect(await (await send('{"name":" "}', { query: closing }))!.text()).not.toContain('datastar-patch-signals')
+    expect(await (await send('{"name":"Eva"}', { query: '?form&done=not-json' }))!.text()).not.toContain('datastar-patch-signals')
+    expect((await send('{"name":"Luis"}', { site: 'cross-site' }))!.status).toBe(403)
+    expect(await (await send('{"name":"Luis"}', { user: '' }))!.text()).toContain('window.location.reload()')
+    // Sent by a button and not a form, there are no alerts: refused, an answer of its own; done, no events.
+    expect((await send('{"name":" "}', { query: '' }))!.status).toBe(400)
+    expect(await (await send('{"name":"Rut"}', { query: '' }))!.text()).toBe('')
+    expect(made).toHaveLength(4)
+    expect((await answerOf([router], new Request('http://ws.test/app/_newt/actions/contacts/create-contact/notAnAction', { method: 'POST' })))!.status).toBe(404)
+  })
+
   test('styles that name a file that is not there stop it', async () => {
     await expect(pagesAt(await pages({ 'page.tsx': painting('a') }), '', { styles: ['/nowhere/base.css'] })).rejects.toThrow('The pages\' styles name /nowhere/base.css, which is not there')
   })
