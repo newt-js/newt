@@ -15,6 +15,6 @@ test('a table has its head, and a body of rows: one element, which a region can 
     </Table>
   ))
 
-  expect(table).toBe('<div class="table-container"><table class="table"><thead><tr><th>Nombre</th><th><span class="sr-only">Acciones</span></th></tr></thead>'
+  expect(table).toBe('<div class="table-container"><table class="table"><thead><tr><th>Nombre</th><th><span class="ui-visually-hidden">Acciones</span></th></tr></thead>'
     + '<tbody><tr><td>Ana</td><td data-align="end">b</td></tr><tr><td colspan="2">-</td></tr></tbody></table></div>')
 })

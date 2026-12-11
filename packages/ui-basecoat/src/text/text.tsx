@@ -35,5 +35,5 @@ export function Text({ tone, size, weight, inline = false, children, ...rest }: 
 
 /** What only a screen reader reads: the name of a column of buttons, say. */
 export function VisuallyHidden({ children }: { children?: Child }) {
-  return <span class="sr-only">{children}</span>
+  return <span class="ui-visually-hidden">{children}</span>
 }
