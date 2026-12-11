@@ -23,6 +23,7 @@ import { fieldsOf }            from '../form/form'
 import type { Guard }          from '../guard/guard'
 import { htmlAnswer }          from '../html-answer/html-answer'
 import type { Layout }         from '../layout/layout'
+import { liveStream }          from '../live/live'
 import { inPage }              from '../page-scope/page-scope'
 import type { Page }           from '../page/page'
 import type { PageModules }    from '../page/page'
@@ -62,12 +63,15 @@ const REGIONS = '/_newt/regions'
 /** Where an action is answered, under the pages' prefix: at the path of its file, and its name in it. */
 const ACTIONS = '/_newt/actions'
 
+/** Where a page's live stream is, under the pages' prefix: at the page's own path. */
+const LIVE = '/_newt/live'
+
 /** A page with what frames and guards it: the layouts and guards of its folder and every folder above, outermost first. */
 /**
  * `region`, its name when it is a region's endpoint and not a page. `fromDatastar`, when Datastar asks for it from its
  * page, as it asks for a region or an action: a guard that sends it elsewhere has the page loaded again instead.
  */
-type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: string, fromDatastar?: true }
+type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: string, fromDatastar?: true, isPage?: true }
 
 /**
  * The router of a context's pages, from its folder: each `**\/page.tsx` is a GET at its path under `prefix`, its folders
@@ -77,6 +81,9 @@ type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: str
  * Each region a `*.region.tsx` exports is painted again, on its own, at `/_newt/regions/<its name>`: guarded as a page
  * of its folder, and given its signals as Datastar sends them. Each action a `*.action.ts` exports is a POST at
  * `/_newt/actions/<its file>/<its name>`, guarded the same way.
+ *
+ * Each page has its live stream at `/_newt/live/<its path>`, guarded as the page: an SSE its <Head /> opens, which stays
+ * open while the page does.
  */
 export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
   const modules: PageModules = context ? modulesOf(context) : {}
@@ -122,9 +129,18 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       paint: await exported<Page>(file, 'page'),
       layouts: await Promise.all(above.flatMap(each => layouts.has(each) ? [exported<Layout>(layouts.get(each)!, 'layout')] : [])),
       guards: await Promise.all(above.flatMap(each => guards.has(each) ? [exported<Guard>(guards.get(each)!, 'guard')] : [])),
+      isPage: true,
     }
     // Who may see it is its guards' to say, not the router's.
     router.get(path, request => answer(found, request, answering), { public: true })
+    // Its live stream, opened by the page once it is loaded: guarded as it, and open while it is.
+    const live: FoundPage = {
+      paint: props => liveStream(new URL(props.request.url).pathname.slice(`${prefix}${LIVE}`.length) || '/', props),
+      layouts: [],
+      guards: found.guards,
+      fromDatastar: true,
+    }
+    router.get(`${LIVE}${path}`, request => answer(live, request, answering), { public: true })
   }
   const regions = new Map<string, string>()
   for (const file of files.filter(each => /\.region\.tsx?$/.test(each)).sort()) {
@@ -228,10 +244,11 @@ function signalsOf(request: Request): unknown {
 
 type Answering = { authenticate: Authenticator | undefined, stylesheet: Stylesheet | null, prefix: string, modules: PageModules, datastar: string }
 
-async function answer({ paint, layouts, guards, region, fromDatastar }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix, modules, datastar }: Answering): Promise<Response> {
+async function answer({ paint, layouts, guards, region, fromDatastar, isPage }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix, modules, datastar }: Answering): Promise<Response> {
   const actor = authenticate ? await authenticate(request) : null
   const href = stylesheet ? `${prefix}${STYLESHEET}/${(await stylesheet.now()).hash}.css` : null
-  const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href, datastar, modules }
+  const live = isPage ? `${prefix}${LIVE}${new URL(request.url).pathname.slice(prefix.length)}` : null
+  const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href, datastar, live, modules }
   const run = async () => {
     for (const each of guards) {
       const stopped = await each(props)

@@ -16,6 +16,7 @@ import { Platform }         from '../../../../application/platform/platform/plat
 import { Module }           from '../../../../domain/module/module/module'
 import { MemoryDatabase }   from '../../../database/memory/memory-database/memory-database'
 import { answerOf }         from '../../serve/answer-of/answer-of'
+import { livePages }        from '../live/live'
 import { pagesAt }          from './pages-at'
 
 const folders: string[] = []
@@ -280,6 +281,30 @@ describe('pagesAt', () => {
     expect(await (await send('{"name":"Rut"}', { query: '' }))!.text()).toBe('')
     expect(made).toHaveLength(4)
     expect((await answerOf([router], new Request('http://ws.test/app/_newt/actions/contacts/create-contact/notAnAction', { method: 'POST' })))!.status).toBe(404)
+  })
+
+  test('each page has its live stream at its own path, guarded as it, and is told where it is', async () => {
+    const folder = await pages({
+      'guard.ts': 'export default ({ actor }) => actor ? undefined : new Response("sign in", { status: 302 })\n',
+      'page.tsx': 'export default ({ live }) => `live at ${live}`\n',
+      'contacts/[contactId]/page.tsx': 'export default ({ live, params }) => `${params.contactId} live at ${live}`\n',
+    })
+    const router = await pagesAt(folder, '/app', { authenticate: async request => request.headers.get('x-user') ? { userId: request.headers.get('x-user')! } : null })
+    const at = (path: string, init: RequestInit = { headers: { 'x-user': 'ana' } }) => answerOf([router], new Request(`http://ws.test${path}`, init))
+
+    expect(await (await at('/app'))!.text()).toBe('live at /app/_newt/live')
+    expect(await (await at('/app/contacts/c-1'))!.text()).toBe('c-1 live at /app/_newt/live/contacts/c-1')
+    const closing = new AbortController()
+    const live = (await at('/app/_newt/live/contacts/c-1', { headers: { 'x-user': 'ana' }, signal: closing.signal }))!
+    expect(live.headers.get('content-type')).toBe('text/event-stream')
+    const reader = live.body!.getReader()
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe(': live\n\n')
+    const [page] = [...livePages()].filter(each => each.props.request.signal === closing.signal)
+    expect([page!.path, page!.props.params, page!.props.actor]).toEqual(['/contacts/c-1', { contactId: 'c-1' }, { userId: 'ana' }])
+    closing.abort()
+    expect((await reader.read()).done).toBe(true)
+    // Not signed in, its guard stops it: the browser loads the page again, whose own guard sends it on.
+    expect(await (await at('/app/_newt/live/contacts/c-1', {}))!.text()).toContain('window.location.reload()')
   })
 
   test('styles that name a file that is not there stop it', async () => {
