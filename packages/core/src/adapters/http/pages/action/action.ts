@@ -76,7 +76,15 @@ export function formIdAt(path: string): string {
   return `form-${path.slice(path.indexOf('/_newt/actions/') + '/_newt/actions/'.length).replaceAll('/', '-')}`
 }
 
-export type PostOptions = {
+/** What an action takes, as its schema reads it: the props of a form, a button's input. */
+export type InputOf<A> = A extends (given: infer Input, ...rest: never[]) => unknown ? Input : Record<string, unknown>
+
+export type PostOptions<Input = Record<string, unknown>> = {
+  /**
+   * What the page already knows as it paints, sent with the action and not as a signal: the id of a row's contact.
+   * `post(archiveContact, { input: { id: contact.id } })`.
+   */
+  input?: Partial<Input>
   /** The signals the page takes once the action is done, and only then: a dialog closed, a field emptied. */
   done?: Record<string, unknown>
   /** Sent by a <Form>, whose alerts its errors are painted in: a button has none, and its errors are an answer's. */
@@ -89,15 +97,41 @@ export const DONE = 'done'
 /** The query that says a <Form> sent the action, so its errors are painted in its alerts. */
 export const FORM = 'form'
 
+/** The query that carries what the page sent with the action, as it painted it. */
+export const INPUT = 'input'
+
 /**
- * What has Datastar call an action, for a `data-on:…` of the page: `@post` of its endpoint, with the page's signals as
- * its body. `on('click', post(archiveContact))`.
+ * What has Datastar call an action, for a `data-on:…` of the page: `@post` of its endpoint. It reads its form's signals,
+ * those under its name, and what `input` gives. `on('click', post(archiveContact, { input: { id } }))`.
  */
-export function post(action: AnyAction, { done, form = false }: PostOptions = {}): string {
+export function post<A extends AnyAction>(action: A, { input, done, form = false }: PostOptions<InputOf<A>> = {}): string {
+  const path = endpointOf(action)
+  const query = [
+    ...form ? [FORM] : [],
+    ...input === undefined ? [] : [`${INPUT}=${encodeURIComponent(JSON.stringify(input))}`],
+    ...done === undefined ? [] : [`${DONE}=${encodeURIComponent(JSON.stringify(done))}`],
+  ].join('&')
+  return `@post('${path}${query === '' ? '' : `?${query}`}')`
+}
+
+/**
+ * The name of an action's signals: those of its form, under the name it is exported with. `$createContact.name` is the
+ * field `name` of `createContact`'s form, so two forms of one page never share one.
+ */
+export function signalsNameOf(action: AnyAction): string {
+  return signalsNameAt(endpointOf(action))
+}
+
+/** The name of the signals of the action answered at this path: the name it is exported with, its last part. */
+export function signalsNameAt(path: string): string {
+  return path.slice(path.lastIndexOf('/') + 1)
+}
+
+/** Where an action is answered, as pagesAt serves it: none, before. */
+function endpointOf(action: AnyAction): string {
   const path = endpoints.get(definitionOfAction(action))
   if (path === undefined) {
     throw new Error('This action has no endpoint: it is answered only when a *.action.ts in the pages\' folder exports it')
   }
-  const query = [...form ? [FORM] : [], ...done === undefined ? [] : [`${DONE}=${encodeURIComponent(JSON.stringify(done))}`]].join('&')
-  return `@post('${path}${query === '' ? '' : `?${query}`}')`
+  return path
 }

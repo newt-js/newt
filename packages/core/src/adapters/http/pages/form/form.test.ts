@@ -26,11 +26,21 @@ describe('Form', () => {
   test('a form posts to its action through Datastar, with an id from its path and an alert of its own at its end', async () => {
     const create = action(Create, () => undefined)
     actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
+    const done = encodeURIComponent('{"createContact":{}}')
 
-    expect((await Form({ action: create, class: 'form', children: 'fields' })).toString()).toBe(
-      '<form class="form" id="form-contacts-create-contact-createContact" data-on:submit__prevent="@post(&#39;/_newt/actions/contacts/create-contact/createContact?form&#39;)">'
+    expect((await Form({ action: create, children: 'fields' })).toString()).toBe(
+      `<form id="form-contacts-create-contact-createContact" data-signals:create-contact="{}" data-on:submit__prevent="@post(&#39;/_newt/actions/contacts/create-contact/createContact?form&amp;done=${done}&#39;)">`
       + 'fields<p role="alert" data-error-for="_form"><span></span></p></form>',
     )
+  })
+
+  test('its signals are its own, under its action\'s name; done, they go back to what they started with, and the page takes the rest', async () => {
+    const create = action(Create, () => undefined)
+    actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
+    const form = (await Form({ action: create, initial: { kind: 'person', name: '' }, done: { creating: false }, children: '' })).toString()
+
+    expect(form).toContain('data-signals:create-contact="{&quot;kind&quot;:&quot;person&quot;,&quot;name&quot;:&quot;&quot;}"')
+    expect(form).toContain(`done=${encodeURIComponent('{"createContact":{"kind":"person","name":""},"creating":false}')}`)
   })
 
   test('the error of a field is an alert with no look of its own, empty until its action fills it', async () => {

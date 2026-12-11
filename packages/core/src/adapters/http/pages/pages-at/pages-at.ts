@@ -9,10 +9,12 @@ import { HttpRouter }          from '../../router/http-router/http-router'
 import type { Authenticator }  from '../../session/authenticator'
 import { DONE }                from '../action/action'
 import { FORM }                from '../action/action'
+import { INPUT }               from '../action/action'
 import { actionServedAt }      from '../action/action'
 import { definitionOfAction }  from '../action/action'
 import { formIdAt }            from '../action/action'
 import { isAction }            from '../action/action'
+import { signalsNameAt }       from '../action/action'
 import { eventStream }         from '../datastar-events/datastar-events'
 import { patchElements }       from '../datastar-events/datastar-events'
 import { patchSignals }        from '../datastar-events/datastar-events'
@@ -193,14 +195,17 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
       const { input, run } = definitionOfAction(exportedAction)
       const path = `${ACTIONS}/${file.slice(0, -'.action.ts'.length)}/${name}`
       const formId = formIdAt(`${prefix}${path}`)
+      const signalsName = signalsNameAt(path)
       const fields = fieldsOf(input)
       // Its errors, painted in the alerts of its form; done, every alert emptied. What it changed is painted again by
       // what listens to its use case.
       const found: FoundPage = {
         paint: async ({ modules: given, actor, request }) => {
-          const sent = await sentSignalsOf(request)
+          // Its own signals, those of its form, and what the page sent with it as it painted it.
+          const url = new URL(request.url)
+          const sent = { ...ownSignalsOf(await sentSignalsOf(request), signalsName), ...inputOf(url) }
           // A <Form> has alerts to paint its errors in, and to empty once it is done; a button has none.
-          const fromForm = new URL(request.url).searchParams.has(FORM)
+          const fromForm = url.searchParams.has(FORM)
           let result: unknown
           try {
             result = await run(input.parse(sent), { modules: given, actor, request })
@@ -238,6 +243,30 @@ async function sentSignalsOf(request: Request): Promise<unknown> {
   } catch (error) {
     throw new MalformedBody(error)
   }
+}
+
+/** An action's own signals among those of the page: those under its name, if they are an object. */
+function ownSignalsOf(signals: unknown, name: string): Record<string, unknown> {
+  const own = typeof signals === 'object' && signals !== null ? (signals as Record<string, unknown>)[name] : undefined
+  return typeof own === 'object' && own !== null && !Array.isArray(own) ? own as Record<string, unknown> : {}
+}
+
+/** What the page sent with an action as it painted it, as its `post` put it in the query: an object, or a 400. */
+function inputOf(url: URL): Record<string, unknown> {
+  const input = url.searchParams.get(INPUT)
+  if (input === null) {
+    return {}
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(input)
+  } catch (error) {
+    throw new MalformedBody(error)
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new MalformedBody(new Error('The input of an action is an object'))
+  }
+  return parsed as Record<string, unknown>
 }
 
 /** What the page takes once an action is done, as its `post` put it in the query: a patch of its signals, if any. */
