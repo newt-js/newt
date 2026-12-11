@@ -19,7 +19,7 @@ const FOLDER = /^([a-z][a-z0-9]*(-[a-z0-9]+)*|\[[a-z][A-Za-z0-9]*\])$/
 const KINDS = ['region.tsx', 'action.ts', 'dialog.tsx', 'form.tsx', 'tsx', 'ts'] as const
 
 /** The files `pagesAt` reads by their whole name, in any folder of pages. */
-const NAMED = new Set(['page.tsx', 'layout.tsx', 'guard.ts'])
+const NAMED = new Set(['page.tsx', 'layout.tsx', 'guard.ts', 'pages.gen.ts'])
 
 /** Where a file is among a context's pages: the folder of its pages, and its path inside it. */
 function placeOf(file: string): { root: string, inside: string } | null {
