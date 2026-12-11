@@ -64,8 +64,38 @@ describe('pagesAt', () => {
     expect((await answerOf([router], new Request('http://ws.test/')))!.status).toBe(302)
   })
 
+  test('each layout.tsx frames every page in its folder and under it, the outermost first', async () => {
+    const framing = (tag: string) => `export default async ({ children }) => \`<${tag}>\${await children}</${tag}>\`\n`
+    const router = await pagesAt(await pages({
+      'layout.tsx': framing('html'),
+      'page.tsx': painting('home'),
+      'contacts/layout.tsx': framing('main'),
+      'contacts/[contactId]/page.tsx': 'export default ({ params }) => params.contactId\n',
+    }), '')
+    const at = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
+
+    expect(await at('/')).toBe('<html>home</html>')
+    expect(await at('/contacts/c-1')).toBe('<html><main>c-1</main></html>')
+  })
+
+  test('each guard.ts guards every page in its folder and under it, before any is painted: a Response it gives is the answer', async () => {
+    const folder = await pages({
+      'page.tsx': 'export default () => "home"\n',
+      'contacts/guard.ts': 'export default ({ actor, request }) => actor ? undefined : Response.redirect(`http://ws.test/sign-in?return_to=${new URL(request.url).pathname}`, 302)\n',
+      'contacts/page.tsx': 'import { currentActor } from "' + join(import.meta.dir, '../../../../domain/actor/current-actor/current-actor') + '"\nexport default ({ actor }) => `${actor.userId} as ${currentActor().userId}`\n',
+    })
+    const router = await pagesAt(folder, '', { authenticate: async request => request.headers.get('x-user') ? { userId: request.headers.get('x-user')! } : null })
+    const at = (path: string, user?: string) => answerOf([router], new Request(`http://ws.test${path}`, { headers: user ? { 'x-user': user } : {} }))!
+
+    const away = await at('/contacts')
+    expect([away.status, away.headers.get('location')]).toEqual([302, 'http://ws.test/sign-in?return_to=/contacts'])
+    expect(await (await at('/contacts', 'ana')).text()).toBe('ana as ana')
+    expect(await (await at('/')).text()).toBe('home')
+  })
+
   test('two pages at one path, or a page.tsx that gives no page, stop it', async () => {
     await expect(pagesAt(await pages({ '[a]/page.tsx': painting('a'), '[b]/page.tsx': painting('b') }), '')).rejects.toThrow('[a]/page.tsx and [b]/page.tsx are both the page at /:b')
     await expect(pagesAt(await pages({ 'page.tsx': 'export const x = 1\n' }), '')).rejects.toThrow('page.tsx gives no page: export default page(…)')
+    await expect(pagesAt(await pages({ 'page.tsx': painting('a'), 'guard.ts': 'export const x = 1\n' }), '')).rejects.toThrow('guard.ts gives no guard: export default guard(…)')
   })
 })
