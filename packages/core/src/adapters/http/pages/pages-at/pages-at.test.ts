@@ -250,7 +250,7 @@ describe('pagesAt', () => {
     }
     const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
     const router = await pagesAt(folder, '/app', { context, authenticate: async request => request.headers.get('x-user') ? { userId: request.headers.get('x-user')! } : null })
-    const send = (body: string, { user = 'ana', site = 'same-origin' } = {}) => answerOf([router], new Request('http://ws.test/app/_newt/actions/contacts/create-contact/createContact', {
+    const send = (body: string, { user = 'ana', site = 'same-origin', query = '' } = {}) => answerOf([router], new Request(`http://ws.test/app/_newt/actions/contacts/create-contact/createContact${query}`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'sec-fetch-site': site, ...user ? { 'x-user': user } : {} },
       body,
@@ -268,9 +268,14 @@ describe('pagesAt', () => {
     expect(refused[0]![1]).toMatch(/^<span>.+<\/span>$/)
     expect(refused[1]).toEqual([`${form} [data-error-for="_form"]`, '<span></span>'])
     expect((await send('{"name":'))!.status).toBe(400)
+    // Done, the page takes the signals its form asked for; refused, it takes none.
+    const closing = `?done=${encodeURIComponent('{"creating":false,"name":""}')}`
+    expect(await (await send('{"name":"Pau"}', { query: closing }))!.text()).toEndWith('event: datastar-patch-signals\ndata: signals {"creating":false,"name":""}\n\n')
+    expect(await (await send('{"name":" "}', { query: closing }))!.text()).not.toContain('datastar-patch-signals')
+    expect(await (await send('{"name":"Eva"}', { query: '?done=not-json' }))!.text()).not.toContain('datastar-patch-signals')
     expect((await send('{"name":"Luis"}', { site: 'cross-site' }))!.status).toBe(403)
     expect(await (await send('{"name":"Luis"}', { user: '' }))!.text()).toContain('window.location.reload()')
-    expect(made).toHaveLength(1)
+    expect(made).toHaveLength(3)
     expect((await answerOf([router], new Request('http://ws.test/app/_newt/actions/contacts/create-contact/notAnAction', { method: 'POST' })))!.status).toBe(404)
   })
 

@@ -73,14 +73,22 @@ export function formIdAt(path: string): string {
   return `form-${path.slice(path.indexOf('/_newt/actions/') + '/_newt/actions/'.length).replaceAll('/', '-')}`
 }
 
+export type PostOptions = {
+  /** The signals the page takes once the action is done, and only then: a dialog closed, a field emptied. */
+  done?: Record<string, unknown>
+}
+
+/** The query that carries what the page takes once the action is done. */
+export const DONE = 'done'
+
 /**
  * What has Datastar call an action, for a `data-on:…` of the page: `@post` of its endpoint, with the page's signals as
  * its body. `on('click', post(archiveContact))`.
  */
-export function post(action: AnyAction): string {
+export function post(action: AnyAction, { done }: PostOptions = {}): string {
   const path = endpoints.get(definitionOfAction(action))
   if (path === undefined) {
     throw new Error('This action has no endpoint: it is answered only when a *.action.ts in the pages\' folder exports it')
   }
-  return `@post('${path}')`
+  return `@post('${path}${done === undefined ? '' : `?${DONE}=${encodeURIComponent(JSON.stringify(done))}`}')`
 }

@@ -31,5 +31,6 @@ describe('action', () => {
     expect(() => post(create)).toThrow('This action has no endpoint')
     actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create/createContact')
     expect(post(create)).toBe("@post('/_newt/actions/contacts/create/createContact')")
+    expect(post(create, { done: { creating: false, name: '' } })).toBe(`@post('/_newt/actions/contacts/create/createContact?done=${encodeURIComponent('{"creating":false,"name":""}')}')`)
   })
 })

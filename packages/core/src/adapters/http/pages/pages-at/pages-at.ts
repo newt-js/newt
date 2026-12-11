@@ -7,12 +7,14 @@ import { MalformedBody }       from '../../errors/malformed-body/malformed-body'
 import type { HttpRequest }    from '../../request/http-request'
 import { HttpRouter }          from '../../router/http-router/http-router'
 import type { Authenticator }  from '../../session/authenticator'
+import { DONE }                from '../action/action'
 import { actionServedAt }      from '../action/action'
 import { definitionOfAction }  from '../action/action'
 import { formIdAt }            from '../action/action'
 import { isAction }            from '../action/action'
 import { eventStream }         from '../datastar-events/datastar-events'
 import { patchElements }       from '../datastar-events/datastar-events'
+import { patchSignals }        from '../datastar-events/datastar-events'
 import { reloadPage }          from '../datastar-events/datastar-events'
 import { errorEvents }         from '../form/form'
 import { errorsOf }            from '../form/form'
@@ -165,7 +167,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
             }
             return eventStream(...await errorEvents(formId, fields, errors))
           }
-          return eventStream(...await errorEvents(formId, fields, new Map()))
+          return eventStream(...await errorEvents(formId, fields, new Map()), ...doneOf(request))
         },
         layouts: [],
         guards: fileGuards,
@@ -189,6 +191,23 @@ async function sentSignalsOf(request: Request): Promise<unknown> {
   } catch (error) {
     throw new MalformedBody(error)
   }
+}
+
+/** What the page takes once an action is done, as its `post` put it in the query: a patch of its signals, if any. */
+function doneOf(request: Request): string[] {
+  const done = new URL(request.url).searchParams.get(DONE)
+  if (done === null) {
+    return []
+  }
+  try {
+    const signals: unknown = JSON.parse(done)
+    if (typeof signals === 'object' && signals !== null && !Array.isArray(signals)) {
+      return [patchSignals(signals as Record<string, unknown>)]
+    }
+  } catch {
+    // Not JSON: no patch, as for any other value. The action is done all the same.
+  }
+  return []
 }
 
 /** The signals Datastar sends with a GET, as JSON in its `datastar` parameter: none, without it. */

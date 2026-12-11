@@ -15,6 +15,8 @@ export const FORM_ERROR = '_form'
 export type FormProps = {
   /** The action it calls when sent, with the page's signals. */
   action: AnyAction
+  /** The signals the page takes once its action is done: `{ creating: false, name: '' }` closes a dialog, empties a field. */
+  done?: Record<string, unknown>
   class?: string
   children?: Child
   /** Datastar's attributes, as its `data-signals` with what the form starts with: written as they are given. */
@@ -26,12 +28,12 @@ export type FormProps = {
  * of the action is painted where it belongs: each issue in the <FieldError> of its field, and any other at the end of
  * the form. It has no look of its own: its class, and its fields, are the page's.
  */
-export async function Form({ action, children, ...attributes }: FormProps): Promise<Html> {
+export async function Form({ action, done, children, ...attributes }: FormProps): Promise<Html> {
   const { jsx } = await import('@newt-js/html/jsx-runtime')
   return jsx('form', {
     ...attributes,
     'id': formIdOf(action),
-    'data-on:submit__prevent': post(action),
+    'data-on:submit__prevent': post(action, done === undefined ? {} : { done }),
     'children': [children, FieldError({ name: FORM_ERROR })],
   })
 }
