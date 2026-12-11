@@ -31,6 +31,9 @@ export type Action<S extends z.ZodType = z.ZodType, R = unknown, Modules = PageM
  * An action: a POST that parses the page's signals with a schema, the module's own, and calls one use case with them.
  * newt gives it an endpoint, at the path of its file: a page asks for it with `post(action)`.
  * `action(ContactCreateSchema, (input, { modules: { contact } }) => contact.create(input))`.
+ *
+ * It answers nothing of its own: what it changed is painted again by the regions that listen to the events of its use
+ * case, in every page open, the one that sent it too. What is not an event, as a dialog closed, is its form's `done`.
  */
 export function action<S extends z.ZodType, R, Modules = PageModules>(input: S, run: (input: z.output<S>, props: ActionProps<Modules>) => R): Action<S, R, Modules> {
   const definition: ActionDefinition = { input, run: run as ActionDefinition['run'] }

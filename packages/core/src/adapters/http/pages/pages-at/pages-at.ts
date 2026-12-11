@@ -110,7 +110,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
   }
   // Datastar, from newt and not a CDN: it works offline, and always at the version newt was tested with. Imported here,
   // not at the top: @newt-js/html is optional, and a backend without pages never loads it.
-  const { DATASTAR_FILE, DATASTAR_VERSION } = await import('@newt-js/html')
+  const { DATASTAR_FILE, DATASTAR_VERSION, Html } = await import('@newt-js/html')
   // Its version in the path, so a browser keeps it until it changes.
   const datastar = `/_newt/datastar@${DATASTAR_VERSION}.js`
   router.get(datastar, () => new Response(Bun.file(DATASTAR_FILE), {
@@ -186,14 +186,18 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
           const sent = await sentSignalsOf(request)
           // A <Form> has alerts to paint its errors in, and to empty once it is done; a button has none.
           const fromForm = new URL(request.url).searchParams.has(FORM)
+          let result: unknown
           try {
-            await run(input.parse(sent), { modules: given, actor, request })
+            result = await run(input.parse(sent), { modules: given, actor, request })
           } catch (error) {
             const errors = fromForm ? errorsOf(error) : undefined
             if (errors === undefined) {
               throw error
             }
             return eventStream(...await errorEvents(formId, fields, errors))
+          }
+          if (result instanceof Response || result instanceof Html) {
+            throw new Error(`The action ${name} of ${file} answers a page of its own: an action answers nothing. What it changed is painted again by the regions that listen to its events; what is not an event, as a dialog closed, is its form's done`)
           }
           return eventStream(...fromForm ? await errorEvents(formId, fields, new Map()) : [], ...doneOf(request))
         },
