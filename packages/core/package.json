@@ -47,6 +47,7 @@
     "./database/mysql": "./src/adapters/database/mysql/index.ts",
     "./database/sqlite": "./src/adapters/database/sqlite/index.ts",
     "./http": "./src/adapters/http/index.ts",
+    "./http/testing": "./src/adapters/http/testing/index.ts",
     "./agent/anthropic": "./src/adapters/agent/anthropic/index.ts",
     "./agent/claude-code": "./src/adapters/agent/claude-code/index.ts",
     "./agent/scripted": "./src/adapters/agent/scripted/index.ts"

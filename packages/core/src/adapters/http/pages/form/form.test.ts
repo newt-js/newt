@@ -3,6 +3,8 @@ import { expect }             from 'bun:test'
 import { test }               from 'bun:test'
 import { z }                  from 'zod'
 // --------------------------------------------------------
+import { ConflictError }      from '../../../../domain/errors/conflict-error/conflict-error'
+import { UnauthorizedError }  from '../../../../domain/errors/unauthorized-error/unauthorized-error'
 import { ValidationError }    from '../../../../domain/errors/validation-error/validation-error'
 import { action }             from '../action/action'
 import { actionServedAt }     from '../action/action'
@@ -22,15 +24,39 @@ class ContactArchived extends ValidationError {
   }
 }
 
+class AlreadyArchived extends ConflictError {
+  readonly code = 'contact.archived'
+  constructor() {
+    super('The contact is archived')
+  }
+}
+
+class SignInAgain extends UnauthorizedError {
+  readonly code = 'session.gone'
+  constructor() {
+    super('Sign in again')
+  }
+}
+
 describe('Form', () => {
   test('a form posts to its action through Datastar, with an id from its path and an alert of its own at its end', async () => {
     const create = action(Create, () => undefined)
     actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
+    const done = encodeURIComponent('{"createContact":{}}')
 
-    expect((await Form({ action: create, class: 'form', children: 'fields' })).toString()).toBe(
-      '<form class="form" id="form-contacts-create-contact-createContact" data-on:submit__prevent="@post(&#39;/_newt/actions/contacts/create-contact/createContact?form&#39;)">'
+    expect((await Form({ action: create, children: 'fields' })).toString()).toBe(
+      `<form id="form-contacts-create-contact-createContact" data-signals:create-contact="{}" data-on:submit__prevent="@post(&#39;/_newt/actions/contacts/create-contact/createContact?form&amp;done=${done}&#39;)">`
       + 'fields<p role="alert" data-error-for="_form"><span></span></p></form>',
     )
+  })
+
+  test('its signals are its own, under its action\'s name; done, they go back to what they started with, and the page takes the rest', async () => {
+    const create = action(Create, () => undefined)
+    actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
+    const form = (await Form({ action: create, initial: { kind: 'person', name: '' }, done: { creating: false }, children: '' })).toString()
+
+    expect(form).toContain('data-signals:create-contact="{&quot;kind&quot;:&quot;person&quot;,&quot;name&quot;:&quot;&quot;}"')
+    expect(form).toContain(`done=${encodeURIComponent('{"createContact":{"kind":"person","name":""},"creating":false}')}`)
   })
 
   test('the error of a field is an alert with no look of its own, empty until its action fills it', async () => {
@@ -47,8 +73,10 @@ describe('the errors of a form', () => {
     expect([...errorsOf(z.object({}).refine(() => false, 'Never').safeParse({}).error)!]).toEqual([['_form', 'Never']])
   })
 
-  test('a ValidationError of a rule is the error of the whole form; any other error is no error of a form', () => {
+  test('an error of a rule the person may fix or should know is the error of the whole form; a bug is none of a form', () => {
     expect([...errorsOf(new ContactArchived())!]).toEqual([['_form', 'An archived contact is not renamed']])
+    expect([...errorsOf(new AlreadyArchived())!]).toEqual([['_form', 'The contact is archived']])
+    expect(errorsOf(new SignInAgain())).toBeUndefined()
     expect(errorsOf(new Error('a bug'))).toBeUndefined()
   })
 

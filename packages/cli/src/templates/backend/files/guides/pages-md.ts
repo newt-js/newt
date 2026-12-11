@@ -1,0 +1,82 @@
+/** docs/newt/pages.md: a context's pages, painted on the server with the kit and Datastar. */
+export const PAGES_MD = `# Pages
+
+A context's screens are pages painted on the server: JSX that is HTML, never React; Datastar for what changes in the
+browser; and a kit of components, \`@newt-js/ui-basecoat\`, for how they look. A page is a composition of the kit's
+components: it writes no HTML of its own and no styles. Its context serves them with
+\`pagesAt(folder, prefix, { ui: basecoat, context, authenticate })\`.
+
+## Its files
+
+\`\`\`
+src/contexts/<context>/pages/
+  layout.tsx                  the frame of every page: <Document … live />
+  guard.ts                    who may open the pages of its folder
+  pages.gen.ts                their paths, for href(): pagesAt writes it, never by hand
+  contacts/                   a page at /contacts; [id]/ is a param
+    page.tsx                  the page: reads, and composes
+    contact-rows.region.tsx   one region, ContactRows, named 'contact-rows'
+    create-contact.action.ts  one action, createContact, which calls one use case
+    create-contact.dialog.tsx CreateContactDialog, and its dialog() handle
+    contact-row.tsx           a piece of this page alone
+  components/
+    ui/<name>/<name>.tsx      the context's own component, with its <name>.css: the exception to the kit
+    blocks/<name>.tsx         what two pages use, made of the kit and of ui/
+    layouts/<name>.tsx        what frames pages
+\`\`\`
+
+Make each with the command line: \`newt add page <ctx>/<path>\`, \`newt add region <ctx>/<path> <name>\`,
+\`newt add action <ctx>/<path> <name> --calls <module>.<useCase>\`. A file imports what is below it: a page its own
+folder and \`components/\`, a block \`ui/\` and other blocks, a component of \`ui/\` other ones; never another page's files.
+
+## What each piece does
+
+- **A page and a region read**: they ask their modules (\`get\`, \`find\`, \`paginate\`…) and change nothing.
+- **An action changes**: it calls one use case, which does the rest. It answers its errors by field and its \`done\`.
+- **A component paints what it is given**: props in, HTML out. It reads no data and awaits nothing.
+
+## Signals, never by hand
+
+Signals are named from their schemas, so a typo does not compile:
+
+| Write | Not |
+|---|---|
+| \`<Input bind={field(ContactRows, 'search')} />\` | \`<input data-bind:search />\` |
+| \`data-show={signal(createContact, 'kind')}\` | \`data-show="$createContact.kind"\` |
+| \`on('click', set(createContact, { kind: 'person' }))\` | \`data-on:click="$createContact.kind = 'person'"\` |
+| \`const creating = dialog('creating')\`, \`on('click', creating.open)\` | \`data-signals:creating="false"\` |
+| \`post(archiveContact, { input: { id } })\` | \`@post('/_newt/actions/…')\` |
+
+A region's signals are the page's, by their names: \`field(ContactRows, 'search')\` is \`search\`. A form's are its
+action's, under its name: \`field(createContact, 'name')\` is \`createContact.name\`, which its \`<Form initial>\`
+declares and its done empties.
+
+## Live
+
+A region that names events, \`on: ['contact.*']\`, is painted again in every page open that shows it once its
+context publishes one, in this tab or any other: an action needs to repaint nothing by hand.
+
+## The kit, and the exception
+
+Compose \`Page\`, \`Card\`, \`Stack\`, \`Inline\`, \`Grid\`, \`Table\`, \`Field\`, \`Input\`, \`Select\`, \`Switch\`,
+\`Button\`, \`Badge\`, \`Dialog\`, \`Heading\`, \`Text\`. Nothing outside the kit names Basecoat: no class of its, no
+\`basecoat-css\`, none of its variables.
+
+When the kit has not what a page needs, make it once in \`components/ui/<name>/\`: its \`.tsx\`, with a \`Why:\` line
+in its comment that a person approved, and its \`.css\`, which reads only the kit's \`--ui-*\` variables. Then reuse it.
+
+## Links
+
+\`href('/contacts/:id', { id })\`, from \`pages.gen.ts\`: a page moved or gone is a link that does not compile.
+
+## Tests
+
+\`\`\`ts
+const pages = pagesTester(await pagesAt(PAGES, '', { context, authenticate }))
+const live = await pages.live('/contacts')
+expect((await pages.action(createContact, { kind: 'person', name: ' ' })).errors.name).toBeDefined()
+await pages.action(createContact, { kind: 'person', name: 'Ana' })
+expect(await live.repainted()).toEqual(['contact-rows'])
+expect(await pages.region(ContactRows, { search: 'an' })).toContain('Ana')
+\`\`\`
+`

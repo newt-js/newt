@@ -1,0 +1,127 @@
+/*
+ * The kit's own CSS, after Basecoat's: its names for the theme, and what Basecoat has no class for without Tailwind.
+ */
+
+/* The theme, by the kit's own names: what a context's own component in components/ui/ reads, never Basecoat's. */
+:root {
+  --ui-color-background: var(--color-background);
+  --ui-color-foreground: var(--color-foreground);
+  --ui-color-card: var(--color-card);
+  --ui-color-muted: var(--color-muted);
+  --ui-color-muted-foreground: var(--color-muted-foreground);
+  --ui-color-primary: var(--color-primary);
+  --ui-color-primary-foreground: var(--color-primary-foreground);
+  --ui-color-accent: var(--color-accent);
+  --ui-color-border: var(--color-border);
+  --ui-color-ring: var(--color-ring);
+  --ui-color-destructive: var(--color-destructive);
+  --ui-radius-sm: var(--radius-sm);
+  --ui-radius-md: var(--radius-md);
+  --ui-radius-lg: var(--radius-lg);
+  --ui-radius-xl: var(--radius-xl);
+  --ui-space: var(--spacing);
+  --ui-text-xs: var(--text-xs);
+  --ui-text-sm: var(--text-sm);
+  --ui-text-base: var(--text-base);
+  --ui-text-lg: var(--text-lg);
+}
+
+/* Stack, Inline and Grid: what is put beside what, and the gap between them. */
+.ui-stack {
+  display: flex;
+  flex-direction: column;
+}
+
+.ui-inline {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.ui-grid {
+  display: grid;
+}
+
+.ui-grid[data-columns='2'] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ui-grid[data-columns='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ui-grid[data-columns='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+:is(.ui-stack, .ui-inline, .ui-grid)[data-gap='0'] { gap: 0; }
+:is(.ui-stack, .ui-inline, .ui-grid)[data-gap='1'] { gap: calc(var(--spacing) * 1); }
+:is(.ui-stack, .ui-inline, .ui-grid)[data-gap='2'] { gap: calc(var(--spacing) * 2); }
+:is(.ui-stack, .ui-inline, .ui-grid)[data-gap='3'] { gap: calc(var(--spacing) * 3); }
+:is(.ui-stack, .ui-inline, .ui-grid)[data-gap='4'] { gap: calc(var(--spacing) * 4); }
+:is(.ui-stack, .ui-inline, .ui-grid)[data-gap='6'] { gap: calc(var(--spacing) * 6); }
+:is(.ui-stack, .ui-inline, .ui-grid)[data-gap='8'] { gap: calc(var(--spacing) * 8); }
+
+:is(.ui-stack, .ui-inline)[data-align='start'] { align-items: flex-start; }
+:is(.ui-stack, .ui-inline)[data-align='center'] { align-items: center; }
+:is(.ui-stack, .ui-inline)[data-align='end'] { align-items: flex-end; }
+:is(.ui-stack, .ui-inline)[data-align='stretch'] { align-items: stretch; }
+
+.ui-inline[data-justify='start'] { justify-content: flex-start; }
+.ui-inline[data-justify='center'] { justify-content: center; }
+.ui-inline[data-justify='end'] { justify-content: flex-end; }
+.ui-inline[data-justify='between'] { justify-content: space-between; }
+.ui-inline[data-wrap] { flex-wrap: wrap; }
+.ui-inline > * { flex-shrink: 0; }
+.ui-inline[data-grow='first'] > :first-child,
+.ui-inline[data-grow='last'] > :last-child { flex: 1 1 0; min-width: 0; }
+
+/* Page: a page's content, in the middle of the screen. */
+.ui-page {
+  min-height: 100vh;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: calc(var(--spacing) * 8) calc(var(--spacing) * 4);
+}
+
+.ui-page > * { width: 100%; }
+.ui-page[data-width='sm'] > * { max-width: 32rem; }
+.ui-page[data-width='md'] > * { max-width: 48rem; }
+.ui-page[data-width='lg'] > * { max-width: 64rem; }
+
+/* Heading and Text. */
+.ui-heading {
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.25;
+}
+
+.ui-heading[data-level='1'] { font-size: 1.5rem; }
+.ui-heading[data-level='2'] { font-size: var(--text-lg); }
+.ui-heading[data-level='3'] { font-size: var(--text-base); }
+
+.ui-text[data-tone='muted'] { color: var(--color-muted-foreground); }
+.ui-text[data-tone='destructive'] { color: var(--color-destructive); }
+.ui-text[data-size='sm'] { font-size: var(--text-sm); }
+.ui-text[data-weight='strong'] { font-weight: var(--font-weight-medium); }
+
+/* A cell at the end of its row: its buttons, on one line. */
+.table td[data-align='end'] {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* An action's alerts, which its errors are painted in: in red, and not there while they say nothing. */
+[data-error-for] {
+  color: var(--color-destructive);
+  font-size: var(--text-sm);
+}
+
+[data-error-for]:has(> span:empty) {
+  display: none;
+}
+
+/* VisuallyHidden: there for a screen reader, not for the eye. Basecoat has no class for it without Tailwind. */
+.ui-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

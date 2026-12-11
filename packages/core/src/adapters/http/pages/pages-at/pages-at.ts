@@ -9,10 +9,12 @@ import { HttpRouter }          from '../../router/http-router/http-router'
 import type { Authenticator }  from '../../session/authenticator'
 import { DONE }                from '../action/action'
 import { FORM }                from '../action/action'
+import { INPUT }               from '../action/action'
 import { actionServedAt }      from '../action/action'
 import { definitionOfAction }  from '../action/action'
 import { formIdAt }            from '../action/action'
 import { isAction }            from '../action/action'
+import { signalsNameAt }       from '../action/action'
 import { eventStream }         from '../datastar-events/datastar-events'
 import { patchElements }       from '../datastar-events/datastar-events'
 import { patchSignals }        from '../datastar-events/datastar-events'
@@ -21,6 +23,7 @@ import { errorEvents }         from '../form/form'
 import { errorsOf }            from '../form/form'
 import { fieldsOf }            from '../form/form'
 import type { Guard }          from '../guard/guard'
+import { writePagesGen }       from '../href/href'
 import { htmlAnswer }          from '../html-answer/html-answer'
 import type { Layout }         from '../layout/layout'
 import { LivePages }           from '../live/live'
@@ -39,12 +42,24 @@ import { shapeOf }             from '../route-of-page/route-of-page'
 import type { Stylesheet }     from '../stylesheet/stylesheet'
 import { stylesheetOf }        from '../stylesheet/stylesheet'
 
+/**
+ * A kit of components, as `@newt-js/ui-basecoat` gives one: what its pages compose. Only the kit knows how it looks:
+ * its stylesheet comes first, before the CSS of the context's own components.
+ */
+export type UiKit = {
+  name: string
+  /** Its CSS files, in order. */
+  styles: string[]
+}
+
 export type PagesOptions = {
+  /** The kit its pages compose: its stylesheet first, then that of each component of `components/ui/`. */
+  ui?: UiKit
   /** How to know who asks, as the context's API knows it: each page runs as them, and its guards see them. */
   authenticate?: Authenticator
   /**
-   * The CSS files of its stylesheet, in order, as a browser reads them: nothing compiles them. They are served as one,
-   * at a path that changes with what they say, so a browser keeps it until it does.
+   * More CSS files, after the kit's and its own components': nothing compiles them. All of them are served as one, at a
+   * path that changes with what they say, so a browser keeps it until it does.
    */
   styles?: string[]
   /** The context whose pages they are: every page, layout and guard is given its modules, published or not. */
@@ -86,7 +101,7 @@ type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: str
  * open while the page does. A region that names events is painted again by it, in every page open that shows it, once
  * its context publishes one.
  */
-export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
+export async function pagesAt(folder: string, prefix: string, { authenticate, ui, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
   const modules: PageModules = context ? modulesOf(context) : {}
   const files = [...new Bun.Glob('**/{page.tsx,layout.tsx,guard.ts,*.region.ts,*.region.tsx,*.action.ts}').scanSync({ cwd: folder })].map(file => file.replaceAll('\\', '/'))
   const exported = async <T>(file: string, what: string): Promise<T> => {
@@ -100,7 +115,10 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
   const layouts = at('layout.tsx')
   const guards = at('guard.ts')
   const router = new HttpRouter({ prefix })
-  const stylesheet = styles.length > 0 ? stylesheetOf(styles) : null
+  // The kit's, then each of its own components', each in its folder of components/ui/, then the rest.
+  const own = [...new Bun.Glob('components/ui/*/*.css').scanSync({ cwd: folder })].sort().map(file => `${folder}/${file}`)
+  const css = [...ui?.styles ?? [], ...own, ...styles]
+  const stylesheet = css.length > 0 ? stylesheetOf(css) : null
   if (stylesheet) {
     await stylesheet.now()
     router.get(`${STYLESHEET}/:hash`, async () => {
@@ -118,6 +136,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
   }), { public: true })
   const answering: Answering = { authenticate, stylesheet, prefix, modules, datastar: `${prefix}${datastar}` }
   const livePages = new LivePages()
+  await writePagesGen(folder, [...at('page.tsx').values()].map(file => routeOfPage(file, '')), prefix)
   const taken = new Map<string, string>()
   for (const file of [...at('page.tsx').values()].sort()) {
     const path = routeOfPage(file, prefix)
@@ -178,14 +197,17 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       const { input, run } = definitionOfAction(exportedAction)
       const path = `${ACTIONS}/${file.slice(0, -'.action.ts'.length)}/${name}`
       const formId = formIdAt(`${prefix}${path}`)
+      const signalsName = signalsNameAt(path)
       const fields = fieldsOf(input)
       // Its errors, painted in the alerts of its form; done, every alert emptied. What it changed is painted again by
       // what listens to its use case.
       const found: FoundPage = {
         paint: async ({ modules: given, actor, request }) => {
-          const sent = await sentSignalsOf(request)
+          // Its own signals, those of its form, and what the page sent with it as it painted it.
+          const url = new URL(request.url)
+          const sent = { ...ownSignalsOf(await sentSignalsOf(request), signalsName), ...inputOf(url) }
           // A <Form> has alerts to paint its errors in, and to empty once it is done; a button has none.
-          const fromForm = new URL(request.url).searchParams.has(FORM)
+          const fromForm = url.searchParams.has(FORM)
           let result: unknown
           try {
             result = await run(input.parse(sent), { modules: given, actor, request })
@@ -223,6 +245,30 @@ async function sentSignalsOf(request: Request): Promise<unknown> {
   } catch (error) {
     throw new MalformedBody(error)
   }
+}
+
+/** An action's own signals among those of the page: those under its name, if they are an object. */
+function ownSignalsOf(signals: unknown, name: string): Record<string, unknown> {
+  const own = typeof signals === 'object' && signals !== null ? (signals as Record<string, unknown>)[name] : undefined
+  return typeof own === 'object' && own !== null && !Array.isArray(own) ? own as Record<string, unknown> : {}
+}
+
+/** What the page sent with an action as it painted it, as its `post` put it in the query: an object, or a 400. */
+function inputOf(url: URL): Record<string, unknown> {
+  const input = url.searchParams.get(INPUT)
+  if (input === null) {
+    return {}
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(input)
+  } catch (error) {
+    throw new MalformedBody(error)
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    throw new MalformedBody(new Error('The input of an action is an object'))
+  }
+  return parsed as Record<string, unknown>
 }
 
 /** What the page takes once an action is done, as its `post` put it in the query: a patch of its signals, if any. */

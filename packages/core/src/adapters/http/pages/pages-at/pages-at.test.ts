@@ -143,6 +143,22 @@ describe('pagesAt', () => {
     expect(await (await at(await href())).text()).toContain('green')
   })
 
+  test('the kit\'s styles come first, then those of each component of components/ui/, then the rest; no other CSS of the pages', async () => {
+    const folder = await pages({
+      'layout.tsx': 'export default async ({ children, stylesheet }) => `<link href="${stylesheet}">${await children}`\n',
+      'page.tsx': painting('home'),
+      'kit.css': '.kit {}',
+      'components/ui/kind-card/kind-card.css': '.kind-card {}',
+      'components/ui/avatar/avatar.css': '.avatar {}',
+      'contacts/stray.css': '.stray {}',
+      'more.css': '.more {}',
+    })
+    const router = await pagesAt(folder, '', { ui: { name: 'kit', styles: [join(folder, 'kit.css')] }, styles: [join(folder, 'more.css')] })
+    const href = /href="([^"]+)"/.exec(await (await answerOf([router], new Request('http://ws.test/')))!.text())![1]!
+
+    expect(await (await answerOf([router], new Request(`http://ws.test${href}`)))!.text()).toBe('.kit {}\n.avatar {}\n.kind-card {}\n.more {}')
+  })
+
   test('Datastar is served at a path with its version, as it was released, and every layout is told where', async () => {
     const router = await pagesAt(await pages({
       'layout.tsx': 'export default async ({ children, datastar }) => `<script src="${datastar}"></script>${await children}`\n',
@@ -256,29 +272,35 @@ describe('pagesAt', () => {
       body,
     }))!
 
-    const done = (await send('{"name":" Acme ","search":"a"}'))!
+    const done = (await send('{"createContact":{"name":" Acme ","search":"a"}}'))!
     expect([done.status, done.headers.get('content-type')]).toEqual([200, 'text/event-stream'])
     // Done: the alerts of its form emptied, that of its field and that of the whole form.
     const form = '#form-contacts-create-contact-createContact'
     const alerts = (events: string) => [...events.matchAll(/data: selector (.+)\ndata: mode inner\ndata: elements (.*)\n/g)].map(([, at, html]) => [at, html])
     expect(alerts(await done.text())).toEqual([[`${form} [data-error-for="name"]`, '<span></span>'], [`${form} [data-error-for="_form"]`, '<span></span>']])
     expect(made).toEqual([[{ name: 'Acme' }, { userId: 'ana' }]])
-    const refused = alerts(await (await send('{"name":" "}'))!.text())
+    const refused = alerts(await (await send('{"createContact":{"name":" "}}'))!.text())
     expect(refused[0]![0]).toBe(`${form} [data-error-for="name"]`)
     expect(refused[0]![1]).toMatch(/^<span>.+<\/span>$/)
     expect(refused[1]).toEqual([`${form} [data-error-for="_form"]`, '<span></span>'])
     expect((await send('{"name":'))!.status).toBe(400)
+    // Only its own signals are read, those under its name; what the page sent as it painted it, over them.
+    expect(await (await send('{"name":"Out","createContact":{"name":" "}}'))!.text()).toContain('<span>')
+    await send('{"createContact":{"name":"Old"}}', { query: `?form&input=${encodeURIComponent('{"name":"Mía"}')}` })
+    expect(made.at(-1)).toEqual([{ name: 'Mía' }, { userId: 'ana' }])
+    expect((await send('{}', { query: '?input=not-json' }))!.status).toBe(400)
+    expect((await send('{}', { query: `?input=${encodeURIComponent('[1]')}` }))!.status).toBe(400)
     // Done, the page takes the signals its form asked for; refused, it takes none.
     const closing = `?form&done=${encodeURIComponent('{"creating":false,"name":""}')}`
-    expect(await (await send('{"name":"Pau"}', { query: closing }))!.text()).toEndWith('event: datastar-patch-signals\ndata: signals {"creating":false,"name":""}\n\n')
-    expect(await (await send('{"name":" "}', { query: closing }))!.text()).not.toContain('datastar-patch-signals')
-    expect(await (await send('{"name":"Eva"}', { query: '?form&done=not-json' }))!.text()).not.toContain('datastar-patch-signals')
-    expect((await send('{"name":"Luis"}', { site: 'cross-site' }))!.status).toBe(403)
-    expect(await (await send('{"name":"Luis"}', { user: '' }))!.text()).toContain('window.location.reload()')
+    expect(await (await send('{"createContact":{"name":"Pau"}}', { query: closing }))!.text()).toEndWith('event: datastar-patch-signals\ndata: signals {"creating":false,"name":""}\n\n')
+    expect(await (await send('{"createContact":{"name":" "}}', { query: closing }))!.text()).not.toContain('datastar-patch-signals')
+    expect(await (await send('{"createContact":{"name":"Eva"}}', { query: '?form&done=not-json' }))!.text()).not.toContain('datastar-patch-signals')
+    expect((await send('{"createContact":{"name":"Luis"}}', { site: 'cross-site' }))!.status).toBe(403)
+    expect(await (await send('{"createContact":{"name":"Luis"}}', { user: '' }))!.text()).toContain('window.location.reload()')
     // Sent by a button and not a form, there are no alerts: refused, an answer of its own; done, no events.
-    expect((await send('{"name":" "}', { query: '' }))!.status).toBe(400)
-    expect(await (await send('{"name":"Rut"}', { query: '' }))!.text()).toBe('')
-    expect(made).toHaveLength(4)
+    expect((await send('{"createContact":{"name":" "}}', { query: '' }))!.status).toBe(400)
+    expect(await (await send('{"createContact":{"name":"Rut"}}', { query: '' }))!.text()).toBe('')
+    expect(made).toHaveLength(5)
     expect((await answerOf([router], new Request('http://ws.test/app/_newt/actions/contacts/create-contact/notAnAction', { method: 'POST' })))!.status).toBe(404)
   })
 
@@ -373,7 +395,7 @@ describe('pagesAt', () => {
     const reader = (await answerOf([router], new Request('http://ws.test/_newt/live/contacts', { signal: closing.signal })))!.body!.getReader()
     await reader.read()
 
-    const answered = await (await post('createContact', '{"name":"Ana"}'))!.text()
+    const answered = await (await post('createContact', '{"createContact":{"name":"Ana"}}'))!.text()
     expect(answered).not.toContain('contact-rows')
     expect(new TextDecoder().decode((await reader.read()).value)).toContain(`new CustomEvent('newt-repaint', { detail: ["contact-rows"] })`)
     closing.abort()
