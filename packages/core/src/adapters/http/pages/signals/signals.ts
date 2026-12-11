@@ -8,6 +8,14 @@ import type { Region }    from '../region/region'
 import { isRegion }       from '../region/region'
 
 /** Whose signals: a region's, those of the page it reads; or an action's, those of its form. */
+declare const SIGNAL_PATH: unique symbol
+
+/**
+ * A signal's path, as `field()` gives it from a schema: what a control's `bind` takes, so a name written by hand, which
+ * no schema checks, does not compile.
+ */
+export type SignalPath = string & { readonly [SIGNAL_PATH]: true }
+
 export type SignalsOwner = Region<any> | AnyAction
 
 /** The signals of a region or of an action's form, as their schema takes them. */
@@ -20,12 +28,12 @@ export type SignalName<Owner> = Extract<keyof SignalsOf<Owner>, string>
  * The path of a signal, for a control's `bind`: `search` for a region's, which are the page's; `createContact.name` for
  * an action's, under its form's name. A name its schema does not have does not compile.
  */
-export function field<Owner extends SignalsOwner>(owner: Owner, name: SignalName<Owner>): string {
+export function field<Owner extends SignalsOwner>(owner: Owner, name: SignalName<Owner>): SignalPath {
   if (isRegion(owner)) {
-    return name
+    return name as string as SignalPath
   }
   if (isAction(owner)) {
-    return `${signalsNameOf(owner)}.${name}`
+    return `${signalsNameOf(owner)}.${name}` as SignalPath
   }
   throw new Error('field() is given a region or an action, whose schema names its signals')
 }

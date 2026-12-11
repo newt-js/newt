@@ -1,12 +1,15 @@
 /** @jsxImportSource @newt-js/html */
+import type { SignalPath }  from '@newt-js/core/http'
+// --------------------------------------------------------
 import type { Passthrough } from '../passthrough/passthrough'
 import { passthroughOf }    from '../passthrough/passthrough'
 
 /**
- * The signal a control binds, as a path: `search`, or `createContact.name` for a form's own. Written as the value of
- * `data-bind`, never after a colon, where HTML would lower it.
+ * The signal a control binds, as `field()` gives it from a schema: `search`, or `createContact.name` for a form's own;
+ * never a string written by hand, which nothing checks. Written as the value of `data-bind`, never after a colon,
+ * where HTML would lower it.
  */
-export type Bind = string
+export type Bind = SignalPath
 
 export type InputProps = Passthrough & {
   bind?: Bind

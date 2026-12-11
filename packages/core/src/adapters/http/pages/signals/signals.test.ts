@@ -9,6 +9,7 @@ import { definitionOfAction } from '../action/action'
 import { definitionOf }       from '../region/region'
 import { region }             from '../region/region'
 import { servedAt }           from '../region/region'
+import type { SignalPath }    from './signals'
 import { field }              from './signals'
 import { set }                from './signals'
 import { signal }             from './signals'
@@ -25,8 +26,8 @@ servedAt(definitionOf(Rows), '/_newt/regions/rows')
 
 describe('signals', () => {
   test('a region\'s signals are the page\'s; an action\'s, under its form\'s name', () => {
-    expect(field(Rows, 'search')).toBe('search')
-    expect(field(createContact, 'name')).toBe('createContact.name')
+    expect(String(field(Rows, 'search'))).toBe('search')
+    expect(String(field(createContact, 'name'))).toBe('createContact.name')
     expect(signal(createContact, 'kind')).toBe('$createContact.kind')
     expect(signal(Rows, 'archived')).toBe('$archived')
   })
@@ -38,7 +39,10 @@ describe('signals', () => {
     expect(() => set(Rows, {})).toThrow('set() is given no signal to set')
   })
 
-  test('a name or a value its schema does not have does not compile', () => {
+  test('a name or a value its schema does not have does not compile, nor a path written by hand', () => {
+    // @ts-expect-error: a string is no path a schema gave
+    const bound: SignalPath = 'search'
+    expect(String(bound)).toBe('search')
     // @ts-expect-error: no such signal
     field(Rows, 'serch')
     // @ts-expect-error: not one of its kinds
