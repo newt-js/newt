@@ -3,6 +3,8 @@ import { expect }             from 'bun:test'
 import { test }               from 'bun:test'
 import { z }                  from 'zod'
 // --------------------------------------------------------
+import { ConflictError }      from '../../../../domain/errors/conflict-error/conflict-error'
+import { UnauthorizedError }  from '../../../../domain/errors/unauthorized-error/unauthorized-error'
 import { ValidationError }    from '../../../../domain/errors/validation-error/validation-error'
 import { action }             from '../action/action'
 import { actionServedAt }     from '../action/action'
@@ -19,6 +21,20 @@ class ContactArchived extends ValidationError {
   readonly code = 'contact_archived'
   constructor() {
     super('An archived contact is not renamed')
+  }
+}
+
+class AlreadyArchived extends ConflictError {
+  readonly code = 'contact.archived'
+  constructor() {
+    super('The contact is archived')
+  }
+}
+
+class SignInAgain extends UnauthorizedError {
+  readonly code = 'session.gone'
+  constructor() {
+    super('Sign in again')
   }
 }
 
@@ -57,8 +73,10 @@ describe('the errors of a form', () => {
     expect([...errorsOf(z.object({}).refine(() => false, 'Never').safeParse({}).error)!]).toEqual([['_form', 'Never']])
   })
 
-  test('a ValidationError of a rule is the error of the whole form; any other error is no error of a form', () => {
+  test('an error of a rule the person may fix or should know is the error of the whole form; a bug is none of a form', () => {
     expect([...errorsOf(new ContactArchived())!]).toEqual([['_form', 'An archived contact is not renamed']])
+    expect([...errorsOf(new AlreadyArchived())!]).toEqual([['_form', 'The contact is archived']])
+    expect(errorsOf(new SignInAgain())).toBeUndefined()
     expect(errorsOf(new Error('a bug'))).toBeUndefined()
   })
 

@@ -69,6 +69,12 @@ export async function FieldError({ name, id }: FieldErrorProps): Promise<Html> {
   return jsx('p', { 'id': id, 'role': 'alert', 'data-error-for': name, 'children': jsx('span', {}) })
 }
 
+/**
+ * The kinds of errors of a rule a form says beside its button: what the person may fix, or should know, as a contact
+ * another tab archived meanwhile. Not unauthorized, which signs them in again.
+ */
+const SAID_IN_FORM = new Set(['validation', 'conflict', 'not_found', 'forbidden'])
+
 /** The error an action threw, as messages by field: undefined for one a form does not paint, as a bug. */
 export function errorsOf(error: unknown): Map<string, string> | undefined {
   if (error instanceof ZodError) {
@@ -81,7 +87,7 @@ export function errorsOf(error: unknown): Map<string, string> | undefined {
     }
     return byField
   }
-  if (error instanceof KnownError && error.kind === 'validation') {
+  if (error instanceof KnownError && SAID_IN_FORM.has(error.kind)) {
     return new Map([[FORM_ERROR, error.message]])
   }
   return undefined
