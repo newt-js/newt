@@ -43,16 +43,27 @@ const MAY_IMPORT: Record<ReturnType<typeof areaOf>, Array<ReturnType<typeof area
   page: ['ui', 'blocks', 'layouts'],
 }
 
-/** The exported constants a file makes with `callee(...)`: `export const ContactRows = region('contact-rows', …)`. */
-function exportsMadeBy(program: TSESTree.Program, callee: string): Array<{ node: TSESTree.VariableDeclarator, name: string, first: TSESTree.Node | undefined }> {
-  return program.body.flatMap(statement => {
-    if (statement.type !== 'ExportNamedDeclaration' || statement.declaration?.type !== 'VariableDeclaration') return []
-    return statement.declaration.declarations.flatMap(declarator => {
-      const { id, init } = declarator
-      if (id.type !== 'Identifier' || init?.type !== 'CallExpression' || init.callee.type !== 'Identifier' || init.callee.name !== callee) return []
-      return [{ node: declarator, name: id.name, first: init.arguments[0] as TSESTree.Node | undefined }]
-    })
-  })
+/** Every call to `callee(…)` in a file, exported or not, with the name it is kept by, if any. */
+function madeBy(program: TSESTree.Program, callee: string): Array<{ node: TSESTree.CallExpression, name: string | null, first: TSESTree.Node | undefined }> {
+  const found: Array<{ node: TSESTree.CallExpression, name: string | null, first: TSESTree.Node | undefined }> = []
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      node.forEach(visit)
+      return
+    }
+    if (typeof node !== 'object' || node === null || !('type' in node)) return
+    const each = node as TSESTree.Node
+    if (each.type === 'CallExpression' && each.callee.type === 'Identifier' && each.callee.name === callee) {
+      const { parent } = each
+      const name = parent.type === 'VariableDeclarator' && parent.id.type === 'Identifier' ? parent.id.name : null
+      found.push({ node: each, name, first: each.arguments[0] as TSESTree.Node | undefined })
+    }
+    for (const [key, value] of Object.entries(each)) {
+      if (key !== 'parent') visit(value)
+    }
+  }
+  visit(program.body)
+  return found
 }
 
 /** The names a file exports, functions and constants. */
@@ -60,6 +71,8 @@ function exportedNames(program: TSESTree.Program): string[] {
   return program.body.flatMap(statement => {
     if (statement.type !== 'ExportNamedDeclaration') return []
     const { declaration } = statement
+    // export { extra }: by the name it is exported with, and only if it is its own.
+    if (declaration === null) return statement.specifiers.flatMap(each => each.local.type === 'Identifier' && each.exported.type === 'Identifier' && each.local.name === each.exported.name ? [each.local.name] : [])
     if (declaration?.type === 'FunctionDeclaration' && declaration.id) return [declaration.id.name]
     if (declaration?.type === 'VariableDeclaration') return declaration.declarations.flatMap(each => each.id.type === 'Identifier' ? [each.id.name] : [])
     return []
@@ -117,25 +130,31 @@ export const pageFiles: TSESLint.RuleModule<MessageId> = {
           const fits = /^components\/ui\/([^/]+)\/\1\.tsx$/.test(inside) || /^components\/(blocks|layouts)\/[^/]+\.tsx$/.test(inside)
           if (!fits || kind !== 'tsx') report('components')
         }
-        const actions = exportsMadeBy(node, 'action')
-        const regions = exportsMadeBy(node, 'region')
+        const actions = madeBy(node, 'action')
+        const regions = madeBy(node, 'region')
+        const exported = exportedNames(node)
+        const at = (each: { node: TSESTree.Node }, messageId: MessageId, data: Record<string, string>) => context.report({ node: each.node, messageId, data })
         if (kind === 'action.ts') {
-          if (actions.length !== 1 || actions[0]!.name !== camelCase(name)) report('oneAction', { expected: camelCase(name) })
+          const [only] = actions
+          if (actions.length !== 1 || only!.name !== camelCase(name) || !exported.includes(only!.name)) report('oneAction', { expected: camelCase(name) })
         } else {
-          for (const each of actions) context.report({ node: each.node, messageId: 'actionFile', data: { name: each.name, file: `${each.name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}.action.ts` } })
+          for (const each of actions) {
+            const named = each.name ?? 'it'
+            at(each, 'actionFile', { name: named, file: `${named.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}.action.ts` })
+          }
         }
         if (kind === 'region.tsx') {
           const [only] = regions
           const named = only?.first?.type === 'Literal' ? only.first.value : undefined
-          if (regions.length !== 1 || only!.name !== pascalCase(name) || named !== name) report('oneRegion', { expected: pascalCase(name), name })
+          if (regions.length !== 1 || only!.name !== pascalCase(name) || named !== name || !exported.includes(only!.name)) report('oneRegion', { expected: pascalCase(name), name })
         } else {
           for (const each of regions) {
             const named = each.first?.type === 'Literal' && typeof each.first.value === 'string' ? each.first.value : 'its-name'
-            context.report({ node: each.node, messageId: 'regionFile', data: { name: each.name, file: `${named}.region.tsx` } })
+            at(each, 'regionFile', { name: each.name ?? 'it', file: `${named}.region.tsx` })
           }
         }
         const piece = kind === 'dialog.tsx' ? 'Dialog' : kind === 'form.tsx' ? 'Form' : undefined
-        if (piece && !exportedNames(node).includes(`${pascalCase(name)}${piece}`)) {
+        if (piece && !exported.includes(`${pascalCase(name)}${piece}`)) {
           report('piece', { file: `*.${kind}`, expected: `${pascalCase(name)}${piece}` })
         }
       },

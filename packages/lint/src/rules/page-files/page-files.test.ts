@@ -12,6 +12,7 @@ tester.run('page-files', asRule(pageFiles), {
     { code: 'export default guard(() => undefined)', filename: at('guard.ts') },
     { code: 'export const ContactRows = region(\'contact-rows\', {})', filename: at('contacts/contact-rows.region.tsx') },
     { code: 'export const renameContact = action(schema, run)\nexport type Renamed = 1', filename: at('contacts/rename-contact.action.ts') },
+    { code: 'const renameContact = action(schema, run)\nexport { renameContact }', filename: at('contacts/rename-contact.action.ts') },
     { code: 'export const renaming = dialog(\'renaming\')\nexport function RenameContactDialog() {}', filename: at('contacts/rename-contact.dialog.tsx') },
     { code: 'export function ContactForm() {}', filename: at('contacts/contact.form.tsx') },
     { code: 'import { x } from "./contact-row"\nexport function ContactRow() {}', filename: at('contacts/[id]/contact-row.tsx') },
@@ -37,6 +38,11 @@ tester.run('page-files', asRule(pageFiles), {
       errors: [{ messageId: 'oneAction', data: { expected: 'updateContact' } }],
     },
     { code: 'export const create = action(a, b)', filename: at('contacts/create-contact.action.ts'), errors: [{ messageId: 'oneAction' }] },
+    // However it exports them: a second one by its name, one not exported, one by default.
+    { code: 'export const twoCases = action(a, b)\nconst extra = action(a, b)\nexport { extra }', filename: at('contacts/two-cases.action.ts'), errors: [{ messageId: 'oneAction' }] },
+    { code: 'const twoCases = action(a, b)', filename: at('contacts/two-cases.action.ts'), errors: [{ messageId: 'oneAction' }] },
+    { code: 'const twoCases = action(a, b)\nexport { twoCases }', filename: at('contacts/rows.tsx'), errors: [{ messageId: 'actionFile', data: { name: 'twoCases', file: 'two-cases.action.ts' } }] },
+    { code: 'export default region("rows", {})', filename: at('contacts/rows.tsx'), errors: [{ messageId: 'regionFile', data: { name: 'it', file: 'rows.region.tsx' } }] },
     { code: 'export const Rows = region("contact-rows", {})', filename: at('contacts/contact-rows.region.tsx'), errors: [{ messageId: 'oneRegion' }] },
     { code: 'export const ContactRows = region("rows", {})', filename: at('contacts/contact-rows.region.tsx'), errors: [{ messageId: 'oneRegion' }] },
     {
