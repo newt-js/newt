@@ -1,0 +1,33 @@
+import { Html }           from '@newt-js/html'
+import { describe }       from 'bun:test'
+import { expect }         from 'bun:test'
+import { test }           from 'bun:test'
+import { z }              from 'zod'
+// --------------------------------------------------------
+import { inPage }         from '../page-scope/page-scope'
+import type { PageProps } from '../page/page'
+import { region }         from './region'
+
+const page = (modules: Record<string, unknown> = {}): PageProps =>
+  ({ request: new Request('http://ws.test/contacts') as PageProps['request'], params: {}, actor: { userId: 'ana' }, stylesheet: null, datastar: '/d.js', modules })
+
+describe('region', () => {
+  test('paints its element with its name as id, from its signals as they start and the modules of its page', async () => {
+    const Rows = region('contact-rows', {
+      signals: z.object({ search: z.string().default('') }),
+      render: ({ search }, { modules, actor }) => new Html(`<tbody class="rows"><tr><td>${String(modules.who)} ${actor?.userId} [${search}]</td></tr></tbody>`),
+    })
+
+    expect((await inPage(page({ who: 'contacts' }), () => Rows({}))).toString()).toBe('<tbody id="contact-rows" class="rows"><tr><td>contacts ana []</td></tr></tbody>')
+    expect((await inPage(page({ who: 'contacts' }), () => Rows({ search: 'an' }))).toString()).toContain('[an]')
+  })
+
+  test('refuses a name that cannot be an id, an element with an id of its own, no element, and a page that is not there', async () => {
+    const painting = (html: string) => region('rows', { render: () => new Html(html) })
+
+    expect(() => region('Contact rows', { render: () => new Html('<p></p>') })).toThrow('in lower case with hyphens')
+    await expect(inPage(page(), () => painting('<p id="mine"></p>')({}))).rejects.toThrow('paints an element with an id of its own')
+    await expect(inPage(page(), () => painting('just text')({}))).rejects.toThrow('paints no element')
+    await expect(painting('<p></p>')({})).rejects.toThrow('painted outside a page')
+  })
+})

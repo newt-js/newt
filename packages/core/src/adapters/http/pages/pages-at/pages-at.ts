@@ -3,15 +3,20 @@ import type { Html }           from '@newt-js/html'
 import type { BoundedContext } from '../../../../application/context/bounded-context/bounded-context'
 import { modulesOf }           from '../../../../application/context/modules-of/modules-of'
 import { runAsActor }          from '../../../../domain/actor/run-as-actor/run-as-actor'
+import { MalformedBody }       from '../../errors/malformed-body/malformed-body'
 import type { HttpRequest }    from '../../request/http-request'
 import { HttpRouter }          from '../../router/http-router/http-router'
 import type { Authenticator }  from '../../session/authenticator'
 import type { Guard }          from '../guard/guard'
 import { htmlAnswer }          from '../html-answer/html-answer'
 import type { Layout }         from '../layout/layout'
+import { inPage }              from '../page-scope/page-scope'
 import type { Page }           from '../page/page'
 import type { PageModules }    from '../page/page'
 import type { PageProps }      from '../page/page'
+import { definitionOf }        from '../region/region'
+import { isRegion }            from '../region/region'
+import { paintRegion }         from '../region/region'
 import { routeOfPage }         from '../route-of-page/route-of-page'
 import { shapeOf }             from '../route-of-page/route-of-page'
 import type { Stylesheet }     from '../stylesheet/stylesheet'
@@ -35,6 +40,9 @@ const STYLESHEET = '/_newt/styles'
 /** What never changes at its path: a browser keeps it a year without asking again. */
 const IMMUTABLE = 'public, max-age=31536000, immutable'
 
+/** Where a region is painted again, under the pages' prefix: at its name. */
+const REGIONS = '/_newt/regions'
+
 /** A page with what frames and guards it: the layouts and guards of its folder and every folder above, outermost first. */
 type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[] }
 
@@ -42,10 +50,13 @@ type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[] }
  * The router of a context's pages, from its folder: each `**\/page.tsx` is a GET at its path under `prefix`, its folders
  * the path and a `[param]` one of its segments. A `guard.ts` guards, and a `layout.tsx` frames, every page in its folder
  * and under it. Two pages at one path stop it, naming both.
+ *
+ * Each region a `*.region.tsx` exports is painted again, on its own, at `/_newt/regions/<its name>`: guarded as a page
+ * of its folder, and given its signals as Datastar sends them.
  */
 export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
   const modules: PageModules = context ? modulesOf(context) : {}
-  const files = [...new Bun.Glob('**/{page.tsx,layout.tsx,guard.ts}').scanSync({ cwd: folder })].map(file => file.replaceAll('\\', '/'))
+  const files = [...new Bun.Glob('**/{page.tsx,layout.tsx,guard.ts,*.region.ts,*.region.tsx}').scanSync({ cwd: folder })].map(file => file.replaceAll('\\', '/'))
   const exported = async <T>(file: string, what: string): Promise<T> => {
     const { default: found } = await import(`${folder}/${file}`) as { default?: T }
     if (typeof found !== 'function') {
@@ -73,6 +84,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
   router.get(datastar, () => new Response(Bun.file(DATASTAR_FILE), {
     headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': IMMUTABLE },
   }), { public: true })
+  const answering: Answering = { authenticate, stylesheet, prefix, modules, datastar: `${prefix}${datastar}` }
   const taken = new Map<string, string>()
   for (const file of [...at('page.tsx').values()].sort()) {
     const path = routeOfPage(file, prefix)
@@ -88,9 +100,38 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       guards: await Promise.all(above.flatMap(each => guards.has(each) ? [exported<Guard>(guards.get(each)!, 'guard')] : [])),
     }
     // Who may see it is its guards' to say, not the router's.
-    router.get(path, request => answer(found, request, { authenticate, stylesheet, prefix, modules, datastar: `${prefix}${datastar}` }), { public: true })
+    router.get(path, request => answer(found, request, answering), { public: true })
+  }
+  const regions = new Map<string, string>()
+  for (const file of files.filter(each => /\.region\.tsx?$/.test(each)).sort()) {
+    const above = foldersAbove(folderOf(file))
+    const fileGuards = await Promise.all(above.flatMap(each => guards.has(each) ? [exported<Guard>(guards.get(each)!, 'guard')] : []))
+    for (const exportedRegion of Object.values(await import(`${folder}/${file}`) as Record<string, unknown>).filter(isRegion)) {
+      const definition = definitionOf(exportedRegion)
+      const other = regions.get(definition.name)
+      if (other) {
+        throw new Error(`${other} and ${file} both give a region named ${definition.name}: a region's name is its id, one per page`)
+      }
+      regions.set(definition.name, file)
+      // A region is a page of its own, with no layout: its element alone, for Datastar to put where its id is.
+      const found: FoundPage = { paint: props => paintRegion(definition, signalsOf(props.request), props), layouts: [], guards: fileGuards }
+      router.get(`${REGIONS}/${definition.name}`, request => answer(found, request, answering), { public: true })
+    }
   }
   return router
+}
+
+/** The signals Datastar sends with a GET, as JSON in its `datastar` parameter: none, without it. */
+function signalsOf(request: Request): unknown {
+  const sent = new URL(request.url).searchParams.get('datastar')
+  if (sent === null) {
+    return {}
+  }
+  try {
+    return JSON.parse(sent)
+  } catch (error) {
+    throw new MalformedBody(error)
+  }
 }
 
 type Answering = { authenticate: Authenticator | undefined, stylesheet: Stylesheet | null, prefix: string, modules: PageModules, datastar: string }
@@ -116,7 +157,9 @@ async function answer({ paint, layouts, guards }: FoundPage, request: HttpReques
     }
     return htmlAnswer(await framed)
   }
-  return actor ? runAsActor(actor, run) : run()
+  // Its regions read the page they are painted in: its modules, its actor and its request.
+  const inThisPage = () => inPage(props, run)
+  return actor ? runAsActor(actor, inThisPage) : inThisPage()
 }
 
 /** The folder of a file under the pages' folder: '' for one at its root. */

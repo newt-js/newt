@@ -157,6 +157,44 @@ describe('pagesAt', () => {
     expect(await bundle.text()).toBe(await Bun.file(DATASTAR_FILE).text())
   })
 
+  test('a region is painted in its page with its id, and again on its own, guarded as a page of its folder', async () => {
+    const regionFile = (name: string) => [
+      `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+      `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+      `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+      `export const Rows = region('${name}', {`,
+      '  signals: z.object({ search: z.string().default("") }),',
+      '  render: async ({ search }, { modules, actor }) => new Html(`<tbody>${await modules.contacts.list(search)} for ${actor?.userId}</tbody>`),',
+      '})',
+    ].join('\n')
+    const folder = await pages({
+      'guard.ts': 'export default ({ actor }) => actor ? undefined : new Response("sign in", { status: 302 })\n',
+      'contacts/rows.region.ts': regionFile('contact-rows'),
+      'contacts/page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `<table>${await Rows({})}</table>`\n',
+    })
+    class Contact_Module extends Module {
+      list = async (search: string) => ['Ana', 'Luis'].filter(name => name.toLowerCase().includes(search)).join(', ')
+    }
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, { contacts: new Contact_Module('contacts', base.useCaseRunner) })
+      }
+    }
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
+    const router = await pagesAt(folder, '', { context, authenticate: async request => request.headers.get('x-user') ? { userId: request.headers.get('x-user')! } : null })
+    const at = (path: string, user?: string) => answerOf([router], new Request(`http://ws.test${path}`, { headers: user ? { 'x-user': user } : {} }))!
+    const again = (signals: string, user = 'ana') => at(`/_newt/regions/contact-rows?datastar=${encodeURIComponent(signals)}`, user)
+
+    expect(await (await at('/contacts', 'ana'))!.text()).toBe('<table><tbody id="contact-rows">Ana, Luis for ana</tbody></table>')
+    const painted = (await again('{"search":"lu","other":true}'))!
+    expect(painted.headers.get('content-type')).toBe('text/html; charset=utf-8')
+    expect(await painted.text()).toBe('<tbody id="contact-rows">Luis for ana</tbody>')
+    expect((await at('/_newt/regions/contact-rows'))!.status).toBe(302)
+    expect((await again('{"search":'))!.status).toBe(400)
+    expect((await again('{"search":3}'))!.status).toBe(400)
+    await expect(pagesAt(await pages({ 'a.region.ts': regionFile('rows'), 'b/c.region.ts': regionFile('rows') }), '')).rejects.toThrow('a.region.ts and b/c.region.ts both give a region named rows')
+  })
+
   test('styles that name a file that is not there stop it', async () => {
     await expect(pagesAt(await pages({ 'page.tsx': painting('a') }), '', { styles: ['/nowhere/base.css'] })).rejects.toThrow('The pages\' styles name /nowhere/base.css, which is not there')
   })
