@@ -2,6 +2,7 @@ import { join }          from 'node:path'
 // --------------------------------------------------------
 import { pieceNames }    from '../../names/piece-names/piece-names'
 import { findPages }     from '../../project/find-pages/find-pages'
+import { needsPage }     from '../../project/find-pages/find-pages'
 import { regionTsx }     from '../../templates/pages/pages-tsx'
 import { defineCommand } from '../command'
 import { CommandError }  from '../command-error/command-error'
@@ -18,7 +19,9 @@ export const ADD_REGION = defineCommand({
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args
     if (name === undefined || rest.length > 0) throw new CommandError(USAGE)
-    const { pages, inside } = await findPages(given, cwd, options.backend, USAGE)
+    const found = await findPages(given, cwd, options.backend, USAGE)
+    needsPage(found, given!)
+    const { pages, inside } = found
     const region = pieceNames(name, 'a region')
     return {
       changes: [{ action: 'create', path: join(pages, inside, `${region.folder}.region.tsx`), content: regionTsx(region) }],

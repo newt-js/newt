@@ -53,25 +53,34 @@ export const ${region.type} = region('${region.folder}', {
 `
 }
 
-/** What an action calls: one use case of a module, with the schema of its input when the module has one. */
-export type ActionCall = { module: string, moduleType: string, moduleFile: string, useCase: string, schema: { name: string, file: string } | null }
+/**
+ * What an action sends its use case: the input its module's schema reads; nothing; or one value, a string, a number or
+ * a boolean, by its name.
+ */
+export type ActionInput = { kind: 'schema', name: string, file: string } | { kind: 'none' } | { kind: 'value', name: string, type: 'string' | 'number' | 'boolean' }
+
+/** What an action calls: one use case of a module, with what it sends it. */
+export type ActionCall = { module: string, moduleType: string, moduleFile: string, useCase: string, input: ActionInput }
 
 /** An action: a form's or a button's, which calls one use case of its module. */
-export function actionTs(action: PieceNames, depth: number, { module, moduleType, moduleFile, useCase, schema }: ActionCall): string {
+export function actionTs(action: PieceNames, depth: number, { module, moduleType, moduleFile, useCase, input }: ActionCall): string {
   const lines = [
     'import type { ActionProps } from \'@newt-js/core/http\'',
     'import { action } from \'@newt-js/core/http\'',
-    ...schema ? [] : ['import { z } from \'zod\''],
+    ...input.kind === 'schema' ? [] : ['import { z } from \'zod\''],
     '// --------------------------------------------------------',
     `import type { ${moduleType} } from '${up(depth)}modules/${module}/${moduleFile}'`,
-    ...schema ? [`import { ${schema.name} } from '${up(depth)}modules/${module}/${schema.file}'`] : [],
+    ...input.kind === 'schema' ? [`import { ${input.name} } from '${up(depth)}modules/${module}/${input.file}'`] : [],
   ]
+  const schema = input.kind === 'schema' ? input.name : input.kind === 'value' ? `z.object({ ${input.name}: z.${input.type}() })` : 'z.object({})'
+  const taken = input.kind === 'schema' ? 'input' : input.kind === 'value' ? `{ ${input.name} }` : '_input'
+  const sent = input.kind === 'schema' ? 'input' : input.kind === 'value' ? input.name : ''
   return `${aligned(lines)}
 
 /** ${action.words[0]!.toUpperCase()}${action.words.slice(1)}: the ${module} module's ${useCase}, with what its form or its button sends. */
 export const ${action.camel} = action(
-  ${schema ? schema.name : 'z.object({})'},
-  (input, { modules: { ${module} } }: ActionProps<{ ${module}: ${moduleType} }>) => ${module}.${useCase}(input),
+  ${schema},
+  (${taken}, { modules: { ${module} } }: ActionProps<{ ${module}: ${moduleType} }>) => ${module}.${useCase}(${sent}),
 )
 `
 }

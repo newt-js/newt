@@ -1,7 +1,7 @@
 import { default as ts } from 'typescript'
 
-/** `input`: the type its first input is written with (`string`), when it takes one. */
-export type UseCase = { inputs: number, input: string | null, returnsNothing: boolean }
+/** `input`: the type its first input is written with (`string`), when it takes one; `inputName`, its name (`id`). */
+export type UseCase = { inputs: number, input: string | null, inputName: string | null, returnsNothing: boolean }
 
 /** A use case of a module's class in `code`, read from its method: how many inputs it takes, the type of the first, and whether it tells nothing; null when the class has no such method. */
 export function useCaseOf(code: string, className: string, name: string): UseCase | null {
@@ -11,5 +11,7 @@ export function useCaseOf(code: string, className: string, name: string): UseCas
   if (!method) return null
   const returned = method.type?.getText(source).replace(/\s+/g, '')
   const input = method.parameters[0]?.type?.getText(source).replace(/\s+/g, '') ?? null
-  return { inputs: method.parameters.length, input, returnsNothing: returned === 'Promise<void>' || returned === 'void' }
+  const first = method.parameters[0]?.name
+  const inputName = first !== undefined && ts.isIdentifier(first) ? first.text : null
+  return { inputs: method.parameters.length, input, inputName, returnsNothing: returned === 'Promise<void>' || returned === 'void' }
 }

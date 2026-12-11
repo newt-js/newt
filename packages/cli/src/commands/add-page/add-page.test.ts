@@ -18,7 +18,7 @@ async function withPages(): Promise<string> {
   const module = join(backend, 'src/contexts/sales/modules/order')
   await Bun.write(join(module, 'order.schema.ts'), `${await Bun.file(join(module, 'order.schema.ts')).text()}\nexport const OrderPlaceSchema = OrderSchema\n`)
   const code = await Bun.file(join(module, 'order.module.ts')).text()
-  await Bun.write(join(module, 'order.module.ts'), code.replace(/\n}\s*$/, '\n\n  async place(input: OrderPlaceDTO): Promise<void> {}\n\n  async note(text: string): Promise<void> {}\n}\n'))
+  await Bun.write(join(module, 'order.module.ts'), code.replace(/\n}\s*$/, '\n\n  async place(input: OrderPlaceDTO): Promise<void> {}\n\n  async note(text: string): Promise<void> {}\n\n  async stats(filter: { a: string }, more: number): Promise<void> {}\n}\n'))
   return backend
 }
 
@@ -44,16 +44,29 @@ describe('newt add page, region and action', () => {
     expect(placed).toContain('import type { Order_Module } from \'../../../modules/order/order.module\'')
     expect(placed).toContain('import { OrderPlaceSchema }  from \'../../../modules/order/order.schema\'')
     expect(placed).toContain('export const placeOrder = action(\n  OrderPlaceSchema,\n  (input, { modules: { order } }: ActionProps<{ order: Order_Module }>) => order.place(input),\n)')
-    // A use case whose input has no schema of the module's: its schema is the action's to write, as its next step says.
-    const noted = await run(ADD_ACTION, ['sales/orders/[id]', 'note-again', '--calls', 'order.note'], backend)
-    expect(noted.text).toContain('its schema: the input of Order_Module.note')
-    expect(await read(backend, 'orders/[id]/note-order.action.ts')).toContain('  z.object({}),')
+    // A use case that takes one value: the action's schema is that value, by its name.
+    expect(await read(backend, 'orders/[id]/note-order.action.ts')).toContain('  z.object({ text: z.string() }),\n  ({ text }, { modules: { order } }: ActionProps<{ order: Order_Module }>) => order.note(text),')
+    // One that takes what no action sends as it is: it says so, and writes nothing.
+    expect((await run(ADD_ACTION, ['sales/orders/[id]', 'stats', '--calls', 'order.stats'], backend)).text).toStartWith('Order_Module.stats takes 2 inputs, which an action cannot send as it is')
+    expect(await Bun.file(join(backend, PAGES, 'orders/[id]/stats.action.ts')).exists()).toBe(false)
+  })
+
+  test('its first page, at its context\'s root; and each page\'s path in pages.gen.ts at once, for href', async () => {
+    const backend = await withPages()
+    await Bun.write(join(backend, PAGES, 'pages.gen.ts'), "import { hrefTo } from '@newt-js/core/http'\n\nexport type PagePath = never\n\nexport const href = hrefTo<PagePath>('')\n")
+
+    expect((await run(ADD_PAGE, ['sales'], backend)).code).toBe(0)
+    expect(await read(backend, 'page.tsx')).toContain('<Card title="Home">')
+    expect((await run(ADD_PAGE, ['sales/orders/[id]'], backend)).code).toBe(0)
+    expect(await read(backend, 'pages.gen.ts')).toContain("export type PagePath =\n  | '/'\n  | '/orders/:id'\n\nexport const href")
   })
 
   test('says what is wrong: no pages, a folder that is not one, a module or a use case that is not there', async () => {
     const plain = await moduleProject()
     expect((await run(ADD_PAGE, ['sales/orders'], plain)).text).toStartWith('The context sales has no pages')
     const backend = await withPages()
+    expect((await run(ADD_REGION, ['sales/orders', 'order-lines'], backend)).text).toBe('orders has no page.tsx: add it first with newt add page sales/orders')
+    expect((await run(ADD_PAGE, ['sales/orders'], backend)).code).toBe(0)
     expect((await run(ADD_PAGE, ['shop/orders'], backend)).text).toBe('The backend has no context shop: add it with newt add context shop')
     expect((await run(ADD_PAGE, ['sales/Orders'], backend)).text).toStartWith('\'Orders\' cannot be a folder of pages')
     expect((await run(ADD_REGION, ['sales/orders', 'OrderLines'], backend)).text).toStartWith('\'OrderLines\' cannot name a region')
