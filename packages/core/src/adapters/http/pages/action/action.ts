@@ -73,7 +73,16 @@ export function formIdOf(action: AnyAction): string {
 
 /** The id of the form of the action answered at this path: `form-contacts-create-contact-createContact`. */
 export function formIdAt(path: string): string {
-  return `form-${path.slice(path.indexOf('/_newt/actions/') + '/_newt/actions/'.length).replaceAll('/', '-')}`
+  // Only what a CSS selector takes as it is: `[id]`, a folder's param, would make `#form-…` no selector at all.
+  return `form-${path.slice(path.indexOf('/_newt/actions/') + '/_newt/actions/'.length).replace(/[^A-Za-z0-9_-]/g, '-')}`
+}
+
+/**
+ * A value in the query of an expression's `@post('…')`, as JSON: escaped as a URL's, and its `'`, `(`, `)`, `!`, `*` and
+ * `~` too, which a URL keeps as they are, and which would end the expression's string, and run what follows.
+ */
+function queryValueOf(value: unknown): string {
+  return encodeURIComponent(JSON.stringify(value)).replace(/['()!*~]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
 }
 
 /** What an action takes, as its schema reads it: the props of a form, a button's input. */
@@ -108,8 +117,8 @@ export function post<A extends AnyAction>(action: A, { input, done, form = false
   const path = endpointOf(action)
   const query = [
     ...form ? [FORM] : [],
-    ...input === undefined ? [] : [`${INPUT}=${encodeURIComponent(JSON.stringify(input))}`],
-    ...done === undefined ? [] : [`${DONE}=${encodeURIComponent(JSON.stringify(done))}`],
+    ...input === undefined ? [] : [`${INPUT}=${queryValueOf(input)}`],
+    ...done === undefined ? [] : [`${DONE}=${queryValueOf(done)}`],
   ].join('&')
   return `@post('${path}${query === '' ? '' : `?${query}`}')`
 }

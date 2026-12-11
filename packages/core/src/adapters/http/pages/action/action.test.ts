@@ -7,6 +7,7 @@ import type { ActionProps }   from './action'
 import { action }             from './action'
 import { actionServedAt }     from './action'
 import { definitionOfAction } from './action'
+import { formIdAt }           from './action'
 import { post }               from './action'
 import { signalsNameOf }      from './action'
 
@@ -36,5 +37,22 @@ describe('action', () => {
     expect(post(create, { form: true, done: { name: '' } })).toBe(`@post('/_newt/actions/contacts/create/createContact?form&done=${encodeURIComponent('{"name":""}')}')`)
     expect(post(create, { input: { name: 'Ana' } })).toBe(`@post('/_newt/actions/contacts/create/createContact?input=${encodeURIComponent('{"name":"Ana"}')}')`)
     expect(signalsNameOf(create)).toBe('createContact')
+  })
+
+  test('what a person wrote, in its input or its done, cannot end the expression\'s string and run what follows', () => {
+    const create = action(Create, () => undefined)
+    actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create/createContact')
+    const name = 'x\')-alert(document.domain)-(\'!*~"\\'
+
+    const expression = post(create, { input: { name }, done: { name } })
+    const inside = /^@post\('([^']*)'\)$/.exec(expression)![1]!
+    expect(inside).not.toMatch(/[()'"\\]/)
+    const query = new URLSearchParams(inside.slice(inside.indexOf('?') + 1))
+    expect(JSON.parse(query.get('input')!)).toEqual({ name })
+    expect(JSON.parse(query.get('done')!)).toEqual({ name })
+  })
+
+  test('a form\'s id is a CSS selector as it is, under a folder that is a param too', () => {
+    expect(formIdAt('/app/_newt/actions/invoices/[id]/archive-it/archiveIt')).toBe('form-invoices--id--archive-it-archiveIt')
   })
 })
