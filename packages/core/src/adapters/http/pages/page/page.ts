@@ -14,6 +14,8 @@ export type PageProps<Modules = PageModules> = {
   actor: Actor | null
   /** Where the pages' stylesheet is, for a layout's <link rel="stylesheet">: null without styles. */
   stylesheet: string | null
+  /** Where newt serves Datastar, pinned, for a layout's <Head />: under the pages' prefix, at a path with its version. */
+  datastar: string
   /** Every module of the context `pagesAt` is given, by name: its use cases run as who asks. None without a context. */
   modules: Modules
 }

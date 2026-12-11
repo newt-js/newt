@@ -32,6 +32,9 @@ export type PagesOptions = {
 /** Where a stylesheet is served, under the pages' prefix. */
 const STYLESHEET = '/_newt/styles'
 
+/** What never changes at its path: a browser keeps it a year without asking again. */
+const IMMUTABLE = 'public, max-age=31536000, immutable'
+
 /** A page with what frames and guards it: the layouts and guards of its folder and every folder above, outermost first. */
 type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[] }
 
@@ -59,9 +62,17 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
     await stylesheet.now()
     router.get(`${STYLESHEET}/:hash`, async () => {
       const { css } = await stylesheet.now()
-      return new Response(css, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable' } })
+      return new Response(css, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': IMMUTABLE } })
     }, { public: true })
   }
+  // Datastar, from newt and not a CDN: it works offline, and always at the version newt was tested with. Imported here,
+  // not at the top: @newt-js/html is optional, and a backend without pages never loads it.
+  const { DATASTAR_FILE, DATASTAR_VERSION } = await import('@newt-js/html')
+  // Its version in the path, so a browser keeps it until it changes.
+  const datastar = `/_newt/datastar@${DATASTAR_VERSION}.js`
+  router.get(datastar, () => new Response(Bun.file(DATASTAR_FILE), {
+    headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': IMMUTABLE },
+  }), { public: true })
   const taken = new Map<string, string>()
   for (const file of [...at('page.tsx').values()].sort()) {
     const path = routeOfPage(file, prefix)
@@ -77,17 +88,17 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       guards: await Promise.all(above.flatMap(each => guards.has(each) ? [exported<Guard>(guards.get(each)!, 'guard')] : [])),
     }
     // Who may see it is its guards' to say, not the router's.
-    router.get(path, request => answer(found, request, { authenticate, stylesheet, prefix, modules }), { public: true })
+    router.get(path, request => answer(found, request, { authenticate, stylesheet, prefix, modules, datastar: `${prefix}${datastar}` }), { public: true })
   }
   return router
 }
 
-type Answering = { authenticate: Authenticator | undefined, stylesheet: Stylesheet | null, prefix: string, modules: PageModules }
+type Answering = { authenticate: Authenticator | undefined, stylesheet: Stylesheet | null, prefix: string, modules: PageModules, datastar: string }
 
-async function answer({ paint, layouts, guards }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix, modules }: Answering): Promise<Response> {
+async function answer({ paint, layouts, guards }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix, modules, datastar }: Answering): Promise<Response> {
   const actor = authenticate ? await authenticate(request) : null
   const href = stylesheet ? `${prefix}${STYLESHEET}/${(await stylesheet.now()).hash}.css` : null
-  const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href, modules }
+  const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href, datastar, modules }
   const run = async () => {
     for (const each of guards) {
       const stopped = await each(props)

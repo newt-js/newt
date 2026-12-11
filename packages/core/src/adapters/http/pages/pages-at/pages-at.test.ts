@@ -1,20 +1,22 @@
-import { afterEach }      from 'bun:test'
-import { describe }       from 'bun:test'
-import { expect }         from 'bun:test'
-import { test }           from 'bun:test'
-import { mkdtemp }        from 'node:fs/promises'
-import { rm }             from 'node:fs/promises'
-import { tmpdir }         from 'node:os'
-import { join }           from 'node:path'
+import { DATASTAR_FILE }    from '@newt-js/html'
+import { DATASTAR_VERSION } from '@newt-js/html'
+import { afterEach }        from 'bun:test'
+import { describe }         from 'bun:test'
+import { expect }           from 'bun:test'
+import { test }             from 'bun:test'
+import { mkdtemp }          from 'node:fs/promises'
+import { rm }               from 'node:fs/promises'
+import { tmpdir }           from 'node:os'
+import { join }             from 'node:path'
 // --------------------------------------------------------
-import { MemoryCluster }  from '../../../../application/cluster/memory-cluster/memory-cluster'
-import { BoundedContext } from '../../../../application/context/bounded-context/bounded-context'
-import { ContextBase }    from '../../../../application/context/context-base/context-base'
-import { Platform }       from '../../../../application/platform/platform/platform'
-import { Module }         from '../../../../domain/module/module/module'
-import { MemoryDatabase } from '../../../database/memory/memory-database/memory-database'
-import { answerOf }       from '../../serve/answer-of/answer-of'
-import { pagesAt }        from './pages-at'
+import { MemoryCluster }    from '../../../../application/cluster/memory-cluster/memory-cluster'
+import { BoundedContext }   from '../../../../application/context/bounded-context/bounded-context'
+import { ContextBase }      from '../../../../application/context/context-base/context-base'
+import { Platform }         from '../../../../application/platform/platform/platform'
+import { Module }           from '../../../../domain/module/module/module'
+import { MemoryDatabase }   from '../../../database/memory/memory-database/memory-database'
+import { answerOf }         from '../../serve/answer-of/answer-of'
+import { pagesAt }          from './pages-at'
 
 const folders: string[] = []
 
@@ -139,6 +141,20 @@ describe('pagesAt', () => {
     await Bun.write(join(folder, 'mine.css'), '.mine { color: green }')
     expect(await href()).not.toBe(first)
     expect(await (await at(await href())).text()).toContain('green')
+  })
+
+  test('Datastar is served at a path with its version, as it was released, and every layout is told where', async () => {
+    const router = await pagesAt(await pages({
+      'layout.tsx': 'export default async ({ children, datastar }) => `<script src="${datastar}"></script>${await children}`\n',
+      'page.tsx': painting('home'),
+    }), '/auth')
+    const at = (path: string) => answerOf([router], new Request(`http://ws.test${path}`))!
+
+    const src = /src="([^"]+)"/.exec(await (await at('/auth'))!.text())![1]!
+    expect(src).toBe(`/auth/_newt/datastar@${DATASTAR_VERSION}.js`)
+    const bundle = (await at(src))!
+    expect([bundle.headers.get('content-type'), bundle.headers.get('cache-control')]).toEqual(['text/javascript; charset=utf-8', 'public, max-age=31536000, immutable'])
+    expect(await bundle.text()).toBe(await Bun.file(DATASTAR_FILE).text())
   })
 
   test('styles that name a file that is not there stop it', async () => {
