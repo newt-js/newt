@@ -23,7 +23,8 @@ export type FormProps = {
 
 /**
  * A form that calls an action, through Datastar and not the browser: what its fields bind is sent as signals. An error
- * of the action is painted where it belongs: each issue beside its field, and any other at the end of the form.
+ * of the action is painted where it belongs: each issue in the <FieldError> of its field, and any other at the end of
+ * the form. It has no look of its own: its class, and its fields, are the page's.
  */
 export async function Form({ action, children, ...attributes }: FormProps): Promise<Html> {
   const { jsx } = await import('@newt-js/html/jsx-runtime')
@@ -31,43 +32,24 @@ export async function Form({ action, children, ...attributes }: FormProps): Prom
     ...attributes,
     'id': formIdOf(action),
     'data-on:submit__prevent': post(action),
-    'children': [children, alert(jsx, FORM_ERROR)],
+    'children': [children, FieldError({ name: FORM_ERROR })],
   })
 }
 
-export type FieldProps = {
-  /** The signal it binds, as its schema names it: an issue whose path is this name is painted beside it. */
+export type FieldErrorProps = {
+  /** The field whose errors it shows, as its action's schema names it; `_form` for those of the whole form. */
   name: string
-  label: string
-  /** Its control: an input, a select or a textarea, given an id and its alert if it has none. */
-  children?: Child
+  /** Its id, for the `aria-describedby` of the control it speaks of. */
+  id?: string
 }
 
-/** The controls a label names, and whose opening tag is given an id. */
-const CONTROL = /^<(input|select|textarea)\b((?:\s[^>]*)?)>/
-
-/** A field of a form, as Basecoat draws one: its label, its control, and the alert its errors are painted in. */
-export async function Field({ name, label, children }: FieldProps): Promise<Html> {
-  const { render, Html } = await import('@newt-js/html')
+/**
+ * Where the errors of a field are painted, inside its form: an alert, empty until its action says otherwise. It has no
+ * look of its own: a page puts it beside its control, and styles it as the rest of its fields.
+ */
+export async function FieldError({ name, id }: FieldErrorProps): Promise<Html> {
   const { jsx } = await import('@newt-js/html/jsx-runtime')
-  const painted = (await render(children)).trimStart()
-  const opening = CONTROL.exec(painted)
-  const own = opening ? /\sid="([^"]+)"/.exec(opening[2]!)?.[1] : undefined
-  const id = own ?? `field-${name}-${crypto.randomUUID().slice(0, 8)}`
-  const control = opening && own === undefined
-    ? `<${opening[1]} id="${id}" aria-describedby="${id}-error"${opening[2]}>${painted.slice(opening[0].length)}`
-    : painted
-  return jsx('div', {
-    class: 'field',
-    children: [jsx('label', { for: id, children: label }), new Html(control), alert(jsx, name, `${id}-error`)],
-  })
-}
-
-type Jsx = typeof import('@newt-js/html/jsx-runtime').jsx
-
-/** Where the errors of a field, or of the whole form, are painted: empty until there is one. */
-function alert(jsx: Jsx, of: string, id?: string): Promise<Html> {
-  return jsx('p', { 'id': id, 'role': 'alert', 'data-error-for': of, 'children': jsx('span', {}) })
+  return jsx('p', { 'id': id, 'role': 'alert', 'data-error-for': name, 'children': jsx('span', {}) })
 }
 
 /** The error an action threw, as messages by field: undefined for one a form does not paint, as a bug. */

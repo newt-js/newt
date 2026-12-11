@@ -7,7 +7,7 @@ import { ValidationError }    from '../../../../domain/errors/validation-error/v
 import { action }             from '../action/action'
 import { actionServedAt }     from '../action/action'
 import { definitionOfAction } from '../action/action'
-import { Field }              from './form'
+import { FieldError }         from './form'
 import { Form }               from './form'
 import { errorEvents }        from './form'
 import { errorsOf }           from './form'
@@ -33,13 +33,9 @@ describe('Form', () => {
     )
   })
 
-  test('a field labels its control, gives it an id and its alert, and keeps an id the control has', async () => {
-    const field = (await Field({ name: 'name', label: 'Nombre', children: Promise.resolve(new (await import('@newt-js/html')).Html('<input class="input" data-bind:name>')) })).toString()
-    const id = /<label for="(field-name-\w+)">Nombre<\/label>/.exec(field)![1]!
-
-    expect(field).toBe(`<div class="field"><label for="${id}">Nombre</label><input id="${id}" aria-describedby="${id}-error" class="input" data-bind:name><p id="${id}-error" role="alert" data-error-for="name"><span></span></p></div>`)
-    const owned = (await Field({ name: 'name', label: 'Nombre', children: Promise.resolve(new (await import('@newt-js/html')).Html('<input id="mine">')) })).toString()
-    expect(owned).toStartWith('<div class="field"><label for="mine">Nombre</label><input id="mine">')
+  test('the error of a field is an alert with no look of its own, empty until its action fills it', async () => {
+    expect((await FieldError({ name: 'name', id: 'name-error' })).toString()).toBe('<p id="name-error" role="alert" data-error-for="name"><span></span></p>')
+    expect((await FieldError({ name: 'kind' })).toString()).toBe('<p role="alert" data-error-for="kind"><span></span></p>')
   })
 })
 
