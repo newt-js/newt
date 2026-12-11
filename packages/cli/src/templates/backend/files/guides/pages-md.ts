@@ -51,6 +51,10 @@ A region's signals are the page's, by their names: \`field(ContactRows, 'search'
 action's, under its name: \`field(createContact, 'name')\` is \`createContact.name\`, which its \`<Form initial>\`
 declares and its done empties.
 
+A region with \`url: true\` keeps its signals in its page's URL, \`/contacts?kind=person&search=ana\`: a link shows
+what the one who shared it saw. They come from the URL as text, so its schema takes strings: \`z.enum(['', 'person'])\`,
+never a boolean.
+
 ## Live
 
 A region that names events, \`on: ['contact.*']\`, is painted again in every page open that shows it once its
@@ -59,7 +63,7 @@ context publishes one, in this tab or any other: an action needs to repaint noth
 ## The kit, and the exception
 
 Compose \`Page\`, \`Card\`, \`Stack\`, \`Inline\`, \`Grid\`, \`Table\`, \`Field\`, \`Input\`, \`Select\`, \`Switch\`,
-\`Button\`, \`Badge\`, \`Dialog\`, \`Heading\`, \`Text\`. Nothing outside the kit names Basecoat: no class of its, no
+\`Tabs\`, \`Button\`, \`Badge\`, \`Dialog\`, \`Heading\`, \`Text\`. Nothing outside the kit names Basecoat: no class of its, no
 \`basecoat-css\`, none of its variables.
 
 When the kit has not what a page needs, make it once in \`components/ui/<name>/\`: its \`.tsx\`, with a \`Why:\` line

@@ -23,6 +23,12 @@ export type RegionOptions<S extends Signals, Modules> = {
    * is published, every page open that shows it paints it again, with its signals as they are there. None, without it.
    */
   on?: string[]
+  /**
+   * Its signals are kept in its page's URL, as its query: `/contacts?kind=person&search=ana`, for a link to show what
+   * the one who shared it saw. Painted in its page, it reads them from there; changed in the browser, the URL says them
+   * again, without the ones at their default. They come from the URL as text: its schema takes strings, or coerces them.
+   */
+  url?: boolean
   /** What it paints: one element, to which newt gives the region's name as its id. */
   render: (signals: z.output<S>, props: RegionProps<Modules>) => Html | Promise<Html>
 }
@@ -32,6 +38,8 @@ export type RegionDefinition = {
   name: string
   signals: Signals
   on: string[]
+  /** The names of its signals kept in its page's URL: none, unless it says url. */
+  url: string[]
   render: (signals: Record<string, unknown>, props: RegionProps) => Html | Promise<Html>
 }
 
@@ -50,14 +58,18 @@ const OPENING = /^<([a-zA-Z][\w-]*)((?:\s[^>]*)?)>/
  * A region: a piece of a page with a name, painted again on its own, without painting the page. newt gives the element
  * it paints the name as its id, and an endpoint that paints it again: a page never writes either.
  */
-export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModules>(name: string, { signals, on = [], render }: RegionOptions<S, Modules>): Region<S> {
+export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModules>(name: string, { signals, on = [], url = false, render }: RegionOptions<S, Modules>): Region<S> {
   if (!NAME.test(name)) {
     throw new Error(`The region ${name}: a region's name is its id, in lower case with hyphens, as contact-rows`)
+  }
+  if (url && !(signals instanceof z.ZodObject)) {
+    throw new Error(`The region ${name} keeps its signals in the URL, but has none named: its signals are a z.object`)
   }
   const definition: RegionDefinition = {
     name,
     signals: signals ?? z.object({}),
     on,
+    url: url ? Object.keys((signals as unknown as z.ZodObject).shape) : [],
     render: render as RegionDefinition['render'],
   }
   const component = async (given: Partial<z.input<S>>) => {
@@ -66,7 +78,7 @@ export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModule
       throw new Error(`The region ${name} is painted outside a page: a region is painted by a page, or by its endpoint`)
     }
     const { children: _, ...values } = given as Record<string, unknown>
-    return paintRegion(definition, values, page)
+    return paintRegion(definition, { ...fromUrl(definition, page.request), ...values }, page)
   }
   return Object.assign(component, { [DEFINITION]: definition })
 }
@@ -85,9 +97,14 @@ export function definitionOf(region: Region): RegionDefinition {
  * A region painted with these signals, parsed with its schema, its element given its name as id. One painted again on
  * events also listens, on its window, for newt to say so: then it asks its endpoint for itself.
  */
-export async function paintRegion(definition: RegionDefinition, given: unknown, { modules, actor, request }: RegionProps): Promise<Html> {
-  const { name, signals, on, render } = definition
-  const painted = (await render(signals.parse(given), { modules, actor, request })).toString().trimStart()
+export async function paintRegion(definition: RegionDefinition, given: unknown, props: RegionProps): Promise<Html> {
+  const { modules, actor, request } = props
+  const { name, signals, on, url, render } = definition
+  const parsed = signals.parse(given)
+  if (url.length > 0) {
+    keptInUrl(props, definition, parsed)
+  }
+  const painted = (await render(parsed, { modules, actor, request })).toString().trimStart()
   const opening = OPENING.exec(painted)
   if (!opening) {
     throw new Error(`The region ${name} paints no element: it paints one, as <tbody>…</tbody>, which is given its id`)
@@ -144,4 +161,63 @@ export function insideOf(painted: string, name: string): string {
     throw new Error(`The region ${name} is appended to, but its element holds nothing: it paints one with its rows inside`)
   }
   return painted.slice(opening[0].length, closing)
+}
+
+/** The signals of a region kept in the URL, as its page's query says them: only those there. */
+function fromUrl({ url }: RegionDefinition, request: Request): Record<string, string> {
+  const query = new URL(request.url).searchParams
+  return Object.fromEntries(url.filter(each => query.has(each)).map(each => [each, query.get(each)!]))
+}
+
+/** The signal kept in the URL: its value as its page was painted, and the one that leaves it out of the URL. */
+export type UrlSignal = { value: unknown, otherwise: string }
+
+const inUrl = new WeakMap<RegionProps, Map<string, UrlSignal>>()
+
+function keptInUrl(props: RegionProps, { signals, url }: RegionDefinition, parsed: Record<string, unknown>): void {
+  const kept = inUrl.get(props) ?? new Map<string, UrlSignal>()
+  inUrl.set(props, kept)
+  const { shape } = signals as unknown as z.ZodObject
+  for (const each of url) {
+    const fallback = (shape[each] as z.ZodType).safeParse(undefined)
+    kept.set(each, { value: parsed[each], otherwise: fallback.success ? String(fallback.data ?? '') : '' })
+  }
+}
+
+/**
+ * The signals its regions keep in the URL, of a page painted: given to its body, for the browser to start with them and
+ * say them again in its URL as they change. None, for a page with no such region.
+ */
+export function urlSignalsOf(props: RegionProps): ReadonlyMap<string, UrlSignal> {
+  return inUrl.get(props) ?? new Map()
+}
+
+const ATTRIBUTE: Record<string, string> = { '&': '&amp;', '"': '&quot;', '<': '&lt;', '>': '&gt;' }
+
+const attribute = (text: string) => text.replace(/[&"<>]/g, each => ATTRIBUTE[each]!)
+
+/**
+ * The page painted, its <body> given the signals its regions keep in the URL: data-signals, for the browser to start
+ * with them before any control binds them, and data-effect, which says them again in the URL, replacing it, as they
+ * change. The page as it was, with none.
+ */
+export function withUrlSignals(page: string, kept: ReadonlyMap<string, UrlSignal>): string {
+  if (kept.size === 0) {
+    return page
+  }
+  const body = /<body(?=[\s>])/.exec(page)
+  if (!body) {
+    return page
+  }
+  const values = Object.fromEntries([...kept].map(([name, { value }]) => [name, value]))
+  const said = [...kept].map(([name, { otherwise }]) =>
+    `String($${name}) === ${JSON.stringify(otherwise)} ? query.delete(${JSON.stringify(name)}) : query.set(${JSON.stringify(name)}, $${name})`)
+  const effect = [
+    'const query = new URLSearchParams(location.search)',
+    ...said,
+    "history.replaceState(history.state, '', location.pathname + (query.size > 0 ? '?' + query : '') + location.hash)",
+  ].join('; ')
+  const attributes = ` data-signals="${attribute(JSON.stringify(values))}" data-effect="${attribute(effect)}"`
+  const at = body.index + body[0].length
+  return page.slice(0, at) + attributes + page.slice(at)
 }

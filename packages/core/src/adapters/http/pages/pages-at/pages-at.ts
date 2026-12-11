@@ -37,6 +37,8 @@ import { insideOf }            from '../region/region'
 import { isRegion }            from '../region/region'
 import { paintRegion }         from '../region/region'
 import { servedAt }            from '../region/region'
+import { urlSignalsOf }        from '../region/region'
+import { withUrlSignals }      from '../region/region'
 import { routeOfPage }         from '../route-of-page/route-of-page'
 import { shapeOf }             from '../route-of-page/route-of-page'
 import type { Stylesheet }     from '../stylesheet/stylesheet'
@@ -332,7 +334,7 @@ async function answer({ paint, layouts, guards, region, fromDatastar, isPage }: 
     for (const each of layouts.toReversed()) {
       framed = Promise.resolve(each({ ...props, children: framed }))
     }
-    return htmlAnswer(await framed)
+    return htmlAnswer(withUrlSignals((await framed).toString(), urlSignalsOf(props)))
   }
   // Its regions read the page they are painted in: its modules, its actor and its request.
   const inThisPage = () => inPage(props, run)

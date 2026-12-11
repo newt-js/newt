@@ -214,6 +214,35 @@ describe('pagesAt', () => {
     await expect(pagesAt(await pages({ 'a.region.ts': regionFile('rows'), 'b/c.region.ts': regionFile('rows') }), '')).rejects.toThrow('a.region.ts and b/c.region.ts both give a region named rows')
   })
 
+  test('a region that keeps its signals in the URL is painted from its query, and its page tells the browser to start with them and say them there', async () => {
+    const folder = await pages({
+      'rows.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'export const Rows = region("rows", {',
+        '  url: true,',
+        '  signals: z.object({ search: z.string().default(""), kind: z.enum(["", "person"]).catch("") }),',
+        '  render: ({ search, kind }) => new Html(`<tbody>${search.length} ${kind}</tbody>`),',
+        '})',
+      ].join('\n'),
+      'page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `<html><body><table>${await Rows({})}</table></body></html>`\n',
+      'plain/page.tsx': 'export default () => "<html><body>plain</body></html>"\n',
+    })
+    const router = await pagesAt(folder, '')
+    const text = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
+
+    const page = await text(`/?search=${encodeURIComponent('a"<b')}&kind=robot&other=1`)
+    expect(page).toContain('<tbody id="rows">4 </tbody>')
+    const [, signals] = /<body data-signals="([^"]*)"/.exec(page)!
+    expect(JSON.parse(signals!.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&amp;', '&'))).toEqual({ search: 'a"<b', kind: '' })
+    const [, effect] = /data-effect="([^"]*)"/.exec(page)!
+    expect(effect).toContain('String($search) === &quot;&quot; ? query.delete(&quot;search&quot;) : query.set(&quot;search&quot;, $search)')
+    expect(effect).toContain('history.replaceState(')
+    expect(await text('/?kind=person')).toContain('<tbody id="rows">0 person</tbody>')
+    expect(await text('/plain')).toBe('<html><body>plain</body></html>')
+  })
+
   test('a region refreshed to append adds what is inside its element to the one in the page: two pages leave the rows of both', async () => {
     const folder = await pages({
       'rows.region.ts': [
