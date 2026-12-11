@@ -357,7 +357,7 @@ clearSessionCookie(request, 'session', { secure: true })
 
 ## Running the server
 
-`runContexts` opens one Bun server for every context's router, starts their workers, and stops it all cleanly on `SIGINT` or `SIGTERM`:
+`runContexts` opens one Bun server for every context's router, and its pages' if it gives `pages` (an `HttpRouter` at its site's app path), starts their workers, and stops it all cleanly on `SIGINT` or `SIGTERM`:
 
 ```ts title="src/index.ts"
 return runContexts(contexts, {
@@ -377,7 +377,7 @@ The `serve` options you are most likely to touch:
 | `maxBodyBytes` | Default body limit for the server. |
 | `securityHeaders` | Headers added to every answer. By default `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. `false` drops them; a `null` value drops one. |
 | `hsts` | `true` adds `Strict-Transport-Security` for a year. |
-| `csp`, `proxy` | The Content-Security-Policy of the contexts' apps, and paths forwarded to another server. A context's app is served at `/<context>`: see [Serving an app](/guides/app/). |
+| `proxy` | Paths forwarded to another server. |
 
 :::danger
 Set `trustProxy` only to the number of proxies you really have. With a higher number, a client can fake its IP in `X-Forwarded-For` and slip past IP rate limits.

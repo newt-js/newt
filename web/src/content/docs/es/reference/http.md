@@ -87,7 +87,7 @@ Este es el orden de las comprobaciones por las que pasa una petición, del route
 flowchart TD
   request["Petición"] --> path{"¿Camino de una ruta?"}
   path -->|"no, bajo el prefijo"| notFound["404 route_not_found"]
-  path -->|"no, fuera del prefijo"| none["null: el servidor prueba sus frontends"]
+  path -->|"no, fuera del prefijo"| none["null: el servidor prueba sus otros routers"]
   path -->|"sí"| method{"¿Su método?"}
   method -->|"no"| other["HEAD ejecuta GET, OPTIONS con cors 204, si no 405"]
   method -->|"sí"| body["Tamaño del cuerpo y JSON"]
@@ -361,7 +361,7 @@ return runContexts(contexts, {
 |---|---|---|
 | `context` | `Pick<BoundedContext, 'name' \| 'base' \| 'start' \| 'stopWorker' \| 'close'>` | El contexto. |
 | `router` | `HttpRouter \| undefined` | Sus rutas, servidas por el servidor compartido (`options.serve`). Su prefijo tiene que ser el camino de API de su sitio, o `runContexts` lanza un error antes de arrancar nada. |
-| `app` | `string \| undefined` | Su app, construida aparte, servida en el camino de app de su sitio: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. Sus páginas reciben `<meta name="newt:app">` y `<meta name="newt:api">` con esos caminos, para que el frontend nunca los adivine. |
+| `pages` | `HttpRouter \| undefined` | Sus páginas, pintadas en el servidor. Su prefijo tiene que ser el camino de app de su sitio, o `runContexts` lanza un error antes de arrancar nada. |
 | `site` | `Site \| undefined` | Dónde responde: su host, su camino de app y su camino de API (mira [Sitios](#sitios)). Sin él, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos contextos en el mismo camino de un host lanzan un error. |
 
 `RunContextsOptions`:
@@ -404,7 +404,7 @@ type Site = {
 |---|---|
 | `host` | Su host propio, en minúsculas. Sin él, responde en cualquier host. |
 | `subdomains` | Responde también en cada subdominio de su host. |
-| `app` | El camino de su app, `''` para la raíz. |
+| `app` | El camino de su app, el prefijo del router de sus páginas, `''` para la raíz. |
 | `api` | El camino de su API, el prefijo de su router. |
 
 `siteOf(context: string, given?: Partial<Site>): Site` toma lo que diga `given`, luego `<CONTEXTO>_HOST`, `<CONTEXTO>_APP` y `<CONTEXTO>_API` del `.env` (el nombre en mayúsculas, `-` como `_`), y si no `/<contexto>` y `/<contexto>/api`. En un host propio, su app está en la raíz salvo que diga otra cosa. Un camino empieza por `/`, o lanza un error; `'/'` es `''`. Para moverlos: `siteOf('tasks', { app: '/', api: '/api' })`.
@@ -441,7 +441,6 @@ const { database, storage } = await openData('tasks', {
 | `port` | `number` | — (obligatoria) | Puerto en el que escucha. `0` elige uno libre. |
 | `routers` | `HttpRouter[]` | `[]` | Routers a servir. `runContexts` lo rellena. |
 | `routes` | `Bun.Serve.Routes` | ninguna | Rutas de Bun adicionales. |
-| `frontend` | `string \| FrontendMount[]` | ninguno | Una carpeta compilada o la dirección de un servidor de desarrollo, o varios frontends por camino. |
 | `proxy` | `Record<string, string>` | ninguno | Camino → URL a la que reenviar (por ejemplo, un servidor de desarrollo). |
 | `development` | `boolean` | `false` | Modo desarrollo de Bun (errores detallados). |
 | `health` | `boolean` | encendido en `runContexts`, apagado en `serve` | Sirve `GET /health-check` para todo el backend, y `GET /<contexto>/health-check` para cada contexto que sirve rutas. Público. Responde `{"status":"ok"}`, o 503 `{"status":"stopping"}` mientras se para. |
@@ -449,7 +448,6 @@ const { database, storage } = await openData('tasks', {
 | `trustProxy` | `number` | `0` | Cuántos proxies delante son de confianza para `X-Forwarded-For` y `X-Forwarded-Host`. |
 | `securityHeaders` | `Record<string, string \| null> \| false` | `SECURITY_HEADERS` | Cabeceras añadidas a cada respuesta que no las tenga. `null` quita una; `false` las quita todas. |
 | `hsts` | `boolean \| { maxAgeSeconds?, includeSubDomains?, preload? }` | desactivado | Añade `Strict-Transport-Security`. `true` = un año. |
-| `csp` | `Record<string, string[] \| null> \| false` | `CONTENT_SECURITY_POLICY` | Content-Security-Policy de los frontends de carpeta compilada. |
 | `maxBodyBytes` | `number` | `1048576` | Cuerpo más grande que acepta el servidor; sube al de la ruta que más acepte. |
 | `idleTimeoutSeconds` | `number` | el de Bun | Cierra las conexiones inactivas pasado este tiempo. |
 
@@ -465,50 +463,15 @@ Cabeceras de seguridad por defecto (`SECURITY_HEADERS`):
 | `referrer-policy` | `strict-origin-when-cross-origin` |
 | `x-frame-options` | `DENY` |
 
-### Frontends
-
-```ts
-type FrontendMount = {
-  path: string
-  app: string
-}
-```
-
-La `app` de un contexto (mira [runContexts](#runcontexts)) se sirve como un `FrontendMount` en el camino de app de su sitio; el `frontend` de `serve` monta otros.
-
-| `app` | Se sirve como |
-|---|---|
-| `http://…` o `https://…` (un servidor de desarrollo) | Cada petición bajo `path` se le reenvía, con `X-Forwarded-Host`, `-Proto` y `-For`. Los WebSockets no se reenvían. |
-| cualquier otro `string` (una carpeta compilada) | Los ficheros de la carpeta. Un camino sin fichero recibe `index.html`. Los ficheros que empiezan por punto nunca se sirven. Sin `index.html` → 503. El texto va comprimido con gzip si el navegador lo acepta. Cada fichero va con `Cache-Control: no-cache` y un `ETag`; un `If-None-Match` que coincide recibe `304`. |
-
-Los caminos empiezan por `/`; dos frontends en el mismo camino lanzan un error, y responde el camino más largo que contiene la petición. Las rutas de los routers ganan a los frontends, y un camino bajo el prefijo de un router que no coge ninguna ruta da 404. Mira [Servir una app](/es/guides/app/).
-
-Las páginas HTML de una carpeta compilada llevan `x-frame-options: DENY` y una Content-Security-Policy. Esta es la de por defecto (`CONTENT_SECURITY_POLICY`); `csp` añade o reemplaza directivas (`null` quita una), y los hashes de los scripts en línea se añaden a `script-src`:
-
-| Directiva | Orígenes |
-|---|---|
-| `default-src` | `'self'` |
-| `script-src` | `'self'` |
-| `style-src` | `'self' 'unsafe-inline'` |
-| `img-src` | `'self' data: blob:` |
-| `font-src` | `'self' data:` |
-| `connect-src` | `'self'` |
-| `object-src` | `'none'` |
-| `base-uri` | `'self'` |
-| `frame-ancestors` | `'none'` |
-
-`csp: false` envía solo `frame-ancestors 'none'`.
-
 ## Otros exports
 
 | Export | Firma | Qué hace |
 |---|---|---|
 | `serve` | `(options: ServeOptions) => Bun.Server` | Un servidor, sin contextos. |
-| `serveFrontend` | `(folder: string, csp?, base?) => (request: Request) => Promise<Response>` | Sirve una carpeta compilada, como en [Frontends](#frontends). |
 | `proxyTo` | `(target: string) => (request, server) => Promise<Response>` | Reenvía una petición a `target`, añadiendo `X-Forwarded-Host`, `-Proto` y `-For`. |
 | `withHeadersSet` | `(response, headers: Record<string, string \| null>) => Response` | Una copia de la respuesta con esas cabeceras (`null` borra). |
 | `MAX_BODY_BYTES` | `1048576` | El límite de cuerpo por defecto. |
-| `SECURITY_HEADERS`, `CONTENT_SECURITY_POLICY` | constantes | Los valores por defecto de [Opciones de serve](#opciones-de-serve) y [Frontends](#frontends). |
+| `SECURITY_HEADERS` | constante | El valor por defecto de `securityHeaders`, en [Opciones de serve](#opciones-de-serve). |
 | `KeptAnswer` | tipo | Una fila de `newt_idempotency_key`. |
 
-El paquete exporta también los tipos de cada sección: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `DataOptions`, `OpenedData`, `Unchecked`.
+El paquete exporta también los tipos de cada sección: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `DataOptions`, `OpenedData`, `Unchecked`.

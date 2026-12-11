@@ -8,13 +8,6 @@ import { default as tseslint }     from 'typescript-eslint'
 // --------------------------------------------------------
 import { absolute }                from './paths/paths'
 import { slashed }                 from './paths/paths'
-import { appComponents }           from './rules/app-components/app-components'
-import { appFiles }                from './rules/app-files/app-files'
-import { appHtml }                 from './rules/app-html/app-html'
-import { appImports }              from './rules/app-imports/app-imports'
-import { appSignalReads }          from './rules/app-signal-reads/app-signal-reads'
-import { appSize }                 from './rules/app-size/app-size'
-import { appStyles }               from './rules/app-styles/app-styles'
 import type { Uses }               from './rules/context-imports/context-imports'
 import { assertUsesTree }          from './rules/context-imports/context-imports'
 import { contextImports }          from './rules/context-imports/context-imports'
@@ -59,13 +52,6 @@ export const plugin = {
     'module-place': modulePlace,
     'framework-tables': frameworkTables,
     'imports-and-exports': importsAndExports,
-    'app-components': appComponents,
-    'app-files': appFiles,
-    'app-html': appHtml,
-    'app-imports': appImports,
-    'app-signal-reads': appSignalReads,
-    'app-size': appSize,
-    'app-styles': appStyles,
     'module-entity': moduleEntity,
     'module-files': moduleFiles,
     'module-imports': moduleImports,
@@ -132,8 +118,6 @@ export type NewtLintOptions = {
   contexts?: { folder: string, uses?: Uses }
   /** The folder of the config, which its globs and folders are read from: ESLint's cwd without it. */
   root?: string
-  /** The folder of the UI a project's apps share, its layouts above all: every app may import it. */
-  ui?: string
 }
 
 /**
@@ -147,7 +131,7 @@ export type NewtLintOptions = {
  * export default newt({ root: import.meta.dirname, contexts: { folder: 'src/contexts' } })
  * ```
  */
-export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOptions = {}): Linter.Config[] {
+export function newt({ files = ['**/*.ts'], contexts, root }: NewtLintOptions = {}): Linter.Config[] {
   const base = absolute(root ?? process.cwd(), process.cwd())
   if (contexts?.uses) assertUsesTree(contexts.uses)
   const folder = contexts ? absolute(contexts.folder, base) : undefined
@@ -168,37 +152,6 @@ export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOption
     files: inContexts,
     ignores: [MODULES],
     rules: { 'newt/module-imports': 'error' },
-  }] : []
-  // Read as the contexts' folder is: from the root, or from ESLint's cwd without one.
-  const sharedUi = ui === undefined ? undefined : root === undefined ? ui : absolute(ui, base)
-  const uiRules: Linter.Config[] = ui === undefined ? [] : [{
-    // The shared UI is .ts and .tsx too, checked as the rest of the project's code.
-    files: [`${posix.relative(base, absolute(ui, base))}/**/*.{ts,tsx}`],
-    languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true } },
-    processor: keepNoDisable,
-    linterOptions: { reportUnusedDisableDirectives: 'error' },
-    plugins: { 'newt': plugin, '@typescript-eslint': tseslint.plugin as unknown as ESLint.Plugin, '@stylistic': stylistic as unknown as ESLint.Plugin },
-    rules: { ...OTHERS, 'newt/no-disable': ['error', { rules: Object.keys(OTHERS) }], 'newt/imports-and-exports': 'error' },
-  }]
-  const appRules: Linter.Config[] = contexts ? [{
-    // A context's app is .ts and .tsx, each its own project, whose aliases resolve as in the rest.
-    files: [`${inside ? `${inside}/` : ''}*/app/**/*.{ts,tsx}`],
-    languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true } },
-    processor: keepNoDisable,
-    linterOptions: { reportUnusedDisableDirectives: 'error' },
-    plugins: { newt: plugin },
-    ...root === undefined ? {} : { settings: { newt: { root: base } } },
-    rules: {
-      'newt/app-components': ['error', { folder: given }],
-      'newt/app-files': ['error', { folder: given }],
-      'newt/app-html': ['error', { folder: given }],
-      'newt/app-imports': ['error', { folder: given, ...ui === undefined ? {} : { ui: sharedUi } }],
-      'newt/app-signal-reads': ['error', { folder: given }],
-      'newt/app-size': ['error', { folder: given }],
-      'newt/app-styles': ['error', { folder: given }],
-      'newt/imports-and-exports': 'error',
-      'newt/no-disable': ['error', { rules: Object.keys(OTHERS) }],
-    },
   }] : []
   return defineConfig(
     { ignores: ['**/dist/**', '**/node_modules/**'] },
@@ -230,8 +183,6 @@ export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOption
       },
     },
     ...contextRules,
-    ...appRules,
-    ...uiRules,
     {
       // A module's file among those it lints: an inner list is every pattern of it at once.
       files: files.map(pattern => [pattern, MODULES]),

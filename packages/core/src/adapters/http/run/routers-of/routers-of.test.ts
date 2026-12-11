@@ -20,6 +20,17 @@ describe('routersOf', () => {
     ])).toEqual([auth, boards])
   })
 
+  test('gives a context\'s pages too, beside its API', () => {
+    const api = new HttpRouter({ prefix: '/api' })
+    const pages = new HttpRouter({ prefix: '' })
+
+    expect(routersOf([{ context: named('boards'), router: api, pages, site: { app: '', api: '/api' } }])).toEqual([api, pages])
+  })
+
+  test('refuses pages that are not where its site has its app', () => {
+    expect(() => routersOf([{ context: named('sales'), pages: new HttpRouter({ prefix: '' }) }])).toThrow('sales\'s pages are at /: its site has its app at /sales')
+  })
+
   test('refuses a router that is not where its site has its API', () => {
     expect(() => routersOf([{ context: named('sales'), router: new HttpRouter() }])).toThrow('sales\'s router is at /api: its site has its API at /sales/api')
     expect(() => routersOf([{ context: named('sales'), router: new HttpRouter(), site: { app: '', api: '' } }])).toThrow('sales\'s router is at /api: its site has its API at /')

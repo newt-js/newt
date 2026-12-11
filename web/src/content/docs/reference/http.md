@@ -87,7 +87,7 @@ This is the order of the checks a request goes through, from the router to your 
 flowchart TD
   request["Request"] --> path{"A route's path?"}
   path -->|"no, under the prefix"| notFound["404 route_not_found"]
-  path -->|"no, outside the prefix"| none["null: the server tries its frontends"]
+  path -->|"no, outside the prefix"| none["null: the server tries its other routers"]
   path -->|"yes"| method{"Its method?"}
   method -->|"no"| other["HEAD runs GET, OPTIONS with cors 204, else 405"]
   method -->|"yes"| body["Body size and JSON checks"]
@@ -361,7 +361,7 @@ return runContexts(contexts, {
 |---|---|---|
 | `context` | `Pick<BoundedContext, 'name' \| 'base' \| 'start' \| 'stopWorker' \| 'close'>` | The context. |
 | `router` | `HttpRouter \| undefined` | Its routes, served by the shared server (`options.serve`). Its prefix must be its site's API path, or `runContexts` throws before anything starts. |
-| `app` | `string \| undefined` | Its app, built elsewhere, served at its site's app path: the folder it was built into, or the address of its dev server. Its pages get `<meta name="newt:app">` and `<meta name="newt:api">` with those paths, so the frontend never guesses them. |
+| `pages` | `HttpRouter \| undefined` | Its pages, painted on the server. Its prefix must be its site's app path, or `runContexts` throws before anything starts. |
 | `site` | `Site \| undefined` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one, `/<context>` and `/<context>/api` at any host. Two contexts at one path of one host throw. |
 
 `RunContextsOptions`:
@@ -404,7 +404,7 @@ type Site = {
 |---|---|
 | `host` | Its own host, lower-case. Without one, it answers at any host. |
 | `subdomains` | It answers at every subdomain of its host too. |
-| `app` | The path of its app, `''` for the root. |
+| `app` | The path of its app, its pages' router's prefix, `''` for the root. |
 | `api` | The path of its API, its router's prefix. |
 
 `siteOf(context: string, given?: Partial<Site>): Site` takes what `given` says, then `.env`'s `<CONTEXT>_HOST`, `<CONTEXT>_APP` and `<CONTEXT>_API` (the name upper-case, `-` as `_`), and else `/<context>` and `/<context>/api`. At a host of its own, its app is at the root unless it says. A path starts with `/`, or it throws; `'/'` is `''`. To move them: `siteOf('tasks', { app: '/', api: '/api' })`.
@@ -441,7 +441,6 @@ const { database, storage } = await openData('tasks', {
 | `port` | `number` | — (required) | Port to listen on. `0` picks a free one. |
 | `routers` | `HttpRouter[]` | `[]` | Routers to serve. `runContexts` fills it. |
 | `routes` | `Bun.Serve.Routes` | none | Extra Bun routes. |
-| `frontend` | `string \| FrontendMount[]` | none | A built folder or a dev server's address, or several frontends by path. |
 | `proxy` | `Record<string, string>` | none | Path → URL to forward to (for example a dev server). |
 | `development` | `boolean` | `false` | Bun's development mode (detailed errors). |
 | `health` | `boolean` | on in `runContexts`, off in `serve` | Serves `GET /health-check` for the whole backend, and `GET /<context>/health-check` for each context that serves routes. Public. Answers `{"status":"ok"}`, or 503 `{"status":"stopping"}` while stopping. |
@@ -449,7 +448,6 @@ const { database, storage } = await openData('tasks', {
 | `trustProxy` | `number` | `0` | How many proxies in front to trust for `X-Forwarded-For` and `X-Forwarded-Host`. |
 | `securityHeaders` | `Record<string, string \| null> \| false` | `SECURITY_HEADERS` | Headers added to every response that lacks them. `null` drops one; `false` drops all. |
 | `hsts` | `boolean \| { maxAgeSeconds?, includeSubDomains?, preload? }` | off | Adds `Strict-Transport-Security`. `true` = one year. |
-| `csp` | `Record<string, string[] \| null> \| false` | `CONTENT_SECURITY_POLICY` | Content-Security-Policy of built-folder frontends. |
 | `maxBodyBytes` | `number` | `1048576` | Largest body the server takes; raised to the largest route's. |
 | `idleTimeoutSeconds` | `number` | Bun's | Closes idle connections after this. |
 
@@ -465,50 +463,15 @@ Default security headers (`SECURITY_HEADERS`):
 | `referrer-policy` | `strict-origin-when-cross-origin` |
 | `x-frame-options` | `DENY` |
 
-### Frontends
-
-```ts
-type FrontendMount = {
-  path: string
-  app: string
-}
-```
-
-A context's `app` (see [runContexts](#runcontexts)) is served as a `FrontendMount` at its site's app path; `serve`'s `frontend` mounts others.
-
-| `app` | Served as |
-|---|---|
-| `http://…` or `https://…` (a dev server) | Every request under `path` is forwarded to it, with `X-Forwarded-Host`, `-Proto` and `-For`. WebSockets are not forwarded. |
-| any other `string` (a built folder) | Files of the folder. A path with no file gets `index.html`. Dotfiles are never served. No `index.html` → 503. Text is gzipped when the browser takes it. Every file goes with `Cache-Control: no-cache` and an `ETag`; a matching `If-None-Match` gets `304`. |
-
-Paths start with `/`; two frontends at the same path throw, and the longest path that holds a request answers it. Routes of the routers win over frontends, and a path under a router's prefix that no route takes is a 404. See [Serving an app](/guides/app/).
-
-HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-Policy. Its default (`CONTENT_SECURITY_POLICY`), to which `csp` adds or replaces directives (`null` removes one); hashes of inline scripts are added to `script-src`:
-
-| Directive | Sources |
-|---|---|
-| `default-src` | `'self'` |
-| `script-src` | `'self'` |
-| `style-src` | `'self' 'unsafe-inline'` |
-| `img-src` | `'self' data: blob:` |
-| `font-src` | `'self' data:` |
-| `connect-src` | `'self'` |
-| `object-src` | `'none'` |
-| `base-uri` | `'self'` |
-| `frame-ancestors` | `'none'` |
-
-`csp: false` sends only `frame-ancestors 'none'`.
-
 ## Other exports
 
 | Export | Signature | What it does |
 |---|---|---|
 | `serve` | `(options: ServeOptions) => Bun.Server` | One server, without contexts. |
-| `serveFrontend` | `(folder: string, csp?, base?) => (request: Request) => Promise<Response>` | Serves one built folder, as in [Frontends](#frontends). |
 | `proxyTo` | `(target: string) => (request, server) => Promise<Response>` | Forwards a request to `target`, adding `X-Forwarded-Host`, `-Proto` and `-For`. |
 | `withHeadersSet` | `(response, headers: Record<string, string \| null>) => Response` | A copy of the response with those headers set (`null` deletes). |
 | `MAX_BODY_BYTES` | `1048576` | The default body limit. |
-| `SECURITY_HEADERS`, `CONTENT_SECURITY_POLICY` | constants | The defaults of [Serve options](#serve-options) and [Frontends](#frontends). |
+| `SECURITY_HEADERS` | constant | The default of `securityHeaders`, in [Serve options](#serve-options). |
 | `KeptAnswer` | type | A row of `newt_idempotency_key`. |
 
-The package also exports the types of each section: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `DataOptions`, `OpenedData`, `Unchecked`.
+The package also exports the types of each section: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `DataOptions`, `OpenedData`, `Unchecked`.
