@@ -33,7 +33,7 @@ export async function Form({ action, done, children, ...attributes }: FormProps)
   return jsx('form', {
     ...attributes,
     'id': formIdOf(action),
-    'data-on:submit__prevent': post(action, done === undefined ? {} : { done }),
+    'data-on:submit__prevent': post(action, done === undefined ? { form: true } : { form: true, done }),
     'children': [children, FieldError({ name: FORM_ERROR })],
   })
 }

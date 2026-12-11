@@ -8,6 +8,7 @@ import type { HttpRequest }    from '../../request/http-request'
 import { HttpRouter }          from '../../router/http-router/http-router'
 import type { Authenticator }  from '../../session/authenticator'
 import { DONE }                from '../action/action'
+import { FORM }                from '../action/action'
 import { actionServedAt }      from '../action/action'
 import { definitionOfAction }  from '../action/action'
 import { formIdAt }            from '../action/action'
@@ -158,16 +159,18 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       const found: FoundPage = {
         paint: async ({ modules: given, actor, request }) => {
           const sent = await sentSignalsOf(request)
+          // A <Form> has alerts to paint its errors in, and to empty once it is done; a button has none.
+          const fromForm = new URL(request.url).searchParams.has(FORM)
           try {
             await run(input.parse(sent), { modules: given, actor, request })
           } catch (error) {
-            const errors = errorsOf(error)
+            const errors = fromForm ? errorsOf(error) : undefined
             if (errors === undefined) {
               throw error
             }
             return eventStream(...await errorEvents(formId, fields, errors))
           }
-          return eventStream(...await errorEvents(formId, fields, new Map()), ...doneOf(request))
+          return eventStream(...fromForm ? await errorEvents(formId, fields, new Map()) : [], ...doneOf(request))
         },
         layouts: [],
         guards: fileGuards,

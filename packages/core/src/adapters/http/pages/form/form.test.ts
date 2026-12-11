@@ -28,7 +28,7 @@ describe('Form', () => {
     actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
 
     expect((await Form({ action: create, class: 'form', children: 'fields' })).toString()).toBe(
-      '<form class="form" id="form-contacts-create-contact-createContact" data-on:submit__prevent="@post(&#39;/_newt/actions/contacts/create-contact/createContact&#39;)">'
+      '<form class="form" id="form-contacts-create-contact-createContact" data-on:submit__prevent="@post(&#39;/_newt/actions/contacts/create-contact/createContact?form&#39;)">'
       + 'fields<p role="alert" data-error-for="_form"><span></span></p></form>',
     )
   })

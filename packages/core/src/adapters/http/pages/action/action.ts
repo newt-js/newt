@@ -76,19 +76,25 @@ export function formIdAt(path: string): string {
 export type PostOptions = {
   /** The signals the page takes once the action is done, and only then: a dialog closed, a field emptied. */
   done?: Record<string, unknown>
+  /** Sent by a <Form>, whose alerts its errors are painted in: a button has none, and its errors are an answer's. */
+  form?: boolean
 }
 
 /** The query that carries what the page takes once the action is done. */
 export const DONE = 'done'
 
+/** The query that says a <Form> sent the action, so its errors are painted in its alerts. */
+export const FORM = 'form'
+
 /**
  * What has Datastar call an action, for a `data-on:…` of the page: `@post` of its endpoint, with the page's signals as
  * its body. `on('click', post(archiveContact))`.
  */
-export function post(action: AnyAction, { done }: PostOptions = {}): string {
+export function post(action: AnyAction, { done, form = false }: PostOptions = {}): string {
   const path = endpoints.get(definitionOfAction(action))
   if (path === undefined) {
     throw new Error('This action has no endpoint: it is answered only when a *.action.ts in the pages\' folder exports it')
   }
-  return `@post('${path}${done === undefined ? '' : `?${DONE}=${encodeURIComponent(JSON.stringify(done))}`}')`
+  const query = [...form ? [FORM] : [], ...done === undefined ? [] : [`${DONE}=${encodeURIComponent(JSON.stringify(done))}`]].join('&')
+  return `@post('${path}${query === '' ? '' : `?${query}`}')`
 }
