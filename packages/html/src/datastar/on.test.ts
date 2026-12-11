@@ -1,8 +1,9 @@
-import { describe } from 'bun:test'
-import { expect }   from 'bun:test'
-import { test }     from 'bun:test'
+import { describe }    from 'bun:test'
+import { expect }      from 'bun:test'
+import { test }        from 'bun:test'
 // --------------------------------------------------------
-import { on }       from './on'
+import { on }          from './on'
+import { onIntersect } from './on'
 
 describe('on', () => {
   test('names the event alone when there are no modifiers', () => {
@@ -21,4 +22,9 @@ describe('on', () => {
   test('leaves out a modifier that is false', () => {
     expect(on('click', 'x', { prevent: false })).toEqual({ 'data-on:click': 'x' })
   })
+})
+
+test('onIntersect runs as its element comes into view, once unless told otherwise', () => {
+  expect(onIntersect("@get('/rows')")).toEqual({ 'data-on-intersect__once': "@get('/rows')" })
+  expect(onIntersect('$seen = true', { once: false })).toEqual({ 'data-on-intersect': '$seen = true' })
 })

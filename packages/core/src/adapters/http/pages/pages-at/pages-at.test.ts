@@ -298,6 +298,9 @@ describe('pagesAt', () => {
 
     const next = await text(`/_newt/regions/rows?append&datastar=${encodeURIComponent('{"page":1}')}`)
     expect(next).toBe('event: datastar-patch-elements\ndata: selector #rows\ndata: mode append\ndata: elements <tr><td>Marta</td></tr><tr><td>Pau</td></tr>\n\n')
+    // What the page knew as it painted its last row, sent for that request alone, over the page's signals.
+    expect(await text(`/_newt/regions/rows?append&input=${encodeURIComponent('{"page":1}')}&datastar=${encodeURIComponent('{"page":0}')}`)).toBe(next)
+    expect((await answerOf([router], new Request('http://ws.test/_newt/regions/rows?append&input=nope')))!.status).toBe(400)
     expect(appended(await text('/'), next)).toBe('<table><tbody id="rows"><tr><td>Ana</td></tr><tr><td>Luis</td></tr><tr><td>Marta</td></tr><tr><td>Pau</td></tr></tbody></table>')
   })
 

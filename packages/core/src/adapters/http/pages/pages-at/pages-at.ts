@@ -181,7 +181,13 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
       regions.set(definition.name, file)
       // A region is a page of its own, with no layout: its element alone, for Datastar to put where its id is.
       const found: FoundPage = {
-        paint: props => paintRegion(definition, signalsOf(props.request), { ...props, key: new URL(props.request.url).searchParams.get(KEY) ?? undefined }),
+        paint: props => {
+          const url = new URL(props.request.url)
+          // The page's signals, and over them, for this request alone, what the page knew as it painted it.
+          const sent = signalsOf(props.request)
+          const given = url.searchParams.has(INPUT) ? { ...typeof sent === 'object' && sent !== null ? sent : {}, ...inputOf(url) } : sent
+          return paintRegion(definition, given, { ...props, key: url.searchParams.get(KEY) ?? undefined })
+        },
         layouts: [],
         guards: fileGuards,
         region: definition.name,

@@ -81,7 +81,7 @@ export function formIdAt(path: string): string {
  * A value in the query of an expression's `@post('…')`, as JSON: escaped as a URL's, and its `'`, `(`, `)`, `!`, `*` and
  * `~` too, which a URL keeps as they are, and which would end the expression's string, and run what follows.
  */
-function queryValueOf(value: unknown): string {
+export function queryValueOf(value: unknown): string {
   return encodeURIComponent(JSON.stringify(value)).replace(/['()!*~]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
 }
 

@@ -44,6 +44,22 @@ describe('region', () => {
     expect(refresh(Rows, { append: true })).toBe("@get('/auth/_newt/regions/rows?append')")
   })
 
+  test('refresh sends values of its signals for that request alone, in its query, escaped as a post does', () => {
+    const Rows = region('rows', { signals: z.object({ cursor: z.string().default('') }), render: () => new Html('<tbody></tbody>') })
+    servedAt(definitionOf(Rows), '/_newt/regions/rows')
+
+    expect(refresh(Rows, { append: true, input: { cursor: "a'b" } })).toBe("@get('/_newt/regions/rows?append&input=%7B%22cursor%22%3A%22a%27b%22%7D')")
+  })
+
+  test('a region keeps in the URL the signals it names, or all of them', () => {
+    const signals = z.object({ search: z.string().default(''), cursor: z.string().default('') })
+    const render = () => new Html('<tbody></tbody>')
+
+    expect(definitionOf(region('some', { url: ['search'], signals, render })).url).toEqual(['search'])
+    expect(definitionOf(region('every', { url: true, signals, render })).url).toEqual(['search', 'cursor'])
+    expect(definitionOf(region('none', { signals, render })).url).toEqual([])
+  })
+
   test('item marks an item with its key, and refuses one that a selector could not name as it is', () => {
     expect(item('01a2-ff_3')).toEqual({ 'data-item': '01a2-ff_3' })
     expect(() => item('a"] , body')).toThrow('only letters, digits, hyphens and underscores')

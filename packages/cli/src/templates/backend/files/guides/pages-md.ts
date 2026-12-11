@@ -55,6 +55,10 @@ A region with \`url: true\` keeps its signals in its page's URL, \`/contacts?kin
 what the one who shared it saw. They come from the URL as text, so its schema takes strings: \`z.enum(['', 'person'])\`,
 never a boolean.
 
+A long list comes 50 at a time: its last row, \`<Row {...onIntersect(\`\${refresh(ContactRows, { append: true, input: { cursor } })}; el.remove()\`)}>\`,
+asks as it is seen for the rows after it, which go below. \`input\` is for that request alone: the cursor is never a
+signal of the page, so name the ones the URL keeps, \`url: ['search', 'kind']\`.
+
 ## Live
 
 A region that names events, \`on: ['contact.*']\`, is painted again in every page open that shows it once its

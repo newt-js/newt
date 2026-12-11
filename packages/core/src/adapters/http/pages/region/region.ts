@@ -2,6 +2,8 @@ import type { Html }           from '@newt-js/html'
 import { z }                   from 'zod'
 // --------------------------------------------------------
 import type { PublishedEvent } from '../../../../domain/events/event/published-event'
+import { INPUT }               from '../action/action'
+import { queryValueOf }        from '../action/action'
 import { REPAINT }             from '../datastar-events/datastar-events'
 import { ITEM_KEY }            from '../live/live'
 import type { LivePage }       from '../live/live'
@@ -49,8 +51,9 @@ export type RegionOptions<S extends Signals, Modules> = {
    * Its signals are kept in its page's URL, as its query: `/contacts?kind=person&search=ana`, for a link to show what
    * the one who shared it saw. Painted in its page, it reads them from there; changed in the browser, the URL says them
    * again, without the ones at their default. They come from the URL as text: its schema takes strings, or coerces them.
+   * Only some of them, by their names: `url: ['search', 'kind']`.
    */
-  url?: boolean
+  url?: boolean | ReadonlyArray<keyof z.input<S> & string>
   /** What it paints: one element, to which newt gives the region's name as its id. */
   render: (signals: z.output<S>, props: RegionProps<Modules>) => Html | Promise<Html>
 }
@@ -92,7 +95,7 @@ export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModule
     name,
     signals: signals ?? z.object({}),
     on: Array.isArray(on) ? on.map(event => [event, always] as const) : Object.entries(on),
-    url: url ? Object.keys((signals as unknown as z.ZodObject).shape) : [],
+    url: url === true ? Object.keys((signals as unknown as z.ZodObject).shape) : url === false ? [] : [...url],
     render: render as RegionDefinition['render'],
   }
   const component = async (given: Partial<z.input<S>>) => {
@@ -156,12 +159,17 @@ export function servedAt(definition: RegionDefinition, path: string): void {
   endpoints.set(definition, path)
 }
 
-export type RefreshOptions = {
+export type RefreshOptions<S extends Signals = Signals> = {
   /**
    * Adds what it paints now below what is there, instead of painting it again: the next page of its rows, for a list
    * that grows as one scrolls. Its element is kept; only what is inside it is added.
    */
   append?: boolean
+  /**
+   * Values of its signals for this request alone, over those of the page: what the page knew as it painted it, as the
+   * cursor of its next page. They are never signals of the page, nor in its URL.
+   */
+  input?: Partial<z.input<S>>
 }
 
 /** The query that asks a region's endpoint to append. */
@@ -171,13 +179,14 @@ export const APPEND = 'append'
  * What has Datastar paint a region again, for a `data-on:…` of the page: `@get` of its endpoint, which sends the page's
  * signals and puts the element it answers where the region's id is. `on('input', refresh(ContactRows))`.
  */
-export function refresh(region: Region, { append = false }: RefreshOptions = {}): string {
+export function refresh<S extends Signals>(region: Region<S>, { append = false, input }: RefreshOptions<S> = {}): string {
   const { name } = definitionOf(region)
   const path = endpoints.get(definitionOf(region))
   if (path === undefined) {
     throw new Error(`The region ${name} has no endpoint: it is painted again only when a *.region.tsx in the pages' folder exports it`)
   }
-  return `@get('${path}${append ? `?${APPEND}` : ''}')`
+  const query = [...append ? [APPEND] : [], ...input === undefined ? [] : [`${INPUT}=${queryValueOf(input)}`]]
+  return `@get('${path}${query.length > 0 ? `?${query.join('&')}` : ''}')`
 }
 
 /** What is inside a region's element, painted with its id: what is appended to it. */
