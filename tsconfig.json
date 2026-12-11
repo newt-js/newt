@@ -6,6 +6,7 @@
     { "path": "./packages/cli" },
     { "path": "./packages/client" },
     { "path": "./packages/create-newt" },
+    { "path": "./packages/html" },
     { "path": "./packages/lint" },
     { "path": "./packages/react" },
     { "path": "./tools" }
