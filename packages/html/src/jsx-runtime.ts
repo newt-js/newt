@@ -3,6 +3,10 @@ import { escape }                             from './escape/escape'
 import { Html }                               from './html/html'
 import type { Child }                         from './render/child'
 import { render }                             from './render/render'
+import { renderRaw }                          from './render/render'
+
+/** The elements whose text the browser reads as it is, CSS or JavaScript: never escaped. */
+const RAW = new Set(['style', 'script'])
 
 /** The elements that have no closing tag, nor children. */
 const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
@@ -31,7 +35,8 @@ function attributesOf(props: Record<string, unknown>): string {
 
 /**
  * What the compiler turns each tag into: `<td class="x">{name}</td>` is `jsx('td', { class: 'x', children: name })`.
- * A tag is written; a component is called, and what it gives is painted.
+ * A tag is written; a component is called, and what it gives is painted. `<html>` is a whole page, so it is given
+ * its doctype, which JSX cannot write.
  */
 export async function jsx(tag: string | Component<any>, props: Props): Promise<Html> {
   if (typeof tag === 'function') {
@@ -39,7 +44,12 @@ export async function jsx(tag: string | Component<any>, props: Props): Promise<H
   }
   const { children, ...attributes } = props
   const open = `<${tag}${attributesOf(attributes)}>`
-  return new Html(VOID.has(tag) ? open : `${open}${await render(children)}</${tag}>`)
+  if (VOID.has(tag)) {
+    return new Html(open)
+  }
+  const inside = RAW.has(tag) ? await renderRaw(children, tag) : await render(children)
+  const doctype = tag === 'html' ? '<!DOCTYPE html>' : ''
+  return new Html(`${doctype}${open}${inside}</${tag}>`)
 }
 
 /** The same as jsx: the compiler calls it for elements with several children. */

@@ -75,3 +75,33 @@ describe('Html', () => {
     expect(await render(<div>{new Html('<b>trusted</b>')}</div>)).toBe('<div><b>trusted</b></div>')
   })
 })
+
+describe('style and script', () => {
+  test('keep their text as written: the browser reads no entity there', async () => {
+    expect(await render(<style>{'.row::after { content: "›" } a > b { color: red }'}</style>))
+      .toBe('<style>.row::after { content: "›" } a > b { color: red }</style>')
+    expect(await render(<script type="module">{'if (a < b && c) { go("x") }'}</script>))
+      .toBe('<script type="module">if (a < b && c) { go("x") }</script>')
+  })
+
+  test('break a closing tag of their own, so that no text ends them early', async () => {
+    expect(await render(<script>{'const x = "</script><img src=x onerror=alert(1)>"'}</script>))
+      .toBe('<script>const x = "<\\/script><img src=x onerror=alert(1)>"</script>')
+    expect(await render(<style>{'a::after { content: "</STYLE>" }'}</style>))
+      .toBe('<style>a::after { content: "<\\/STYLE>" }</style>')
+  })
+
+  test('escape as ever the text of any other element', async () => {
+    expect(await render(<p>{'a > b'}</p>)).toBe('<p>a &gt; b</p>')
+  })
+})
+
+describe('html', () => {
+  test('is a whole page: it comes with its doctype', async () => {
+    expect(await render(<html lang="es"><body>hola</body></html>)).toBe('<!DOCTYPE html><html lang="es"><body>hola</body></html>')
+  })
+
+  test('any other element comes without it: a part of a page', async () => {
+    expect(await render(<tbody><tr><td>a</td></tr></tbody>)).toBe('<tbody><tr><td>a</td></tr></tbody>')
+  })
+})

@@ -13,3 +13,6 @@ const html = await render(<td class="name">{contact.name}</td>)
 - Every element is a `Promise<Html>`, so a component may be `async` and read what it shows.
 - Text and attribute values are escaped; only `Html` passes as it is.
 - `null`, `undefined`, `true` and `false` paint nothing; lists paint each of their items.
+- The text of `<style>` and `<script>` goes as written, the CSS and the JavaScript the page's author wrote; only a
+  closing tag of its own inside is broken, so no text can end it early.
+- `<html>` is a whole page, and comes with its `<!DOCTYPE html>`.
