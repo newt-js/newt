@@ -16,7 +16,6 @@ import { Platform }         from '../../../../application/platform/platform/plat
 import { Module }           from '../../../../domain/module/module/module'
 import { MemoryDatabase }   from '../../../database/memory/memory-database/memory-database'
 import { answerOf }         from '../../serve/answer-of/answer-of'
-import { livePages }        from '../live/live'
 import { pagesAt }          from './pages-at'
 
 const folders: string[] = []
@@ -299,12 +298,40 @@ describe('pagesAt', () => {
     expect(live.headers.get('content-type')).toBe('text/event-stream')
     const reader = live.body!.getReader()
     expect(new TextDecoder().decode((await reader.read()).value)).toBe(': live\n\n')
-    const [page] = [...livePages()].filter(each => each.props.request.signal === closing.signal)
-    expect([page!.path, page!.props.params, page!.props.actor]).toEqual(['/contacts/c-1', { contactId: 'c-1' }, { userId: 'ana' }])
     closing.abort()
     expect((await reader.read()).done).toBe(true)
     // Not signed in, its guard stops it: the browser loads the page again, whose own guard sends it on.
     expect(await (await at('/app/_newt/live/contacts/c-1', {}))!.text()).toContain('window.location.reload()')
+  })
+
+  test('a region that names events is painted again, in every page open, once its context publishes one', async () => {
+    const folder = await pages({
+      'contacts/rows.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        'export const Rows = region("contact-rows", { on: ["contact.created"], render: () => new Html("<tbody></tbody>") })',
+        'export const Quiet = region("quiet", { render: () => new Html("<p></p>") })',
+      ].join('\n'),
+      'contacts/page.tsx': 'import { Rows, Quiet } from "./rows.region"\nexport default async () => `${await Rows({})}${await Quiet({})}`\n',
+    })
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, {})
+      }
+    }
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
+    const router = await pagesAt(folder, '/app', { context })
+    const at = (path: string, signal?: AbortSignal) => answerOf([router], new Request(`http://ws.test${path}`, signal ? { signal } : {}))
+
+    expect(await (await at('/app/contacts'))!.text()).toBe('<tbody id="contact-rows" data-on:newt-repaint__window="evt.detail.includes(&#39;contact-rows&#39;) &amp;&amp; @get(&#39;/app/_newt/regions/contact-rows&#39;)"></tbody><p id="quiet"></p>'.replaceAll('&#39;', "'"))
+    const closing = new AbortController()
+    const reader = (await at('/app/_newt/live/contacts', closing.signal))!.body!.getReader()
+    await reader.read()
+    await context.base.bus.publish({ name: 'contact.created', payload: {}, occurredAt: new Date().toISOString() })
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`new CustomEvent('newt-repaint', { detail: ["contact-rows"] })`)
+    closing.abort()
+    // Painted again on events, a region needs the context that publishes them.
+    await expect(pagesAt(folder, '/app')).rejects.toThrow('The region contact-rows is painted again on contact.created, but its pages were given no context')
   })
 
   test('styles that name a file that is not there stop it', async () => {

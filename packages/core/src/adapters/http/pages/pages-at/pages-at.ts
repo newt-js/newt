@@ -23,7 +23,7 @@ import { fieldsOf }            from '../form/form'
 import type { Guard }          from '../guard/guard'
 import { htmlAnswer }          from '../html-answer/html-answer'
 import type { Layout }         from '../layout/layout'
-import { liveStream }          from '../live/live'
+import { LivePages }           from '../live/live'
 import { inPage }              from '../page-scope/page-scope'
 import type { Page }           from '../page/page'
 import type { PageModules }    from '../page/page'
@@ -83,7 +83,8 @@ type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: str
  * `/_newt/actions/<its file>/<its name>`, guarded the same way.
  *
  * Each page has its live stream at `/_newt/live/<its path>`, guarded as the page: an SSE its <Head /> opens, which stays
- * open while the page does.
+ * open while the page does. A region that names events is painted again by it, in every page open that shows it, once
+ * its context publishes one.
  */
 export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
   const modules: PageModules = context ? modulesOf(context) : {}
@@ -116,6 +117,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
     headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': IMMUTABLE },
   }), { public: true })
   const answering: Answering = { authenticate, stylesheet, prefix, modules, datastar: `${prefix}${datastar}` }
+  const livePages = new LivePages()
   const taken = new Map<string, string>()
   for (const file of [...at('page.tsx').values()].sort()) {
     const path = routeOfPage(file, prefix)
@@ -135,7 +137,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
     router.get(path, request => answer(found, request, answering), { public: true })
     // Its live stream, opened by the page once it is loaded: guarded as it, and open while it is.
     const live: FoundPage = {
-      paint: props => liveStream(new URL(props.request.url).pathname.slice(`${prefix}${LIVE}`.length) || '/', props),
+      paint: props => livePages.stream(new URL(props.request.url).pathname.slice(`${prefix}${LIVE}`.length) || '/', props),
       layouts: [],
       guards: found.guards,
       fromDatastar: true,
@@ -157,6 +159,13 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       const found: FoundPage = { paint: props => paintRegion(definition, signalsOf(props.request), props), layouts: [], guards: fileGuards, region: definition.name, fromDatastar: true }
       router.get(`${REGIONS}/${definition.name}`, request => answer(found, request, answering), { public: true })
       servedAt(definition, `${prefix}${REGIONS}/${definition.name}`)
+      // Painted again, in every page open that shows it, once its context publishes an event it names.
+      for (const event of definition.on) {
+        if (!context) {
+          throw new Error(`The region ${definition.name} is painted again on ${event}, but its pages were given no context: pagesAt(…, { context })`)
+        }
+        context.base.bus.subscribe(event, () => livePages.repaint(definition.name))
+      }
     }
   }
   for (const file of files.filter(each => each.endsWith('.action.ts')).sort()) {
