@@ -17,7 +17,9 @@ import { inPage }              from '../page-scope/page-scope'
 import type { Page }           from '../page/page'
 import type { PageModules }    from '../page/page'
 import type { PageProps }      from '../page/page'
+import { APPEND }              from '../region/region'
 import { definitionOf }        from '../region/region'
+import { insideOf }            from '../region/region'
 import { isRegion }            from '../region/region'
 import { paintRegion }         from '../region/region'
 import { servedAt }            from '../region/region'
@@ -48,7 +50,8 @@ const IMMUTABLE = 'public, max-age=31536000, immutable'
 const REGIONS = '/_newt/regions'
 
 /** A page with what frames and guards it: the layouts and guards of its folder and every folder above, outermost first. */
-type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: true }
+/** `region`, its name when it is a region's endpoint and not a page. */
+type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: string }
 
 /**
  * The router of a context's pages, from its folder: each `**\/page.tsx` is a GET at its path under `prefix`, its folders
@@ -118,7 +121,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       }
       regions.set(definition.name, file)
       // A region is a page of its own, with no layout: its element alone, for Datastar to put where its id is.
-      const found: FoundPage = { paint: props => paintRegion(definition, signalsOf(props.request), props), layouts: [], guards: fileGuards, region: true }
+      const found: FoundPage = { paint: props => paintRegion(definition, signalsOf(props.request), props), layouts: [], guards: fileGuards, region: definition.name }
       router.get(`${REGIONS}/${definition.name}`, request => answer(found, request, answering), { public: true })
       servedAt(definition, `${prefix}${REGIONS}/${definition.name}`)
     }
@@ -151,16 +154,19 @@ async function answer({ paint, layouts, guards, region }: FoundPage, request: Ht
       if (stopped) {
         // A region is asked for by Datastar, from its page: sent elsewhere, the browser loads its page again, whose own
         // guards send it on, back to that page and not to the region.
-        return region && stopped.status >= 300 && stopped.status < 400 ? eventStream(reloadPage()) : stopped
+        return region !== undefined && stopped.status >= 300 && stopped.status < 400 ? eventStream(reloadPage()) : stopped
       }
     }
     const painted = await paint(props)
     if (painted instanceof Response) {
       return painted
     }
-    if (region) {
-      // Its element alone, for Datastar to put where its id is.
-      return eventStream(patchElements(painted.toString()))
+    if (region !== undefined) {
+      // Appending: what is inside its element, added at the end of the one in the page. Else its element alone, for
+      // Datastar to put where its id is.
+      return new URL(request.url).searchParams.has(APPEND)
+        ? eventStream(patchElements(insideOf(painted.toString(), region), { selector: `#${region}`, mode: 'append' }))
+        : eventStream(patchElements(painted.toString()))
     }
     let framed: Promise<Html> = Promise.resolve(painted)
     for (const each of layouts.toReversed()) {

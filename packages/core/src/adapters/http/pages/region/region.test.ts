@@ -40,5 +40,6 @@ describe('region', () => {
     expect(() => refresh(Rows)).toThrow('The region rows has no endpoint')
     servedAt(definitionOf(Rows), '/auth/_newt/regions/rows')
     expect(refresh(Rows)).toBe("@get('/auth/_newt/regions/rows')")
+    expect(refresh(Rows, { append: true })).toBe("@get('/auth/_newt/regions/rows?append')")
   })
 })

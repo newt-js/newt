@@ -198,6 +198,37 @@ describe('pagesAt', () => {
     await expect(pagesAt(await pages({ 'a.region.ts': regionFile('rows'), 'b/c.region.ts': regionFile('rows') }), '')).rejects.toThrow('a.region.ts and b/c.region.ts both give a region named rows')
   })
 
+  test('a region refreshed to append adds what is inside its element to the one in the page: two pages leave the rows of both', async () => {
+    const folder = await pages({
+      'rows.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'const PAGES = [["Ana", "Luis"], ["Marta", "Pau"]]',
+        'export const Rows = region("rows", {',
+        '  signals: z.object({ page: z.number().default(0) }),',
+        '  render: ({ page }) => new Html(`<tbody>${PAGES[page].map(name => `<tr><td>${name}</td></tr>`).join("")}</tbody>`),',
+        '})',
+      ].join('\n'),
+      'page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `<table>${await Rows({})}</table>`\n',
+    })
+    const router = await pagesAt(folder, '')
+    const text = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
+    // What Datastar does with mode append: what it is sent, at the end of the element the selector names.
+    const appended = (page: string, event: string) => {
+      const [, id] = /data: selector #(\S+)/.exec(event)!
+      const added = [...event.matchAll(/^data: elements (.*)$/gm)].map(line => line[1]).join('\n')
+      const start = page.indexOf(`id="${id}"`)
+      const tag = /<(\w+)[^<]*$/.exec(page.slice(0, start))![1]!
+      const end = page.indexOf(`</${tag}>`, start)
+      return `${page.slice(0, end)}${added}${page.slice(end)}`
+    }
+
+    const next = await text(`/_newt/regions/rows?append&datastar=${encodeURIComponent('{"page":1}')}`)
+    expect(next).toBe('event: datastar-patch-elements\ndata: selector #rows\ndata: mode append\ndata: elements <tr><td>Marta</td></tr><tr><td>Pau</td></tr>\n\n')
+    expect(appended(await text('/'), next)).toBe('<table><tbody id="rows"><tr><td>Ana</td></tr><tr><td>Luis</td></tr><tr><td>Marta</td></tr><tr><td>Pau</td></tr></tbody></table>')
+  })
+
   test('styles that name a file that is not there stop it', async () => {
     await expect(pagesAt(await pages({ 'page.tsx': painting('a') }), '', { styles: ['/nowhere/base.css'] })).rejects.toThrow('The pages\' styles name /nowhere/base.css, which is not there')
   })

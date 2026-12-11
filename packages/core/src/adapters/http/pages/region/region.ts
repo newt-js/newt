@@ -96,15 +96,36 @@ export function servedAt(definition: RegionDefinition, path: string): void {
   endpoints.set(definition, path)
 }
 
+export type RefreshOptions = {
+  /**
+   * Adds what it paints now below what is there, instead of painting it again: the next page of its rows, for a list
+   * that grows as one scrolls. Its element is kept; only what is inside it is added.
+   */
+  append?: boolean
+}
+
+/** The query that asks a region's endpoint to append. */
+export const APPEND = 'append'
+
 /**
  * What has Datastar paint a region again, for a `data-on:…` of the page: `@get` of its endpoint, which sends the page's
  * signals and puts the element it answers where the region's id is. `on('input', refresh(ContactRows))`.
  */
-export function refresh(region: Region): string {
+export function refresh(region: Region, { append = false }: RefreshOptions = {}): string {
   const { name } = definitionOf(region)
   const path = endpoints.get(definitionOf(region))
   if (path === undefined) {
     throw new Error(`The region ${name} has no endpoint: it is painted again only when a *.region.tsx in the pages' folder exports it`)
   }
-  return `@get('${path}')`
+  return `@get('${path}${append ? `?${APPEND}` : ''}')`
+}
+
+/** What is inside a region's element, painted with its id: what is appended to it. */
+export function insideOf(painted: string, name: string): string {
+  const opening = OPENING.exec(painted)!
+  const closing = painted.lastIndexOf('</')
+  if (closing < opening[0].length) {
+    throw new Error(`The region ${name} is appended to, but its element holds nothing: it paints one with its rows inside`)
+  }
+  return painted.slice(opening[0].length, closing)
 }
