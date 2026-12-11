@@ -228,3 +228,8 @@ export function importsOf(check: (node: TSESTree.Node, specifier: string) => voi
 export function inPages(file: string): boolean {
   return /\/contexts\/[^/]+\/pages\//.test(slashed(file))
 }
+
+/** Whether a file is one of a context's own components, with its styles: in `pages/components/ui/<name>/`. */
+export function inUi(file: string): boolean {
+  return /\/contexts\/[^/]+\/pages\/components\/ui\/[^/]+\//.test(file)
+}

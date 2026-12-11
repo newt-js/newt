@@ -25,6 +25,7 @@ import { modulePlace }             from './rules/module-place/module-place'
 import { moduleTransactions }      from './rules/module-transactions/module-transactions'
 import { keepNoDisable }           from './rules/no-disable/keep-no-disable'
 import { noDisable }               from './rules/no-disable/no-disable'
+import { pageComposition }         from './rules/page-composition/page-composition'
 import { pageSignals }             from './rules/page-signals/page-signals'
 import { publishedModules }        from './rules/published-modules/published-modules'
 import { reactionOwnEvents }       from './rules/reaction-own-events/reaction-own-events'
@@ -35,6 +36,7 @@ import { routeContext }            from './rules/route-context/route-context'
 import { routeParent }             from './rules/route-parent/route-parent'
 import { routePublicRateLimit }    from './rules/route-public-rate-limit/route-public-rate-limit'
 import { schemaImports }           from './rules/schema-imports/schema-imports'
+import { uiWhy }                   from './rules/ui-why/ui-why'
 import { useCaseBatched }          from './rules/use-case-batched/use-case-batched'
 import { useCaseFiles }            from './rules/use-case-files/use-case-files'
 import { useCaseParams }           from './rules/use-case-params/use-case-params'
@@ -60,7 +62,9 @@ export const plugin = {
     'module-names': moduleNames,
     'module-transactions': moduleTransactions,
     'no-disable': noDisable,
+    'page-composition': pageComposition,
     'page-signals': pageSignals,
+    'ui-why': uiWhy,
     'published-modules': publishedModules,
     'reaction-own-events': reactionOwnEvents,
     'reaction-queue': reactionQueue,
@@ -94,6 +98,8 @@ const MODULES = '**/modules/*/**/*.ts'
 /** The rules of a context's pages, its `.tsx` too: what `pagesAt` reads, and how a page is written. */
 export const PAGES: Linter.RulesRecord = {
   'newt/page-signals': 'error',
+  'newt/page-composition': 'error',
+  'newt/ui-why': 'error',
 }
 
 /**
