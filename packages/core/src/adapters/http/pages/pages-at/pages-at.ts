@@ -39,12 +39,24 @@ import { shapeOf }             from '../route-of-page/route-of-page'
 import type { Stylesheet }     from '../stylesheet/stylesheet'
 import { stylesheetOf }        from '../stylesheet/stylesheet'
 
+/**
+ * A kit of components, as `@newt-js/ui-basecoat` gives one: what its pages compose. Only the kit knows how it looks:
+ * its stylesheet comes first, before the CSS of the context's own components.
+ */
+export type UiKit = {
+  name: string
+  /** Its CSS files, in order. */
+  styles: string[]
+}
+
 export type PagesOptions = {
+  /** The kit its pages compose: its stylesheet first, then that of each component of `components/ui/`. */
+  ui?: UiKit
   /** How to know who asks, as the context's API knows it: each page runs as them, and its guards see them. */
   authenticate?: Authenticator
   /**
-   * The CSS files of its stylesheet, in order, as a browser reads them: nothing compiles them. They are served as one,
-   * at a path that changes with what they say, so a browser keeps it until it does.
+   * More CSS files, after the kit's and its own components': nothing compiles them. All of them are served as one, at a
+   * path that changes with what they say, so a browser keeps it until it does.
    */
   styles?: string[]
   /** The context whose pages they are: every page, layout and guard is given its modules, published or not. */
@@ -86,7 +98,7 @@ type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[], region?: str
  * open while the page does. A region that names events is painted again by it, in every page open that shows it, once
  * its context publishes one.
  */
-export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
+export async function pagesAt(folder: string, prefix: string, { authenticate, ui, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
   const modules: PageModules = context ? modulesOf(context) : {}
   const files = [...new Bun.Glob('**/{page.tsx,layout.tsx,guard.ts,*.region.ts,*.region.tsx,*.action.ts}').scanSync({ cwd: folder })].map(file => file.replaceAll('\\', '/'))
   const exported = async <T>(file: string, what: string): Promise<T> => {
@@ -100,7 +112,10 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
   const layouts = at('layout.tsx')
   const guards = at('guard.ts')
   const router = new HttpRouter({ prefix })
-  const stylesheet = styles.length > 0 ? stylesheetOf(styles) : null
+  // The kit's, then each of its own components', each in its folder of components/ui/, then the rest.
+  const own = [...new Bun.Glob('components/ui/*/*.css').scanSync({ cwd: folder })].sort().map(file => `${folder}/${file}`)
+  const css = [...ui?.styles ?? [], ...own, ...styles]
+  const stylesheet = css.length > 0 ? stylesheetOf(css) : null
   if (stylesheet) {
     await stylesheet.now()
     router.get(`${STYLESHEET}/:hash`, async () => {

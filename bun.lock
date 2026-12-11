@@ -93,6 +93,17 @@
         "eslint": "^10.12.0",
       },
     },
+    "packages/ui-basecoat": {
+      "name": "@newt-js/ui-basecoat",
+      "version": "0.0.0",
+      "dependencies": {
+        "basecoat-css": "1.4.5",
+      },
+      "peerDependencies": {
+        "@newt-js/core": "*",
+        "@newt-js/html": "*",
+      },
+    },
     "web": {
       "name": "@newt-js/web",
       "version": "0.0.1",
@@ -411,6 +422,8 @@
 
     "@newt-js/lint": ["@newt-js/lint@workspace:packages/lint"],
 
+    "@newt-js/ui-basecoat": ["@newt-js/ui-basecoat@workspace:packages/ui-basecoat"],
+
     "@newt-js/web": ["@newt-js/web@workspace:web"],
 
     "@opentelemetry/api": ["@opentelemetry/api@1.10.0", "", {}, "sha512-lMkyes8iHrG+mk6WH7X70MdCLI2RS0FwNBY1PyQ8UemaijE2m5mv5A0Niy3HtbYTFrgkUEQjFMXmSAk2hQDuPQ=="],
@@ -664,6 +677,8 @@
     "bail": ["bail@2.0.2", "", {}, "sha512-0xO6mYd7JB2YesxDKplafRpsiOzPt9V02ddPCLbY1xYGPOX24NTyN50qnUxgCPcSoYMhKpAuBTjQoRZCAkUDRw=="],
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
+
+    "basecoat-css": ["basecoat-css@1.4.5", "", {}, "sha512-rbW0yzbU1Um0vxqrCgJo6feazqbh6NIWZDXo+sjIMBzYkZVLVHcBeaaa8WwKFx+nqEH9dlBw3hcPsCFz58uRHw=="],
 
     "bcp-47": ["bcp-47@2.1.2", "", { "dependencies": { "is-alphabetical": "^2.0.0", "is-alphanumerical": "^2.0.0", "is-decimal": "^2.0.0" } }, "sha512-wsv86UuNFuPnVieKLyECTT+CP1WSAHeoIg5P3xu2kA9Z+7fVPoKt7dxzSeEhtJel0AI+NW3fIW3KtTKQKUCngg=="],
 

@@ -7,6 +7,7 @@
     { "path": "./packages/create-newt" },
     { "path": "./packages/html" },
     { "path": "./packages/lint" },
+    { "path": "./packages/ui-basecoat" },
     { "path": "./tools" }
   ]
 }

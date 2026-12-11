@@ -143,6 +143,22 @@ describe('pagesAt', () => {
     expect(await (await at(await href())).text()).toContain('green')
   })
 
+  test('the kit\'s styles come first, then those of each component of components/ui/, then the rest; no other CSS of the pages', async () => {
+    const folder = await pages({
+      'layout.tsx': 'export default async ({ children, stylesheet }) => `<link href="${stylesheet}">${await children}`\n',
+      'page.tsx': painting('home'),
+      'kit.css': '.kit {}',
+      'components/ui/kind-card/kind-card.css': '.kind-card {}',
+      'components/ui/avatar/avatar.css': '.avatar {}',
+      'contacts/stray.css': '.stray {}',
+      'more.css': '.more {}',
+    })
+    const router = await pagesAt(folder, '', { ui: { name: 'kit', styles: [join(folder, 'kit.css')] }, styles: [join(folder, 'more.css')] })
+    const href = /href="([^"]+)"/.exec(await (await answerOf([router], new Request('http://ws.test/')))!.text())![1]!
+
+    expect(await (await answerOf([router], new Request(`http://ws.test${href}`)))!.text()).toBe('.kit {}\n.avatar {}\n.kind-card {}\n.more {}')
+  })
+
   test('Datastar is served at a path with its version, as it was released, and every layout is told where', async () => {
     const router = await pagesAt(await pages({
       'layout.tsx': 'export default async ({ children, datastar }) => `<script src="${datastar}"></script>${await children}`\n',
