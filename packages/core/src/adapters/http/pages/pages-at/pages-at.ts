@@ -1,18 +1,21 @@
-import type { Html }          from '@newt-js/html'
+import type { Html }           from '@newt-js/html'
 // --------------------------------------------------------
-import { runAsActor }         from '../../../../domain/actor/run-as-actor/run-as-actor'
-import type { HttpRequest }   from '../../request/http-request'
-import { HttpRouter }         from '../../router/http-router/http-router'
-import type { Authenticator } from '../../session/authenticator'
-import type { Guard }         from '../guard/guard'
-import { htmlAnswer }         from '../html-answer/html-answer'
-import type { Layout }        from '../layout/layout'
-import type { Page }          from '../page/page'
-import type { PageProps }     from '../page/page'
-import { routeOfPage }        from '../route-of-page/route-of-page'
-import { shapeOf }            from '../route-of-page/route-of-page'
-import type { Stylesheet }    from '../stylesheet/stylesheet'
-import { stylesheetOf }       from '../stylesheet/stylesheet'
+import type { BoundedContext } from '../../../../application/context/bounded-context/bounded-context'
+import { modulesOf }           from '../../../../application/context/modules-of/modules-of'
+import { runAsActor }          from '../../../../domain/actor/run-as-actor/run-as-actor'
+import type { HttpRequest }    from '../../request/http-request'
+import { HttpRouter }          from '../../router/http-router/http-router'
+import type { Authenticator }  from '../../session/authenticator'
+import type { Guard }          from '../guard/guard'
+import { htmlAnswer }          from '../html-answer/html-answer'
+import type { Layout }         from '../layout/layout'
+import type { Page }           from '../page/page'
+import type { PageModules }    from '../page/page'
+import type { PageProps }      from '../page/page'
+import { routeOfPage }         from '../route-of-page/route-of-page'
+import { shapeOf }             from '../route-of-page/route-of-page'
+import type { Stylesheet }     from '../stylesheet/stylesheet'
+import { stylesheetOf }        from '../stylesheet/stylesheet'
 
 export type PagesOptions = {
   /** How to know who asks, as the context's API knows it: each page runs as them, and its guards see them. */
@@ -22,6 +25,8 @@ export type PagesOptions = {
    * at a path that changes with what they say, so a browser keeps it until it does.
    */
   styles?: string[]
+  /** The context whose pages they are: every page, layout and guard is given its modules, published or not. */
+  context?: BoundedContext
 }
 
 /** Where a stylesheet is served, under the pages' prefix. */
@@ -35,14 +40,15 @@ type FoundPage = { paint: Page, layouts: Layout[], guards: Guard[] }
  * the path and a `[param]` one of its segments. A `guard.ts` guards, and a `layout.tsx` frames, every page in its folder
  * and under it. Two pages at one path stop it, naming both.
  */
-export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [] }: PagesOptions = {}): Promise<HttpRouter> {
+export async function pagesAt(folder: string, prefix: string, { authenticate, styles = [], context }: PagesOptions = {}): Promise<HttpRouter> {
+  const modules: PageModules = context ? modulesOf(context) : {}
   const files = [...new Bun.Glob('**/{page.tsx,layout.tsx,guard.ts}').scanSync({ cwd: folder })].map(file => file.replaceAll('\\', '/'))
-  const given = async <T>(file: string, what: string): Promise<T> => {
-    const { default: given } = await import(`${folder}/${file}`) as { default?: T }
-    if (typeof given !== 'function') {
+  const exported = async <T>(file: string, what: string): Promise<T> => {
+    const { default: found } = await import(`${folder}/${file}`) as { default?: T }
+    if (typeof found !== 'function') {
       throw new Error(`${file} gives no ${what}: export default ${what}(…)`)
     }
-    return given
+    return found
   }
   const at = (name: string) => new Map(files.filter(file => file === name || file.endsWith(`/${name}`)).map(file => [folderOf(file), file]))
   const layouts = at('layout.tsx')
@@ -66,22 +72,22 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
     taken.set(shapeOf(path), file)
     const above = foldersAbove(folderOf(file))
     const found: FoundPage = {
-      paint: await given<Page>(file, 'page'),
-      layouts: await Promise.all(above.flatMap(each => layouts.has(each) ? [given<Layout>(layouts.get(each)!, 'layout')] : [])),
-      guards: await Promise.all(above.flatMap(each => guards.has(each) ? [given<Guard>(guards.get(each)!, 'guard')] : [])),
+      paint: await exported<Page>(file, 'page'),
+      layouts: await Promise.all(above.flatMap(each => layouts.has(each) ? [exported<Layout>(layouts.get(each)!, 'layout')] : [])),
+      guards: await Promise.all(above.flatMap(each => guards.has(each) ? [exported<Guard>(guards.get(each)!, 'guard')] : [])),
     }
     // Who may see it is its guards' to say, not the router's.
-    router.get(path, request => answer(found, request, { authenticate, stylesheet, prefix }), { public: true })
+    router.get(path, request => answer(found, request, { authenticate, stylesheet, prefix, modules }), { public: true })
   }
   return router
 }
 
-type Answering = { authenticate: Authenticator | undefined, stylesheet: Stylesheet | null, prefix: string }
+type Answering = { authenticate: Authenticator | undefined, stylesheet: Stylesheet | null, prefix: string, modules: PageModules }
 
-async function answer({ paint, layouts, guards }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix }: Answering): Promise<Response> {
+async function answer({ paint, layouts, guards }: FoundPage, request: HttpRequest, { authenticate, stylesheet, prefix, modules }: Answering): Promise<Response> {
   const actor = authenticate ? await authenticate(request) : null
   const href = stylesheet ? `${prefix}${STYLESHEET}/${(await stylesheet.now()).hash}.css` : null
-  const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href }
+  const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href, modules }
   const run = async () => {
     for (const each of guards) {
       const stopped = await each(props)

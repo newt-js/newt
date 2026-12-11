@@ -1,14 +1,20 @@
-import { afterEach } from 'bun:test'
-import { describe }  from 'bun:test'
-import { expect }    from 'bun:test'
-import { test }      from 'bun:test'
-import { mkdtemp }   from 'node:fs/promises'
-import { rm }        from 'node:fs/promises'
-import { tmpdir }    from 'node:os'
-import { join }      from 'node:path'
+import { afterEach }      from 'bun:test'
+import { describe }       from 'bun:test'
+import { expect }         from 'bun:test'
+import { test }           from 'bun:test'
+import { mkdtemp }        from 'node:fs/promises'
+import { rm }             from 'node:fs/promises'
+import { tmpdir }         from 'node:os'
+import { join }           from 'node:path'
 // --------------------------------------------------------
-import { answerOf }  from '../../serve/answer-of/answer-of'
-import { pagesAt }   from './pages-at'
+import { MemoryCluster }  from '../../../../application/cluster/memory-cluster/memory-cluster'
+import { BoundedContext } from '../../../../application/context/bounded-context/bounded-context'
+import { ContextBase }    from '../../../../application/context/context-base/context-base'
+import { Platform }       from '../../../../application/platform/platform/platform'
+import { Module }         from '../../../../domain/module/module/module'
+import { MemoryDatabase } from '../../../database/memory/memory-database/memory-database'
+import { answerOf }       from '../../serve/answer-of/answer-of'
+import { pagesAt }        from './pages-at'
 
 const folders: string[] = []
 
@@ -91,6 +97,26 @@ describe('pagesAt', () => {
     expect([away.status, away.headers.get('location')]).toEqual([302, 'http://ws.test/sign-in?return_to=/contacts'])
     expect(await (await at('/contacts', 'ana')).text()).toBe('ana as ana')
     expect(await (await at('/')).text()).toBe('home')
+  })
+
+  test('every page, layout and guard is given the modules of its context, published or not', async () => {
+    class Contact_Module extends Module {
+      list = async () => 'Ana, Luis'
+    }
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, { contact: new Contact_Module('contact', base.useCaseRunner) })
+      }
+    }
+    const platform = new Platform({ cluster: new MemoryCluster() })
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform, database: new MemoryDatabase() }))
+    const router = await pagesAt(await pages({
+      'guard.ts': 'export default ({ modules }) => modules.contact ? undefined : new Response("no modules", { status: 500 })\n',
+      'layout.tsx': 'export default async ({ children, modules }) => `<main data-modules="${Object.keys(modules)}">${await children}</main>`\n',
+      'page.tsx': 'export default async ({ modules }) => modules.contact.list()\n',
+    }), '', { context })
+
+    expect(await (await answerOf([router], new Request('http://ws.test/')))!.text()).toBe('<main data-modules="contact">Ana, Luis</main>')
   })
 
   test('its styles are one stylesheet, at a path that changes with what they say, which every layout is told', async () => {

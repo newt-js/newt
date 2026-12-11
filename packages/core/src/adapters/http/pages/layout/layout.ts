@@ -1,14 +1,15 @@
-import type { Html }      from '@newt-js/html'
+import type { Html }        from '@newt-js/html'
 // --------------------------------------------------------
-import type { PageProps } from '../page/page'
+import type { PageModules } from '../page/page'
+import type { PageProps }   from '../page/page'
 
 /** What a layout is given: what a page is, and the page it frames, already painted inside any deeper layout. */
-export type LayoutProps = PageProps & { children: Promise<Html> }
+export type LayoutProps<Modules = PageModules> = PageProps<Modules> & { children: Promise<Html> }
 
 /** A layout: the frame of every page in its folder and under it. */
-export type Layout = (props: LayoutProps) => Html | Promise<Html>
+export type Layout<Modules = PageModules> = (props: LayoutProps<Modules>) => Html | Promise<Html>
 
 /** The layout a `layout.tsx` gives as its default export. */
-export function layout(frame: Layout): Layout {
+export function layout<Modules = PageModules>(frame: Layout<Modules>): Layout<Modules> {
   return frame
 }
