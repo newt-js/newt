@@ -229,7 +229,7 @@ describe('pagesAt', () => {
     expect(appended(await text('/'), next)).toBe('<table><tbody id="rows"><tr><td>Ana</td></tr><tr><td>Luis</td></tr><tr><td>Marta</td></tr><tr><td>Pau</td></tr></tbody></table>')
   })
 
-  test('an action is a POST at the path of its file: it parses the signals with its schema and runs, guarded as a page of its folder', async () => {
+  test('an action is a POST at the path of its file: it parses the signals with its schema and runs, its errors painted by field, guarded as a page of its folder', async () => {
     const folder = await pages({
       'guard.ts': 'export default ({ actor }) => actor ? undefined : new Response("sign in", { status: 302 })\n',
       'contacts/create-contact.action.ts': [
@@ -257,9 +257,16 @@ describe('pagesAt', () => {
     }))!
 
     const done = (await send('{"name":" Acme ","search":"a"}'))!
-    expect([done.status, done.headers.get('content-type'), await done.text()]).toEqual([200, 'text/event-stream', ''])
+    expect([done.status, done.headers.get('content-type')]).toEqual([200, 'text/event-stream'])
+    // Done: the alerts of its form emptied, that of its field and that of the whole form.
+    const form = '#form-contacts-create-contact-createContact'
+    const alerts = (events: string) => [...events.matchAll(/data: selector (.+)\ndata: mode inner\ndata: elements (.*)\n/g)].map(([, at, html]) => [at, html])
+    expect(alerts(await done.text())).toEqual([[`${form} [data-error-for="name"]`, '<span></span>'], [`${form} [data-error-for="_form"]`, '<span></span>']])
     expect(made).toEqual([[{ name: 'Acme' }, { userId: 'ana' }]])
-    expect((await send('{"name":" "}'))!.status).toBe(400)
+    const refused = alerts(await (await send('{"name":" "}'))!.text())
+    expect(refused[0]![0]).toBe(`${form} [data-error-for="name"]`)
+    expect(refused[0]![1]).toMatch(/^<span>.+<\/span>$/)
+    expect(refused[1]).toEqual([`${form} [data-error-for="_form"]`, '<span></span>'])
     expect((await send('{"name":'))!.status).toBe(400)
     expect((await send('{"name":"Luis"}', { site: 'cross-site' }))!.status).toBe(403)
     expect(await (await send('{"name":"Luis"}', { user: '' }))!.text()).toContain('window.location.reload()')

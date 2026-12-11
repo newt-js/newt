@@ -59,6 +59,20 @@ export function actionServedAt(definition: ActionDefinition, path: string): void
   endpoints.set(definition, path)
 }
 
+/** The id of the form of an action: from the path of its endpoint, so two forms of one page never share one. */
+export function formIdOf(action: AnyAction): string {
+  const path = endpoints.get(definitionOfAction(action))
+  if (path === undefined) {
+    throw new Error('This action has no endpoint: it is answered only when a *.action.ts in the pages\' folder exports it')
+  }
+  return formIdAt(path)
+}
+
+/** The id of the form of the action answered at this path: `form-contacts-create-contact-createContact`. */
+export function formIdAt(path: string): string {
+  return `form-${path.slice(path.indexOf('/_newt/actions/') + '/_newt/actions/'.length).replaceAll('/', '-')}`
+}
+
 /**
  * What has Datastar call an action, for a `data-on:…` of the page: `@post` of its endpoint, with the page's signals as
  * its body. `on('click', post(archiveContact))`.

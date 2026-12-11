@@ -9,10 +9,14 @@ import { HttpRouter }          from '../../router/http-router/http-router'
 import type { Authenticator }  from '../../session/authenticator'
 import { actionServedAt }      from '../action/action'
 import { definitionOfAction }  from '../action/action'
+import { formIdAt }            from '../action/action'
 import { isAction }            from '../action/action'
 import { eventStream }         from '../datastar-events/datastar-events'
 import { patchElements }       from '../datastar-events/datastar-events'
 import { reloadPage }          from '../datastar-events/datastar-events'
+import { errorEvents }         from '../form/form'
+import { errorsOf }            from '../form/form'
+import { fieldsOf }            from '../form/form'
 import type { Guard }          from '../guard/guard'
 import { htmlAnswer }          from '../html-answer/html-answer'
 import type { Layout }         from '../layout/layout'
@@ -145,11 +149,23 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, st
       }
       const { input, run } = definitionOfAction(exportedAction)
       const path = `${ACTIONS}/${file.slice(0, -'.action.ts'.length)}/${name}`
-      // It answers no events yet: what it changed is painted again by what listens to its use case.
+      const formId = formIdAt(`${prefix}${path}`)
+      const fields = fieldsOf(input)
+      // Its errors, painted in the alerts of its form; done, every alert emptied. What it changed is painted again by
+      // what listens to its use case.
       const found: FoundPage = {
         paint: async ({ modules: given, actor, request }) => {
-          await run(input.parse(await sentSignalsOf(request)), { modules: given, actor, request })
-          return eventStream()
+          const sent = await sentSignalsOf(request)
+          try {
+            await run(input.parse(sent), { modules: given, actor, request })
+          } catch (error) {
+            const errors = errorsOf(error)
+            if (errors === undefined) {
+              throw error
+            }
+            return eventStream(...await errorEvents(formId, fields, errors))
+          }
+          return eventStream(...await errorEvents(formId, fields, new Map()))
         },
         layouts: [],
         guards: fileGuards,
