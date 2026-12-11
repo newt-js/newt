@@ -7,6 +7,7 @@ import { z }              from 'zod'
 import { inPage }         from '../page-scope/page-scope'
 import type { PageProps } from '../page/page'
 import { definitionOf }   from './region'
+import { item }           from './region'
 import { refresh }        from './region'
 import { region }         from './region'
 import { servedAt }       from './region'
@@ -41,5 +42,11 @@ describe('region', () => {
     servedAt(definitionOf(Rows), '/auth/_newt/regions/rows')
     expect(refresh(Rows)).toBe("@get('/auth/_newt/regions/rows')")
     expect(refresh(Rows, { append: true })).toBe("@get('/auth/_newt/regions/rows?append')")
+  })
+
+  test('item marks an item with its key, and refuses one that a selector could not name as it is', () => {
+    expect(item('01a2-ff_3')).toEqual({ 'data-item': '01a2-ff_3' })
+    expect(() => item('a"] , body')).toThrow('only letters, digits, hyphens and underscores')
+    expect(() => item('')).toThrow()
   })
 })

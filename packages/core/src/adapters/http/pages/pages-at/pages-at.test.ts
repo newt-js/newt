@@ -243,6 +243,33 @@ describe('pagesAt', () => {
     expect(await text('/plain')).toBe('<html><body>plain</body></html>')
   })
 
+  test('a region asked for one item paints it alone: instead of the one the page has, at the top, or taken away', async () => {
+    const folder = await pages({
+      'rows.region.ts': [
+        `import { region, item } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'const NAMES = { a1: "Ana", l2: "Luis" }',
+        'export const Rows = region("rows", {',
+        '  signals: z.object({ search: z.string().default("") }),',
+        '  render: ({ search }, { key }) => new Html(`<ul>${Object.entries(NAMES)',
+        '    .filter(([id, name]) => (key === undefined || id === key) && name.includes(search))',
+        '    .map(([id, name]) => `<li data-item="${item(id)["data-item"]}">${name}</li>`).join("")}</ul>`),',
+        '})',
+      ].join('\n'),
+      'page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `${await Rows({})}`\n',
+    })
+    const router = await pagesAt(folder, '')
+    const text = async (query: string) => (await answerOf([router], new Request(`http://ws.test/_newt/regions/rows?${query}`)))!.text()
+    const signals = (search: string) => `datastar=${encodeURIComponent(JSON.stringify({ search }))}`
+
+    expect(await text(`key=a1&present&${signals('')}`)).toBe('event: datastar-patch-elements\ndata: selector #rows > [data-item="a1"]\ndata: elements <li data-item="a1">Ana</li>\n\n')
+    expect(await text(`key=l2&${signals('')}`)).toBe('event: datastar-patch-elements\ndata: selector #rows\ndata: mode prepend\ndata: elements <li data-item="l2">Luis</li>\n\n')
+    expect(await text(`key=a1&present&${signals('Lu')}`)).toBe('event: datastar-patch-elements\ndata: selector #rows > [data-item="a1"]\ndata: mode remove\ndata: elements \n\n')
+    expect(await text(`key=a1&${signals('Lu')}`)).toBe('')
+    expect(await text(signals(''))).toContain('<li data-item="a1">Ana</li><li data-item="l2">Luis</li>')
+  })
+
   test('a region refreshed to append adds what is inside its element to the one in the page: two pages leave the rows of both', async () => {
     const folder = await pages({
       'rows.region.ts': [
@@ -374,12 +401,12 @@ describe('pagesAt', () => {
     const router = await pagesAt(folder, '/app', { context })
     const at = (path: string, signal?: AbortSignal) => answerOf([router], new Request(`http://ws.test${path}`, signal ? { signal } : {}))
 
-    expect(await (await at('/app/contacts'))!.text()).toBe('<tbody id="contact-rows" data-on:newt-repaint__window="evt.detail.includes(&#39;contact-rows&#39;) &amp;&amp; @get(&#39;/app/_newt/regions/contact-rows&#39;)"></tbody><p id="quiet"></p>'.replaceAll('&#39;', "'"))
+    expect(await (await at('/app/contacts'))!.text()).toBe(`<tbody id="contact-rows" data-on:newt-repaint__window="evt.detail.region === 'contact-rows' &amp;&amp; @get('/app/_newt/regions/contact-rows' + (evt.detail.key &amp;&amp; el.querySelector('[data-item]:not([data-item=&quot;' + evt.detail.key + '&quot;])') ? '?key=' + evt.detail.key + (el.querySelector('[data-item=&quot;' + evt.detail.key + '&quot;]') ? '&amp;present' : '') : ''))"></tbody><p id="quiet"></p>`)
     const closing = new AbortController()
     const reader = (await at('/app/_newt/live/contacts', closing.signal))!.body!.getReader()
     await reader.read()
     await context.base.bus.publish({ name: 'contact.created', payload: {}, occurredAt: new Date().toISOString() })
-    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`new CustomEvent('newt-repaint', { detail: ["contact-rows"] })`)
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`for (const detail of [{"region":"contact-rows"}]) window.dispatchEvent(new CustomEvent('newt-repaint', { detail }))`)
     closing.abort()
     // Painted again on events, a region needs the context that publishes them.
     await expect(pagesAt(folder, '/app')).rejects.toThrow('The region contact-rows is painted again on contact.created, but its pages were given no context')
@@ -426,7 +453,7 @@ describe('pagesAt', () => {
 
     const answered = await (await post('createContact', '{"createContact":{"name":"Ana"}}'))!.text()
     expect(answered).not.toContain('contact-rows')
-    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`new CustomEvent('newt-repaint', { detail: ["contact-rows"] })`)
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`for (const detail of [{"region":"contact-rows"}]) window.dispatchEvent(new CustomEvent('newt-repaint', { detail }))`)
     closing.abort()
     // Painting a region of its own, it is told what to do instead.
     expect((await post('paintsRows', '{}'))!.status).toBe(500)

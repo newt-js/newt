@@ -1,13 +1,31 @@
-import type { Html }        from '@newt-js/html'
-import { z }                from 'zod'
+import type { Html }           from '@newt-js/html'
+import { z }                   from 'zod'
 // --------------------------------------------------------
-import { REPAINT }          from '../datastar-events/datastar-events'
-import { currentPage }      from '../page-scope/page-scope'
-import type { PageModules } from '../page/page'
-import type { PageProps }   from '../page/page'
+import type { PublishedEvent } from '../../../../domain/events/event/published-event'
+import { REPAINT }             from '../datastar-events/datastar-events'
+import { ITEM_KEY }            from '../live/live'
+import type { LivePage }       from '../live/live'
+import { currentPage }         from '../page-scope/page-scope'
+import type { PageModules }    from '../page/page'
+import type { PageProps }      from '../page/page'
 
 /** What a region's render is given beside its signals: the modules of its context, who asks, and the request. */
-export type RegionProps<Modules = PageModules> = Pick<PageProps<Modules>, 'modules' | 'actor' | 'request'>
+export type RegionProps<Modules = PageModules> = Pick<PageProps<Modules>, 'modules' | 'actor' | 'request'> & {
+  /**
+   * The key of the one item it is asked to paint alone, as an event said it: it paints that one, as it would paint it
+   * among the rest, or none, if it is not one of those it shows. Undefined, painted whole.
+   */
+  key?: string | undefined
+}
+
+/** A page open, as a region's events are told to it: its path, its params and who has it open. */
+export type OpenPage = { path: string, params: Record<string, string>, actor: PageProps['actor'] }
+
+/**
+ * Which pages open an event has paint a region again, and how: for each one, `true` the region whole; the key of one
+ * of its items, that item alone; `false`, nothing.
+ */
+export type RepaintsOn = (event: PublishedEvent, page: OpenPage) => boolean | string | null | undefined
 
 /** What a region's signals may be: an object, as Datastar sends them. */
 type Signals = z.ZodType<Record<string, unknown>>
@@ -21,8 +39,12 @@ export type RegionOptions<S extends Signals, Modules> = {
   /**
    * The events it is painted again on, as a module publishes them: `['contact.created', 'contact.updated']`. Once one
    * is published, every page open that shows it paints it again, with its signals as they are there. None, without it.
+   *
+   * By each event, which pages, and how: `{ 'contact.*': (event, page) => event.payload.id }` has each page that shows
+   * it paint again the one item with that key, as `item(key)` marked it, and only it; `true`, the region whole; `false`,
+   * nothing, for a page an event is not for: `(event, page) => event.payload.id === page.params.contactId`.
    */
-  on?: string[]
+  on?: string[] | Record<string, RepaintsOn>
   /**
    * Its signals are kept in its page's URL, as its query: `/contacts?kind=person&search=ana`, for a link to show what
    * the one who shared it saw. Painted in its page, it reads them from there; changed in the browser, the URL says them
@@ -37,7 +59,7 @@ export type RegionOptions<S extends Signals, Modules> = {
 export type RegionDefinition = {
   name: string
   signals: Signals
-  on: string[]
+  on: ReadonlyArray<readonly [event: string, which: RepaintsOn]>
   /** The names of its signals kept in its page's URL: none, unless it says url. */
   url: string[]
   render: (signals: Record<string, unknown>, props: RegionProps) => Html | Promise<Html>
@@ -59,6 +81,7 @@ const OPENING = /^<([a-zA-Z][\w-]*)((?:\s[^>]*)?)>/
  * it paints the name as its id, and an endpoint that paints it again: a page never writes either.
  */
 export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModules>(name: string, { signals, on = [], url = false, render }: RegionOptions<S, Modules>): Region<S> {
+  const always: RepaintsOn = () => true
   if (!NAME.test(name)) {
     throw new Error(`The region ${name}: a region's name is its id, in lower case with hyphens, as contact-rows`)
   }
@@ -68,7 +91,7 @@ export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModule
   const definition: RegionDefinition = {
     name,
     signals: signals ?? z.object({}),
-    on,
+    on: Array.isArray(on) ? on.map(event => [event, always] as const) : Object.entries(on),
     url: url ? Object.keys((signals as unknown as z.ZodObject).shape) : [],
     render: render as RegionDefinition['render'],
   }
@@ -98,13 +121,13 @@ export function definitionOf(region: Region): RegionDefinition {
  * events also listens, on its window, for newt to say so: then it asks its endpoint for itself.
  */
 export async function paintRegion(definition: RegionDefinition, given: unknown, props: RegionProps): Promise<Html> {
-  const { modules, actor, request } = props
+  const { modules, actor, request, key } = props
   const { name, signals, on, url, render } = definition
   const parsed = signals.parse(given)
   if (url.length > 0) {
     keptInUrl(props, definition, parsed)
   }
-  const painted = (await render(parsed, { modules, actor, request })).toString().trimStart()
+  const painted = (await render(parsed, { modules, actor, request, key })).toString().trimStart()
   const opening = OPENING.exec(painted)
   if (!opening) {
     throw new Error(`The region ${name} paints no element: it paints one, as <tbody>…</tbody>, which is given its id`)
@@ -115,8 +138,12 @@ export async function paintRegion(definition: RegionDefinition, given: unknown, 
   // Imported here: @newt-js/html is optional, and a backend without pages never loads it.
   const { Html } = await import('@newt-js/html')
   const endpoint = endpoints.get(definition)
+  // Its items, each by its key: the one an event names is asked for alone, and said whether the page has it. With no
+  // other, all of it: empty, it says so as it does, and its last one taken away, it says it is empty.
+  const one = `'?${KEY}=' + evt.detail.key + (el.querySelector('[${ITEM}=&quot;' + evt.detail.key + '&quot;]') ? '&amp;${PRESENT}' : '')`
+  const other = `el.querySelector('[${ITEM}]:not([${ITEM}=&quot;' + evt.detail.key + '&quot;])')`
   const listening = on.length > 0 && endpoint !== undefined
-    ? ` data-on:${REPAINT}__window="evt.detail.includes('${name}') &amp;&amp; @get('${endpoint}')"`
+    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get('${endpoint}' + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
     : ''
   return new Html(`<${opening[1]} id="${name}"${listening}${opening[2]}>${painted.slice(opening[0].length)}`)
 }
@@ -220,4 +247,38 @@ export function withUrlSignals(page: string, kept: ReadonlyMap<string, UrlSignal
   const attributes = ` data-signals="${attribute(JSON.stringify(values))}" data-effect="${attribute(effect)}"`
   const at = body.index + body[0].length
   return page.slice(0, at) + attributes + page.slice(at)
+}
+
+/** The attribute that marks an item of a region with its key: what an event that names that key paints again alone. */
+export const ITEM = 'data-item'
+
+/** The query of a region asked for one item alone: its key. */
+export const KEY = 'key'
+
+/** The query of a region asked for one item alone, when the page has it already. */
+export const PRESENT = 'present'
+
+/**
+ * Marks an item of a region, a row, with its key: an event whose region says that key paints it again alone, and the
+ * rest stays as it is. `<Row {...item(contact.id)}>`. Its key: letters, digits, hyphens and underscores, as an id's.
+ */
+export function item(key: string): { [ITEM]: string } {
+  if (!ITEM_KEY.test(key)) {
+    throw new Error(`The item ${JSON.stringify(key)}: an item's key holds only letters, digits, hyphens and underscores, as an id`)
+  }
+  return { [ITEM]: key }
+}
+
+/**
+ * What a region asked for one item alone answers, from what it painted: that item instead of the one the page has, or
+ * at the top of its others if the page has it not; and if it painted none, as the item is no longer one it shows,
+ * the one the page has taken away.
+ */
+export function itemEvents(name: string, key: string, painted: string, present: boolean, patch: (html: string, options: { selector: string, mode: 'outer' | 'prepend' | 'remove' }) => string): string[] {
+  const inside = insideOf(painted, name).trim()
+  const selector = `#${name} > [${ITEM}="${key}"]`
+  if (inside === '') {
+    return present ? [patch('', { selector, mode: 'remove' })] : []
+  }
+  return [present ? patch(inside, { selector, mode: 'outer' }) : patch(inside, { selector: `#${name}`, mode: 'prepend' })]
 }

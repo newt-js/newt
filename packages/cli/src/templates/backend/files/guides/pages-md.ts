@@ -60,6 +60,14 @@ never a boolean.
 A region that names events, \`on: ['contact.*']\`, is painted again in every page open that shows it once its
 context publishes one, in this tab or any other: an action needs to repaint nothing by hand.
 
+A list repaints the one item an event is about, never all of it: mark each item with its key, \`<Row {...item(contact.id)}>\`,
+and say the key by event, \`on: { 'contact.*': event => event.payload.id }\`. Each page that shows it asks for that item
+alone, with its own signals: its \`render\` gets \`key\` in its props, and paints that one if it is still one it shows,
+or none. newt puts it in place of the one the page has, at the top if the page had it not, or takes it away.
+
+The same function says which pages an event is for, with \`(event, page)\`: \`true\` the region whole, \`false\` nothing.
+A contact's own page repaints only for its contact: \`(event, page) => event.payload.id === page.params.contactId\`.
+
 ## The kit, and the exception
 
 Compose \`Page\`, \`Card\`, \`Stack\`, \`Inline\`, \`Grid\`, \`Table\`, \`Field\`, \`Input\`, \`Select\`, \`Switch\`,

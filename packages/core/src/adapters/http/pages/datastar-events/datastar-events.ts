@@ -35,16 +35,22 @@ export function eventStream(...events: string[]): Response {
   return new Response(events.join(''), { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } })
 }
 
-/** The browser event a region listens to, on its window, to be painted again: its detail, the names of those to paint. */
+/**
+ * The browser event a region listens to, on its window, to be painted again: its detail, the region to paint and, for
+ * one of its items alone, that item's key.
+ */
 export const REPAINT = 'newt-repaint'
 
+/** What a page is told to paint again: a region, whole, or one item of it, by its key. */
+export type Repaint = { region: string, key?: string }
+
 /**
- * An event that has a page paint these regions again, those it shows: each asks its endpoint for itself, with the
- * page's signals as they are now, as `refresh` does. A page that shows none of them does nothing.
+ * An event that has a page paint these regions again, or these items of them, those it shows: each asks its endpoint,
+ * with the page's signals as they are now, as `refresh` does. A page that shows none of them does nothing.
  */
-export function repaintRegions(names: string[]): string {
-  const detail = JSON.stringify(names).replaceAll('<', '\\u003c')
-  return patchElements(`<script data-effect="el.remove()">window.dispatchEvent(new CustomEvent('${REPAINT}', { detail: ${detail} }))</script>`, { selector: 'body', mode: 'append' })
+export function repaintRegions(repaints: Repaint[]): string {
+  const detail = JSON.stringify(repaints).replaceAll('<', '\\u003c')
+  return patchElements(`<script data-effect="el.remove()">for (const detail of ${detail}) window.dispatchEvent(new CustomEvent('${REPAINT}', { detail }))</script>`, { selector: 'body', mode: 'append' })
 }
 
 /** An event that has the browser load its page again: what a region answers when its guards stop it. */

@@ -32,9 +32,12 @@ import type { Page }           from '../page/page'
 import type { PageModules }    from '../page/page'
 import type { PageProps }      from '../page/page'
 import { APPEND }              from '../region/region'
+import { KEY }                 from '../region/region'
+import { PRESENT }             from '../region/region'
 import { definitionOf }        from '../region/region'
 import { insideOf }            from '../region/region'
 import { isRegion }            from '../region/region'
+import { itemEvents }          from '../region/region'
 import { paintRegion }         from '../region/region'
 import { servedAt }            from '../region/region'
 import { urlSignalsOf }        from '../region/region'
@@ -177,15 +180,21 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
       }
       regions.set(definition.name, file)
       // A region is a page of its own, with no layout: its element alone, for Datastar to put where its id is.
-      const found: FoundPage = { paint: props => paintRegion(definition, signalsOf(props.request), props), layouts: [], guards: fileGuards, region: definition.name, fromDatastar: true }
+      const found: FoundPage = {
+        paint: props => paintRegion(definition, signalsOf(props.request), { ...props, key: new URL(props.request.url).searchParams.get(KEY) ?? undefined }),
+        layouts: [],
+        guards: fileGuards,
+        region: definition.name,
+        fromDatastar: true,
+      }
       router.get(`${REGIONS}/${definition.name}`, request => answer(found, request, answering), { public: true })
       servedAt(definition, `${prefix}${REGIONS}/${definition.name}`)
       // Painted again, in every page open that shows it, once its context publishes an event it names.
-      for (const event of definition.on) {
+      for (const [event, which] of definition.on) {
         if (!context) {
           throw new Error(`The region ${definition.name} is painted again on ${event}, but its pages were given no context: pagesAt(…, { context })`)
         }
-        context.base.bus.subscribe(event, () => livePages.repaint(definition.name))
+        context.base.bus.subscribe(event, published => livePages.repaint(definition.name, ({ path, props: { params, actor } }) => which(published, { path, params, actor })))
       }
     }
   }
@@ -326,7 +335,12 @@ async function answer({ paint, layouts, guards, region, fromDatastar, isPage }: 
     if (region !== undefined) {
       // Appending: what is inside its element, added at the end of the one in the page. Else its element alone, for
       // Datastar to put where its id is.
-      return new URL(request.url).searchParams.has(APPEND)
+      const query = new URL(request.url).searchParams
+      const key = query.get(KEY)
+      if (key !== null) {
+        return eventStream(...itemEvents(region, key, painted.toString(), query.has(PRESENT), patchElements))
+      }
+      return query.has(APPEND)
         ? eventStream(patchElements(insideOf(painted.toString(), region), { selector: `#${region}`, mode: 'append' }))
         : eventStream(patchElements(painted.toString()))
     }

@@ -68,7 +68,7 @@ async function names() {
 test('a tester opens a page, paints a region with its signals, and says what is not a page', async () => {
   const { pages, Rows } = await names()
 
-  expect(await pages.open('/names')).toBe('<h1>Names</h1><ul id="rows" data-on:newt-repaint__window="evt.detail.includes(\'rows\') &amp;&amp; @get(\'/app/_newt/regions/rows\')"><li>Ana</li></ul>')
+  expect(await pages.open('/names')).toBe(`<h1>Names</h1><ul id="rows" data-on:newt-repaint__window="evt.detail.region === 'rows' &amp;&amp; @get('/app/_newt/regions/rows' + (evt.detail.key &amp;&amp; el.querySelector('[data-item]:not([data-item=&quot;' + evt.detail.key + '&quot;])') ? '?key=' + evt.detail.key + (el.querySelector('[data-item=&quot;' + evt.detail.key + '&quot;]') ? '&amp;present' : '') : ''))"><li>Ana</li></ul>`)
   expect(await pages.region(Rows, { search: 'zz' })).toStartWith('<ul id="rows"')
   expect((await pages.answer('/nowhere')).status).toBe(404)
   await expect(pages.open('/nowhere')).rejects.toThrow('/nowhere answers 404')
