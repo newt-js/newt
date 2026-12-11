@@ -35,6 +35,18 @@ export function eventStream(...events: string[]): Response {
   return new Response(events.join(''), { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' } })
 }
 
+/** The browser event a region listens to, on its window, to be painted again: its detail, the names of those to paint. */
+export const REPAINT = 'newt-repaint'
+
+/**
+ * An event that has a page paint these regions again, those it shows: each asks its endpoint for itself, with the
+ * page's signals as they are now, as `refresh` does. A page that shows none of them does nothing.
+ */
+export function repaintRegions(names: string[]): string {
+  const detail = JSON.stringify(names).replaceAll('<', '\\u003c')
+  return patchElements(`<script data-effect="el.remove()">window.dispatchEvent(new CustomEvent('${REPAINT}', { detail: ${detail} }))</script>`, { selector: 'body', mode: 'append' })
+}
+
 /** An event that has the browser load its page again: what a region answers when its guards stop it. */
 export function reloadPage(): string {
   return patchElements('<script data-effect="el.remove()">window.location.reload()</script>', { selector: 'body', mode: 'append' })

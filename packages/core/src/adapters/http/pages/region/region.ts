@@ -1,6 +1,7 @@
 import type { Html }        from '@newt-js/html'
 import { z }                from 'zod'
 // --------------------------------------------------------
+import { REPAINT }          from '../datastar-events/datastar-events'
 import { currentPage }      from '../page-scope/page-scope'
 import type { PageModules } from '../page/page'
 import type { PageProps }   from '../page/page'
@@ -17,6 +18,11 @@ export type RegionOptions<S extends Signals, Modules> = {
    * in its defaults. None, without it.
    */
   signals?: S
+  /**
+   * The events it is painted again on, as a module publishes them: `['contact.created', 'contact.updated']`. Once one
+   * is published, every page open that shows it paints it again, with its signals as they are there. None, without it.
+   */
+  on?: string[]
   /** What it paints: one element, to which newt gives the region's name as its id. */
   render: (signals: z.output<S>, props: RegionProps<Modules>) => Html | Promise<Html>
 }
@@ -25,6 +31,7 @@ export type RegionOptions<S extends Signals, Modules> = {
 export type RegionDefinition = {
   name: string
   signals: Signals
+  on: string[]
   render: (signals: Record<string, unknown>, props: RegionProps) => Html | Promise<Html>
 }
 
@@ -43,13 +50,14 @@ const OPENING = /^<([a-zA-Z][\w-]*)((?:\s[^>]*)?)>/
  * A region: a piece of a page with a name, painted again on its own, without painting the page. newt gives the element
  * it paints the name as its id, and an endpoint that paints it again: a page never writes either.
  */
-export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModules>(name: string, { signals, render }: RegionOptions<S, Modules>): Region<S> {
+export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModules>(name: string, { signals, on = [], render }: RegionOptions<S, Modules>): Region<S> {
   if (!NAME.test(name)) {
     throw new Error(`The region ${name}: a region's name is its id, in lower case with hyphens, as contact-rows`)
   }
   const definition: RegionDefinition = {
     name,
     signals: signals ?? z.object({}),
+    on,
     render: render as RegionDefinition['render'],
   }
   const component = async (given: Partial<z.input<S>>) => {
@@ -73,8 +81,12 @@ export function definitionOf(region: Region): RegionDefinition {
   return region[DEFINITION]
 }
 
-/** A region painted with these signals, parsed with its schema, its element given its name as id. */
-export async function paintRegion({ name, signals, render }: RegionDefinition, given: unknown, { modules, actor, request }: RegionProps): Promise<Html> {
+/**
+ * A region painted with these signals, parsed with its schema, its element given its name as id. One painted again on
+ * events also listens, on its window, for newt to say so: then it asks its endpoint for itself.
+ */
+export async function paintRegion(definition: RegionDefinition, given: unknown, { modules, actor, request }: RegionProps): Promise<Html> {
+  const { name, signals, on, render } = definition
   const painted = (await render(signals.parse(given), { modules, actor, request })).toString().trimStart()
   const opening = OPENING.exec(painted)
   if (!opening) {
@@ -85,7 +97,11 @@ export async function paintRegion({ name, signals, render }: RegionDefinition, g
   }
   // Imported here: @newt-js/html is optional, and a backend without pages never loads it.
   const { Html } = await import('@newt-js/html')
-  return new Html(`<${opening[1]} id="${name}"${opening[2]}>${painted.slice(opening[0].length)}`)
+  const endpoint = endpoints.get(definition)
+  const listening = on.length > 0 && endpoint !== undefined
+    ? ` data-on:${REPAINT}__window="evt.detail.includes('${name}') &amp;&amp; @get('${endpoint}')"`
+    : ''
+  return new Html(`<${opening[1]} id="${name}"${listening}${opening[2]}>${painted.slice(opening[0].length)}`)
 }
 
 /** Where each region is painted again, as pagesAt serves it: under its pages' prefix. */

@@ -15,3 +15,10 @@ test('without a stylesheet, a head links none', async () => {
 
   expect(head.toString()).not.toContain('stylesheet')
 })
+
+test('with live, a head opens the page\'s live stream as it loads, kept open while it is hidden; without it, none', async () => {
+  const head = await <Head title="Contablio" datastar="/_newt/datastar@1.0.5.js" live="/app/_newt/live/contacts" />
+
+  expect(head.toString()).toContain('<meta name="newt-live" data-init="@get(&#39;/app/_newt/live/contacts&#39;, { openWhenHidden: true })">')
+  expect((await <Head title="Contablio" datastar="/_newt/datastar@1.0.5.js" />).toString()).not.toContain('newt-live')
+})

@@ -12,7 +12,7 @@ import { region }         from './region'
 import { servedAt }       from './region'
 
 const page = (modules: Record<string, unknown> = {}): PageProps =>
-  ({ request: new Request('http://ws.test/contacts') as PageProps['request'], params: {}, actor: { userId: 'ana' }, stylesheet: null, datastar: '/d.js', modules })
+  ({ request: new Request('http://ws.test/contacts') as PageProps['request'], params: {}, actor: { userId: 'ana' }, stylesheet: null, datastar: '/d.js', live: null, modules })
 
 describe('region', () => {
   test('paints its element with its name as id, from its signals as they start and the modules of its page', async () => {

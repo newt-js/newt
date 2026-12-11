@@ -282,6 +282,105 @@ describe('pagesAt', () => {
     expect((await answerOf([router], new Request('http://ws.test/app/_newt/actions/contacts/create-contact/notAnAction', { method: 'POST' })))!.status).toBe(404)
   })
 
+  test('each page has its live stream at its own path, guarded as it, and is told where it is', async () => {
+    const folder = await pages({
+      'guard.ts': 'export default ({ actor }) => actor ? undefined : new Response("sign in", { status: 302 })\n',
+      'page.tsx': 'export default ({ live }) => `live at ${live}`\n',
+      'contacts/[contactId]/page.tsx': 'export default ({ live, params }) => `${params.contactId} live at ${live}`\n',
+    })
+    const router = await pagesAt(folder, '/app', { authenticate: async request => request.headers.get('x-user') ? { userId: request.headers.get('x-user')! } : null })
+    const at = (path: string, init: RequestInit = { headers: { 'x-user': 'ana' } }) => answerOf([router], new Request(`http://ws.test${path}`, init))
+
+    expect(await (await at('/app'))!.text()).toBe('live at /app/_newt/live')
+    expect(await (await at('/app/contacts/c-1'))!.text()).toBe('c-1 live at /app/_newt/live/contacts/c-1')
+    const closing = new AbortController()
+    const live = (await at('/app/_newt/live/contacts/c-1', { headers: { 'x-user': 'ana' }, signal: closing.signal }))!
+    expect(live.headers.get('content-type')).toBe('text/event-stream')
+    const reader = live.body!.getReader()
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe(': live\n\n')
+    closing.abort()
+    expect((await reader.read()).done).toBe(true)
+    // Not signed in, its guard stops it: the browser loads the page again, whose own guard sends it on.
+    expect(await (await at('/app/_newt/live/contacts/c-1', {}))!.text()).toContain('window.location.reload()')
+  })
+
+  test('a region that names events is painted again, in every page open, once its context publishes one', async () => {
+    const folder = await pages({
+      'contacts/rows.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        'export const Rows = region("contact-rows", { on: ["contact.created"], render: () => new Html("<tbody></tbody>") })',
+        'export const Quiet = region("quiet", { render: () => new Html("<p></p>") })',
+      ].join('\n'),
+      'contacts/page.tsx': 'import { Rows, Quiet } from "./rows.region"\nexport default async () => `${await Rows({})}${await Quiet({})}`\n',
+    })
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, {})
+      }
+    }
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
+    const router = await pagesAt(folder, '/app', { context })
+    const at = (path: string, signal?: AbortSignal) => answerOf([router], new Request(`http://ws.test${path}`, signal ? { signal } : {}))
+
+    expect(await (await at('/app/contacts'))!.text()).toBe('<tbody id="contact-rows" data-on:newt-repaint__window="evt.detail.includes(&#39;contact-rows&#39;) &amp;&amp; @get(&#39;/app/_newt/regions/contact-rows&#39;)"></tbody><p id="quiet"></p>'.replaceAll('&#39;', "'"))
+    const closing = new AbortController()
+    const reader = (await at('/app/_newt/live/contacts', closing.signal))!.body!.getReader()
+    await reader.read()
+    await context.base.bus.publish({ name: 'contact.created', payload: {}, occurredAt: new Date().toISOString() })
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`new CustomEvent('newt-repaint', { detail: ["contact-rows"] })`)
+    closing.abort()
+    // Painted again on events, a region needs the context that publishes them.
+    await expect(pagesAt(folder, '/app')).rejects.toThrow('The region contact-rows is painted again on contact.created, but its pages were given no context')
+  })
+
+  test('an action answers nothing of its own: the events of its use case paint its regions again, in the page that sent it too', async () => {
+    const folder = await pages({
+      'contacts/rows.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        'export const Rows = region("contact-rows", { on: ["contact.*"], render: () => new Html("<tbody></tbody>") })',
+      ].join('\n'),
+      'contacts/page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `${await Rows({})}`\n',
+      'contacts/contact.action.ts': [
+        `import { action } from ${JSON.stringify(join(import.meta.dir, '../action/action'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'export const createContact = action(z.object({ name: z.string() }), ({ name }, { modules }) => modules.contacts.create(name))',
+        'export const paintsRows = action(z.object({}), () => new Html("<tbody></tbody>"))',
+      ].join('\n'),
+    })
+    class Contact_Module extends Module {
+      constructor(name: string, private readonly base: ContextBase) {
+        super(name, base.useCaseRunner)
+      }
+
+      create = async (name: string) => this.base.bus.publish({ name: 'contact.created', payload: { name }, occurredAt: new Date().toISOString() })
+    }
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, { contacts: new Contact_Module('contacts', base) })
+      }
+    }
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
+    const router = await pagesAt(folder, '', { context })
+    const post = (name: string, body: string) => answerOf([router], new Request(`http://ws.test/_newt/actions/contacts/contact/${name}?form`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' },
+      body,
+    }))
+    const closing = new AbortController()
+    const reader = (await answerOf([router], new Request('http://ws.test/_newt/live/contacts', { signal: closing.signal })))!.body!.getReader()
+    await reader.read()
+
+    const answered = await (await post('createContact', '{"name":"Ana"}'))!.text()
+    expect(answered).not.toContain('contact-rows')
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`new CustomEvent('newt-repaint', { detail: ["contact-rows"] })`)
+    closing.abort()
+    // Painting a region of its own, it is told what to do instead.
+    expect((await post('paintsRows', '{}'))!.status).toBe(500)
+  })
+
   test('styles that name a file that is not there stop it', async () => {
     await expect(pagesAt(await pages({ 'page.tsx': painting('a') }), '', { styles: ['/nowhere/base.css'] })).rejects.toThrow('The pages\' styles name /nowhere/base.css, which is not there')
   })

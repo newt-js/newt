@@ -16,6 +16,11 @@ export type PageProps<Modules = PageModules> = {
   stylesheet: string | null
   /** Where newt serves Datastar, pinned, for a layout's <Head />: under the pages' prefix, at a path with its version. */
   datastar: string
+  /**
+   * Where the page's live stream is, for a layout's <Head />, which opens it as the page loads: newt sends what
+   * changes by it. Null in what is not a page, as a region or an action.
+   */
+  live: string | null
   /** Every module of the context `pagesAt` is given, by name: its use cases run as who asks. None without a context. */
   modules: Modules
 }
