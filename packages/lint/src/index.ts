@@ -25,8 +25,10 @@ import { modulePlace }             from './rules/module-place/module-place'
 import { moduleTransactions }      from './rules/module-transactions/module-transactions'
 import { keepNoDisable }           from './rules/no-disable/keep-no-disable'
 import { noDisable }               from './rules/no-disable/no-disable'
+import { pageAttributes }          from './rules/page-attributes/page-attributes'
 import { pageComposition }         from './rules/page-composition/page-composition'
 import { pageFiles }               from './rules/page-files/page-files'
+import { pagePieces }              from './rules/page-pieces/page-pieces'
 import { pageSignals }             from './rules/page-signals/page-signals'
 import { publishedModules }        from './rules/published-modules/published-modules'
 import { reactionOwnEvents }       from './rules/reaction-own-events/reaction-own-events'
@@ -63,8 +65,10 @@ export const plugin = {
     'module-names': moduleNames,
     'module-transactions': moduleTransactions,
     'no-disable': noDisable,
+    'page-attributes': pageAttributes,
     'page-composition': pageComposition,
     'page-files': pageFiles,
+    'page-pieces': pagePieces,
     'page-signals': pageSignals,
     'ui-why': uiWhy,
     'published-modules': publishedModules,
@@ -103,6 +107,8 @@ export const PAGES: Linter.RulesRecord = {
   'newt/page-composition': 'error',
   'newt/ui-why': 'error',
   'newt/page-files': 'error',
+  'newt/page-pieces': 'error',
+  'newt/page-attributes': 'error',
 }
 
 /**
