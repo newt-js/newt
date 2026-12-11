@@ -25,6 +25,7 @@ import { modulePlace }             from './rules/module-place/module-place'
 import { moduleTransactions }      from './rules/module-transactions/module-transactions'
 import { keepNoDisable }           from './rules/no-disable/keep-no-disable'
 import { noDisable }               from './rules/no-disable/no-disable'
+import { pageSignals }             from './rules/page-signals/page-signals'
 import { publishedModules }        from './rules/published-modules/published-modules'
 import { reactionOwnEvents }       from './rules/reaction-own-events/reaction-own-events'
 import { reactionQueue }           from './rules/reaction-queue/reaction-queue'
@@ -59,6 +60,7 @@ export const plugin = {
     'module-names': moduleNames,
     'module-transactions': moduleTransactions,
     'no-disable': noDisable,
+    'page-signals': pageSignals,
     'published-modules': publishedModules,
     'reaction-own-events': reactionOwnEvents,
     'reaction-queue': reactionQueue,
@@ -88,6 +90,11 @@ export { tseslint }
 
 /** Where a module's files are: anything under a folder of a context's `modules/`. */
 const MODULES = '**/modules/*/**/*.ts'
+
+/** The rules of a context's pages, its `.tsx` too: what `pagesAt` reads, and how a page is written. */
+export const PAGES: Linter.RulesRecord = {
+  'newt/page-signals': 'error',
+}
 
 /**
  * newt's style, which no rule of its own says: braces on every `if`, `else` and loop,
@@ -183,6 +190,19 @@ export function newt({ files = ['**/*.ts'], contexts, root }: NewtLintOptions = 
       },
     },
     ...contextRules,
+    ...inside === undefined ? [] : [{
+      // A context's pages: its .tsx as much as its .ts, read with their types as every other file.
+      files: [`${inside ? `${inside}/` : ''}*/pages/**/*.ts`, `${inside ? `${inside}/` : ''}*/pages/**/*.tsx`],
+      languageOptions: { parser: tseslint.parser, parserOptions: { projectService: true } },
+      processor: keepNoDisable,
+      plugins: { 'newt': plugin, '@typescript-eslint': tseslint.plugin as unknown as ESLint.Plugin, '@stylistic': stylistic as unknown as ESLint.Plugin },
+      rules: {
+        ...OTHERS,
+        'newt/no-disable': ['error', { rules: Object.keys(OTHERS) }],
+        'newt/imports-and-exports': 'error',
+        ...PAGES,
+      } as Linter.RulesRecord,
+    }],
     {
       // A module's file among those it lints: an inner list is every pattern of it at once.
       files: files.map(pattern => [pattern, MODULES]),
