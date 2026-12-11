@@ -1,12 +1,7 @@
-import { afterAll }          from 'bun:test'
 import { afterEach }         from 'bun:test'
-import { beforeAll }         from 'bun:test'
 import { describe }          from 'bun:test'
 import { expect }            from 'bun:test'
 import { test }              from 'bun:test'
-import { mkdtemp }           from 'node:fs/promises'
-import { rm }                from 'node:fs/promises'
-import { tmpdir }            from 'node:os'
 import { join }              from 'node:path'
 // --------------------------------------------------------
 import { captureLines }      from '../../../../application/platform/capture-lines/capture-lines'
@@ -17,25 +12,6 @@ import type { ServeOptions } from '../serve-options'
 import { serve }             from './serve'
 
 const servers: Bun.Server<undefined>[] = []
-let folder: string
-let web: string
-let backoffice: string
-
-beforeAll(async () => {
-  folder = await mkdtemp(join(tmpdir(), 'newt-serve-'))
-  web = await mkdtemp(join(tmpdir(), 'newt-web-'))
-  backoffice = await mkdtemp(join(tmpdir(), 'newt-backoffice-'))
-  await Bun.write(join(folder, 'index.html'), 'the frontend')
-  await Bun.write(join(web, 'index.html'), '<p>the web</p>')
-  await Bun.write(join(backoffice, 'index.html'), '<p>the backoffice</p>')
-  await Bun.write(join(backoffice, 'app.js'), 'the backoffice\'s script')
-})
-
-afterAll(async () => {
-  for (const each of [folder, web, backoffice]) {
-    await rm(each, { recursive: true })
-  }
-})
 
 afterEach(async () => {
   for (const server of servers.splice(0)) {
@@ -62,26 +38,22 @@ const SECURITY = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'stri
 const headersOf = (response: Response, names: string[]) => Object.fromEntries(names.map(name => [name, response.headers.get(name)]))
 
 describe('serve', () => {
-  test('its routers\' routes, and the frontend for the rest', async () => {
-    const at = started({ routers: [api()], frontend: folder })
+  test('its routers\' routes; an address no route takes is a plain 404', async () => {
+    const at = started({ routers: [api()] })
 
     expect(await (await at('/api/things')).json()).toEqual(['from the router'])
-    expect(await (await at('/anything')).text()).toBe('the frontend')
+    expect((await at('/anything')).status).toBe(404)
     expect((await at('/api/nothing')).status).toBe(404)
   })
 
-  test('without a frontend, an address no route takes is a plain 404', async () => {
-    expect((await started({ routers: [api()] })('/anything')).status).toBe(404)
-  })
-
-  test('a router at the root takes its own paths beside the API\'s, and the frontend the rest', async () => {
+  test('a router at the root takes its own paths beside the API\'s', async () => {
     const root = new HttpRouter({ prefix: '' })
     root.post('/oauth/token', () => Response.json({ token: 't' }), { public: true })
-    const at = started({ routers: [api(), root], frontend: folder })
+    const at = started({ routers: [api(), root] })
 
     expect((await at('/oauth/token', { method: 'POST' })).status).toBe(200)
     expect((await at('/oauth/token')).status).toBe(405)
-    expect(await (await at('/oauth/other')).text()).toBe('the frontend')
+    expect((await at('/oauth/other')).status).toBe(404)
   })
 
   test('of several routers, the one with the most specific route answers, whatever their order', async () => {
@@ -195,19 +167,18 @@ describe('serve, where a request comes from', () => {
 })
 
 describe('serve, its security headers', () => {
-  test('every answer carries them: the API\'s, its errors, its health, the routes beside it and the frontend', async () => {
-    const at = started({ routers: [api()], frontend: folder, health: true, routes: { '/webhook': { POST: () => new Response('ok') } } })
+  test('every answer carries them: the API\'s, its errors, its health, the routes beside it and a 404', async () => {
+    const at = started({ routers: [api()], health: true, routes: { '/webhook': { POST: () => new Response('ok') } } })
 
     for (const answer of [await at('/api/things'), await at('/api/nothing'), await at('/health-check'), await at('/webhook', { method: 'POST' }), await at('/'), await at('/api/away')]) {
       expect(headersOf(answer, Object.keys(SECURITY))).toEqual(SECURITY)
     }
   })
 
-  test('an answer\'s own come first, and the frontend\'s may be cached', async () => {
-    const at = started({ routers: [api()], frontend: folder })
+  test('an answer\'s own come first', async () => {
+    const at = started({ routers: [api()] })
 
     expect((await at('/api/cached')).headers.get('referrer-policy')).toBe('no-referrer')
-    expect((await at('/')).headers.get('cache-control')).toBe('no-cache')
   })
 
   test('as it is told: some replaced or left out, none, and HSTS only when asked', async () => {
@@ -215,28 +186,6 @@ describe('serve, its security headers', () => {
 
     expect([own.headers.get('x-frame-options'), own.headers.get('strict-transport-security')]).toEqual([null, 'max-age=31536000'])
     expect(headersOf(await started({ routers: [api()], securityHeaders: false })('/api/things'), Object.keys(SECURITY))).toEqual({ 'x-content-type-options': null, 'referrer-policy': null, 'x-frame-options': null })
-  })
-})
-
-describe('serve, its frontends', () => {
-  test('each address goes to the one with the longest prefix it is under, each with its CSP; under none, a 404', async () => {
-    const at = started({ routers: [api()], frontend: [{ path: '/', app: web }, { path: '/backoffice/', app: backoffice }] })
-
-    for (const path of ['/', '/boards/1', '/backofficer']) {
-      expect(await (await at(path)).text()).toBe('<p>the web</p>')
-    }
-    for (const path of ['/backoffice', '/backoffice/users/1']) {
-      const page = await at(path)
-      expect(await page.text()).toBe('<p>the backoffice</p>')
-      expect(page.headers.get('content-security-policy')).toContain('default-src')
-    }
-    expect(await (await at('/backoffice/app.js')).text()).toBe('the backoffice\'s script')
-    expect((await started({ frontend: [{ path: '/backoffice', app: backoffice }] })('/elsewhere')).status).toBe(404)
-  })
-
-  test('two at one prefix, or a prefix without its slash, is a mistake said at once', () => {
-    expect(() => serve({ port: 0, frontend: [{ path: '/', app: web }, { path: '', app: backoffice }] })).toThrow('starts with /')
-    expect(() => serve({ port: 0, frontend: [{ path: '/a', app: web }, { path: '/a/', app: backoffice }] })).toThrow('Two frontends at /a/')
   })
 })
 
@@ -248,7 +197,7 @@ describe('serve, a proxy', () => {
     router.get('/packed', () => new Response(Bun.gzipSync('packed'), { headers: { 'content-encoding': 'gzip' } }))
     const backend = serve({ port: 0, routers: [router], trustProxy: 1 })
     servers.push(backend)
-    return started({ frontend: [{ path: '/', app: 'unused' }], proxy: { '/api': backend.url.href } })
+    return started({ proxy: { '/api': backend.url.href } })
   }
 
   test('sends the prefix on, path and query, and says who asked', async () => {

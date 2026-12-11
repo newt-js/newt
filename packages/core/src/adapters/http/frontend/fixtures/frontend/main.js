@@ -1,1 +1,0 @@
-globalThis.ready = 'yes'

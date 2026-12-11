@@ -9,8 +9,8 @@ export type ServedSite = {
   app: string
   api: string
   router?: HttpRouter
-  /** Its app: a built folder, or a dev server's address. */
-  frontend?: string
+  /** Its pages, at its app's prefix: asked after its API, before its app's files. */
+  pages?: HttpRouter
 }
 
 /** What runContexts tells serve of its contexts. */

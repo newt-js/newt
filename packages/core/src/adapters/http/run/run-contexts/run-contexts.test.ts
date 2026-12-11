@@ -17,9 +17,6 @@ import { HttpRouter }         from '../../router/http-router/http-router'
 import type { ContextToRun }  from '../run-contexts-options'
 import { runContexts }        from './run-contexts'
 
-/** A built app: its page, and the script it loads. */
-const BUILT = join(import.meta.dir, '..', '..', 'frontend', 'fixtures', 'frontend')
-
 const platform = new Platform({ cluster: new MemoryCluster() })
 
 let captured: CapturedLines[] = []
@@ -42,6 +39,12 @@ function context(name: string, log: string[], of = platform): ContextToRun['cont
     },
     close: async () => void log.push(`${name} closed`),
   }
+}
+
+function pagesOf(answer: string, path: string, prefix: string): HttpRouter {
+  const pages = new HttpRouter({ prefix })
+  pages.get(path, () => new Response(`${answer}'s page`, { headers: { 'content-type': 'text/html' } }), { public: true })
+  return pages
 }
 
 function routerOf(answer: string, path = '/who', prefix = `/${answer}/api`): HttpRouter {
@@ -182,54 +185,10 @@ describe('runContexts, one server for every context', () => {
     expect(log.slice(3)).toEqual(['auth worker stopped', 'boards worker stopped', 'quiet worker stopped', 'quiet closed', 'boards closed', 'auth closed'])
   })
 
-  test('serves each context\'s app at its base, every page under it, beside its API and its health', async () => {
-    const log: string[] = []
-    const built = await mkdtemp(join(tmpdir(), 'newt-app-'))
-    await Bun.write(join(built, 'index.html'), '<p>the boards app</p>')
-    const notes = BUILT
-    const app = runContexts([
-      { context: context('notes', log), router: routerOf('notes', '/folders', '/notes/api'), app: notes },
-      { context: context('boards', log), router: routerOf('boards', '/boards', '/boards/api'), app: built },
-    ], { signals: false, serve: { port: 0, health: true } })
-    const at = (path: string) => fetch(new URL(path, app.server!.url))
-
-    for (const path of ['/notes', '/notes/folders/12']) {
-      expect(await (await at(path)).text()).toContain('A frontend for serve\'s test')
-    }
-    for (const path of ['/boards', '/boards/12']) {
-      expect(await (await at(path)).text()).toBe('<p>the boards app</p>')
-    }
-    expect(await (await at('/notes/api/folders')).json()).toBe('notes')
-    expect(await (await at('/boards/api/boards')).json()).toBe('boards')
-    expect((await at('/notes/api/nothing')).status).toBe(404)
-    expect((await at('/boards/api/nothing')).status).toBe(404)
-    expect((await at('/notes/health-check')).status).toBe(200)
-    expect((await at('/elsewhere')).status).toBe(404)
-
-    await app.stop()
-    await rm(built, { recursive: true })
-  })
-
-  test("a context's app is served under its CSP, never in a frame, its files at its base", async () => {
-    const log: string[] = []
-    const notes = BUILT
-    const app = runContexts([
-      { context: context('notes', log), router: routerOf('notes', '/folders', '/notes/api'), app: notes },
-    ], { signals: false, serve: { port: 0 } })
-    const at = (path: string) => fetch(new URL(path, app.server!.url))
-
-    const page = await at('/notes/folders/12')
-    expect(page.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
-    expect(page.headers.get('x-frame-options')).toBe('DENY')
-    expect(await (await at('/notes/main.js')).text()).toContain('ready')
-
-    await app.stop()
-  })
   test('a context with a host answers there alone, at the paths of its site, and never at another host', async () => {
     const log: string[] = []
-    const notes = BUILT
     const app = runContexts([
-      { context: context('notes', log), router: routerOf('notes', '/folders', '/api'), app: notes, site: { host: 'notes.test', app: '', api: '/api' } },
+      { context: context('notes', log), router: routerOf('notes', '/folders', '/api'), pages: pagesOf('notes', '/folders/:id', ''), site: { host: 'notes.test', app: '', api: '/api' } },
       { context: context('auth', log), router: routerOf('auth', '/session', '/api'), site: { host: 'auth.test', app: '', api: '/api' } },
       { context: context('boards', log), router: routerOf('boards', '/boards', '/boards/api') },
     ], { signals: false, serve: { port: 0, health: true, trustProxy: 1 } })
@@ -239,7 +198,7 @@ describe('runContexts, one server for every context', () => {
 
     expect(await (await at('/api/folders', 'Notes.Test')).json()).toBe('notes')
     expect(await (await at('/api/folders', undefined, 'notes.test')).json()).toBe('notes')
-    expect(await (await at('/folders/12', 'notes.test')).text()).toContain('A frontend for serve\'s test')
+    expect(await (await at('/folders/12', 'notes.test')).text()).toBe('notes\'s page')
     expect((await at('/health-check', 'notes.test')).status).toBe(200)
     expect((await at('/notes/health-check', 'notes.test')).status).toBe(200)
     expect(await (await at('/api/session', 'auth.test')).json()).toBe('auth')
@@ -254,82 +213,24 @@ describe('runContexts, one server for every context', () => {
     await app.stop()
   })
 
-  test('contexts share an origin at paths of their own: an app at the root answers what no longer path does', async () => {
+  test('serves each context\'s pages at its app\'s path beside its API, one under another at the root: what none answers is a 404', async () => {
     const log: string[] = []
-    const panel = BUILT
     const app = runContexts([
-      { context: context('panel', log), router: routerOf('panel', '/who', '/api'), app: panel, site: { app: '', api: '/api' } },
-      { context: context('auth', log), router: routerOf('auth', '/who', '/auth'), site: { app: '/auth', api: '/auth' } },
+      { context: context('panel', log), router: routerOf('panel', '/who', '/api'), pages: pagesOf('panel', '/hello', ''), site: { app: '', api: '/api' } },
+      { context: context('auth', log), router: routerOf('auth', '/who', '/auth/api'), pages: pagesOf('auth', '/hello', '/auth'), site: { app: '/auth', api: '/auth/api' } },
     ], { signals: false, serve: { port: 0, health: true } })
     const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
 
+    expect(await (await at('/hello')).text()).toBe('panel\'s page')
+    expect(await (await at('/auth/hello')).text()).toBe('auth\'s page')
     expect(await (await at('/api/who')).json()).toBe('panel')
-    expect(await (await at('/auth/who')).json()).toBe('auth')
+    expect(await (await at('/auth/api/who')).json()).toBe('auth')
+    expect((await at('/nothing')).status).toBe(404)
     expect((await at('/auth/nothing')).status).toBe(404)
     expect((await at('/api/nothing')).status).toBe(404)
     expect((await at('/health-check')).status).toBe(200)
-    expect((await at('/auth/health-check')).status).toBe(200)
-    for (const path of ['/', '/workspaces/12', '/panel']) {
-      expect(await (await at(path)).text()).toContain('A frontend for serve\'s test')
-    }
-    expect((await fetch(new URL('/workspaces', app.server!.url), { method: 'POST' })).status).toBe(404)
 
     await app.stop()
-  })
-
-  test('an app at an address is its dev server\'s, asked for every page and file, and leaves the APIs beside it', async () => {
-    const log: string[] = []
-    const dev = Bun.serve({ port: 0, fetch: request => new URL(request.url).pathname === '/main.js'
-      ? new Response('ready', { headers: { 'content-type': 'text/javascript' } })
-      : new Response('<html><head></head><body>the dev server</body></html>', { headers: { 'content-type': 'text/html' } }) })
-    const app = runContexts([
-      { context: context('panel', log), router: routerOf('panel', '/who', '/api'), app: dev.url.href, site: { app: '', api: '/api' } },
-      { context: context('auth', log), router: routerOf('auth', '/who', '/auth'), site: { app: '/auth', api: '/auth' } },
-    ], { signals: false, serve: { port: 0 } })
-    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { 'accept': 'text/html', 'accept-encoding': 'gzip' } })
-
-    const page = await (await at('/workspaces/12')).text()
-    expect(page).toContain('the dev server')
-    expect(page).toContain('<meta name="newt:app" content=""><meta name="newt:api" content="/api">')
-    expect(await (await at('/main.js')).text()).toBe('ready')
-    expect(await (await at('/api/who')).json()).toBe('panel')
-    expect(await (await at('/auth/who')).json()).toBe('auth')
-
-    await app.stop()
-    await dev.stop(true)
-  })
-  test('a built app says in its pages where it and its API are, and its files go gzipped', async () => {
-    const log: string[] = []
-    const notes = BUILT
-    const app = runContexts([
-      { context: context('notes', log), router: routerOf('notes', '/folders', '/api'), app: notes, site: { app: '', api: '/api' } },
-    ], { signals: false, serve: { port: 0 } })
-    const at = (path: string, accept = 'text/html') => fetch(new URL(path, app.server!.url), { headers: { accept, 'accept-encoding': 'gzip' } })
-
-    const page = await (await at('/folders/12')).text()
-    expect(page).toContain('<meta name="newt:app" content=""><meta name="newt:api" content="/api">')
-    const asset = await at('/main.js', '*/*')
-    expect(asset.headers.get('content-encoding')).toBe('gzip')
-    expect(await asset.text()).toContain('ready')
-
-    await app.stop()
-  })
-  test('a built app at its host answers the paths it was built for', async () => {
-    const log: string[] = []
-    const built = await mkdtemp(join(tmpdir(), 'newt-app-'))
-    await Bun.write(join(built, 'index.html'), '<p>the boards app</p>')
-    await Bun.write(join(built, 'assets', 'app.js'), 'console.log("boards")')
-    const app = runContexts([
-      { context: context('boards', log), router: routerOf('boards', '/boards', '/api'), app: built, site: { host: 'boards.test', app: '', api: '/api' } },
-    ], { signals: false, serve: { port: 0 } })
-    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { host: 'boards.test' } })
-
-    expect(await (await at('/assets/app.js')).text()).toBe('console.log("boards")')
-    expect(await (await at('/12')).text()).toBe('<p>the boards app</p>')
-    expect(await (await at('/api/boards')).json()).toBe('boards')
-
-    await app.stop()
-    await rm(built, { recursive: true })
   })
 
   test('a context with subdomains answers at each of them as at its host, and only one level down', async () => {

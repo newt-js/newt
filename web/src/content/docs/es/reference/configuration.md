@@ -229,7 +229,7 @@ Las opciones de `serve` que usa el proyecto generado:
 | `development` | El modo de desarrollo de Bun: un error responde con su página entera, no con el JSON de newt. El `src/index.ts` generado lo activa con `bun run dev`. | `false` |
 | `health` | Responde a `GET /health-check` con `{ "status": "ok" }` (`503` y `"stopping"` mientras se detiene), y `GET /<contexto>/health-check` para cada contexto que sirve rutas. `false` lo apaga. | activado |
 
-`serve` tiene más opciones (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `frontend`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `routes`). Mira [API HTTP](/es/reference/http/).
+`serve` tiene más opciones (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `routes`). Mira [API HTTP](/es/reference/http/).
 
 ## Opciones de un contexto
 
