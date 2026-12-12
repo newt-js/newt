@@ -141,6 +141,10 @@ describe('pagesAt', () => {
     await Bun.write(join(folder, 'mine.css'), '.mine { color: green }')
     expect(await href()).not.toBe(first)
     expect(await (await at(await href())).text()).toContain('green')
+    // Gzipped to whoever takes it so, and gzipped again as it changes.
+    const gzipped = (await answerOf([router], new Request(`http://ws.test${await href()}`, { headers: { 'accept-encoding': 'gzip, br' } })))!
+    expect([gzipped.headers.get('content-encoding'), gzipped.headers.get('vary')]).toEqual(['gzip', 'accept-encoding'])
+    expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await gzipped.arrayBuffer())))).toBe('.btn { color: red }\n.mine { color: green }')
   })
 
   test('the kit\'s styles come first, then those of each component of components/ui/, then the rest; no other CSS of the pages', async () => {

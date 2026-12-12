@@ -126,9 +126,14 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
   const stylesheet = css.length > 0 ? stylesheetOf(css) : null
   if (stylesheet) {
     await stylesheet.now()
-    router.get(`${STYLESHEET}/:hash`, async () => {
+    router.get(`${STYLESHEET}/:hash`, async request => {
+      const headers = { 'content-type': 'text/css; charset=utf-8', 'cache-control': IMMUTABLE, 'vary': 'accept-encoding' }
+      // Gzipped to whoever takes it so, as every browser does: a tenth of what it weighs.
+      if (/\bgzip\b/.test(request.headers.get('accept-encoding') ?? '')) {
+        return new Response(await stylesheet.gzipped(), { headers: { ...headers, 'content-encoding': 'gzip' } })
+      }
       const { css } = await stylesheet.now()
-      return new Response(css, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': IMMUTABLE } })
+      return new Response(css, { headers })
     }, { public: true })
   }
   // Datastar, from newt and not a CDN: it works offline, and always at the version newt was tested with. Imported here,
