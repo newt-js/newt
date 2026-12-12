@@ -19,7 +19,11 @@ export class UserSignUp extends Entity<typeof UserSignUpSchema, typeof UserSignU
     return new UserSignUp(dto, false)
   }
 
-  static request(props: { application: ApplicationDTO, email: string, name: string }): UserSignUp {
+  static request(props: {
+    application: ApplicationDTO,
+    email: string,
+    name: string,
+  }): UserSignUp {
     const signUp = new UserSignUp(props, true)
     signUp.trackEvent(new UserSignUp_Created(signUp.data))
     return signUp

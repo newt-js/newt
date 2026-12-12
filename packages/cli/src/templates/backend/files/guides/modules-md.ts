@@ -44,6 +44,7 @@ rename({ name }: { name: string }): void {
 \`\`\`
 
 - A method takes the object it needs written in place, \`{ name: string }\`, never a DTO nor a \`…Props\` type.
+  With two fields or more, each goes on a line of its own.
 - \`this.data\` is its fields, parsed; only the entity reads it. \`toDTO()\` is what use cases return.
 - \`this.change\` parses the whole entity again with its schema and moves \`updatedAt\`; it never takes \`id\`,
   \`createdAt\` or \`updatedAt\`.

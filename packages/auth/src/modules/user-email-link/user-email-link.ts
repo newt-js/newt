@@ -30,7 +30,12 @@ export class UserEmailLink
     return new UserEmailLink(row, false)
   }
 
-  static create({ now, ...props }: { user: UserDTO, purpose: UserEmailLinkPurpose, tokenHash: string, now: Date }): UserEmailLink {
+  static create({ now, ...props }: {
+    user: UserDTO,
+    purpose: UserEmailLinkPurpose,
+    tokenHash: string,
+    now: Date,
+  }): UserEmailLink {
     const expiresAt = new Date(now.getTime() + LIFETIME_MS[props.purpose.value]).toISOString()
     const link = new UserEmailLink({ ...props, expiresAt, usedAt: null }, true)
     link.trackEvent(new UserEmailLink_Created(link.data))

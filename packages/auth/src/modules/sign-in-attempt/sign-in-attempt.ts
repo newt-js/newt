@@ -31,7 +31,12 @@ export class SignInAttempt extends Entity<typeof SignInAttemptSchema, typeof Sig
   }
 
   /** An attempt with every step of the policy to do, whether its user exists or not. */
-  static start({ application, user, steps, now }: { application: ApplicationDTO, user: UserDTO | null, steps: SignInStep[], now: Date }): SignInAttempt {
+  static start({ application, user, steps, now }: {
+    application: ApplicationDTO,
+    user: UserDTO | null,
+    steps: SignInStep[],
+    now: Date,
+  }): SignInAttempt {
     const expiresAt = new Date(now.getTime() + LIFETIME_MS).toISOString()
     const progress = { pendingSteps: steps, doneSteps: [], failedTries: 0, expiresAt, completedAt: null }
     return new SignInAttempt({ application, user, ...progress }, true)

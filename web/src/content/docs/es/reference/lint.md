@@ -355,7 +355,7 @@ Por qué: la primera escritura da por recibido el evento del worker, así que lo
 
 ### newt/entity-method-params
 
-En el `<módulo>.ts` de un módulo, ningún método no privado de la entidad recibe un DTO (un tipo cuyo nombre acaba en `DTO`) ni un tipo `…Props`. Recibe el objeto que necesita, escrito en el sitio; un campo suyo puede ser un DTO. El constructor y `fromDTO` son la excepción.
+En el `<módulo>.ts` de un módulo, ningún método no privado de la entidad recibe un DTO (un tipo cuyo nombre acaba en `DTO`) ni un tipo `…Props`. Recibe el objeto que necesita, escrito en el sitio; un campo suyo puede ser un DTO. Con dos campos o más, cada uno va en su línea (`--fix` los pone así). El constructor y `fromDTO` son la excepción.
 
 ```ts
 static create(input: TaskCreateDTO): Task { /* ... */ }        // mal

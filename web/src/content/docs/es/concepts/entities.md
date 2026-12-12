@@ -133,7 +133,7 @@ Pon la regla en la entidad, no en el caso de uso. `complete()` rechaza una tarea
 
 Para borrarla, un método llama al protegido `markAsDeleted()`. El repositorio borra la fila en el siguiente guardado, o solo rellena su `deletedAt` si el repositorio usa `softDelete` (ver [Repositorios](/es/concepts/repositories/)). Una entidad nunca guardada lanza `NewEntityNotDeletable`, y una ya borrada lanza `EntityAlreadyDeleted`.
 
-Un método de una entidad recibe sus propias palabras, escritas en el sitio: `rename({ name }: { name: string })`. La regla del lint `entity-method-params` rechaza un parámetro con tipo de DTO o con un tipo `…Props`. El constructor y `fromDTO` son la excepción.
+Un método de una entidad recibe sus propias palabras, escritas en el sitio: `rename({ name }: { name: string })`. La regla del lint `entity-method-params` rechaza un parámetro con tipo de DTO o con un tipo `…Props`, y pone un objeto de dos campos o más con un campo por línea. El constructor y `fromDTO` son la excepción.
 
 ## Contar lo que pasó
 

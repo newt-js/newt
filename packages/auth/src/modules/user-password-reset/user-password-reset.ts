@@ -19,7 +19,10 @@ export class UserPasswordReset extends Entity<typeof UserPasswordResetSchema, ty
     return new UserPasswordReset(dto, false)
   }
 
-  static create(props: { application: ApplicationDTO, email: string }): UserPasswordReset {
+  static create(props: {
+    application: ApplicationDTO,
+    email: string,
+  }): UserPasswordReset {
     const reset = new UserPasswordReset(props, true)
     reset.trackEvent(new UserPasswordReset_Created(reset.data))
     return reset

@@ -54,7 +54,12 @@ export class OauthAuthorization
    * Whether a client may exchange the code now: the code is unused and in time, the client and redirect_uri are those
    * it was given to, and the verifier is the one of its PKCE challenge.
    */
-  canBeExchanged({ clientId, redirectUri, codeVerifier, now }: { clientId: string, redirectUri: string, codeVerifier: string, now: Date }): boolean {
+  canBeExchanged({ clientId, redirectUri, codeVerifier, now }: {
+    clientId: string,
+    redirectUri: string,
+    codeVerifier: string,
+    now: Date,
+  }): boolean {
     const challenge = new Bun.CryptoHasher('sha256').update(codeVerifier).digest('base64url')
     return this.data.usedAt === null
       && now < new Date(this.data.expiresAt)

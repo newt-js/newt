@@ -133,7 +133,7 @@ Put the rule in the entity, not in the use case. `complete()` refuses a task alr
 
 To delete it, a method calls the protected `markAsDeleted()`. The repository deletes the row on the next save, or only stamps its `deletedAt` when the repository uses `softDelete` (see [Repositories](/concepts/repositories/)). An entity never saved throws `NewEntityNotDeletable`, and one already deleted throws `EntityAlreadyDeleted`.
 
-A method of an entity takes its own words, written in place: `rename({ name }: { name: string })`. The lint rule `entity-method-params` refuses a parameter typed with a DTO or with a `…Props` type. The constructor and `fromDTO` are the exceptions.
+A method of an entity takes its own words, written in place: `rename({ name }: { name: string })`. The lint rule `entity-method-params` refuses a parameter typed with a DTO or with a `…Props` type, and puts an object of two fields or more one field per line. The constructor and `fromDTO` are the exceptions.
 
 ## Telling what happened
 

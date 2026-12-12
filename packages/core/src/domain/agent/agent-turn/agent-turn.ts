@@ -36,11 +36,21 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
     this.trackEvent(new this.events.started(this.told()))
   }
 
-  answer({ output, usage, calls, now }: { output: Json, usage: AgentUsage | null, calls: AgentTurnCall[], now: Date }): void {
+  answer({ output, usage, calls, now }: {
+    output: Json,
+    usage: AgentUsage | null,
+    calls: AgentTurnCall[],
+    now: Date,
+  }): void {
     this.end({ state: 'answered', output, usage, calls, endedAt: now.toISOString() })
   }
 
-  fail({ failure, usage, calls, now }: { failure: string, usage: AgentUsage | null, calls: AgentTurnCall[], now: Date }): void {
+  fail({ failure, usage, calls, now }: {
+    failure: string,
+    usage: AgentUsage | null,
+    calls: AgentTurnCall[],
+    now: Date,
+  }): void {
     this.end({ state: 'failed', failure, usage, calls, endedAt: now.toISOString() })
   }
 

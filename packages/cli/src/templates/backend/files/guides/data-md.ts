@@ -197,7 +197,10 @@ The entity takes it as its third type, and is given the workspace, never its id 
 \`\`\`ts
 export class Note extends Entity<typeof NoteSchema, typeof NoteSchema, NoteReferences> {
   // …
-  static create(props: { name: string, workspace: WorkspaceDTO }): Note {
+  static create(props: {
+    name: string,
+    workspace: WorkspaceDTO,
+  }): Note {
     const note = new Note({ ...props, archivedAt: null }, true)
     note.trackEvent(new Note_Created(note.data))
     return note

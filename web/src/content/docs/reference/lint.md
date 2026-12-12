@@ -355,7 +355,7 @@ Why: the first write takes the worker's event as received, so what fails after i
 
 ### newt/entity-method-params
 
-In a module's `<module>.ts`, no non-private method of the entity takes a DTO (a type whose name ends in `DTO`) or a `…Props` type. It takes the object it needs, written in place; a field of it may be a DTO. The constructor and `fromDTO` are exceptions.
+In a module's `<module>.ts`, no non-private method of the entity takes a DTO (a type whose name ends in `DTO`) or a `…Props` type. It takes the object it needs, written in place; a field of it may be a DTO. With two fields or more, each goes on a line of its own (`--fix` puts them so). The constructor and `fromDTO` are exceptions.
 
 ```ts
 static create(input: TaskCreateDTO): Task { /* ... */ }        // wrong
