@@ -87,7 +87,8 @@ export class Auth_Context extends BoundedContext {
       user,
       userCredential,
     })
-    return new Auth_Context(base, {
+    // this, not Auth_Context: a subclass that opens it through super.open is what it makes.
+    return new this(base, {
       application,
       user,
       userCredential,
@@ -112,7 +113,7 @@ export class Auth_Context extends BoundedContext {
   private readonly userSignUp: UserSignUp_Module
   private readonly userPasswordReset: UserPasswordReset_Module
 
-  private constructor(
+  protected constructor(
     base: ContextBase,
     modules: {
       application: Application_Module,
@@ -162,7 +163,7 @@ export class Auth_Context extends BoundedContext {
       storage,
       email,
     })
-    const context = Auth_Context.initialize(base, router, { app: site.app })
+    const context = this.initialize(base, router, { app: site.app })
     // Tokens are signed by a key made here, once: signing one never writes.
     await context.oauthSigningKey.ensureActiveKey()
     router.authenticateWith(authenticate(context.signInSession))

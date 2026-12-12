@@ -1,7 +1,7 @@
 /**
  * src/contexts/auth/auth.context.ts: newt's auth, from its package, opened as every context is, so it sits beside them.
- * `Auth_Context` is the package's context as a type, which `newt add deps <context>/<module> auth` hands a module, and
- * as a value it opens it at the host of PUBLIC_URL and a subdomain of it per application.
+ * `Auth_Context` extends the package's context: its open says where auth answers, and `newt add deps
+ * <context>/<module> auth` hands it to a module.
  */
 export const AUTH_CONTEXT_TS = `import { Auth_Context as Newt_Auth_Context } from '@newt-js/auth'
 import type { DataPlace } from '@newt-js/core/application'
@@ -12,11 +12,9 @@ import type { ContextToRun } from '@newt-js/core/http'
  * auth, where everyone signs in: newt's, in \`@newt-js/auth\`, with its modules and migrations. Here it is only opened
  * where this backend wants it, as every context is, so it sits beside the others in src/contexts.
  */
-export type Auth_Context = Newt_Auth_Context
+export class Auth_Context extends Newt_Auth_Context {
 
-export const Auth_Context = {
-
-  open(
+  static override open(
     platform: Platform,
     place: DataPlace,
   ): Promise<ContextToRun & { context: Auth_Context }> {
@@ -28,8 +26,8 @@ export const Auth_Context = {
       app: '',
       api: '/auth/api',
     }
-    return Newt_Auth_Context.open(platform, place, site)
-  },
+    return super.open(platform, place, site)
+  }
 
 }
 `

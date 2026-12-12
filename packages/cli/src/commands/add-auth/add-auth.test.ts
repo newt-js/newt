@@ -28,8 +28,8 @@ describe('newt add auth', () => {
 
     const context = await read(backend, 'src/contexts/auth/auth.context.ts')
     expect(context).toContain("import { Auth_Context as Newt_Auth_Context } from '@newt-js/auth'")
-    expect(context).toContain('export type Auth_Context = Newt_Auth_Context')
-    expect(context).toContain("    const site = {\n      host: new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname,\n      subdomains: true,\n      app: '',\n      api: '/auth/api',\n    }\n    return Newt_Auth_Context.open(platform, place, site)")
+    expect(context).toContain('export class Auth_Context extends Newt_Auth_Context {')
+    expect(context).toContain("    const site = {\n      host: new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname,\n      subdomains: true,\n      app: '',\n      api: '/auth/api',\n    }\n    return super.open(platform, place, site)")
     expect(await read(backend, 'src/contexts/contexts.ts')).toMatch(/import \{ Auth_Context \} +from '\.\/auth\/auth\.context'/)
     expect(await read(backend, 'src/contexts/contexts.ts')).toContain('  const auth = await Auth_Context.open(platform, place)\n  return [auth]')
     const { dependencies } = JSON.parse(await read(backend, 'package.json')) as { dependencies: Record<string, string> }
