@@ -26,7 +26,7 @@ describe('newt add event', () => {
     const backend = await moduleProject()
     expect((await addEvent(['sales/order', 'price-changed'], backend)).code).toBe(0)
     const event = await Bun.file(join(backend, ORDER_MODULE, 'events/order-price-changed.ts')).text()
-    expect(event).toContain("export const Order_PriceChanged = defineEvent('order.priceChanged', OrderSchema)")
+    expect(event).toContain("export class Order_PriceChanged extends DomainEvent<typeof OrderSchema> {\n\n  static readonly eventName = 'order.priceChanged'\n  static readonly schema = OrderSchema\n\n}")
     const entity = join(backend, ORDER_MODULE, 'order.ts')
     const code = (await Bun.file(entity).text()).replace(/\n\n}\n$/, SHIP)
     await Bun.write(entity, sortedImports(entity, `import { Order_PriceChanged } from './events/order-price-changed'\n${code}`))
@@ -37,7 +37,7 @@ describe('newt add event', () => {
     const backend = await moduleProject()
     await rm(join(backend, ORDER_MODULE, 'order.schema.ts'))
     await addEvent(['sales/order', 'shipped'], backend)
-    expect(await Bun.file(join(backend, ORDER_MODULE, 'events/order-shipped.ts')).text()).toContain("defineEvent(\n  'order.shipped',\n  z.object({ id: z.string() }),\n)")
+    expect(await Bun.file(join(backend, ORDER_MODULE, 'events/order-shipped.ts')).text()).toContain("const OrderShippedSchema = z.object({ id: z.string() })\n\nexport class Order_Shipped extends DomainEvent<typeof OrderShippedSchema> {\n\n  static readonly eventName = 'order.shipped'\n  static readonly schema = OrderShippedSchema\n\n}")
   })
 
   test('adds it to the module\'s events, for other modules to hear, and says how to emit it', async () => {

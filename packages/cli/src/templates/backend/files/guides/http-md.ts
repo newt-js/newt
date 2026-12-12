@@ -136,7 +136,7 @@ each use case has to remember.
 4. Its use cases take no \`workspaceId\`: they read it with \`currentWorkspaceId()\`, and brand it with the module's own
    value object before handing it to another module: \`WorkspaceId.from(currentWorkspaceId())\`.
 
-- Workers and schedules run in no scope: a subscription enters the one its event says, with \`workspaceScope.run\`.
+- Workers and tasks run in no scope: a worker enters the one its event says, with \`workspaceScope.run\`.
   A flow carries every scope it was deferred in.
 - A read across accounts says so (the workspaces I am in): \`find(criteria, { everyScope: true })\`.
 - \`scope: 'none'\` is for rows of no account, or found from outside it (an invitation, by its link).

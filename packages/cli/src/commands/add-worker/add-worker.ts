@@ -1,7 +1,5 @@
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { codeTokens }       from '../../changes/code-tokens/code-tokens'
-import { indexOfTokens }    from '../../changes/index-of-tokens/index-of-tokens'
 import { contextNames }     from '../../names/context-names/context-names'
 import { moduleNames }      from '../../names/module-names/module-names'
 import { pieceNames }       from '../../names/piece-names/piece-names'
@@ -9,14 +7,17 @@ import { useCaseNames }     from '../../names/use-case-names/use-case-names'
 import type { FoundModule } from '../../project/find-module/find-module'
 import { findModule }       from '../../project/find-module/find-module'
 import { useCaseOf }        from '../../project/use-case-of/use-case-of'
-import { workersChanges }   from '../../project/workers-changes/workers-changes'
-import { reactionLine }     from '../../templates/pieces/subscription-ts'
-import { subscriptionTest } from '../../templates/pieces/subscription-ts'
+import type { WorkerOn }    from '../../templates/pieces/worker-ts'
+import { workerClass }      from '../../templates/pieces/worker-ts'
+import { workerField }      from '../../templates/pieces/worker-ts'
+import { workerFile }       from '../../templates/pieces/worker-ts'
+import { workerTest }       from '../../templates/pieces/worker-ts'
+import { workerTs }         from '../../templates/pieces/worker-ts'
 import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
 import { CommandError }     from '../command-error/command-error'
 
-const USAGE = 'newt add subscription takes the module, its use case and --on the event of another module, as in newt add subscription sales/order mark-paid --on customer/created for one of its context, or --on auth/user/created for one of a module another context publishes'
+const USAGE = 'newt add worker takes the module, its use case and --on the event of another module, as in newt add worker sales/order mark-paid --on customer/created for one of its context, or --on auth/user/created for one of a module another context publishes'
 
 /** Why a module never runs on its own events, and what it does instead. */
 const OWN = (module: string) => `${module}'s own events are for other modules, and ${module} never runs on them: what a save of ${module} should also do, `
@@ -24,8 +25,12 @@ const OWN = (module: string) => `${module}'s own events are for other modules, a
 
 /** Where the event comes from: a module it is given. */
 type Emitter = {
-  /** What emits the event, as the reaction reads it: `orders`, `deps.customer`, `deps.auth.user`. */
+  /** What emits the event, as the worker reads it: `deps.customer`, `deps.auth.user`. */
   from: string
+  /** The kebab parts of its worker's file after `.on.`, before the event: `['customer']`, `['auth', 'user']`. */
+  parts: string[]
+  /** Where a worker imports the event's type from: the emitter's index.ts. */
+  index: string
   /** The emitting module's name, as its queue tells it: `customer`. */
   name: string
   /** Its folder, from `cwd`, and its own folder's name, to find the event's file. */
@@ -62,6 +67,8 @@ async function siblingEmitter(found: FoundModule, moduleFolder: string, given: s
   }
   return {
     from: `deps.${emitter.module}`,
+    parts: [moduleFolder],
+    index: `../../${moduleFolder}`,
     name: emitter.name,
     folder: join(found.contextFolder, 'modules', moduleFolder),
     module: moduleFolder,
@@ -83,6 +90,8 @@ async function publishedEmitter(found: FoundModule, contextFolder: string, modul
   }
   return {
     from: `deps.${other.camel}.${emitter.module}`,
+    parts: [contextFolder, moduleFolder],
+    index: `../../../../${contextFolder}/modules/${moduleFolder}`,
     name: emitter.name,
     folder: join(otherFolder, 'modules', moduleFolder),
     module: moduleFolder,
@@ -90,9 +99,9 @@ async function publishedEmitter(found: FoundModule, contextFolder: string, modul
   }
 }
 
-export const ADD_SUBSCRIPTION = defineCommand({
-  name: 'add subscription',
-  summary: 'Runs a use case of a module on an event of a module it uses, in its workers',
+export const ADD_WORKER = defineCommand({
+  name: 'add worker',
+  summary: 'Runs a use case of a module on an event of a module it uses: a worker of its workers/ folder',
   args: '<context>/<module> <use-case>',
   options: {
     on: { type: 'string', value: 'event', description: 'The event it runs on: of a module of its context it uses, customer/created, or of a module another context publishes, auth/user/created' },
@@ -124,19 +133,24 @@ export const ADD_SUBSCRIPTION = defineCommand({
     const schema = await Bun.file(join(cwd, file('.schema.ts'))).text().catch(() => '')
     const emitterId = `${moduleNames(emitter.module).module}Id`
     const byEmitter = pickedFields(schema, `${module.type}${useCase.type}Schema`).includes(emitterId)
-    const reaction = reactionLine(module, useCase, event, takesInput, emitter.from, useCaseFound.input === 'string', byEmitter ? emitterId : 'id')
-    const workers = await workersChanges(cwd, folder, module, true)
+    const id = `${event.camel}.id`
+    const input = !takesInput ? null : useCaseFound.input === 'string' ? id : `{ ${byEmitter ? emitterId : 'id'}: ${id} }`
+    const eventClass = `${moduleNames(emitter.module).type}_${event.type}`
+    const worker: WorkerOn = { from: emitter.from, parts: emitter.parts, eventClass, eventFrom: emitter.index }
+    const workerName = workerFile(module, useCase, worker, event)
+    const className = workerClass(module, useCase, worker, event)
     const creator = emitter.creator
     const tested = event.folder === 'created' && creator !== null && !takesInput
+    const exists = await Bun.file(join(cwd, folder, 'workers', `${name}.ts`)).exists()
     const changes: FileChange[] = [
-      ...workers.changes,
-      { action: 'insert-lines', path: file('.workers.ts'), anchor: workers.head, position: 'after', lines: [reaction], imports: [] },
-      ...tested ? [{ action: 'append-block' as const, path: file('.module.test.ts'), block: subscriptionTest(module, useCase, event, emitter.name, creator!), imports: [] }] : [],
+      { action: 'create', path: join(folder, 'workers', `${workerName}.ts`), content: workerTs(module, useCase, worker, event, input) },
+      ...takesInput ? [{ action: 'ensure-lines' as const, path: join(emitter.folder, 'index.ts'), lines: [`export type { ${eventClass} } from './events/${emitter.module}-${event.folder}'`] }] : [],
+      { action: 'insert-lines', path: file('.module.ts'), anchor: '  readonly events', position: 'before', lines: [`  readonly ${workerField(className)} = new ${className}()`], imports: [`import { ${className} } from './workers/${workerName}'`] },
+      ...tested ? [{ action: 'append-block' as const, path: file('.module.test.ts'), block: workerTest(module, useCase, event, emitter.name, creator!), imports: [] }] : [],
     ]
-    const subscribed = indexOfTokens(codeTokens(await Bun.file(join(cwd, file('.workers.ts'))).text().catch(() => '')), codeTokens(reaction)) !== -1
-    const warnings = subscribed ? [] : [
+    const warnings = exists ? [] : [
       ...tested ? [] : [`newt cannot tell how to make ${event.folder} happen for ${useCase.camel}, so it wrote no test of ${useCase.camel} on it: write one in ${module.folder}.module.test.ts`],
-      ...takesInput && !byEmitter ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in ${module.folder}.workers.ts, as { ${emitterId}: ${event.camel}.id } when ${module.type}${useCase.type}Schema picks ${emitterId}`] : [],
+      ...takesInput && !byEmitter ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in workers/${workerName}.ts, as { ${emitterId}: ${event.camel}.id } when ${module.type}${useCase.type}Schema picks ${emitterId}`] : [],
     ]
     const nextSteps = [`bun test ${folder}`]
     return { changes, warnings, nextSteps }

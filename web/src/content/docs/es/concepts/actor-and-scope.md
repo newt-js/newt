@@ -91,14 +91,12 @@ const task = await runAsActor({ userId: 'ana' }, () =>
 
 ### El actor en eventos y jobs
 
-Cuando se emite un evento, newt apunta quién lo emitió: el `userId` del actor actual, o `null`. Una suscripción lo lee en el segundo argumento, `meta`:
+Cuando se emite un evento, newt apunta quién lo emitió: el `userId` del actor actual, o `null`. Un worker lo lee en el tercer argumento de su `run`, `meta`:
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-tasks.on(
-  tasks.events.completed,
-  'notifyAssignee',
-  (completed, meta) => [{ id: completed.id, completedBy: meta.actor }],
-)
+```ts title="src/contexts/tasks/modules/notification/workers/notification.notify-assignee.on.task.completed.ts"
+run(notifications: Notification_Module, completed: Task_Completed['payload'], meta: { actor: string | null }) {
+  return notifications.notifyAssignee({ taskId: completed.id, completedBy: meta.actor })
+}
 ```
 
 Un job se ejecuta más tarde, en un [worker](/es/concepts/jobs-and-workers/), **sin actor**, aunque el código que lo puso en la cola tuviera uno. Dentro de un caso de uso que ejecuta una suscripción o una [tarea programada](/es/concepts/schedules/), `currentActor()` lanza un error. Pasa lo que necesites desde `meta.actor` o desde el payload del evento.
@@ -114,11 +112,11 @@ flowchart TD
   C --> D[Casos de uso que llaman: mismo actor]
   C --> E[Evento guardado con el userId]
   E --> F[Job en un worker: sin actor]
-  F --> G[La suscripción lee meta.actor]
+  F --> G[El worker lee meta.actor]
 ```
 
 :::caution
-Llamar a `currentActor()` en un caso de uso que ejecuta una suscripción es un error habitual: ahí siempre lanza un error. Lee `meta.actor` en la suscripción.
+Llamar a `currentActor()` en un caso de uso que ejecuta una suscripción es un error habitual: ahí siempre lanza un error. Lee `meta.actor` en el `run` del worker.
 :::
 
 ## Scope

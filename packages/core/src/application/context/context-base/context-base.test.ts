@@ -6,7 +6,7 @@ import { MemoryDatabase }       from '../../../adapters/database/memory/memory-d
 import { runAsActor }           from '../../../domain/actor/run-as-actor/run-as-actor'
 import { ConcurrencyConflict }  from '../../../domain/errors/concurrency-conflict/concurrency-conflict'
 import { StaleVersion }         from '../../../domain/errors/stale-version/stale-version'
-import type { DomainEvent }     from '../../../domain/events/event/domain-event'
+import type { EventRecord }     from '../../../domain/events/event/event-record'
 import type { Observability }   from '../../../domain/observability/observability'
 import type { ObservedUseCase } from '../../../domain/observability/observed-use-case'
 import type { Cluster }         from '../../cluster/cluster'
@@ -42,7 +42,7 @@ function logged<T>(base: ContextBase, log: string[], fn: () => Promise<T>): Prom
   })
 }
 
-const created: DomainEvent = { name: 'user.created', payload: { id: 'u1' }, occurredAt: '' }
+const created: EventRecord = { name: 'user.created', payload: { id: 'u1' }, occurredAt: '' }
 const settle = () => Bun.sleep(0)
 
 describe('the bus', () => {
@@ -80,7 +80,7 @@ describe('the bus', () => {
     await database.run(() => base.bus.publish({ ...created, id: 'given' }))
     await settle()
 
-    const ids = stored.map(job => (JSON.parse(job.event) as DomainEvent).id)
+    const ids = stored.map(job => (JSON.parse(job.event) as EventRecord).id)
     expect(heard).toEqual([ids[0]!, 'given'])
     expect(ids).toEqual([heard[0]!, heard[0]!, 'given', 'given'])
     expect(heard[0]).toMatch(/^[0-9a-f-]{36}$/)
@@ -103,7 +103,7 @@ describe('the bus', () => {
     await database.run(() => base.bus.publish(created))
     await settle()
 
-    expect(stored.map(job => (JSON.parse(job.event) as DomainEvent).actor)).toEqual(['ana', null])
+    expect(stored.map(job => (JSON.parse(job.event) as EventRecord).actor)).toEqual(['ana', null])
     expect(heard).toEqual(['ana', null])
   })
 

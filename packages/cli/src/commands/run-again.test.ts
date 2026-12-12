@@ -8,9 +8,9 @@ import { ADD_ERROR }        from './add-error/add-error'
 import { ADD_EVENT }        from './add-event/add-event'
 import { ADD_MODULE }       from './add-module/add-module'
 import { ADD_SERVICE }      from './add-service/add-service'
-import { ADD_SUBSCRIPTION } from './add-subscription/add-subscription'
 import { ADD_USE_CASE }     from './add-use-case/add-use-case'
 import { ADD_VALUE_OBJECT } from './add-value-object/add-value-object'
+import { ADD_WORKER }       from './add-worker/add-worker'
 import type { Command }     from './command'
 
 const AGAIN: [Command, string[]][] = [
@@ -21,7 +21,7 @@ const AGAIN: [Command, string[]][] = [
   [ADD_USE_CASE, ['sales/order', 'mark-paid']],
   [ADD_MODULE, ['sales/customer']],
   [ADD_DEPS, ['sales/order', 'customer']],
-  [ADD_SUBSCRIPTION, ['sales/order', 'mark-paid', '--on', 'customer/created']],
+  [ADD_WORKER, ['sales/order', 'mark-paid', '--on', 'customer/created']],
 ]
 
 test('each command run again changes nothing, and says so', async () => {

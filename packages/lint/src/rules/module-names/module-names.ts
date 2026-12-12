@@ -33,7 +33,7 @@ export const moduleNames: TSESLint.RuleModule<'module' | 'name'> = {
     const expected = camelCase(place.module)
     const program = context.sourceCode.ast
     const modules = importedAs(program, 'Module')
-    const events = importedAs(program, 'defineEvent')
+    const events = importedAs(program, 'DomainEvent')
     // A test may name a throwaway event or schedule as it likes.
     const inTest = place.inside.endsWith('.test.ts')
     const named = (node: TSESTree.Node | undefined) => {
@@ -42,6 +42,13 @@ export const moduleNames: TSESLint.RuleModule<'module' | 'name'> = {
       if (node && found !== undefined && !found.startsWith(`${expected}.`)) context.report({ node, messageId: 'name', data: { found, expected } })
     }
     const checkClass = (node: TSESTree.ClassDeclaration | TSESTree.ClassExpression) => {
+      // An event's class: `static readonly eventName = '<module>.<event>'`.
+      if (node.superClass?.type === 'Identifier' && events.has(node.superClass.name)) {
+        for (const member of node.body.body) {
+          if (member.type === 'PropertyDefinition' && member.static && member.key.type === 'Identifier' && member.key.name === 'eventName') named(member.value ?? undefined)
+        }
+        return
+      }
       if (!extendsModule(node, modules)) return
       for (const member of node.body.body) {
         if (member.type !== 'MethodDefinition' || member.kind !== 'constructor') continue
@@ -58,10 +65,6 @@ export const moduleNames: TSESLint.RuleModule<'module' | 'name'> = {
       ClassExpression: checkClass,
       CallExpression(node) {
         const { callee } = node
-        if (callee.type === 'Identifier' && events.has(callee.name)) {
-          named(node.arguments[0])
-          return
-        }
         if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || callee.property.name !== 'define') return
         const owner = callee.object
         if (owner.type === 'MemberExpression' && !owner.computed && owner.property.type === 'Identifier' && DEFINES.has(owner.property.name)) named(node.arguments[0])

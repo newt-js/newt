@@ -12,7 +12,7 @@ place: the table says where it goes.
 
 | Rule | What it wants |
 |---|---|
-| \`module-files\` | A module has only its own files: \`<m>.module.ts\`, \`<m>.ts\`, \`<m>.schema.ts\`, \`<m>.repository.ts\`, \`<m>.routes.ts\`, \`<m>.workers.ts\`, \`<m>.deps.ts\`, \`index.ts\`, tests, and \`events/\`, \`errors/\`, \`value-objects/\`, \`services/\`. Event files start with the module's name. |
+| \`module-files\` | A module has only its own files: \`<m>.module.ts\`, \`<m>.ts\`, \`<m>.schema.ts\`, \`<m>.repository.ts\`, \`<m>.routes.ts\`, \`<m>.deps.ts\`, \`index.ts\`, tests, and \`events/\`, \`errors/\`, \`value-objects/\`, \`services/\`, \`workers/\`, \`tasks/\`. Event files start with the module's name; a worker's is \`<m>.<use-case>.on.[<context>.]<module>.<event>.ts\`, a task's \`<m>.<use-case>.ts\`, and the class each exports is named after its file. |
 | \`module-place\` | A module lives in \`<context>/modules/<module>/\`, with its \`<module>.module.ts\`. |
 | \`module-names\` | A module is named after its folder, in camelCase: \`super('workspaceMember', …)\`; its schedules and rate limits are \`workspaceMember.<name>\`. |
 | \`module-entity\` | One entity per module, in \`<m>.ts\`. A second one is a module of its own (\`newt add module\`), kept by its id. |
@@ -48,8 +48,8 @@ place: the table says where it goes.
 | \`route-parent\` | A route under another module's thing hangs from that module's group: \`deps.workspace.routes.one.get('/notes', …)\`, never \`/workspaces/:workspaceId/notes\`. |
 | \`route-body-unchecked\` | A route hands \`await bodyOf(request)\` to the use case as it came, never cast to a type. |
 | \`route-public-rate-limit\` | A public route that writes takes \`rateLimit: { limit: rateLimits.define(…), by: 'ip' }\`. |
-| \`reaction-own-events\` | A module never subscribes to its own events: what its save should also do is a flow it defers. |
-| \`reaction-queue\` | Subscribe with \`<module>.on(event, 'useCase', …)\` in the module's own \`<m>.workers.ts\`, never a \`subscribe\` handler. |
+| \`reaction-own-events\` | A module never runs a worker on its own events: what its save should also do is a flow it defers. |
+| \`reaction-queue\` | Run a use case on an event with a worker (\`newt add worker\`), never a \`subscribe\` handler. |
 
 ## A context's app
 

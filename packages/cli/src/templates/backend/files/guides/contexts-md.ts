@@ -42,7 +42,7 @@ A context reaches another only through the modules that one publishes, and never
 1. \`bunx newt publish work/workspace\` makes the field that holds the module in \`Work_Context\` public.
 2. \`bunx newt add deps billing/invoice work\` gives \`invoice\` the whole \`work\` context, opened before \`billing\`.
 3. A use case of \`invoice\` calls \`this.deps.work.workspace.get(id)\`.
-4. To react to its events: \`bunx newt add subscription billing/invoice <use-case> --on work/workspace/archived\`.
+4. To react to its events: \`bunx newt add worker billing/invoice <use-case> --on work/workspace/archived\`.
 
 Of a module of another context, import only what its \`index.ts\` offers.
 

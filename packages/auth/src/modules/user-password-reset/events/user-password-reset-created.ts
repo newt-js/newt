@@ -1,8 +1,10 @@
-import { defineEvent }                    from '@newt-js/core'
+import { DomainEvent }                    from '@newt-js/core'
 // --------------------------------------------------------
 import { UserPasswordResetCreatedSchema } from '../user-password-reset.schema'
 
-export const UserPasswordReset_Created = defineEvent(
-  'userPasswordReset.created',
-  UserPasswordResetCreatedSchema,
-)
+export class UserPasswordReset_Created extends DomainEvent<typeof UserPasswordResetCreatedSchema> {
+
+  static readonly eventName = 'userPasswordReset.created'
+  static readonly schema = UserPasswordResetCreatedSchema
+
+}

@@ -105,11 +105,11 @@ A step keeps what it saves in its transaction, together with its result. Anythin
 | A module… | Writes it as |
 |---|---|
 | reads another module | a call to its use case, `this.deps.project.get(id)` |
-| reacts to what another module did | a subscription in its own `*.workers.ts`, `tasks.on(deps.project.events.archived, 'archiveAll', …)` |
+| reacts to what another module did | a worker in its own `workers/`, `task.archive-all.on.project.archived.ts` |
 | changes another module, or itself, because of its own save | a flow it defers in that save |
 | tells others what happened | an event, for them to subscribe to |
 
-A module never subscribes to its own events: the lint rule `reaction-own-events` refuses it, and `newt add subscription` too.
+A module never subscribes to its own events: the lint rule `reaction-own-events` refuses it, and `newt add worker` too.
 
 ## Flows of an agent module
 
@@ -136,4 +136,4 @@ expect(await projects.get(projectId)).toMatchObject({ done: 1 })
 
 ## With the CLI
 
-No command writes a flow yet: write the `@Flow()` method and its `defer` by hand. `newt add subscription` refuses a module's own events, and says to defer a flow instead. See [newt add subscription](/reference/cli/add-subscription/).
+No command writes a flow yet: write the `@Flow()` method and its `defer` by hand. `newt add worker` refuses a module's own events, and says to defer a flow instead. See [newt add worker](/reference/cli/add-worker/).

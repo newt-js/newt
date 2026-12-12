@@ -1,8 +1,10 @@
-import { defineEvent }               from '@newt-js/core'
+import { DomainEvent }               from '@newt-js/core'
 // --------------------------------------------------------
 import { UserEmailLinkPublicSchema } from '../user-email-link.schema'
 
-export const UserEmailLink_Created = defineEvent(
-  'userEmailLink.created',
-  UserEmailLinkPublicSchema,
-)
+export class UserEmailLink_Created extends DomainEvent<typeof UserEmailLinkPublicSchema> {
+
+  static readonly eventName = 'userEmailLink.created'
+  static readonly schema = UserEmailLinkPublicSchema
+
+}

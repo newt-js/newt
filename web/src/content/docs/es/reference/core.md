@@ -328,24 +328,28 @@ Mira [Repositorios, filtros y páginas](/es/concepts/repositories/).
 
 Mira [Eventos y suscripciones](/es/concepts/events/).
 
-### `defineEvent(name, schema)`
+### `DomainEvent<Schema>`
 
-Una clase de evento. Su payload lo valida `schema`, que debe devolver lo mismo que recibe (sin transformaciones ni valores por defecto; marcas solo sobre strings y números).
+La base de una clase de evento, para extenderla. La clase dice su nombre, `static readonly eventName`, y el schema de su payload, `static readonly schema`, que valida lo que recibe y debe devolver lo mismo que recibe (sin transformaciones ni valores por defecto; marcas solo sobre strings y números).
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
-export const Task_Completed = defineEvent(
-  'task.completed',
-  TaskSchema.pick({ id: true }),
-)
+const TaskCompletedSchema = TaskSchema.pick({ id: true })
+
+export class Task_Completed extends DomainEvent<typeof TaskCompletedSchema> {
+
+  static readonly eventName = 'task.completed'
+  static readonly schema = TaskCompletedSchema
+
+}
 ```
 
 Una instancia tiene `name`, `payload` y `occurredAt` (del reloj).
 
 :::caution
-El payload se guarda y se vuelve a validar cuando se ejecuta un job. Un schema con `.transform()` o `.default()` lo cambiaría por el camino, así que `defineEvent` no compila con uno así.
+El payload se guarda y se vuelve a validar cuando se ejecuta un job. Un schema con `.transform()` o `.default()` lo cambiaría por el camino, así que `eventsOf` no compila con uno así, ni con una clase cuyo `schema` no sea el que pasa a `DomainEvent`.
 :::
 
-La clase tiene `eventName`. Un payload que no pasa el schema lanza `InvalidEvent`.
+Un payload que no pasa el schema lanza `InvalidEvent`.
 
 ### `eventsOf(bus, classes)`
 
@@ -381,9 +385,9 @@ Lo habitual es suscribirse con `Module.on`; mira [Módulos](#módulos).
 
 | Export | Firma |
 |---|---|
-| `DomainEvent<T>` | `{ id?, name, payload: T, occurredAt: string, actor?: string \| null }` |
-| `PublishedEvent<T>` | `DomainEvent<T> & { id: EventId, actor: string \| null }` |
-| `DomainEventClass<T>` | `{ eventName: string, new(payload: T): DomainEvent<T> }` |
+| `EventRecord<T>` | `{ id?, name, payload: T, occurredAt: string, actor?: string \| null }` |
+| `PublishedEvent<T>` | `EventRecord<T> & { id: EventId, actor: string \| null }` |
+| `DomainEventClass<T>` | `{ eventName: string, new(payload: T): EventRecord<T> }` |
 | `EventMeta` | `{ id: EventId, name, occurredAt, actor: string \| null, signal?: AbortSignal }` |
 | `Json` | Cualquier valor JSON. |
 | `EventBus` | `EventPublisher & { subscribe(pattern, handler, subscription?) }`. Un patrón es un nombre o `prefijo.*`. |
@@ -538,30 +542,74 @@ Mira [Contextos y módulos](/es/concepts/contexts-and-modules/).
 
 ### `Module`
 
-La clase base de un módulo: un nombre, sus casos de uso y sus suscripciones.
+La clase base de un módulo: un nombre, sus casos de uso, sus workers y sus tareas programadas.
 
 | Miembro | Qué hace |
 |---|---|
 | `constructor(name, useCaseRunner, deps?)` | Registra el módulo en su contexto. `name` va en camelCase y no empieza por `newt`. `deps` son los otros módulos que usa. |
 | `name` | El nombre del módulo. |
 | `useCaseRunner` | El runner que usan sus métodos `@UseCase`. |
-| `on(event, useCase, args?, options?)` | Ejecuta `useCase` como job cuando ocurre `event`: un evento de otro módulo, o una tarea programada propia, nunca uno de sus propios eventos. `args(payload, meta)` devuelve los argumentos del caso de uso; puedes omitirlo si el caso de uso no recibe ninguno. |
+| `addWorker(worker, deps)` | Ejecuta el caso de uso del worker como job cuando ocurre su evento: un evento de otro módulo, nunca uno de los suyos. Lo llama su contexto al abrirse, por cada `Worker` que el módulo guarda en un campo, con las deps que recibió el módulo. Devuelve una función que cancela la suscripción. |
+| `addTask(task, schedules)` | Ejecuta el caso de uso de la tarea como job según su cron, con el `base.schedules` del contexto. Lo llama su contexto al abrirse, por cada `Task` que el módulo guarda en un campo. Devuelve una función que cancela la suscripción. |
 | `flow(method, input, { key? })` | `protected`. Un `FlowCall` de uno de sus métodos `@Flow()`, para que un guardado lo pase en `defer`. La clave no lleva puntos ni espacios. |
 
-```ts title="src/contexts/tasks/modules/notification/notification.workers.ts"
-notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
-  { id: completed.id },
-])
-notifications.on(notifications.digestSchedule, 'sendDigest')
+Tu módulo no los llama: guarda cada worker y cada tarea en un campo, que su contexto encuentra.
+
+```ts title="src/contexts/tasks/modules/notification/notification.module.ts"
+export class Notification_Module extends Module {
+
+  readonly notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()
+  readonly sendDigestTask = new Notification_SendDigest_Task()
+
+  readonly events
+  // ...
 ```
 
-| Opción (`ReactionOptions`) | Por defecto | Significado |
+### `Worker<M, D>`
+
+Lo que un módulo ejecuta con un evento de otro: un caso de uso propio. Una clase de la carpeta `workers/` del módulo, que se llama como su fichero: `notification.notify-assignee.on.task.completed.ts` contiene `Notification_NotifyAssignee_On_Task_Completed`. Su cola se llama como ella, `notification.notifyAssignee_on_task.completed`.
+
+| Miembro | Por defecto | Significado |
 |---|---|---|
-| `queue` | `<módulo>.<casoDeUso>_on_<evento>` | El nombre de la cola de jobs. Una dada a mano sigue empezando por `<módulo>.`. |
+| `event(deps)` | — | El evento con el que se ejecuta, de un módulo de `deps`. |
+| `run(module, payload, meta)` | — | Llama a un caso de uso de `module` con lo que lleva el evento. |
 | `attempts` | `5` | Intentos antes de que el job quede muerto. |
 | `when(payload)` | — | Solo los eventos para los que devuelve `true`. |
 
-`Reaction` es el tipo de los `args` y `options` de `on`.
+```ts title="src/contexts/tasks/modules/notification/workers/notification.notify-assignee.on.task.completed.ts"
+export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notification_Module, Notification_Deps> {
+
+  event(deps: Notification_Deps) {
+    return deps.task.events.completed
+  }
+
+  run(notifications: Notification_Module, completed: Task_Completed['payload']) {
+    return notifications.notifyAssignee({ taskId: completed.id })
+  }
+
+}
+```
+
+### `Task<M>`
+
+Lo que un módulo ejecuta a sus horas: un caso de uso propio, sin entrada. Una clase de la carpeta `tasks/` del módulo, que se llama como su fichero: `notification.send-digest.ts` contiene `Notification_SendDigest_Task`. Su tarea programada se llama `notification.sendDigest`.
+
+| Miembro | Significado |
+|---|---|
+| `cron` | Cuándo se ejecuta, un cron de cinco campos. |
+| `run(module)` | Llama a un caso de uso de `module`. |
+
+```ts title="src/contexts/tasks/modules/notification/tasks/notification.send-digest.ts"
+export class Notification_SendDigest_Task extends Task<Notification_Module> {
+
+  readonly cron = '0 8 * * 1'
+
+  run(notifications: Notification_Module) {
+    return notifications.sendDigest()
+  }
+
+}
+```
 
 ### Flujos
 
@@ -772,15 +820,12 @@ Mira [Tareas programadas](/es/concepts/schedules/). `base.schedules` es el `Sche
 
 | Miembro | Firma | Qué hace |
 |---|---|---|
-| `define` | `(name, cron) => DomainEventEmitter<ScheduleTick>` | Una tarea programada llamada `<módulo>.<nombre>`. Devuelve un evento al que te suscribes con `Module.on`. |
+| `define` | `(name, cron) => DomainEventEmitter<ScheduleTick>` | Una tarea programada llamada `<módulo>.<nombre>`. La llama el `Module.addTask` del contexto, por cada tarea que guarda un módulo. |
 | `start()`, `stop()` | | Los llama `BoundedContext`. |
 | `tick()` | `=> Promise<void>` | Mira una vez qué toca. |
 
 ```ts
-this.remindOverdueSchedule = base.schedules.define(
-  'task.remindOverdue',
-  '0 9 * * *',
-)
+readonly remindOverdueTask = new Task_RemindOverdue_Task() // define task.remindOverdue al abrirse el contexto
 ```
 
 Un cron tiene cinco campos: minuto, hora, día del mes, mes, día de la semana (0–7; 0 y 7 son domingo). `ScheduleTick` es `{ dueAt: string }`.

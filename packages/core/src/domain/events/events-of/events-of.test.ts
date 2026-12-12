@@ -4,10 +4,10 @@ import { test }             from 'bun:test'
 // --------------------------------------------------------
 import { EventId }          from '../../value-objects/event-id/event-id'
 import type { EventBus }    from '../bus/event-bus'
-import type { DomainEvent } from '../event/domain-event'
+import type { EventRecord } from '../event/event-record'
 import { eventsOf }         from './events-of'
 
-class Placed implements DomainEvent<{ id: string }> {
+class Placed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.placed'
   readonly id = 'e1' as EventId
   readonly name = Placed.eventName
@@ -15,7 +15,7 @@ class Placed implements DomainEvent<{ id: string }> {
   constructor(readonly payload: { id: string }) {}
 }
 
-class Confirmed implements DomainEvent<{ id: string }> {
+class Confirmed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.confirmed'
   readonly id = 'e2' as EventId
   readonly name = Confirmed.eventName

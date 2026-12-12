@@ -9,7 +9,7 @@ type Edge = { to: string; kind: Kind }
 
 /**
  * cooper, newt's example application, as its modules declare it: each `*.deps.ts` says whom a module
- * may call, and each `*.workers.ts` whose events it listens to. A dependency only used for its events
+ * may call, and the files of its `workers/` whose events it listens to. A dependency only used for its events
  * is a `listen`. Contexts are stacked from the one that depends to the one depended on.
  */
 const contexts = ['backoffice', 'boards', 'auth'] as const

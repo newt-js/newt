@@ -5,15 +5,22 @@ import { z }                 from 'zod'
 // --------------------------------------------------------
 import type { EventBus }     from '../../events/bus/event-bus'
 import type { EventHandler } from '../../events/bus/event-handler'
-import { defineEvent }       from '../../events/define-event/define-event'
+import { DomainEvent }       from '../../events/event/domain-event'
 import { eventsOf }          from '../../events/events-of/events-of'
 import type { Subscription } from '../../events/subscription/subscription'
 import { UseCaseRunner }     from '../../use-case/use-case-runner/use-case-runner'
 import { EventId }           from '../../value-objects/event-id/event-id'
 import { isModule }          from '../is-module/is-module'
+import { Task }              from '../task/task'
+import { Worker }            from '../worker/worker'
 import { Module }            from './module'
 
-const Placed = defineEvent('order.placed', z.object({ id: z.string(), total: z.number() }))
+const PlacedSchema = z.object({ id: z.string(), total: z.number() })
+
+class Placed extends DomainEvent<typeof PlacedSchema> {
+  static readonly eventName = 'order.placed'
+  static readonly schema = PlacedSchema
+}
 
 class Orders extends Module {
   readonly calls: unknown[][] = []
@@ -105,6 +112,100 @@ describe('on', () => {
     const { placed } = eventsOf(recordingBus().bus, { placed: Placed })
 
     expect(() => new Orders().on(placed, 'purge', undefined, { queue: 'order.purge_on_order.shipped' })).toThrow("A handler's queue is '<module>.<use case>_on_order.placed'")
+  })
+})
+
+describe('addWorker', () => {
+  type Deps = { placed: ReturnType<typeof eventsOf<{ placed: typeof Placed }>>['placed'] }
+
+  class Order_Fulfil_On_Order_Placed extends Worker<Orders, Deps> {
+    event(deps: Deps) {
+      return deps.placed
+    }
+    run(orders: Orders, order: { id: string, total: number }, { id }: { id: string }) {
+      return orders.fulfil(order.id, id)
+    }
+  }
+
+  test('subscribes the worker on the queue its class names, and runs it with what the event carries', async () => {
+    const { bus, subscriptions } = recordingBus()
+    const { placed } = eventsOf(bus, { placed: Placed })
+    const orders = new Orders()
+
+    orders.addWorker(new Order_Fulfil_On_Order_Placed(), { placed })
+
+    expect(subscriptions.map(({ pattern, options }) => ({ pattern, options }))).toEqual([
+      { pattern: 'order.placed', options: { strategy: 'handler', queue: 'order.fulfil_on_order.placed' } },
+    ])
+    await subscriptions[0]!.handler({ id: 'e1' as EventId, name: 'order.placed', payload: { id: 'o1', total: 5 }, occurredAt: '', actor: null })
+    expect(orders.calls).toEqual([['fulfil', 'o1', 'e1']])
+  })
+
+  test('passes its attempts and when on', () => {
+    const { bus, subscriptions } = recordingBus()
+    const { placed } = eventsOf(bus, { placed: Placed })
+    class Order_Fulfil_On_Order_Paid extends Order_Fulfil_On_Order_Placed {
+      override readonly attempts = 10
+      override when(order: { total: number }) {
+        return order.total > 0
+      }
+    }
+
+    new Orders().addWorker(new Order_Fulfil_On_Order_Paid(), { placed })
+
+    const { options } = subscriptions[0]!
+    expect(options).toMatchObject({ strategy: 'handler', queue: 'order.fulfil_on_order.placed', attempts: 10 })
+    expect(options?.when?.({ id: 'o1', total: 0 })).toBe(false)
+  })
+
+  test("refuses a worker whose class does not say its module, its use case and its event", () => {
+    const { placed } = eventsOf(recordingBus().bus, { placed: Placed })
+    class Invoice_Open_On_Order_Placed extends Order_Fulfil_On_Order_Placed {}
+    class FulfilPlaced extends Order_Fulfil_On_Order_Placed {}
+
+    expect(() => new Orders().addWorker(new Invoice_Open_On_Order_Placed(), { placed })).toThrow("A worker of order is named Order_<UseCase>_On_<Module>_<Event>, as Order_Archive_On_Workspace_Archived: 'Invoice_Open_On_Order_Placed' is not")
+    expect(() => new Orders().addWorker(new FulfilPlaced(), { placed })).toThrow("'FulfilPlaced' is not")
+  })
+})
+
+describe('addTask', () => {
+  class Order_Purge_Task extends Task<Orders> {
+    readonly cron = '0 3 * * *'
+    run(orders: Orders) {
+      return orders.purge()
+    }
+  }
+
+  test('schedules the task as its class names it, and runs it on each tick', async () => {
+    const { bus, subscriptions } = recordingBus()
+    const defined: string[] = []
+    const schedules = {
+      define: (name: string, cron: string) => {
+        defined.push(`${name} ${cron}`)
+        const TickSchema = z.object({ dueAt: z.string() })
+        class Tick extends DomainEvent<typeof TickSchema> {
+          static readonly eventName = name
+          static readonly schema = TickSchema
+        }
+        return eventsOf(bus, { tick: Tick }).tick
+      },
+    }
+    const orders = new Orders()
+
+    orders.addTask(new Order_Purge_Task(), schedules)
+
+    expect(defined).toEqual(['order.purge 0 3 * * *'])
+    expect(subscriptions.map(({ pattern, options }) => ({ pattern, options }))).toEqual([
+      { pattern: 'order.purge', options: { strategy: 'handler', queue: 'order.purge_on_order.purge' } },
+    ])
+    await subscriptions[0]!.handler({ id: 'e1' as EventId, name: 'order.purge', payload: { dueAt: '' }, occurredAt: '', actor: null })
+    expect(orders.calls).toEqual([['purge']])
+  })
+
+  test('refuses a task whose class does not say its module and its use case', () => {
+    class Purge extends Order_Purge_Task {}
+
+    expect(() => new Orders().addTask(new Purge(), { define: () => { throw new Error('not defined') } })).toThrow("A task of order is named Order_<UseCase>_Task, as Order_PurgeArchived_Task: 'Purge' is not")
   })
 })
 

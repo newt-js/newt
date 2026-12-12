@@ -1,19 +1,30 @@
-import { TSESLint }     from '@typescript-eslint/utils'
-import { TSESTree }     from '@typescript-eslint/utils'
-import { existsSync }   from 'node:fs'
-import { readFileSync } from 'node:fs'
-import { posix }        from 'node:path'
+import { TSESLint }    from '@typescript-eslint/utils'
+import { TSESTree }    from '@typescript-eslint/utils'
+import { existsSync }  from 'node:fs'
+import { readdirSync } from 'node:fs'
+import { posix }       from 'node:path'
 // --------------------------------------------------------
-import { slashed }      from '../../paths/paths'
+import { slashed }     from '../../paths/paths'
 
-/** A use case a worker runs: `<module>.on(<event>, '<use case>', …)` in `<m>.workers.ts`. */
-const WORKER_USE_CASE = /\.on\(\s*[^,]+,\s*['"]([A-Za-z0-9_]+)['"]/g
+/** `send-email` as `sendEmail`. */
+const camel = (kebab: string) => kebab.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())
 
-/** The use cases the workers of a module's file run, read from its `<m>.workers.ts` beside it. */
+/**
+ * The use cases a module's workers and tasks run, read from the names of their files beside its `<m>.module.ts`:
+ * `workers/<m>.<use-case>.on.….ts` and `tasks/<m>.<use-case>.ts`.
+ */
 function workerUseCasesOf(moduleFile: string): Set<string> {
-  const workers = moduleFile.replace(/\.module\.ts$/, '.workers.ts')
-  if (!existsSync(workers)) return new Set()
-  return new Set([...readFileSync(workers, 'utf8').matchAll(WORKER_USE_CASE)].map(match => match[1]!))
+  const folder = posix.dirname(moduleFile)
+  const module = posix.basename(moduleFile).replace(/\.module\.ts$/, '')
+  const useCases = new Set<string>()
+  for (const kind of ['workers', 'tasks']) {
+    const files = existsSync(posix.join(folder, kind)) ? readdirSync(posix.join(folder, kind)) : []
+    for (const file of files) {
+      const [owner, useCase] = file.split('.')
+      if (owner === module && useCase && !file.endsWith('.test.ts')) useCases.add(camel(useCase))
+    }
+  }
+  return useCases
 }
 
 type Methods = Map<string, TSESTree.MethodDefinition>
@@ -60,7 +71,7 @@ const handsBack = (statement: TSESTree.Statement) =>
 /**
  * A use case a worker runs writes once, and last: the first `persist` takes the worker's event as received, so what
  * fails after it (another write, an email, a call out) is never retried. In a `*.module.ts`, for the use cases its
- * `<m>.workers.ts` runs, and the methods of the class they call: nothing after the statement that writes, but a
+ * workers and tasks run, and the methods of the class they call: nothing after the statement that writes, but a
  * `return` of what is there; and no write in a loop. Two writes are two workers; an email goes before the write.
  */
 export const workerOneWrite: TSESLint.RuleModule<'afterWrite' | 'inLoop'> = {

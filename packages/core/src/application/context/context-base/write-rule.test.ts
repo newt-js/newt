@@ -7,7 +7,7 @@ import { z }                from 'zod'
 import { MemoryDatabase }   from '../../../adapters/database/memory/memory-database/memory-database'
 import type { EntityInput } from '../../../domain/entity/entity-input'
 import { Entity }           from '../../../domain/entity/entity/entity'
-import type { DomainEvent } from '../../../domain/events/event/domain-event'
+import type { EventRecord } from '../../../domain/events/event/event-record'
 import { eventsOf }         from '../../../domain/events/events-of/events-of'
 import { Module }           from '../../../domain/module/module/module'
 import { Repository }       from '../../../domain/repository/repository/repository'
@@ -47,7 +47,7 @@ class Notes extends Repository<Note, NoteRow> {
   }
 }
 
-class Written implements DomainEvent<{ text: string }> {
+class Written implements EventRecord<{ text: string }> {
   static readonly eventName = 'diary.written'
   readonly name = Written.eventName
   readonly occurredAt = ''

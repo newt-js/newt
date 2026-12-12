@@ -1,14 +1,22 @@
-import { defineEvent }          from '../../events/define-event/define-event'
+import { DomainEvent }          from '../../events/event/domain-event'
 import { AgentTurnEventSchema } from '../agent-turn/agent-turn.schema'
 
+/** An event of an agent's turns, named as its module says. */
+function turnEvent(eventName: string) {
+  return class extends DomainEvent<typeof AgentTurnEventSchema> {
+    static readonly eventName = eventName
+    static readonly schema = AgentTurnEventSchema
+  }
+}
+
 /** The events of an agent's turns, named after its module: `<agent>.turnCreated`, and so on. */
-export function agentTurnEvents<const Agent extends string>(agent: Agent) {
+export function agentTurnEvents(agent: string) {
   return {
-    created: defineEvent(`${agent}.turnCreated`, AgentTurnEventSchema),
-    updated: defineEvent(`${agent}.turnUpdated`, AgentTurnEventSchema),
-    started: defineEvent(`${agent}.turnStarted`, AgentTurnEventSchema),
+    created: turnEvent(`${agent}.turnCreated`),
+    updated: turnEvent(`${agent}.turnUpdated`),
+    started: turnEvent(`${agent}.turnStarted`),
     /** Answered or failed: it is not taken again but by hand. */
-    finished: defineEvent(`${agent}.turnFinished`, AgentTurnEventSchema),
+    finished: turnEvent(`${agent}.turnFinished`),
   }
 }
 

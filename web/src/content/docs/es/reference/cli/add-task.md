@@ -1,16 +1,16 @@
 ---
-title: newt add schedule
-description: Ejecuta un caso de uso de un módulo según un cron, con su tarea programada, su worker y su test.
+title: newt add task
+description: Ejecuta un caso de uso de un módulo según un cron, con su clase de tarea programada y su test.
 sidebar:
   order: 9
 ---
 
-`newt add schedule` hace que un caso de uso se ejecute a horas fijas, como todos los días a las 9:00. Escribe una tarea programada: la definición, el caso de uso que ejecuta y la línea que los une.
+`newt add task` hace que un caso de uso se ejecute a horas fijas, como todos los días a las 9:00. Escribe una tarea programada: el caso de uso que ejecuta, la clase de la tarea con su cron y la línea que la añade al módulo.
 
 ## Uso
 
 ```sh
-newt add schedule <context>/<module> <use-case> --cron "<cron>" [options]
+newt add task <context>/<module> <use-case> --cron "<cron>" [options]
 ```
 
 ## Argumentos
@@ -56,12 +56,12 @@ Cada campo acepta `*`, un número, un rango (`8-18`), una lista (`0,30`) y un pa
 ## Qué escribe
 
 ```sh
-newt add schedule tasks/task remind-overdue --cron "0 9 * * *"
+newt add task tasks/task remind-overdue --cron "0 9 * * *"
 ```
 
 ```text
+  created  src/contexts/tasks/modules/task/tasks/task.remind-overdue.ts
   updated  src/contexts/tasks/modules/task/task.module.ts
-  updated  src/contexts/tasks/modules/task/task.workers.ts
   updated  src/contexts/tasks/modules/task/task.module.test.ts
 
 Next steps:
@@ -69,19 +69,28 @@ Next steps:
   bun test src/contexts/tasks/modules/task
 ```
 
+```ts title="src/contexts/tasks/modules/task/tasks/task.remind-overdue.ts"
+import { Task }              from '@newt-js/core'
+// --------------------------------------------------------
+import type { Task_Module }  from '../task.module'
+
+export class Task_RemindOverdue_Task extends Task<Task_Module> {
+
+  readonly cron = '0 9 * * *'
+
+  run(tasks: Task_Module) {
+    return tasks.remindOverdue()
+  }
+
+}
+```
+
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
-this.remindOverdueSchedule = base.schedules.define(
-  'task.remindOverdue',
-  '0 9 * * *',
-)
+readonly remindOverdueTask = new Task_RemindOverdue_Task()
 ```
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-  tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
-```
-
-- `<module>.module.ts` recibe el campo `remindOverdueSchedule`, su definición, un caso de uso `remindOverdue` vacío (si no existe) y la llamada a `register<Module>Workers`, si falta.
-- `<module>.workers.ts` se crea si no existe.
+- Se crea `tasks/<module>.<use-case>.ts`, con la clase de la tarea, que se llama como él, y su cron.
+- `<module>.module.ts` recibe un caso de uso `remindOverdue` vacío (si no existe) y un campo con la tarea, `remindOverdueTask`, justo antes de `readonly events`, con su import. Su contexto la pone en marcha al abrirse.
 - El test comprueba que la tarea programada se define con su cron y que el caso de uso se ejecuta.
 
 ## Siguientes pasos
@@ -91,10 +100,10 @@ this.remindOverdueSchedule = base.schedules.define(
 
 ## Errores
 
-- **Faltan argumentos o `--cron`**: `newt add schedule takes the module, the use case it runs and --cron`.
+- **Faltan argumentos o `--cron`**: `newt add task takes the module, the use case it runs and --cron`.
 - **Algo que no es un cron**: `'daily' is not a cron: it has five fields, as in "0 3 * * *", every day at 3:00 UTC`, o qué campo está fuera de rango.
 - **Un caso de uso que recibe una entrada**: rechazado; una tarea programada no le da ninguna.
-- **Un caso de uso que ya tiene otro cron**: rechazado; cambia el cron en `<module>.module.ts`.
+- **Un caso de uso que ya tiene otro cron**: rechazado; cambia el cron en `tasks/<module>.<use-case>.ts`.
 - **Un miembro del módulo que no es un caso de uso**: rechazado.
 - **Un nombre que todo módulo o JavaScript se reserva** (`deps`, `events`…): rechazado.
 

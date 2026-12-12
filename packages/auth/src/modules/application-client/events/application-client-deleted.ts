@@ -1,8 +1,10 @@
-import { defineEvent }                   from '@newt-js/core'
+import { DomainEvent }                   from '@newt-js/core'
 // --------------------------------------------------------
 import { ApplicationClientPublicSchema } from '../application-client.schema'
 
-export const ApplicationClient_Deleted = defineEvent(
-  'applicationClient.deleted',
-  ApplicationClientPublicSchema,
-)
+export class ApplicationClient_Deleted extends DomainEvent<typeof ApplicationClientPublicSchema> {
+
+  static readonly eventName = 'applicationClient.deleted'
+  static readonly schema = ApplicationClientPublicSchema
+
+}

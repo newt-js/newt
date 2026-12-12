@@ -94,7 +94,7 @@ reads them with \`find\`, and saves them with one \`persist([…])\`.
 - One \`persist\` is one transaction. To save several entities of the module together, \`persist([a, b])\`.
 - When two saves collide, newt runs the whole use case again. Something it does outside the database (an email, a
   call to an API) runs again too: do that in a worker (see [modules-together.md](modules-together.md)).
-- Who calls is \`currentActor()\` (its \`userId\`); it throws in workers and schedules, where nobody is signed in.
+- Who calls is \`currentActor()\` (its \`userId\`); it throws in workers and tasks, where nobody is signed in.
 - One use case calls another of its module on \`this\`, and of another module on \`this.deps.<module>\`.
 
 ## Errors

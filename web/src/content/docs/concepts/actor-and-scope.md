@@ -91,14 +91,12 @@ const task = await runAsActor({ userId: 'ana' }, () =>
 
 ### The actor in events and jobs
 
-When an event is emitted, newt records who emitted it: the `userId` of the current actor, or `null`. A subscription reads it from the second argument, `meta`:
+When an event is emitted, newt records who emitted it: the `userId` of the current actor, or `null`. A worker reads it from the third argument of its `run`, `meta`:
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-tasks.on(
-  tasks.events.completed,
-  'notifyAssignee',
-  (completed, meta) => [{ id: completed.id, completedBy: meta.actor }],
-)
+```ts title="src/contexts/tasks/modules/notification/workers/notification.notify-assignee.on.task.completed.ts"
+run(notifications: Notification_Module, completed: Task_Completed['payload'], meta: { actor: string | null }) {
+  return notifications.notifyAssignee({ taskId: completed.id, completedBy: meta.actor })
+}
 ```
 
 A job runs later, in a [worker](/concepts/jobs-and-workers/), with **no actor**, even when the code that queued it had one. Inside a use case run by a subscription or a [scheduled task](/concepts/schedules/), `currentActor()` throws. Pass whatever you need from `meta.actor` or the event's payload.
@@ -114,11 +112,11 @@ flowchart TD
   C --> D[Use cases they call: same actor]
   C --> E[Event saved with the userId]
   E --> F[Job in a worker: no actor]
-  F --> G[Subscription reads meta.actor]
+  F --> G[Worker reads meta.actor]
 ```
 
 :::caution
-Calling `currentActor()` in a use case that a subscription runs is a common mistake: it always throws there. Read `meta.actor` in the subscription instead.
+Calling `currentActor()` in a use case that a subscription runs is a common mistake: it always throws there. Read `meta.actor` in the worker's `run` instead.
 :::
 
 ## Scope

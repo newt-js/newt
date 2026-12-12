@@ -27,7 +27,8 @@ function eventOf(emitter: TSESTree.Node): string {
  * A module never reacts to its own events: they are for other modules. What a save of its own should also do, it defers in
  * that same save as a flow (`persist(entity, { defer: [this.flow(this.count, input)] })`), which runs step by step on the
  * worker, each step a use case. A reaction is `<module>.on(<module>.events.<event>, …)`, or a handler's `subscribe` on its
- * own events whose callback calls a use case of it. Its schedules are not its events: `this.on(this.nightly, …)` is fine.
+ * own events whose callback calls a use case of it, or a worker of `workers/` on its own module's event,
+ * `<module>.<use-case>.on.<module>.<event>.ts`. Its schedules are not its events: `this.on(this.nightly, …)` is fine.
  */
 export const reactionOwnEvents: TSESLint.RuleModule<'own'> = {
   defaultOptions: [],
@@ -47,6 +48,13 @@ export const reactionOwnEvents: TSESLint.RuleModule<'own'> = {
     const report = (node: TSESTree.Node, emitter: TSESTree.Node) => context.report({ node, messageId: 'own', data: { module, event: eventOf(emitter) } })
 
     return {
+      Program(node) {
+        // `workers/<module>.<use-case>.on.<module>.<event>.ts`: of another context, the event has three parts.
+        const [folder, file, ...deeper] = place.inside.split('/')
+        if (folder !== 'workers' || !file || deeper.length > 0) return
+        const on = file.replace(/\.ts$/, '').split('.on.')[1]?.split('.')
+        if (on?.length === 2 && on[0] === place.module) context.report({ node, messageId: 'own', data: { module, event: on[1]! } })
+      },
       CallExpression(node) {
         const { callee, arguments: [first, second, third] } = node
         if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return

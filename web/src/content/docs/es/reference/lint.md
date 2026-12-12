@@ -84,13 +84,17 @@ Cada regla se describe en las secciones siguientes.
 
 Un módulo solo tiene sus propios ficheros, con su nombre.
 
-Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.workers.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `value-objects/`, `services/` y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo.
+Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `value-objects/`, `services/`, `workers/` (lo que ejecuta con eventos de otros módulos: `task.<use-case>.on.<module>.<event>.ts`, o `task.<use-case>.on.<context>.<module>.<event>.ts` para un evento de otro contexto), `tasks/` (lo que ejecuta a sus horas: `task.<use-case>.ts`) y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo. La clase que exporta el fichero de un worker o de una tarea programada se llama como él.
 
 ```txt
-modules/task/helpers.ts                 mal: no es un fichero de módulo
-modules/task/utils/dates.ts             mal: no es una carpeta de módulo
-modules/task/events/completed.ts        mal: llámalo task-completed.ts
-modules/task/services/due-dates.ts      bien
+modules/task/helpers.ts                                  mal: no es un fichero de módulo
+modules/task/utils/dates.ts                              mal: no es una carpeta de módulo
+modules/task/events/completed.ts                         mal: llámalo task-completed.ts
+modules/task/task.workers.ts                             mal: un fichero por worker, en workers/
+modules/task/workers/add-first-task.ts                   mal: llámalo task.add-first-task.on.project.created.ts
+modules/task/workers/task.add-first-task.on.project.created.ts   bien: contiene Task_AddFirstTask_On_Project_Created
+modules/task/tasks/task.remind-overdue.ts                bien: contiene Task_RemindOverdue_Task
+modules/task/services/due-dates.ts                       bien
 ```
 
 Por qué: quien abre un módulo sabe dónde está cada cosa.
@@ -121,7 +125,7 @@ Por qué: cada módulo protege una cosa; otra entidad es otro módulo, al que se
 
 Un módulo llega a otro módulo de su contexto solo a través de su API:
 
-- sus casos de uso, a través de la dependencia que conecta [`newt add deps`](/es/reference/cli/add-deps/) (`this.deps.project.get(...)`), y sus eventos a través de esa misma dependencia (`tasks.on(project.events.created, ...)`);
+- sus casos de uso, a través de la dependencia que conecta [`newt add deps`](/es/reference/cli/add-deps/) (`this.deps.project.get(...)`), y sus eventos a través de esa misma dependencia (el `event(deps)` de un worker devuelve `deps.project.events.created`);
 - lo que ofrece su `index.ts`, importado de la carpeta del módulo (`'../project'`): el tipo de su módulo, sus DTOs y eventos como tipos, y sus errores tal cual, para distinguir un error conocido con `instanceof` (`newt/module-index` dice qué puede tener).
 
 Todo lo demás es del propio módulo: sus schemas, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios.
@@ -160,7 +164,7 @@ Por qué: un nombre sale solo cuando está escrito aquí, y con los tipos no va 
 
 ### newt/module-names
 
-Un módulo se llama como su carpeta, en camelCase: el nombre que pasa a `super`, y el principio de los nombres de sus eventos, tareas programadas y límites de peticiones (`defineEvent`, `schedules.define`, `rateLimits.define`). Los ficheros de test no se miran.
+Un módulo se llama como su carpeta, en camelCase: el nombre que pasa a `super`, y el principio de los nombres de sus eventos, tareas programadas y límites de peticiones (`static readonly eventName`, `schedules.define`, `rateLimits.define`). Los ficheros de test no se miran.
 
 ```ts
 // modules/workspace-member/workspace-member.module.ts
@@ -323,10 +327,10 @@ Por qué: todos los módulos se leen igual, y una subida nunca se confirma sin v
 
 ### newt/worker-one-write
 
-Un caso de uso que ejecuta un worker (`<módulo>.on(<evento>, '<caso de uso>', …)` en su `<módulo>.workers.ts`) escribe una vez, y al final: en su `*.module.ts`, tras la sentencia que escribe (un `persist`, o un método de la clase que lo llama) no va nada salvo un `return` de lo que ya hay, y ninguna escritura va dentro de un bucle.
+Un caso de uso que ejecuta un worker o una tarea programada (leído de los nombres de los ficheros del módulo en `workers/` y `tasks/`: `link.send-email.on.user.created.ts` ejecuta `sendEmail`) escribe una vez, y al final: en su `*.module.ts`, tras la sentencia que escribe (un `persist`, o un método de la clase que lo llama) no va nada salvo un `return` de lo que ya hay, y ninguna escritura va dentro de un bucle.
 
 ```ts
-// modules/link/link.workers.ts: links.on(deps.user.events.created, 'sendEmail', created => [created.id])
+// modules/link/workers/link.send-email.on.user.created.ts ejecuta sendEmail
 
 @UseCase()
 async sendEmail(id: string): Promise<void> {
@@ -466,26 +470,23 @@ Por qué: cualquiera la puede llamar sin sesión, y cada llamada escribe: sin l�
 La cola de una suscripción es `<módulo>.<casoDeUso>_on_<módulo>.<evento>`. En los ficheros de un módulo, empieza por ese módulo, su callback llama a ese caso de uso del módulo y acaba con el evento al que se suscribe. `Module.on` se llama sobre el módulo en cuyos ficheros está.
 
 ```ts
-// modules/notification/notification.workers.ts
+// modules/notification/notification.module.ts
 deps.task.events.completed.subscribe(
-  c => notifications.notifyAssignee({ id: c.id }),
+  c => notifications.notifyAssignee({ taskId: c.id }),
   { strategy: 'handler', queue: 'project.notify_on_task.completed' },
 ) // mal
 
-notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
-  { id: completed.id },
-]) // bien
+readonly notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed() // bien
 ```
 
-Por qué: el nombre de la cola dice quién reacciona a qué, y no puede mentir. `Module.on` lo pone por ti.
+Por qué: el nombre de la cola dice quién reacciona a qué, y no puede mentir. La cola de un worker se nombra por ti, a partir de su clase.
 
 ### newt/reaction-own-events
 
-Un módulo nunca reacciona a sus propios eventos, ni con `on` ni con el `subscribe` de un handler que llama a uno de sus casos de uso. Sus tareas programadas no son eventos suyos: `this.on(this.nightly, 'purge')` está bien.
+Un módulo nunca reacciona a sus propios eventos: ni con un worker sobre uno de ellos, ni con `on`, ni con el `subscribe` de un handler que llama a uno de sus casos de uso. Sus tareas programadas no son eventos suyos: `tasks/task.purge.ts` está bien.
 
-```ts
-// modules/task/task.workers.ts
-tasks.on(tasks.events.completed, 'countDone', completed => [completed.id]) // mal
+```txt
+modules/task/workers/task.count-done.on.task.completed.ts      mal
 ```
 
 ```ts

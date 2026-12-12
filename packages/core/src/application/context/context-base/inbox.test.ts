@@ -7,7 +7,7 @@ import { z }                  from 'zod'
 import { MemoryDatabase }     from '../../../adapters/database/memory/memory-database/memory-database'
 import type { EntityInput }   from '../../../domain/entity/entity-input'
 import { Entity }             from '../../../domain/entity/entity/entity'
-import { defineEvent }        from '../../../domain/events/define-event/define-event'
+import { DomainEvent }        from '../../../domain/events/event/domain-event'
 import { eventsOf }           from '../../../domain/events/events-of/events-of'
 import { Module }             from '../../../domain/module/module/module'
 import { Repository }         from '../../../domain/repository/repository/repository'
@@ -21,7 +21,12 @@ import { ContextBase }        from './context-base'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 
-const Placed = defineEvent('order.placed', z.object({ order: z.string() }))
+const PlacedSchema = z.object({ order: z.string() })
+
+class Placed extends DomainEvent<typeof PlacedSchema> {
+  static readonly eventName = 'order.placed'
+  static readonly schema = PlacedSchema
+}
 
 const InvoiceSchema = z.object({ id: z.string(), order: z.string(), createdAt: z.string().default(''), updatedAt: z.string().default('') })
 type InvoiceRow = z.infer<typeof InvoiceSchema> & { version: number }

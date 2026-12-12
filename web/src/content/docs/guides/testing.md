@@ -16,7 +16,7 @@ newt tests are plain `bun test` files that run your real modules on a database i
 | `<value-object>.test.ts` | One value object's rules |
 | `src/test-database.ts` | Not a test: the database the module tests open, on Postgres or MySQL only |
 
-`newt add module`, `newt add use-case`, `newt add route`, `newt add schedule` and `newt add subscription` each add tests to the module's test file. They are a starting point: edit them as your use cases grow.
+`newt add module`, `newt add use-case`, `newt add route`, `newt add task` and `newt add worker` each add tests to the module's test file. They are a starting point: edit them as your use cases grow.
 
 ## Run the tests
 

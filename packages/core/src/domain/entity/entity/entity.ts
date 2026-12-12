@@ -3,7 +3,7 @@ import { ZodError }                   from 'zod'
 import { z }                          from 'zod'
 // --------------------------------------------------------
 import { now as clockNow }            from '../../clock/now/now'
-import type { DomainEvent }           from '../../events/event/domain-event'
+import type { EventRecord }           from '../../events/event/event-record'
 import type { References }            from '../../module/resolve-reference/resolve-reference'
 import type { Resolved }              from '../../module/resolve-reference/resolve-reference'
 import { uuidV7 }                     from '../../value-objects/uuid/uuid-v7/uuid-v7'
@@ -45,7 +45,7 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
   private readonly publicFields: string[] | undefined
   private readonly references: EntityReferences = new Map()
 
-  private domainEvents: DomainEvent[] = []
+  private domainEvents: EventRecord[] = []
   private deletion: 'none' | 'pending' | 'saved' = 'none'
   private changed = false
   private rolledBack = false
@@ -203,7 +203,7 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
     this.deletion = 'pending'
   }
 
-  protected trackEvent(event: DomainEvent): void {
+  protected trackEvent(event: EventRecord): void {
     this.domainEvents = [...this.domainEvents.filter(each => each.name !== event.name), event]
   }
 

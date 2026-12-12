@@ -35,8 +35,8 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
 | A value object, its error and its test | \`bunx newt add value-object <context>/<module> <value-object>\` |
 | A function its use cases share | \`bunx newt add service <context>/<module> <service>\` |
 | Another module it uses | \`bunx newt add deps <context>/<module> <module>\` |
-| A use case run on another module's event | \`bunx newt add subscription <context>/<module> <use-case> --on <module>/<event>\` |
-| A use case run on a cron | \`bunx newt add schedule <context>/<module> <use-case> --cron "0 3 * * *"\` |
+| A use case run on another module's event | \`bunx newt add worker <context>/<module> <use-case> --on <module>/<event>\` |
+| A use case run on a cron | \`bunx newt add task <context>/<module> <use-case> --cron "0 3 * * *"\` |
 | A module other contexts may use | \`bunx newt publish <context>/<module>\` |
 
 Names are kebab-case on the command line (\`archive-in-workspace\`) and camelCase in code (\`archiveInWorkspace\`).
@@ -58,10 +58,11 @@ ${parts.testDatabaseLine}src/contexts/<context>/
     <module>.schema.ts          its zod schemas, DTOs and filter
     <module>.repository.ts      how its entity is read and saved
     <module>.routes.ts          its HTTP routes
-    <module>.workers.ts         what it runs on events and schedules
     <module>.deps.ts            the modules it uses
     index.ts                    what other modules may import of it
     events/ errors/ value-objects/ services/
+    workers/                    what it runs on events of other modules: <module>.<use-case>.on.<module>.<event>.ts
+    tasks/                      what it runs on a cron: <module>.<use-case>.ts
 \`\`\`
 
 ## Designing
@@ -105,7 +106,7 @@ Read the one for what you are about to do. Each is short.
 |---|---|
 | [modules.md](modules.md) | changing an entity, a use case, an error or a value object |
 | [data.md](data.md) | adding a field, a migration, a filter, a read, or an id of another module |
-| [modules-together.md](modules-together.md) | making modules work together: deps, events, subscriptions, flows, schedules |
+| [modules-together.md](modules-together.md) | making modules work together: deps, events, workers, flows, tasks |
 | [http.md](http.md) | adding routes, sign-in, guards, or data that belongs to one account (workspaces, teams) |
 | [testing.md](testing.md) | writing or fixing a test |
 | [contexts.md](contexts.md) | adding a context, newt's auth or signing in through it, using one context from another, files, email, \`.env\` |

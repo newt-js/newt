@@ -49,11 +49,16 @@ Next steps:
 ```
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
-import { defineEvent } from '@newt-js/core'
+import { DomainEvent } from '@newt-js/core'
 // --------------------------------------------------------
 import { TaskSchema }  from '../task.schema'
 
-export const Task_Completed = defineEvent('task.completed', TaskSchema)
+export class Task_Completed extends DomainEvent<typeof TaskSchema> {
+
+  static readonly eventName = 'task.completed'
+  static readonly schema = TaskSchema
+
+}
 ```
 
 The event carries the whole entity, as `TaskSchema` says. If the module has no `TaskSchema` in `<module>.schema.ts`, the event's schema is `z.object({ id: z.string() })` instead.

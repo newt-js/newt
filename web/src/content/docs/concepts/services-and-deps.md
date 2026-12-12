@@ -193,14 +193,19 @@ It covers the folder's own routes and those its children hang, without any modul
 
 ### The parent changes, the children follow
 
-Deleting a folder should delete its notes. `folder` deletes the folder and emits `folder.deleted`; `note` subscribes to it through its deps, which its `initialize` hands to `registerNoteWorkers(module, deps)`, and deletes the folder's notes in a job:
+Deleting a folder should delete its notes. `folder` deletes the folder and emits `folder.deleted`; `note` subscribes to it through its deps with a worker, which the module holds in a field, `readonly deleteInFolderOnFolderDeleted = new Note_DeleteInFolder_On_Folder_Deleted()`, and deletes the folder's notes in a job:
 
-```ts title="src/contexts/notes/modules/note/note.workers.ts"
-export function registerNoteWorkers(
-  notes: Note_Module,
-  { folder }: Note_Deps,
-): void {
-  notes.on(folder.events.deleted, 'deleteInFolder', deleted => [deleted.id])
+```ts title="src/contexts/notes/modules/note/workers/note.delete-in-folder.on.folder.deleted.ts"
+export class Note_DeleteInFolder_On_Folder_Deleted extends Worker<Note_Module, Note_Deps> {
+
+  event({ folder }: Note_Deps) {
+    return folder.events.deleted
+  }
+
+  run(notes: Note_Module, deleted: Folder_Deleted['payload']) {
+    return notes.deleteInFolder(deleted.id)
+  }
+
 }
 ```
 

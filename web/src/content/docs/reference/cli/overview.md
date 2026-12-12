@@ -36,8 +36,8 @@ These pages write `newt <command>` for short.
 | [`newt add use-case`](/reference/cli/add-use-case/) | Adds a use case to a module |
 | [`newt add route`](/reference/cli/add-route/) | Adds a route that calls a use case |
 | [`newt add event`](/reference/cli/add-event/) | Adds an event to a module |
-| [`newt add subscription`](/reference/cli/add-subscription/) | Runs a use case when an event happens |
-| [`newt add schedule`](/reference/cli/add-schedule/) | Runs a use case on a cron |
+| [`newt add worker`](/reference/cli/add-worker/) | Runs a use case when an event happens |
+| [`newt add task`](/reference/cli/add-task/) | Runs a use case on a cron |
 | [`newt add error`](/reference/cli/add-error/) | Adds an error with its HTTP status |
 | [`newt add value-object`](/reference/cli/add-value-object/) | Adds a value object, its error and its test |
 | [`newt add service`](/reference/cli/add-service/) | Adds a function that use cases share |
@@ -46,21 +46,21 @@ These pages write `newt <command>` for short.
 
 ### What each command needs first
 
-Each arrow goes from what a command needs to that command. A new module already comes with some use cases (`create`, `get`…) and the event `created`, so `add route` and `add subscription` may not need `add use-case` or `add event` first.
+Each arrow goes from what a command needs to that command. A new module already comes with some use cases (`create`, `get`…) and the event `created`, so `add route` and `add worker` may not need `add use-case` or `add event` first.
 
 ```mermaid
 flowchart TD
   backend["Backend: init or add backend"] --> context["Context: add context"]
   context --> module["Module: add module"]
-  module --> pieces["add error, value-object, service, schedule"]
+  module --> pieces["add error, value-object, service, task"]
   module --> deps["add deps, with a second module"]
   module --> publish["publish"]
   publish --> deps
   module --> useCase["Use case: add use-case"]
   module --> event["Event: add event"]
   useCase --> route["add route"]
-  useCase --> subscription["add subscription"]
-  event --> subscription
+  useCase --> worker["add worker"]
+  event --> worker
 ```
 
 ## Global flags

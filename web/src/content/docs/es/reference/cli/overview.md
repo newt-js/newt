@@ -36,8 +36,8 @@ Estas páginas escriben `newt <comando>` para abreviar.
 | [`newt add use-case`](/es/reference/cli/add-use-case/) | Añade un caso de uso a un módulo |
 | [`newt add route`](/es/reference/cli/add-route/) | Añade una ruta que llama a un caso de uso |
 | [`newt add event`](/es/reference/cli/add-event/) | Añade un evento a un módulo |
-| [`newt add subscription`](/es/reference/cli/add-subscription/) | Ejecuta un caso de uso cuando ocurre un evento |
-| [`newt add schedule`](/es/reference/cli/add-schedule/) | Ejecuta un caso de uso según un cron |
+| [`newt add worker`](/es/reference/cli/add-worker/) | Ejecuta un caso de uso cuando ocurre un evento |
+| [`newt add task`](/es/reference/cli/add-task/) | Ejecuta un caso de uso según un cron |
 | [`newt add error`](/es/reference/cli/add-error/) | Añade un error con su estado HTTP |
 | [`newt add value-object`](/es/reference/cli/add-value-object/) | Añade un value object, su error y su test |
 | [`newt add service`](/es/reference/cli/add-service/) | Añade una función que comparten los casos de uso |
@@ -46,21 +46,21 @@ Estas páginas escriben `newt <comando>` para abreviar.
 
 ### Qué necesita cada comando antes
 
-Cada flecha va de lo que un comando necesita a ese comando. Un módulo nuevo ya trae algunos casos de uso (`create`, `get`…) y el evento `created`, así que `add route` y `add subscription` pueden no necesitar `add use-case` ni `add event` antes.
+Cada flecha va de lo que un comando necesita a ese comando. Un módulo nuevo ya trae algunos casos de uso (`create`, `get`…) y el evento `created`, así que `add route` y `add worker` pueden no necesitar `add use-case` ni `add event` antes.
 
 ```mermaid
 flowchart TD
   backend["Backend: init o add backend"] --> context["Contexto: add context"]
   context --> module["Módulo: add module"]
-  module --> pieces["add error, value-object, service, schedule"]
+  module --> pieces["add error, value-object, service, task"]
   module --> deps["add deps, con un segundo módulo"]
   module --> publish["publish"]
   publish --> deps
   module --> useCase["Caso de uso: add use-case"]
   module --> event["Evento: add event"]
   useCase --> route["add route"]
-  useCase --> subscription["add subscription"]
-  event --> subscription
+  useCase --> worker["add worker"]
+  event --> worker
 ```
 
 ## Flags globales

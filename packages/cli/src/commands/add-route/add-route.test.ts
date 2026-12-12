@@ -10,7 +10,7 @@ import { moduleProject }  from '../../testing/module-project/module-project'
 import { ADD_CONTEXT }    from '../add-context/add-context'
 import { ADD_DEPS }       from '../add-deps/add-deps'
 import { ADD_MODULE }     from '../add-module/add-module'
-import { ADD_SCHEDULE }   from '../add-schedule/add-schedule'
+import { ADD_TASK }       from '../add-task/add-task'
 import { ADD_USE_CASE }   from '../add-use-case/add-use-case'
 import type { Command }   from '../command'
 import { ADD_ROUTE }      from './add-route'
@@ -78,7 +78,7 @@ describe('newt add route', () => {
 
   test('a use case that takes nothing and tells nothing answers 204', async () => {
     const backend = await moduleProject()
-    await run(ADD_SCHEDULE, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
+    await run(ADD_TASK, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
     await run(ADD_ROUTE, ['sales/order', 'purge', '--method', 'delete', '--path', '/orders/expired'], backend)
     expect(await read(backend, 'order.routes.ts')).toContain("  router.delete('/orders/expired', async () => {\n    await orders.purge()\n    return new Response(null, { status: 204 })\n  })")
     expect(await checkGenerated(backend)).toEqual([])
@@ -127,8 +127,8 @@ describe('newt add route', () => {
 
   test('a second route that answers 204 is written whole', async () => {
     const backend = await moduleProject()
-    await run(ADD_SCHEDULE, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
-    await run(ADD_SCHEDULE, ['sales/order', 'reindex', '--cron', '0 4 * * *'], backend)
+    await run(ADD_TASK, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
+    await run(ADD_TASK, ['sales/order', 'reindex', '--cron', '0 4 * * *'], backend)
     await run(ADD_ROUTE, ['sales/order', 'purge', '--method', 'delete', '--path', '/orders/purge'], backend)
     await run(ADD_ROUTE, ['sales/order', 'reindex', '--path', '/orders/reindex'], backend)
     expect(await read(backend, 'order.routes.ts')).toContain("  router.post('/orders/reindex', async () => {\n    await orders.reindex()\n    return new Response(null, { status: 204 })\n  })")

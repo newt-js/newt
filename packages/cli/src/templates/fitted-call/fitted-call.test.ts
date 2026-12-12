@@ -8,7 +8,7 @@ test('a call that fits stays on one line', () => {
 })
 
 test('a call that does not fit puts each argument on a line of its own', () => {
-  const head = 'export const PriceChangeRequested_Created = defineEvent'
+  const head = 'export const PriceChangeRequested_Created = defineThing'
   expect(fittedCall('', head, ["'priceChangeRequested.created'", 'PriceChangeRequestedSchema'])).toBe(
     `${head}(\n  'priceChangeRequested.created',\n  PriceChangeRequestedSchema,\n)`,
   )

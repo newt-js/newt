@@ -6,7 +6,7 @@ import { MemoryDatabase }   from '../../../../adapters/database/memory/memory-da
 import { systemClock }      from '../../../../domain/clock/system-clock/system-clock'
 import { StaleVersion }     from '../../../../domain/errors/stale-version/stale-version'
 import type { EventBus }    from '../../../../domain/events/bus/event-bus'
-import type { DomainEvent } from '../../../../domain/events/event/domain-event'
+import type { EventRecord } from '../../../../domain/events/event/event-record'
 import type { NewRow }      from '../../../../domain/repository/records/new-row'
 import type { Records }     from '../../../../domain/repository/records/records'
 import { UseCaseRunner }    from '../../../../domain/use-case/use-case-runner/use-case-runner'
@@ -118,7 +118,7 @@ function told(database: MemoryDatabase, clock: TestClock, failing = { publish: f
       if (failing.publish) {
         throw new Error('the bus is down')
       }
-      dueAts.push(`${event.name} ${(event as DomainEvent<{ dueAt: string }>).payload.dueAt}`)
+      dueAts.push(`${event.name} ${(event as EventRecord<{ dueAt: string }>).payload.dueAt}`)
     },
     subscribe: () => () => {},
   }

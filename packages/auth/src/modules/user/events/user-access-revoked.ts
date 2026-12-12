@@ -1,5 +1,10 @@
-import { defineEvent }             from '@newt-js/core'
+import { DomainEvent }             from '@newt-js/core'
 // --------------------------------------------------------
 import { UserAccessRevokedSchema } from '../user.schema'
 
-export const User_AccessRevoked = defineEvent('user.accessRevoked', UserAccessRevokedSchema)
+export class User_AccessRevoked extends DomainEvent<typeof UserAccessRevokedSchema> {
+
+  static readonly eventName = 'user.accessRevoked'
+  static readonly schema = UserAccessRevokedSchema
+
+}

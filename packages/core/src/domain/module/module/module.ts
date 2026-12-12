@@ -2,6 +2,7 @@ import { DomainEventEmitter } from '../../events/domain-event-emitter/domain-eve
 import { queueOf }            from '../../events/event-of-queue/event-of-queue'
 import type { EventMeta }     from '../../events/event/event-meta'
 import type { Json }          from '../../events/event/json'
+import type { EventSource }   from '../../events/subscription/event-source'
 import type { HandlerQueue }  from '../../events/subscription/subscription'
 import type { Subscription }  from '../../events/subscription/subscription'
 import type { FlowCall }      from '../../flow/flow-call'
@@ -13,6 +14,13 @@ import { MODULE_BRAND }       from '../is-module/is-module'
 import { MODULE_NAME }        from '../module-name/module-name'
 import { moduleNameError }    from '../module-name/module-name'
 import type { Reaction }      from '../reaction/reaction'
+import type { Task }          from '../task/task'
+import { useCaseOfTask }      from '../task/task'
+import type { Worker }        from '../worker/worker'
+import { useCaseOfWorker }    from '../worker/worker'
+
+/** Where a module's tasks are scheduled: its context's `base.schedules`. */
+export type TaskSchedules = { define(name: string, cron: string): EventSource<Json> & { readonly name: string } }
 
 /** A key of flows says whose wait for each other, as `proposal:42`: it ends a guard's name, so it has no dots or spaces. */
 const FLOW_KEY = /^[^.\s]+$/
@@ -51,6 +59,30 @@ export abstract class Module {
       ...(options?.when === undefined ? {} : { when: options.when }),
     }
     return event.subscribe<TSeen>((payload, meta: EventMeta) => run.apply(this, args ? args(payload, meta) : []), subscription)
+  }
+
+  /** Runs `worker` on its event, from now on: its context does, for each worker the module holds in a field. */
+  addWorker<D, TPayload extends Json>(worker: Worker<this, D, TPayload>, deps: D): () => void {
+    const event = worker.event(deps)
+    const subscription: Subscription<TPayload, TPayload> = {
+      strategy: 'handler',
+      queue: queueOf(this.name, useCaseOfWorker(this.name, worker), event.name) as HandlerQueue,
+      ...(worker.attempts === undefined ? {} : { attempts: worker.attempts }),
+      ...(worker.when === undefined ? {} : { when: (payload: TPayload) => worker.when!(payload) }),
+    }
+    return event.subscribe((payload, meta) => worker.run(this, payload, meta), subscription)
+  }
+
+  /** The ticks of its tasks' schedules, by use case: what describes the module tells them among its events. */
+  readonly ticks: Record<string, EventSource<Json> & { readonly name: string }> = {}
+
+  /** Runs `task` at its cron, from now on: its context does, for each task the module holds in a field. */
+  addTask(task: Task<this>, schedules: TaskSchedules): () => void {
+    const useCase = useCaseOfTask(this.name, task)
+    const tick = schedules.define(`${this.name}.${useCase}`, task.cron)
+    this.ticks[useCase] = tick
+    const queue = queueOf(this.name, useCase, tick.name) as HandlerQueue
+    return tick.subscribe(() => task.run(this), { strategy: 'handler', queue })
   }
 
   /**

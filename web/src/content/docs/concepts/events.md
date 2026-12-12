@@ -9,17 +9,22 @@ An event is a small record that says something happened in your app, such as "ta
 
 ## An event
 
-You define an event with `defineEvent`: a name and a zod schema for what it carries (its *payload*).
+You define an event as a class that extends `DomainEvent`: a name and a zod schema for what it carries (its *payload*).
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
-import { defineEvent } from '@newt-js/core'
+import { DomainEvent } from '@newt-js/core'
 // --------------------------------------------------------
 import { TaskSchema }  from '../task.schema'
 
-export const Task_Completed = defineEvent('task.completed', TaskSchema)
+export class Task_Completed extends DomainEvent<typeof TaskSchema> {
+
+  static readonly eventName = 'task.completed'
+  static readonly schema = TaskSchema
+
+}
 ```
 
-`defineEvent` returns a class. `new Task_Completed(payload)` checks the payload against the schema and throws `InvalidEvent` if it does not pass.
+`new Task_Completed(payload)` checks the payload against the schema and throws `InvalidEvent` if it does not pass.
 
 Every event carries:
 
@@ -110,41 +115,58 @@ private constructor(
 }
 ```
 
-Each key becomes something you can subscribe to: `tasks.events.completed`.
+Each key becomes something you can subscribe to: `tasks.events.completed`. Its `index.ts` also exports the event class as a type, so a worker of another module can type its payload:
+
+```ts title="src/contexts/tasks/modules/task/index.ts"
+export type { Task_Completed } from './events/task-completed'
+```
 
 ## Subscriptions
 
-A subscription runs a use case of a module each time an event of another module happens. You write it with `module.on(event, 'useCase', map)` in the reacting module's `*.workers.ts`. Here `notification`, which uses `task`, tells the assignee when a task is completed:
+A subscription runs a use case of a module each time an event of another module happens. You write it as a *worker*: a class in the reacting module's `workers/` folder, one file each, named after what it runs and on what. Here `notification`, which uses `task`, tells the assignee when a task is completed:
 
-```ts title="src/contexts/tasks/modules/notification/notification.workers.ts"
-import type { Notification_Deps }   from './notification.deps'
-import type { Notification_Module } from './notification.module'
+```ts title="src/contexts/tasks/modules/notification/workers/notification.notify-assignee.on.task.completed.ts"
+import { Worker }                    from '@newt-js/core'
+// --------------------------------------------------------
+import type { Task_Completed }       from '../../task'
+import type { Notification_Deps }    from '../notification.deps'
+import type { Notification_Module }  from '../notification.module'
 
-export function registerNotificationWorkers(
-  notifications: Notification_Module,
-  deps: Notification_Deps,
-): void {
-  notifications.on(
-    deps.task.events.completed,
-    'notifyAssignee',
-    completed => [{ id: completed.id }],
-  )
+export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notification_Module, Notification_Deps> {
+
+  event(deps: Notification_Deps) {
+    return deps.task.events.completed
+  }
+
+  run(notifications: Notification_Module, completed: Task_Completed['payload']) {
+    return notifications.notifyAssignee({ taskId: completed.id })
+  }
+
 }
 ```
 
-- The first argument is the event, from the `events` of a module it is given.
-- The second is the name of a use case of this module. TypeScript checks it.
-- The third turns the payload into the use case's arguments, as an array. Leave it out when the use case takes none.
+- `event(deps)` returns the event it runs on, from the `events` of a module it is given.
+- `run(module, payload, meta)` calls exactly one use case of its own module, with what the event carries.
+- The class is named after its file: `notification.notify-assignee.on.task.completed.ts` holds `Notification_NotifyAssignee_On_Task_Completed` (lint `module-files`).
 
-The module's `initialize` calls `registerNotificationWorkers(module, deps)` once, when the context opens.
+The module holds it in a field, named after the class without the module's prefix; its context runs it when it opens, with the deps the module was given:
+
+```ts title="src/contexts/tasks/modules/notification/notification.module.ts"
+export class Notification_Module extends Module {
+
+  readonly notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()
+
+  readonly events
+  // ...
+```
 
 :::note[Never its own events]
-A module does not subscribe to its own events: they are for the others. What its own save should also do, it defers in that save as a [flow](/concepts/flows/). The lint rule `reaction-own-events` refuses `tasks.on(tasks.events.completed, …)`.
+A module does not subscribe to its own events: they are for the others. What its own save should also do, it defers in that save as a [flow](/concepts/flows/). The lint rule `reaction-own-events` refuses a worker on them, such as `task.count-done.on.task.completed.ts`.
 :::
 
-### The map's second argument
+### The third argument of `run`
 
-The map also gets `meta`, with what newt knows about the event:
+`run` also gets `meta`, with what newt knows about the event:
 
 | Field | What it is |
 |---|---|
@@ -155,11 +177,9 @@ The map also gets `meta`, with what newt knows about the event:
 | `signal` | an `AbortSignal`, aborted when the worker stops |
 
 ```ts
-notifications.on(
-  deps.task.events.completed,
-  'notifyAssignee',
-  (completed, meta) => [{ id: completed.id, completedBy: meta.actor }],
-)
+run(notifications: Notification_Module, completed: Task_Completed['payload'], meta: { actor: string | null }) {
+  return notifications.notifyAssignee({ taskId: completed.id, completedBy: meta.actor })
+}
 ```
 
 :::caution
@@ -168,26 +188,25 @@ The use case runs later, with no signed-in actor and in no [scope](/concepts/act
 
 ### Options
 
-A fourth argument takes options:
+A worker can say more:
 
-| Option | What it does | Default |
+| Member | What it does | Default |
 |---|---|---|
-| `when` | a function of the payload; the use case runs only when it returns `true` | always |
+| `when(payload)` | the use case runs only when it returns `true` | always |
 | `attempts` | how many times it is tried before the job is marked dead | `5` |
-| `queue` | the queue's name | `<module>.<useCase>_on_<event>` |
 
 ```ts
-notifications.on(
-  deps.task.events.completed,
-  'notifyAssignee',
-  completed => [{ id: completed.id }],
-  { attempts: 3 },
-)
+export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notification_Module, Notification_Deps> {
+
+  override readonly attempts = 3
+
+  // event and run, as above
+}
 ```
 
 `when` is checked when the event is emitted: if it returns `false`, no job is queued at all.
 
-The queue name is how newt finds the jobs of a subscription. A custom `queue` must still read `<module>.<use case>_on_<event name>` (lint `reaction-queue`). Two subscriptions cannot share a queue.
+Its queue is named after its class, `<module>.<useCase>_on_<event name>`: `notification.notifyAssignee_on_task.completed`. The queue name is how newt finds the jobs of a subscription, so renaming a worker's file and class leaves the jobs waiting under the old name without a worker.
 
 ## What happens when an event is emitted
 
@@ -229,10 +248,18 @@ There is no order between jobs: two events can be handled in a different order t
 
 A module can subscribe to the events of another module of the same context. The use case that runs is still its own:
 
-```ts
-tasks.on(deps.project.events.created, 'addFirstTask', created => [
-  { projectId: created.id },
-])
+```ts title="src/contexts/tasks/modules/task/workers/task.add-first-task.on.project.created.ts"
+export class Task_AddFirstTask_On_Project_Created extends Worker<Task_Module, Task_Deps> {
+
+  event(deps: Task_Deps) {
+    return deps.project.events.created
+  }
+
+  run(tasks: Task_Module, created: Project_Created['payload']) {
+    return tasks.addFirstTask({ projectId: created.id })
+  }
+
+}
 ```
 
 Its queue is `task.addFirstTask_on_project.created`.
@@ -242,7 +269,7 @@ Its queue is `task.addFirstTask_on_project.created`.
 This is how a module changes its data because of what another did: the other emits an event, and this one reacts to it in its own workers. When it is the other way round, and a module's own save should change another module that cannot use it, the module that saves defers a [flow](/concepts/flows/) whose steps call the other's use cases. See [the write rule](/concepts/use-cases/#the-write-rule).
 
 :::note
-A module can also react to an event of a module another context publishes: `newt add subscription billing/invoice <use-case> --on work/workspace/archived` writes `invoices.on(deps.work.workspace.events.archived, …)`. See [Contexts and modules](/concepts/contexts-and-modules/#how-contexts-talk-to-each-other).
+A module can also react to an event of a module another context publishes: `newt add worker billing/invoice <use-case> --on work/workspace/archived` writes `workers/invoice.<use-case>.on.work.workspace.archived.ts`, whose `event(deps)` returns `deps.work.workspace.events.archived`. See [Contexts and modules](/concepts/contexts-and-modules/#how-contexts-talk-to-each-other).
 :::
 
 ## Listeners that are not saved
@@ -256,7 +283,7 @@ tasks.events.completed.subscribe(
 )
 ```
 
-No job is saved. If the handler throws, newt logs the error and does nothing more. Use it only for things you can afford to lose; for real work, use `module.on`.
+No job is saved. If the handler throws, newt logs the error and does nothing more. Use it only for things you can afford to lose; for real work, use a worker.
 
 ## In tests
 
@@ -288,10 +315,10 @@ newt add event tasks/task completed
 
 It creates `events/task-completed.ts`, whose payload is the entity's schema. Track it from an entity method yourself, `this.trackEvent(new Task_Completed(this.data))`; newt adds it to `eventsOf`. See [newt add event](/reference/cli/add-event/).
 
-`newt add subscription` runs an existing use case on an event of a module it uses:
+`newt add worker` runs an existing use case on an event of a module it uses:
 
 ```sh
-newt add subscription tasks/notification notify-assignee --on task/completed
+newt add worker tasks/notification notify-assignee --on task/completed
 ```
 
-It writes the line in `notification.workers.ts` and calls `registerNotificationWorkers` from `initialize`. It gives the event's id as `taskId` when the use case's input schema picks that field, and as `id` otherwise. For a `created` event, when the use case takes no input, it also writes a test. It refuses the module's own events: see [Flows](/concepts/flows/). See [newt add subscription](/reference/cli/add-subscription/).
+It writes `workers/notification.notify-assignee.on.task.completed.ts`, adds the field `notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()` to `notification.module.ts`, and exports `Task_Completed` as a type from `task`'s `index.ts`. It gives the event's id as `taskId` when the use case's input schema picks that field, and as `id` otherwise. For a `created` event, when the use case takes no input, it also writes a test. It refuses the module's own events: see [Flows](/concepts/flows/). See [newt add worker](/reference/cli/add-worker/).

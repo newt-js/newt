@@ -41,10 +41,12 @@ src/contexts/tasks/modules/task/
   task.schema.ts       los DTO y el filtro
   task.repository.ts   cómo se lee y se guarda una tarea
   task.routes.ts       sus rutas HTTP
-  task.workers.ts      qué hace cuando pasa un evento
   task.deps.ts         los otros módulos que usa
   index.ts             lo que otros módulos pueden importar de él
-  events/  errors/  value-objects/  services/
+  events/              sus eventos, un fichero cada uno
+  workers/             qué hace cuando pasa un evento de otro módulo
+  tasks/               qué hace a horas fijas
+  errors/  value-objects/  services/
 ```
 
 El lint mantiene esta forma: un módulo tiene solo estos ficheros y carpetas (más sus tests, un `task-options.ts` opcional y una carpeta `clients/`), y una entidad. Una segunda entidad es un módulo aparte. Ver [Estructura de un proyecto](/es/start/project-structure/) para cada fichero.
@@ -159,7 +161,7 @@ export class Tasks_Context extends BoundedContext {
 
 `tasksSite()`, en `tasks.site.ts`, dice dónde responde el contexto: su API en `/tasks/api`. Los tests llaman a `initialize` con una base de datos propia.
 
-El `initialize` de cada módulo crea su repositorio y el módulo, que registra sus rutas y guarda sus grupos en `routes`, y después registra sus workers:
+El `initialize` de cada módulo crea su repositorio y el módulo, que registra sus rutas y guarda sus grupos en `routes`. Sus workers y sus tareas programadas son campos del módulo, que el contexto pone en marcha al abrirse:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 export class Task_Module extends Module {
@@ -171,9 +173,10 @@ export class Task_Module extends Module {
   ): Task_Module {
     const repository = new Task_Repository(base)
     const module = new Task_Module(base, repository, router, deps)
-    registerTaskWorkers(module, deps)
     return module
   }
+
+  readonly addFirstTaskOnProjectCreated = new Task_AddFirstTask_On_Project_Created()
 
   readonly events
   readonly routes
@@ -261,7 +264,8 @@ Leer un `storage` que no se configuró lanza un error.
 
 - `name`: el nombre del módulo, `'task'`.
 - `useCaseRunner`: el ejecutor por el que pasan sus casos de uso.
-- `on(event, useCase, args?, options?)`: ejecuta un caso de uso cuando pasa un evento. Ver [Eventos y suscripciones](/es/concepts/events/).
+- `addWorker(worker, deps)`: ejecuta el caso de uso de un worker cuando pasa su evento. Lo llama su contexto, por cada worker que el módulo guarda en un campo. Ver [Eventos y suscripciones](/es/concepts/events/).
+- `addTask(task, schedules)`: ejecuta el caso de uso de una tarea según su cron. Lo llama su contexto, por cada tarea que el módulo guarda en un campo. Ver [Tareas programadas](/es/concepts/schedules/).
 
 ## Con el CLI
 

@@ -193,14 +193,19 @@ Cubre las rutas de la carpeta y las que cuelgan sus hijos, sin que ningún módu
 
 ### El padre cambia, los hijos le siguen
 
-Borrar una carpeta debería borrar sus notas. `folder` borra la carpeta y emite `folder.deleted`; `note` se suscribe a él a través de sus deps, que su `initialize` pasa a `registerNoteWorkers(module, deps)`, y borra las notas de la carpeta en un job:
+Borrar una carpeta debería borrar sus notas. `folder` borra la carpeta y emite `folder.deleted`; `note` se suscribe a él a través de sus deps con un worker, que el módulo guarda en un campo, `readonly deleteInFolderOnFolderDeleted = new Note_DeleteInFolder_On_Folder_Deleted()`, y borra las notas de la carpeta en un job:
 
-```ts title="src/contexts/notes/modules/note/note.workers.ts"
-export function registerNoteWorkers(
-  notes: Note_Module,
-  { folder }: Note_Deps,
-): void {
-  notes.on(folder.events.deleted, 'deleteInFolder', deleted => [deleted.id])
+```ts title="src/contexts/notes/modules/note/workers/note.delete-in-folder.on.folder.deleted.ts"
+export class Note_DeleteInFolder_On_Folder_Deleted extends Worker<Note_Module, Note_Deps> {
+
+  event({ folder }: Note_Deps) {
+    return folder.events.deleted
+  }
+
+  run(notes: Note_Module, deleted: Folder_Deleted['payload']) {
+    return notes.deleteInFolder(deleted.id)
+  }
+
 }
 ```
 

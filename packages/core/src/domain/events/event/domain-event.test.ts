@@ -1,0 +1,123 @@
+import { describe }      from 'bun:test'
+import { expect }        from 'bun:test'
+import { test }          from 'bun:test'
+import { z }             from 'zod'
+// --------------------------------------------------------
+import type { Clock }    from '../../clock/clock'
+import { clockScope }    from '../../clock/clock-scope/clock-scope'
+import type { EventBus } from '../bus/event-bus'
+import { eventsOf }      from '../events-of/events-of'
+import { InvalidEvent }  from '../invalid-event/invalid-event'
+import { DomainEvent }   from './domain-event'
+
+const OrderSchema = z.object({ id: z.string(), total: z.number() })
+
+class Order_Placed extends DomainEvent<typeof OrderSchema> {
+  static readonly eventName = 'order.placed'
+  static readonly schema = OrderSchema
+}
+
+const bus: EventBus = { publish: () => {}, subscribe: () => () => {} }
+
+describe('DomainEvent', () => {
+  test('is extended by a class of event, which says its name and schema, and is made with its payload and when it happened, by the clock', () => {
+    const clock: Clock = { now: () => new Date('2026-01-01T00:00:00.000Z') }
+    const placed = clockScope.run(clock, () => new Order_Placed({ id: 'o1', total: 10 }))
+
+    expect(Order_Placed.eventName).toBe('order.placed')
+    expect(placed.name).toBe('order.placed')
+    expect(placed.payload).toEqual({ id: 'o1', total: 10 })
+    expect(placed.occurredAt).toBe('2026-01-01T00:00:00.000Z')
+    expect(placed).toBeInstanceOf(Order_Placed)
+  })
+
+  test('refuses a payload its schema does not take', () => {
+    expect(() => new Order_Placed({ id: 'o1', total: 'ten' } as never)).toThrow(InvalidEvent)
+  })
+
+  test('refuses a class that does not say its name or its schema', () => {
+    class Order_Nameless extends DomainEvent<typeof OrderSchema> {
+      static readonly schema = OrderSchema
+    }
+
+    expect(() => new Order_Nameless({ id: 'o1', total: 10 })).toThrow("An event's class says its name and its payload's schema, static readonly eventName and schema: Order_Nameless does not")
+  })
+
+  test('fits eventsOf, which types its emitter with the payload', () => {
+    const { placed } = eventsOf(bus, { placed: Order_Placed })
+
+    placed.subscribe(order => order.total.toFixed(), { strategy: 'fire-and-forget' })
+    // @ts-expect-error the payload has no `color`
+    placed.subscribe(order => order.color, { strategy: 'fire-and-forget' })
+    expect(placed.name).toBe('order.placed')
+  })
+
+  test('only takes a payload that is JSON', () => {
+    const DueSchema = z.object({ dueAt: z.date() })
+    // @ts-expect-error a Date would reach a handler as a string
+    class Invoice_Due extends DomainEvent<typeof DueSchema> {}
+    void Invoice_Due
+  })
+
+  test('takes a branded value, a value object, whose JSON is the same: its payload keeps the brand', () => {
+    const OrderId = z.string().brand<'OrderId'>()
+    const CreatedSchema = z.object({ id: OrderId, lines: z.array(z.object({ sku: z.string().brand<'Sku'>() })), note: z.string().brand<'Note'>().optional() })
+    class Order_Created extends DomainEvent<typeof CreatedSchema> {
+      static readonly eventName = 'order.created'
+      static readonly schema = CreatedSchema
+    }
+    eventsOf(bus, { created: Order_Created })
+    const created = new Order_Created({ id: OrderId.parse('o1'), lines: [] })
+    const id: z.output<typeof OrderId> = created.payload.id
+
+    expect(id).toBe(OrderId.parse('o1'))
+    // @ts-expect-error a bare string is not an OrderId
+    void new Order_Created({ id: 'o1', lines: [] })
+  })
+
+  test('eventsOf takes brands on strings and numbers alone', () => {
+    const WeighedSchema = z.object({ grams: z.number().brand<'Grams'>() })
+    class Order_Weighed extends DomainEvent<typeof WeighedSchema> {
+      static readonly eventName = 'order.weighed'
+      static readonly schema = WeighedSchema
+    }
+    const FlaggedSchema = z.object({ urgent: z.boolean().brand<'Urgent'>() })
+    class Order_Flagged extends DomainEvent<typeof FlaggedSchema> {
+      static readonly eventName = 'order.flagged'
+      static readonly schema = FlaggedSchema
+    }
+
+    eventsOf(bus, { weighed: Order_Weighed })
+    // @ts-expect-error a brand on a boolean is not one a value object makes
+    eventsOf(bus, { flagged: Order_Flagged })
+  })
+
+  test('eventsOf takes only a schema that gives back what it takes, as a stored payload is read again', () => {
+    const RenamedSchema = z.object({ words: z.string().transform(words => words.split(' ').length) })
+    class Card_Renamed extends DomainEvent<typeof RenamedSchema> {
+      static readonly eventName = 'card.renamed'
+      static readonly schema = RenamedSchema
+    }
+    const SizedSchema = z.object({ size: z.number().default(1) })
+    class Card_Sized extends DomainEvent<typeof SizedSchema> {
+      static readonly eventName = 'card.sized'
+      static readonly schema = SizedSchema
+    }
+
+    // @ts-expect-error a transform takes a string and gives a number
+    eventsOf(bus, { renamed: Card_Renamed })
+    // @ts-expect-error a default takes a payload without it
+    eventsOf(bus, { sized: Card_Sized })
+  })
+
+  test('eventsOf takes only a class whose schema is the one it extends DomainEvent with', () => {
+    const OtherSchema = z.object({ id: z.string() })
+    class Order_Mixed extends DomainEvent<typeof OrderSchema> {
+      static readonly eventName = 'order.mixed'
+      static readonly schema = OtherSchema
+    }
+
+    // @ts-expect-error its schema carries no total, as its class says
+    eventsOf(bus, { mixed: Order_Mixed })
+  })
+})

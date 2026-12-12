@@ -59,10 +59,13 @@ newthub/
                     ├── task.module.test.ts
                     ├── task.routes.ts
                     ├── task.deps.ts
-                    ├── task.workers.ts
                     ├── events/
                     │   ├── task-created.ts
                     │   └── task-completed.ts
+                    ├── workers/
+                    │   └── task.add-first-task.on.project.created.ts
+                    ├── tasks/
+                    │   └── task.remind-overdue.ts
                     ├── errors/
                     │   ├── task-not-found.ts
                     │   ├── already-done.ts
@@ -181,7 +184,8 @@ See [entities](/concepts/entities/), [schemas and DTOs](/concepts/schemas-and-dt
 | File | Added by | What it is for |
 |---|---|---|
 | `<module>.deps.ts` | `newt add deps` | the other modules this one uses |
-| `<module>.workers.ts` | `newt add subscription`, `newt add schedule` | what runs on an event or a cron |
+| `workers/<module>.<use-case>.on.<module>.<event>.ts` | `newt add worker` | a use case run on an event of another module |
+| `tasks/<module>.<use-case>.ts` | `newt add task` | a use case run on a cron |
 
 See [services and dependencies](/concepts/services-and-deps/), [events and subscriptions](/concepts/events/) and [scheduled tasks](/concepts/schedules/).
 
@@ -193,6 +197,8 @@ See [services and dependencies](/concepts/services-and-deps/), [events and subsc
 | `errors/` | one file per error the module throws |
 | `value-objects/` | values with rules, such as an id or a priority |
 | `services/` | logic several use cases share |
+| `workers/` | one file per worker, such as `task.add-first-task.on.project.created.ts` |
+| `tasks/` | one file per scheduled task, such as `task.remind-overdue.ts` |
 
 - Every module starts with an id value object (`task-id.ts`), a `created` event and a `not-found` error.
 - A value object comes with its test and its own error, such as `priority.test.ts` and `invalid-priority.ts`.

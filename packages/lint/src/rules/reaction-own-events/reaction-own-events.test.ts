@@ -15,8 +15,12 @@ tester.run('reaction-own-events', asRule(reactionOwnEvents), {
     { code: "orders.events.placed.subscribe(o => mailer.tell(o.id), { strategy: 'handler', queue: 'order.tell_on_order.placed' })", filename: WORKERS },
     { code: "emitter.on('placed', () => {})", filename: WORKERS },
     { code: "orders.on(orders.events.placed, 'fulfil', o => [o.id])", filename: '/repo/src/order.workers.ts' },
+    // A worker on an event of another module, of its context or of another.
+    { code: '', filename: `${ORDER}/workers/order.welcome.on.customer.created.ts` },
+    { code: '', filename: `${ORDER}/workers/order.forget.on.order.user.deleted.ts` },
   ],
   invalid: [
+    { code: '', filename: `${ORDER}/workers/order.fulfil.on.order.placed.ts`, errors: [{ messageId: 'own', data: { module: 'order', event: 'placed' } }] },
     { code: "orders.on(orders.events.placed, 'fulfil', o => [o.id])", filename: WORKERS, errors: [{ messageId: 'own' }] },
     { code: "(orders: Order_Module) => orders.on(orders.events.placed, 'fulfil', o => [o.id], { when: o => o.paid })", filename: WORKERS, errors: [{ messageId: 'own' }] },
     { code: "this.on(this.events.placed, 'fulfil', o => [o.id])", filename: `${ORDER}/order.module.ts`, errors: [{ messageId: 'own' }] },

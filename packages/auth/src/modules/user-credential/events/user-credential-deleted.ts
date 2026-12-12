@@ -1,8 +1,10 @@
-import { defineEvent }                from '@newt-js/core'
+import { DomainEvent }                from '@newt-js/core'
 // --------------------------------------------------------
 import { UserCredentialPublicSchema } from '../user-credential.schema'
 
-export const UserCredential_Deleted = defineEvent(
-  'userCredential.deleted',
-  UserCredentialPublicSchema,
-)
+export class UserCredential_Deleted extends DomainEvent<typeof UserCredentialPublicSchema> {
+
+  static readonly eventName = 'userCredential.deleted'
+  static readonly schema = UserCredentialPublicSchema
+
+}

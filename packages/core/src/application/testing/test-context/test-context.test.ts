@@ -4,14 +4,14 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase }   from '../../../adapters/database/memory/memory-database/memory-database'
-import type { DomainEvent } from '../../../domain/events/event/domain-event'
+import type { EventRecord } from '../../../domain/events/event/event-record'
 import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
 import { log }              from '../../platform/log/log'
 import { unscopedLogs }     from '../../platform/unscoped-logs/unscoped-logs'
 import type { TestContext } from './test-context'
 import { testContext }      from './test-context'
 
-const created: DomainEvent = { name: 'user.created', payload: { id: 'u1' }, occurredAt: '' }
+const created: EventRecord = { name: 'user.created', payload: { id: 'u1' }, occurredAt: '' }
 
 let shop: TestContext
 
@@ -32,7 +32,7 @@ describe('testContext', () => {
     const ran: string[] = []
     shop.base.bus.subscribe('user.created', async () => {
       ran.push('welcome')
-      await shop.base.bus.publish({ name: 'mail.sent', payload: {}, occurredAt: '' } as DomainEvent)
+      await shop.base.bus.publish({ name: 'mail.sent', payload: {}, occurredAt: '' } as EventRecord)
     }, { strategy: 'handler', queue: 'mailer.sendWelcome_on_user.created' })
     shop.base.bus.subscribe('mail.sent', () => void ran.push('counted'), { strategy: 'handler', queue: 'counter.count_on_mail.sent' })
 

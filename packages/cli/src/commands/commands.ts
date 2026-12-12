@@ -6,13 +6,13 @@ import { ADD_ERROR }        from './add-error/add-error'
 import { ADD_EVENT }        from './add-event/add-event'
 import { ADD_MODULE }       from './add-module/add-module'
 import { ADD_ROUTE }        from './add-route/add-route'
-import { ADD_SCHEDULE }     from './add-schedule/add-schedule'
 import { ADD_SERVICE }      from './add-service/add-service'
-import { ADD_SUBSCRIPTION } from './add-subscription/add-subscription'
+import { ADD_TASK }         from './add-task/add-task'
 import { ADD_USE_CASE }     from './add-use-case/add-use-case'
 import { ADD_VALUE_OBJECT } from './add-value-object/add-value-object'
+import { ADD_WORKER }       from './add-worker/add-worker'
 import type { Command }     from './command'
 import { INIT }             from './init/init'
 import { PUBLISH }          from './publish/publish'
 
-export const COMMANDS: Command[] = [INIT, ADD_BACKEND, ADD_CONTEXT, ADD_AUTH, ADD_MODULE, PUBLISH, ADD_EVENT, ADD_ERROR, ADD_VALUE_OBJECT, ADD_SERVICE, ADD_USE_CASE, ADD_SUBSCRIPTION, ADD_DEPS, ADD_SCHEDULE, ADD_ROUTE]
+export const COMMANDS: Command[] = [INIT, ADD_BACKEND, ADD_CONTEXT, ADD_AUTH, ADD_MODULE, PUBLISH, ADD_EVENT, ADD_ERROR, ADD_VALUE_OBJECT, ADD_SERVICE, ADD_USE_CASE, ADD_WORKER, ADD_DEPS, ADD_TASK, ADD_ROUTE]

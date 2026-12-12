@@ -5,20 +5,20 @@ import { cronOf }           from '../../options/cron-of/cron-of'
 import { classMembers }     from '../../project/class-members/class-members'
 import { findModule }       from '../../project/find-module/find-module'
 import { useCaseOf }        from '../../project/use-case-of/use-case-of'
-import { workersChanges }   from '../../project/workers-changes/workers-changes'
-import { fittedCall }       from '../../templates/fitted-call/fitted-call'
-import { scheduleTest }     from '../../templates/pieces/schedule-ts'
-import { scheduledUseCase } from '../../templates/pieces/schedule-ts'
-import { quoted }           from '../../templates/quoted/quoted'
+import { scheduleTest }     from '../../templates/pieces/task-ts'
+import { scheduledUseCase } from '../../templates/pieces/task-ts'
+import { taskClass }        from '../../templates/pieces/task-ts'
+import { taskFile }         from '../../templates/pieces/task-ts'
+import { taskTs }           from '../../templates/pieces/task-ts'
 import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
 import { CommandError }     from '../command-error/command-error'
 
-const USAGE = 'newt add schedule takes the module, the use case it runs and --cron, as in newt add schedule sales/order purge-expired --cron "0 3 * * *"'
+const USAGE = 'newt add task takes the module, the use case it runs and --cron, as in newt add task sales/order purge-expired --cron "0 3 * * *"'
 
-export const ADD_SCHEDULE = defineCommand({
-  name: 'add schedule',
-  summary: 'Runs a use case of a module on a cron: the schedule, the use case and its worker',
+export const ADD_TASK = defineCommand({
+  name: 'add task',
+  summary: 'Runs a use case of a module on a cron: the use case and a task of its tasks/ folder',
   args: '<context>/<module> <use-case>',
   options: {
     cron: { type: 'string', value: 'cron', description: 'When it runs, in five fields and in UTC: "0 3 * * *" is every day at 3:00 UTC' },
@@ -37,20 +37,19 @@ export const ADD_SCHEDULE = defineCommand({
       throw new CommandError(`${module.type}_Module has ${useCase.camel} already, and it is not a use case: name the use case by what it does`)
     }
     if ((existing?.inputs ?? 0) > 0) {
-      throw new CommandError(`${useCase.camel} takes an input, and a schedule gives none: name a use case of its own`)
+      throw new CommandError(`${useCase.camel} takes an input, and a task gives none: name a use case of its own`)
     }
-    const field = `${useCase.camel}Schedule`
-    const scheduled = new RegExp(`this\\.${field} = base\\.schedules\\.define\\([^,]+,\\s*(['"])(.*?)\\1`).exec(code)
+    const taskName = taskFile(module, useCase)
+    const task = join(folder, 'tasks', `${taskName}.ts`)
+    const scheduled = /readonly cron = (['"])(.*?)\1/.exec(await Bun.file(join(cwd, task)).text().catch(() => ''))
     if (scheduled && scheduled[2] !== cron) {
-      throw new CommandError(`${useCase.camel} runs at '${scheduled[2]}' already: change that cron in ${module.folder}.module.ts, or schedule a use case of its own`)
+      throw new CommandError(`${useCase.camel} runs at '${scheduled[2]}' already: change that cron in tasks/${taskName}.ts, or add a task of its own`)
     }
-    const workers = await workersChanges(cwd, folder, module, false)
+    const className = taskClass(module, useCase)
     const changes: FileChange[] = [
-      { action: 'add-class-member', path: file('.module.ts'), className: `${module.type}_Module`, name: field, member: `  readonly ${field}`, imports: [] },
-      { action: 'add-constructor-statement', path: file('.module.ts'), className: `${module.type}_Module`, statement: fittedCall('    ', `this.${field} = base.schedules.define`, [`'${module.name}.${useCase.camel}'`, quoted(cron)]).trimStart() },
       { action: 'add-class-member', path: file('.module.ts'), className: `${module.type}_Module`, name: useCase.camel, member: scheduledUseCase(useCase), imports: [] },
-      ...workers.changes,
-      { action: 'insert-lines', path: file('.workers.ts'), anchor: workers.head, position: 'after', lines: fittedCall('  ', `${module.plural}.on`, [`${module.plural}.${field}`, `'${useCase.camel}'`]).split('\n'), imports: [] },
+      { action: 'create', path: task, content: taskTs(module, useCase, cron) },
+      { action: 'insert-lines', path: file('.module.ts'), anchor: '  readonly events', position: 'before', lines: [`  readonly ${useCase.camel}Task = new ${className}()`], imports: [`import { ${className} } from './tasks/${taskName}'`] },
       { action: 'append-block', path: file('.module.test.ts'), block: scheduleTest(module, useCase, cron, context.folder), imports: ["import { describeApplication } from '@newt-js/core/application'"] },
     ]
     return { changes, nextSteps: [`write what ${useCase.camel} does, in ${module.folder}.module.ts`, `bun test ${folder}`] }

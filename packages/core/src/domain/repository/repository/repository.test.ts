@@ -13,7 +13,7 @@ import { SaveRolledBack }         from '../../entity/errors/save-rolled-back/sav
 import { forRepository }          from '../../entity/for-repository/for-repository'
 import { ConcurrencyConflict }    from '../../errors/concurrency-conflict/concurrency-conflict'
 import { StaleVersion }           from '../../errors/stale-version/stale-version'
-import type { DomainEvent }       from '../../events/event/domain-event'
+import type { EventRecord }       from '../../events/event/event-record'
 import { UseCaseRunner }          from '../../use-case/use-case-runner/use-case-runner'
 import type { FindOptions }       from '../records/find-options'
 import type { NewRow }            from '../records/new-row'
@@ -112,7 +112,7 @@ async function world(options: RepositoryOptions<ThingRow> = { scope: 'none' }, r
   let refuseWrites = false
   const deps: RepositoryDeps = {
     transactions,
-    bus: { publish: (event: DomainEvent) => void log.push(`publish ${event.name}`) },
+    bus: { publish: (event: EventRecord) => void log.push(`publish ${event.name}`) },
     useCaseRunner: {
       checkWriteRule: () => {
         log.push('checkWrite')

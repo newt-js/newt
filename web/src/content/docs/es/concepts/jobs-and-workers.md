@@ -87,7 +87,7 @@ Un job fallido espera antes del siguiente intento, el doble cada vez:
 espera = min(backoffMs * 2 ^ (attempts - 1), maxBackoffMs)
 ```
 
-Con los valores por defecto: 10 s, 20 s, 40 s, 80 s. Una suscripción se intenta 5 veces salvo que fije `attempts` (consulta las [opciones de una suscripción](/es/concepts/events/#opciones)).
+Con los valores por defecto: 10 s, 20 s, 40 s, 80 s. Una suscripción se intenta 5 veces salvo que su worker fije `attempts` (consulta las [opciones de una suscripción](/es/concepts/events/#opciones)).
 
 Tras el último intento, el job queda `dead`. Se queda en `newt_job` con su `lastError` y no vuelve a ejecutarse solo.
 
@@ -124,7 +124,7 @@ const base = new ContextBase({
 
 ### Colas huérfanas
 
-Si hay jobs esperando en una cola que ningún worker en marcha atiende, y ninguna instancia la ha visto últimamente, el worker deja un aviso en el log. Suele significar que una suscripción se renombró o se quitó cuando aún tenía jobs.
+Si hay jobs esperando en una cola que ningún worker en marcha atiende, y ninguna instancia la ha visto últimamente, el worker deja un aviso en el log. Suele significar que un worker o una tarea programada se renombró o se quitó cuando aún tenía jobs.
 
 ## Mirar dentro de la cola
 
@@ -177,11 +177,11 @@ Consulta [Base de datos y migraciones](/es/concepts/database/#las-tablas-de-newt
 
 ## Con el CLI
 
-No hay un comando para jobs: los obtienes al suscribir un caso de uso a un evento de otro módulo o a una tarea programada, y al aplazar un [flujo](/es/concepts/flows/) en un guardado.
+No hay un comando para jobs: los obtienes al ejecutar un caso de uso con un evento de otro módulo (un worker) o según un cron (una tarea programada), y al aplazar un [flujo](/es/concepts/flows/) en un guardado.
 
 ```sh
-newt add subscription tasks/notification notify-assignee --on task/completed
-newt add schedule tasks/task remind-overdue --cron "0 9 * * *"
+newt add worker tasks/notification notify-assignee --on task/completed
+newt add task tasks/task remind-overdue --cron "0 9 * * *"
 ```
 
-Consulta [newt add subscription](/es/reference/cli/add-subscription/) y [newt add schedule](/es/reference/cli/add-schedule/).
+Consulta [newt add worker](/es/reference/cli/add-worker/) y [newt add task](/es/reference/cli/add-task/).

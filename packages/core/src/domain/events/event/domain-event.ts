@@ -1,9 +1,64 @@
-import type { Json } from './json'
+import { z }                from 'zod'
+// --------------------------------------------------------
+import { now }              from '../../clock/now/now'
+import { InvalidEvent }     from '../invalid-event/invalid-event'
+import type { EventRecord } from './event-record'
+import type { Json }        from './json'
 
-export type DomainEvent<T extends Json = Json> = {
-  id?: string
-  name: string
-  payload: T
-  occurredAt: string
-  actor?: string | null
+type Nothing = null | undefined
+
+type PrimitiveOf<B> = [B] extends [string] ? string : [B] extends [number] ? number : B
+
+/** What a branded output was before its brand: its input, when that is a string or a number, literals kept. */
+type Unbrand<T, I> = [Exclude<I, Nothing>] extends [string | number]
+  ? [Exclude<T, Nothing>] extends [Exclude<I, Nothing> & z.$brand] ? Exclude<I, Nothing> : PrimitiveOf<Exclude<T, Nothing>>
+  : Exclude<T, Nothing>
+
+type Unbranded<T, I> =
+  [Exclude<T, Nothing>] extends [never] ? T
+    : [T] extends [z.$brand | Nothing] ? Unbrand<T, I> | Extract<T, Nothing>
+      : [T] extends [readonly unknown[]] ? { [K in keyof T]: Unbranded<T[K], K extends keyof Exclude<I, Nothing> ? Exclude<I, Nothing>[K] : never> }
+        : [T] extends [Record<string, unknown>] ? { [K in keyof T]: Unbranded<T[K], K extends keyof Exclude<I, Nothing> ? Exclude<I, Nothing>[K] : never> }
+          : T
+
+/**
+ * A schema whose payload is read again as it was stored: it gives back what it takes, no transforms or defaults. Brands
+ * are taken on strings and numbers only, enums and literals of them too, which is what value objects brand.
+ */
+export type EventSchema<Schema extends z.ZodType<Json, Json>, In = z.input<Schema>, Out = Unbranded<z.output<Schema>, z.input<Schema>>> =
+  [In, Out] extends [Out, In] ? Schema : never
+
+/** What an event's class says of itself: its name, and the schema of what it carries. */
+type EventClassOf = { readonly eventName?: unknown, readonly schema?: unknown }
+
+/**
+ * An event of a module, to extend: its class says its name and the schema of its payload, which parses what it is
+ * given. The schema gives back what it takes, as a stored payload is read again: no transforms or defaults.
+ *
+ * ```ts
+ * export class Order_Placed extends DomainEvent<typeof OrderSchema> {
+ *   static readonly eventName = 'order.placed'
+ *   static readonly schema = OrderSchema
+ * }
+ * ```
+ */
+export abstract class DomainEvent<Schema extends z.ZodType<Json, Json>> implements EventRecord<z.output<Schema>> {
+
+  readonly name: string
+  readonly occurredAt = now().toISOString()
+  readonly payload: z.output<Schema>
+
+  constructor(payload: z.output<Schema>) {
+    const { eventName, schema } = new.target as EventClassOf
+    if (typeof eventName !== 'string' || !(schema instanceof z.ZodType)) {
+      throw new Error(`An event's class says its name and its payload's schema, static readonly eventName and schema: ${new.target.name} does not`)
+    }
+    const parsed = schema.safeParse(payload)
+    if (!parsed.success) {
+      throw new InvalidEvent(eventName, parsed.error)
+    }
+    this.name = eventName
+    this.payload = parsed.data as z.output<Schema>
+  }
+
 }

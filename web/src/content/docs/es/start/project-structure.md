@@ -59,10 +59,13 @@ newthub/
                     ├── task.module.test.ts
                     ├── task.routes.ts
                     ├── task.deps.ts
-                    ├── task.workers.ts
                     ├── events/
                     │   ├── task-created.ts
                     │   └── task-completed.ts
+                    ├── workers/
+                    │   └── task.add-first-task.on.project.created.ts
+                    ├── tasks/
+                    │   └── task.remind-overdue.ts
                     ├── errors/
                     │   ├── task-not-found.ts
                     │   ├── already-done.ts
@@ -181,7 +184,8 @@ Consulta [entidades](/es/concepts/entities/), [schemas y DTOs](/es/concepts/sche
 | Fichero | Lo añade | Para qué sirve |
 |---|---|---|
 | `<módulo>.deps.ts` | `newt add deps` | los otros módulos que usa este |
-| `<módulo>.workers.ts` | `newt add subscription`, `newt add schedule` | lo que se ejecuta con un evento o un cron |
+| `workers/<módulo>.<caso-de-uso>.on.<módulo>.<evento>.ts` | `newt add worker` | un caso de uso que se ejecuta con un evento de otro módulo |
+| `tasks/<módulo>.<caso-de-uso>.ts` | `newt add task` | un caso de uso que se ejecuta según un cron |
 
 Consulta [servicios y dependencias](/es/concepts/services-and-deps/), [eventos y suscripciones](/es/concepts/events/) y [tareas programadas](/es/concepts/schedules/).
 
@@ -193,6 +197,8 @@ Consulta [servicios y dependencias](/es/concepts/services-and-deps/), [eventos y
 | `errors/` | un fichero por error que lanza el módulo |
 | `value-objects/` | valores con reglas, como un id o una prioridad |
 | `services/` | lógica que comparten varios casos de uso |
+| `workers/` | un fichero por worker, como `task.add-first-task.on.project.created.ts` |
+| `tasks/` | un fichero por tarea programada, como `task.remind-overdue.ts` |
 
 - Todo módulo empieza con un value object para su id (`task-id.ts`), un evento `created` y un error `not-found`.
 - Un value object viene con su test y su propio error, como `priority.test.ts` e `invalid-priority.ts`.

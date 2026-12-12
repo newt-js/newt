@@ -4,7 +4,7 @@ import { test }                from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase }      from '../../../adapters/database/memory/memory-database/memory-database'
 import { now }                 from '../../../domain/clock/now/now'
-import type { DomainEvent }    from '../../../domain/events/event/domain-event'
+import type { EventRecord }    from '../../../domain/events/event/event-record'
 import { eventsOf }            from '../../../domain/events/events-of/events-of'
 import type { EventSource }    from '../../../domain/events/subscription/event-source'
 import { Module }              from '../../../domain/module/module/module'
@@ -16,7 +16,7 @@ import { describeApplication } from './describe-application'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 
-class Order_Placed implements DomainEvent<{ id: string }> {
+class Order_Placed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.placed'
   readonly name = Order_Placed.eventName
   readonly occurredAt = now().toISOString()

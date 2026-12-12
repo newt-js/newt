@@ -9,7 +9,7 @@ import { currentActor }              from '../../../../domain/actor/current-acto
 import { runAsActor }                from '../../../../domain/actor/run-as-actor/run-as-actor'
 import type { Clock }                from '../../../../domain/clock/clock'
 import { now }                       from '../../../../domain/clock/now/now'
-import type { DomainEvent }          from '../../../../domain/events/event/domain-event'
+import type { EventRecord }          from '../../../../domain/events/event/event-record'
 import type { PublishedEvent }       from '../../../../domain/events/event/published-event'
 import type { Observability }        from '../../../../domain/observability/observability'
 import { defineScope }               from '../../../../domain/scope/define-scope'
@@ -191,7 +191,7 @@ describe('enqueue', () => {
 
     expect((await outbox.list()).map(job => job.queue).sort()).toEqual([QUEUE, 'trail.record_on_user.*'])
     expect(await outbox.job(QUEUE)).toMatchObject({ status: 'pending', attempts: 0, lockedBy: null, lockedUntil: null, lastError: null })
-    const [first, second] = (await outbox.list()).map(job => JSON.parse(job.event) as DomainEvent)
+    const [first, second] = (await outbox.list()).map(job => JSON.parse(job.event) as EventRecord)
     expect(first).toEqual({ ...created(), id: expect.any(String), actor: null })
     expect(second!.id).toBe(first!.id!)
   })

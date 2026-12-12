@@ -2,6 +2,30 @@ import type { ModuleNames } from '../../names/module-names/module-names'
 import type { PieceNames }  from '../../names/piece-names/piece-names'
 import { quoted }           from '../quoted/quoted'
 
+/** `purge-expired` as the file of its task, `order.purge-expired`, without `.ts`. */
+export const taskFile = (module: ModuleNames, useCase: PieceNames) => `${module.folder}.${useCase.folder}`
+
+/** `Order_PurgeExpired_Task`. */
+export const taskClass = (module: ModuleNames, useCase: PieceNames) => `${module.type}_${useCase.type}_Task`
+
+/** tasks/<file>.ts: what `module` runs at `cron`. */
+export function taskTs(module: ModuleNames, useCase: PieceNames, cron: string): string {
+  const { type, folder, plural } = module
+  return `import { Task } from '@newt-js/core'
+import type { ${type}_Module } from '../${folder}.module'
+
+export class ${taskClass(module, useCase)} extends Task<${type}_Module> {
+
+  readonly cron = ${quoted(cron)}
+
+  run(${plural}: ${type}_Module) {
+    return ${plural}.${useCase.camel}()
+  }
+
+}
+`
+}
+
 export function scheduledUseCase(useCase: PieceNames): string {
   return `  @UseCase()
   async ${useCase.camel}(): Promise<void> {

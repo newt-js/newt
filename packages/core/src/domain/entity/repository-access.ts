@@ -1,4 +1,4 @@
-import type { DomainEvent } from '../events/event/domain-event'
+import type { EventRecord } from '../events/event/event-record'
 import type { SavedState }  from './saved-state'
 
 export type RepositoryAccess<Fields> = {
@@ -7,5 +7,5 @@ export type RepositoryAccess<Fields> = {
   savedState(): SavedState
   restoreSaved(state: SavedState): void
   storedFields(): Fields
-  takeEvents(): DomainEvent[]
+  takeEvents(): EventRecord[]
 }

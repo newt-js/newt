@@ -1,5 +1,5 @@
-import type { DomainEvent } from '../event/domain-event'
+import type { EventRecord } from '../event/event-record'
 
 export interface EventPublisher {
-  publish(event: DomainEvent): void | Promise<void>
+  publish(event: EventRecord): void | Promise<void>
 }

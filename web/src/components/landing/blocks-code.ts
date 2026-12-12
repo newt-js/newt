@@ -89,34 +89,31 @@ export class Card
   event: {
     file: 'card/events/card-deleted.ts',
     code: `/** The card as it was, and who deleted it. */
-type CardDeletion = CardDTO & CardAuthor
+export class Card_Deleted extends DomainEvent<typeof CardDeletionSchema> {
 
-export class Card_Deleted
-  implements DomainEvent<CardDeletion> {
   static readonly eventName = 'card.deleted'
-  readonly name = Card_Deleted.eventName
-  readonly occurredAt = now().toISOString()
-  constructor(
-    readonly payload: CardDeletion,
-  ) {}
+  static readonly schema = CardDeletionSchema
+
 }`,
   },
   worker: {
-    file: 'attachment/attachment.workers.ts',
+    file: 'attachment/workers/attachment.remove-of-card.on.card.deleted.ts',
     code: `/** Each a saved job, safe to run again. */
-export function registerAttachmentWorkers(
-  attachments: Attachment_Module,
-  deps: Attachment_Deps,
-) {
-  deps.card.events.deleted.subscribe(
-    ({ workspaceId, id }) =>
-      attachments.removeOfCard(workspaceId, id),
-    {
-      strategy: 'handler',
-      queue: '…removeOfCard.on.card.deleted',
-    },
-  )
-  …
+export class
+  Attachment_RemoveOfCard_On_Card_Deleted
+  extends Worker<
+    Attachment_Module, Attachment_Deps> {
+  event(deps: Attachment_Deps) {
+    return deps.card.events.deleted
+  }
+
+  run(
+    attachments: Attachment_Module,
+    card: Card_Deleted['payload'],
+  ) {
+    return attachments.removeOfCard(
+      card.workspaceId, card.id)
+  }
 }`,
   },
   reaction: {
@@ -144,27 +141,20 @@ export function registerAttachmentWorkers(
 }`,
   },
   scheduler: {
-    file: 'attachment/attachment.module.ts',
-    code: `export class Attachment_Module
-  extends Module {
-  /** Told once an hour. */
-  readonly hourly
+    file: 'attachment/tasks/attachment.sweep-pending.ts',
+    code: `/** Once an hour: uploads left halfway. */
+export class Attachment_SweepPending_Task
+  extends Task<Attachment_Module> {
+  readonly cron = '0 * * * *'
 
-  private constructor(base: BoardsBase, …) {
-    …
-    this.hourly = base.schedules.define(
-      'attachment.hourly', '0 * * * *')
+  run(attachments: Attachment_Module) {
+    return attachments.sweepPending()
   }
-
-  /** Uploads left halfway, over an hour ago. */
-  @UseCase()
-  async sweepPending(): Promise<void> { … }
 }
 
-// attachment.workers.ts
-attachments.hourly.subscribe(
-  () => attachments.sweepPending(),
-  { strategy: 'handler', queue: '…' },
-)`,
+// attachment.module.ts: a field its
+// context runs when it opens
+readonly sweepPendingTask =
+  new Attachment_SweepPending_Task()`,
   },
 }

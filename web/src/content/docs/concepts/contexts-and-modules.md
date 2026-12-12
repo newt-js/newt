@@ -41,10 +41,12 @@ src/contexts/tasks/modules/task/
   task.schema.ts       the DTOs and the filter
   task.repository.ts   how a task is read and saved
   task.routes.ts       its HTTP routes
-  task.workers.ts      what it does when an event happens
   task.deps.ts         the other modules it uses
   index.ts             what other modules may import of it
-  events/  errors/  value-objects/  services/
+  events/              its events, one file each
+  workers/             what it does when an event of another module happens
+  tasks/               what it does at fixed times
+  errors/  value-objects/  services/
 ```
 
 The lint holds this shape: a module has only these files and folders (plus its tests, an optional `task-options.ts` and a `clients/` folder), and one entity. A second entity is a module of its own. See [Project structure](/start/project-structure/) for every file.
@@ -159,7 +161,7 @@ export class Tasks_Context extends BoundedContext {
 
 `tasksSite()`, in `tasks.site.ts`, says where the context answers: its API at `/tasks/api`. Tests call `initialize` with a database of their own.
 
-Each module's `initialize` makes its repository and the module, which registers its routes and keeps their groups in `routes`, then registers its workers:
+Each module's `initialize` makes its repository and the module, which registers its routes and keeps their groups in `routes`. Its workers and tasks are fields of the module, which the context runs when it opens:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 export class Task_Module extends Module {
@@ -171,9 +173,10 @@ export class Task_Module extends Module {
   ): Task_Module {
     const repository = new Task_Repository(base)
     const module = new Task_Module(base, repository, router, deps)
-    registerTaskWorkers(module, deps)
     return module
   }
+
+  readonly addFirstTaskOnProjectCreated = new Task_AddFirstTask_On_Project_Created()
 
   readonly events
   readonly routes
@@ -261,7 +264,8 @@ Reading a `storage` that was not given throws.
 
 - `name`: the module's name, `'task'`.
 - `useCaseRunner`: the runner its use cases go through.
-- `on(event, useCase, args?, options?)`: runs a use case when an event happens. See [Events and subscriptions](/concepts/events/).
+- `addWorker(worker, deps)`: runs a worker's use case when its event happens. Its context calls it, for each worker the module holds in a field. See [Events and subscriptions](/concepts/events/).
+- `addTask(task, schedules)`: runs a task's use case at its cron. Its context calls it, for each task the module holds in a field. See [Scheduled tasks](/concepts/schedules/).
 
 ## With the CLI
 

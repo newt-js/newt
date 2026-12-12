@@ -5,14 +5,14 @@ import { test }                from 'bun:test'
 import { EventId }             from '../../value-objects/event-id/event-id'
 import type { EventBus }       from '../bus/event-bus'
 import type { EventHandler }   from '../bus/event-handler'
-import type { DomainEvent }    from '../event/domain-event'
+import type { EventRecord }    from '../event/event-record'
 import type { PublishedEvent } from '../event/published-event'
 import type { EventSource }    from '../subscription/event-source'
 import type { HandlerQueue }   from '../subscription/subscription'
 import type { Subscription }   from '../subscription/subscription'
 import { DomainEventEmitter }  from './domain-event-emitter'
 
-class Placed implements DomainEvent<{ id: string }> {
+class Placed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.placed'
   readonly id = 'e1' as EventId
   readonly actor = null
@@ -130,7 +130,7 @@ describe('DomainEventEmitter.subscribe, when', () => {
 
   test('a type guard narrows what the handler gets', async () => {
     type Line = { sku: string, giftNote: string | null }
-    class Added implements DomainEvent<Line> {
+    class Added implements EventRecord<Line> {
       static readonly eventName = 'cart.added'
       readonly id = 'e1' as EventId
       readonly actor = null
@@ -193,13 +193,13 @@ describe('DomainEventEmitter.subscribe, further', () => {
 describe('a payload', () => {
   test('is JSON, as a handler gets it back from its stored job: a Date is not', () => {
     // @ts-expect-error a Date would reach a `handler` as a string
-    class Due implements DomainEvent<{ dueAt: Date }> {
+    class Due implements EventRecord<{ dueAt: Date }> {
       static readonly eventName = 'invoice.due'
       readonly name = Due.eventName
       readonly occurredAt = ''
       constructor(readonly payload: { dueAt: Date }) {}
     }
-    class DueOn implements DomainEvent<{ dueAt: string, paidAt?: string }> {
+    class DueOn implements EventRecord<{ dueAt: string, paidAt?: string }> {
       static readonly eventName = 'invoice.due'
       readonly name = DueOn.eventName
       readonly occurredAt = ''

@@ -8,7 +8,7 @@ import { currentActor }     from '../../../domain/actor/current-actor/current-ac
 import { NoActor }          from '../../../domain/actor/no-actor/no-actor'
 import { runAsActor }       from '../../../domain/actor/run-as-actor/run-as-actor'
 import { now }              from '../../../domain/clock/now/now'
-import type { DomainEvent } from '../../../domain/events/event/domain-event'
+import type { EventRecord } from '../../../domain/events/event/event-record'
 import { defineScope }      from '../../../domain/scope/define-scope'
 import { EventId }          from '../../../domain/value-objects/event-id/event-id'
 import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
@@ -21,8 +21,8 @@ const platform = new Platform({ cluster: new MemoryCluster() })
 
 const busOf = (make: <T>(fn: () => Promise<T>) => Promise<T> = fn => fn()) => make(async () => new ContextBase({ name: 'shop', platform, database: new MemoryDatabase() }))
 
-const event: DomainEvent = { name: 'test.happened', payload: {}, occurredAt: '' }
-const named = (name: string): DomainEvent => ({ name, payload: name, occurredAt: '' })
+const event: EventRecord = { name: 'test.happened', payload: {}, occurredAt: '' }
+const named = (name: string): EventRecord => ({ name, payload: name, occurredAt: '' })
 
 const settle = () => Bun.sleep(0)
 

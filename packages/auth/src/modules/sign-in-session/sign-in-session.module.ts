@@ -1,36 +1,37 @@
-import { Module }                          from '@newt-js/core'
-import { UseCase }                         from '@newt-js/core'
-import { eventsOf }                        from '@newt-js/core'
-import type { ContextBase }                from '@newt-js/core/application'
-import type { HttpRouter }                 from '@newt-js/core/http'
+import { Module }                                        from '@newt-js/core'
+import { UseCase }                                       from '@newt-js/core'
+import { eventsOf }                                      from '@newt-js/core'
+import type { ContextBase }                              from '@newt-js/core/application'
+import type { HttpRouter }                               from '@newt-js/core/http'
 // --------------------------------------------------------
-import { ApplicationNotFound }             from '../application'
-import { SignInAttemptExpired }            from '../sign-in-attempt'
-import { SignInNotCompleted }              from './errors/sign-in-not-completed'
-import { SignInSession_Created }           from './events/sign-in-session-created'
-import { SignInSession_Updated }           from './events/sign-in-session-updated'
-import { SignInSession }                   from './sign-in-session'
-import type { SignInSession_Deps }         from './sign-in-session.deps'
-import { SignInSession_Repository }        from './sign-in-session.repository'
-import { registerSignInSessionRoutes }     from './sign-in-session.routes'
-import { sentCookieOf }                    from './sign-in-session.routes'
-import { sessionCookieOf }                 from './sign-in-session.routes'
-import type { SignInSessionActorOfDTO }    from './sign-in-session.schema'
-import { SignInSessionActorOfSchema }      from './sign-in-session.schema'
-import type { SignInSessionCurrentDTO }    from './sign-in-session.schema'
-import { SignInSessionCurrentSchema }      from './sign-in-session.schema'
-import type { SignInSessionDTO }           from './sign-in-session.schema'
-import type { SignInSessionEndCurrentDTO } from './sign-in-session.schema'
-import { SignInSessionEndCurrentSchema }   from './sign-in-session.schema'
-import type { SignInSessionEndOfDTO }      from './sign-in-session.schema'
-import { SignInSessionEndOfSchema }        from './sign-in-session.schema'
-import type { SignInSessionOpenDTO }       from './sign-in-session.schema'
-import { SignInSessionOpenSchema }         from './sign-in-session.schema'
-import type { SignInSessionOpenedDTO }     from './sign-in-session.schema'
-import { SignInSessionTokenSchema }        from './sign-in-session.schema'
-import { registerSignInSessionWorkers }    from './sign-in-session.workers'
-import { SignInAttemptId }                 from './value-objects/sign-in-attempt-id'
-import { SignInStep }                      from './value-objects/sign-in-step'
+import { ApplicationNotFound }                           from '../application'
+import { SignInAttemptExpired }                          from '../sign-in-attempt'
+import { SignInNotCompleted }                            from './errors/sign-in-not-completed'
+import { SignInSession_Created }                         from './events/sign-in-session-created'
+import { SignInSession_Updated }                         from './events/sign-in-session-updated'
+import { SignInSession }                                 from './sign-in-session'
+import type { SignInSession_Deps }                       from './sign-in-session.deps'
+import { SignInSession_Repository }                      from './sign-in-session.repository'
+import { registerSignInSessionRoutes }                   from './sign-in-session.routes'
+import { sentCookieOf }                                  from './sign-in-session.routes'
+import { sessionCookieOf }                               from './sign-in-session.routes'
+import type { SignInSessionActorOfDTO }                  from './sign-in-session.schema'
+import { SignInSessionActorOfSchema }                    from './sign-in-session.schema'
+import type { SignInSessionCurrentDTO }                  from './sign-in-session.schema'
+import { SignInSessionCurrentSchema }                    from './sign-in-session.schema'
+import type { SignInSessionDTO }                         from './sign-in-session.schema'
+import type { SignInSessionEndCurrentDTO }               from './sign-in-session.schema'
+import { SignInSessionEndCurrentSchema }                 from './sign-in-session.schema'
+import type { SignInSessionEndOfDTO }                    from './sign-in-session.schema'
+import { SignInSessionEndOfSchema }                      from './sign-in-session.schema'
+import type { SignInSessionOpenDTO }                     from './sign-in-session.schema'
+import { SignInSessionOpenSchema }                       from './sign-in-session.schema'
+import type { SignInSessionOpenedDTO }                   from './sign-in-session.schema'
+import { SignInSessionTokenSchema }                      from './sign-in-session.schema'
+import { SignInAttemptId }                               from './value-objects/sign-in-attempt-id'
+import { SignInStep }                                    from './value-objects/sign-in-step'
+import { SignInSession_EndOf_On_UserCredential_Updated } from './workers/sign-in-session.end-of.on.user-credential.updated'
+import { SignInSession_EndOf_On_User_AccessRevoked }     from './workers/sign-in-session.end-of.on.user.access-revoked'
 
 /** auth's own application: its console is at a host of no other. */
 const AUTH_SLUG = 'auth'
@@ -46,9 +47,11 @@ export class SignInSession_Module extends Module {
   static initialize(base: ContextBase, router: HttpRouter, deps: SignInSession_Deps): SignInSession_Module {
     const repository = new SignInSession_Repository(base, deps)
     const module = new SignInSession_Module(base, repository, router, deps)
-    registerSignInSessionWorkers(module, deps)
     return module
   }
+
+  readonly endOfOnUserCredentialUpdated = new SignInSession_EndOf_On_UserCredential_Updated()
+  readonly endOfOnUserAccessRevoked = new SignInSession_EndOf_On_User_AccessRevoked()
 
   readonly events
   readonly routes

@@ -112,7 +112,7 @@ describe('the preset of newt', () => {
       `  deps.customer.events.created.subscribe(o => ${calls}, { strategy: 'handler', queue: 'order.fulfil_on_customer.created' })`,
       '}',
     ].join('\n')
-    const file = 'src/contexts/ws/modules/order/order.workers.ts'
+    const file = 'src/contexts/ws/modules/order/workers/order.fulfil.on.customer.created.ts'
     expect(await complaints(file, workers('orders.fulfil(o.id)'))).toEqual([])
     // Named after the module, but not of its type: not the module.
     expect(await complaints(file, workers('deps.orders.fulfil(o.id)'))).toEqual(['newt/reaction-queue'])

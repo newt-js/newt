@@ -3,7 +3,7 @@ import type { Clock }          from '../../../domain/clock/clock'
 import { clockScope }          from '../../../domain/clock/clock-scope/clock-scope'
 import type { EventBus }       from '../../../domain/events/bus/event-bus'
 import type { EventHandler }   from '../../../domain/events/bus/event-handler'
-import type { DomainEvent }    from '../../../domain/events/event/domain-event'
+import type { EventRecord }    from '../../../domain/events/event/event-record'
 import type { Json }           from '../../../domain/events/event/json'
 import type { PublishedEvent } from '../../../domain/events/event/published-event'
 import type { Subscription }   from '../../../domain/events/subscription/subscription'
@@ -36,7 +36,7 @@ export class ContextBus implements EventBus {
 
   constructor(private readonly parts: ContextBusParts) {}
 
-  async publish(event: DomainEvent): Promise<void> {
+  async publish(event: EventRecord): Promise<void> {
     const { database, worker } = this.parts
     const told: PublishedEvent = {
       id: (event.id ?? uuidV7()) as EventId,

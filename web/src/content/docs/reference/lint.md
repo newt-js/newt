@@ -84,13 +84,17 @@ Each rule is described in the sections that follow.
 
 A module has only its own files, named after it.
 
-Allowed in `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.workers.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (what it offers the others), any `*.test.ts`, and the folders `events/`, `errors/`, `value-objects/`, `services/` and `clients/` (what it talks to outside through: `<client>/<client>-client.ts`, and its adapters in `adapters/<adapter>/`). An event's file starts with the module's name.
+Allowed in `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (what it offers the others), any `*.test.ts`, and the folders `events/`, `errors/`, `value-objects/`, `services/`, `workers/` (what it runs on events of other modules: `task.<use-case>.on.<module>.<event>.ts`, or `task.<use-case>.on.<context>.<module>.<event>.ts` for an event of another context), `tasks/` (what it runs at its times: `task.<use-case>.ts`) and `clients/` (what it talks to outside through: `<client>/<client>-client.ts`, and its adapters in `adapters/<adapter>/`). An event's file starts with the module's name. The class a worker's or a task's file exports is named after it.
 
 ```txt
-modules/task/helpers.ts                 wrong: not a file a module has
-modules/task/utils/dates.ts             wrong: not a folder a module has
-modules/task/events/completed.ts        wrong: name it task-completed.ts
-modules/task/services/due-dates.ts      right
+modules/task/helpers.ts                                  wrong: not a file a module has
+modules/task/utils/dates.ts                              wrong: not a folder a module has
+modules/task/events/completed.ts                         wrong: name it task-completed.ts
+modules/task/task.workers.ts                             wrong: one file per worker, in workers/
+modules/task/workers/add-first-task.ts                   wrong: name it task.add-first-task.on.project.created.ts
+modules/task/workers/task.add-first-task.on.project.created.ts   right: holds Task_AddFirstTask_On_Project_Created
+modules/task/tasks/task.remind-overdue.ts                right: holds Task_RemindOverdue_Task
+modules/task/services/due-dates.ts                       right
 ```
 
 Why: whoever opens a module knows where everything is.
@@ -121,7 +125,7 @@ Why: each module guards one thing; another entity is another module, referenced 
 
 A module reaches another module of its context only through its API:
 
-- its use cases, through the dependency [`newt add deps`](/reference/cli/add-deps/) wires (`this.deps.project.get(...)`), and its events through that same dependency (`tasks.on(project.events.created, ...)`);
+- its use cases, through the dependency [`newt add deps`](/reference/cli/add-deps/) wires (`this.deps.project.get(...)`), and its events through that same dependency (a worker's `event(deps)` returns `deps.project.events.created`);
 - what its `index.ts` offers, imported from the module's folder (`'../project'`): the type of its module, its DTOs and events as types, and its errors as they are, to tell a known error apart with `instanceof` (`newt/module-index` says what it may hold).
 
 Everything else is the module's own: its schemas, entity, value objects, repository, routes, workers and services.
@@ -160,7 +164,7 @@ Why: a name goes out only when it is written here, and no server code goes with 
 
 ### newt/module-names
 
-A module is named after its folder, in camelCase: the name it gives `super`, and the start of the names of its events, schedules and rate limits (`defineEvent`, `schedules.define`, `rateLimits.define`). Test files are skipped.
+A module is named after its folder, in camelCase: the name it gives `super`, and the start of the names of its events, schedules and rate limits (`static readonly eventName`, `schedules.define`, `rateLimits.define`). Test files are skipped.
 
 ```ts
 // modules/workspace-member/workspace-member.module.ts
@@ -323,10 +327,10 @@ Why: every module reads the same, and an upload is never confirmed without being
 
 ### newt/worker-one-write
 
-A use case a worker runs (`<module>.on(<event>, '<use case>', …)` in its `<module>.workers.ts`) writes once, and last: in its `*.module.ts`, nothing follows the statement that writes (a `persist`, or a method of the class that calls one) but a `return` of what is there, and no write is inside a loop.
+A use case a worker or a task runs (read from the names of the module's files in `workers/` and `tasks/`: `link.send-email.on.user.created.ts` runs `sendEmail`) writes once, and last: in its `*.module.ts`, nothing follows the statement that writes (a `persist`, or a method of the class that calls one) but a `return` of what is there, and no write is inside a loop.
 
 ```ts
-// modules/link/link.workers.ts: links.on(deps.user.events.created, 'sendEmail', created => [created.id])
+// modules/link/workers/link.send-email.on.user.created.ts runs sendEmail
 
 @UseCase()
 async sendEmail(id: string): Promise<void> {
@@ -466,26 +470,23 @@ Why: anyone can call it without a session, and each call writes: with no limit, 
 A subscription's queue is `<module>.<useCase>_on_<module>.<event>`. In a module's files, it starts with that module, its callback calls that use case on the module, and it ends with the event it subscribes to. `Module.on` must be called on the module whose files it is in.
 
 ```ts
-// modules/notification/notification.workers.ts
+// modules/notification/notification.module.ts
 deps.task.events.completed.subscribe(
-  c => notifications.notifyAssignee({ id: c.id }),
+  c => notifications.notifyAssignee({ taskId: c.id }),
   { strategy: 'handler', queue: 'project.notify_on_task.completed' },
 ) // wrong
 
-notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
-  { id: completed.id },
-]) // right
+readonly notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed() // right
 ```
 
-Why: the queue's name says who reacts to what, and must not lie. `Module.on` names it for you.
+Why: the queue's name says who reacts to what, and must not lie. A worker's queue is named for you, after its class.
 
 ### newt/reaction-own-events
 
-A module never reacts to its own events, with `on` or with a handler's `subscribe` that calls one of its use cases. Its schedules are not its events: `this.on(this.nightly, 'purge')` is fine.
+A module never reacts to its own events: with a worker on one of them, with `on`, or with a handler's `subscribe` that calls one of its use cases. Its tasks are not its events: `tasks/task.purge.ts` is fine.
 
-```ts
-// modules/task/task.workers.ts
-tasks.on(tasks.events.completed, 'countDone', completed => [completed.id]) // wrong
+```txt
+modules/task/workers/task.count-done.on.task.completed.ts      wrong
 ```
 
 ```ts

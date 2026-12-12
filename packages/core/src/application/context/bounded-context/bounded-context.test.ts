@@ -1,9 +1,14 @@
 import { describe }       from 'bun:test'
 import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
+import { z }              from 'zod'
 // --------------------------------------------------------
 import { MemoryDatabase } from '../../../adapters/database/memory/memory-database/memory-database'
+import { DomainEvent }    from '../../../domain/events/event/domain-event'
+import { eventsOf }       from '../../../domain/events/events-of/events-of'
 import { Module }         from '../../../domain/module/module/module'
+import { Task }           from '../../../domain/module/task/task'
+import { Worker }         from '../../../domain/module/worker/worker'
 import { MemoryCluster }  from '../../cluster/memory-cluster/memory-cluster'
 import { Platform }       from '../../platform/platform/platform'
 import { ContextBase }    from '../context-base/context-base'
@@ -52,5 +57,56 @@ describe('BoundedContext', () => {
     expect(() => new Of_Context(base, { order })).not.toThrow()
     expect(() => new Of_Context(base, { invoice: new Of_Module('invoice', billing.useCaseRunner) })).toThrow('The context shop: invoice is a module of the context billing: a context holds only its own modules')
     expect(() => new Of_Context(base, { sale: order })).toThrow('The context shop: order is given as sale: each module goes under its own name, order')
+  })
+
+  test('runs the workers and tasks its modules hold in their fields: each worker with what its module was given', async () => {
+    const base = new ContextBase({ name: 'shop', platform, database: new MemoryDatabase() })
+    const CustomerSchema = z.object({ id: z.string() })
+    class Customer_Created extends DomainEvent<typeof CustomerSchema> {
+      static readonly eventName = 'customer.created'
+      static readonly schema = CustomerSchema
+    }
+    const customers = eventsOf(base.bus, { created: Customer_Created })
+    type Order_Deps = { customer: { events: typeof customers } }
+    class Order_Welcome_On_Customer_Created extends Worker<Order_Module, Order_Deps> {
+      event(deps: Order_Deps) {
+        return deps.customer.events.created
+      }
+      run(orders: Order_Module, customer: { id: string }) {
+        return orders.welcome(customer.id)
+      }
+    }
+    class Order_Purge_Task extends Task<Order_Module> {
+      readonly cron = '0 3 * * *'
+      run(orders: Order_Module) {
+        return orders.purge()
+      }
+    }
+    class Order_Module extends Module {
+      readonly welcomeOnCustomerCreated = new Order_Welcome_On_Customer_Created()
+      readonly purgeTask = new Order_Purge_Task()
+      readonly done: string[] = []
+      constructor(deps: Order_Deps) {
+        super('order', base.useCaseRunner, deps)
+      }
+      async welcome(id: string): Promise<void> {
+        this.done.push(`welcome ${id}`)
+      }
+      async purge(): Promise<void> {
+        this.done.push('purge')
+      }
+    }
+    class Order_Context extends BoundedContext {
+      constructor(modules: Record<string, Module>) {
+        super('shop', base, modules)
+      }
+    }
+    const order = new Order_Module({ customer: { events: customers } })
+
+    new Order_Context({ order })
+
+    expect(order.ticks).toHaveProperty('purge')
+    const queues = base.useCaseRunner.registry.subscriptions.map(each => each.queue)
+    expect(queues).toEqual(expect.arrayContaining(['order.welcome_on_customer.created', 'order.purge_on_order.purge']))
   })
 })

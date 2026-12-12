@@ -1,8 +1,10 @@
-import { defineEvent }       from '@newt-js/core'
+import { DomainEvent }       from '@newt-js/core'
 // --------------------------------------------------------
 import { ApplicationSchema } from '../application.schema'
 
-export const Application_Created = defineEvent(
-  'application.created',
-  ApplicationSchema,
-)
+export class Application_Created extends DomainEvent<typeof ApplicationSchema> {
+
+  static readonly eventName = 'application.created'
+  static readonly schema = ApplicationSchema
+
+}

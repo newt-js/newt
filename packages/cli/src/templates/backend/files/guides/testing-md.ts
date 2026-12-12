@@ -99,7 +99,7 @@ expect(response?.status).toBe(201)
 
 \`signedIn = false\` before a request tests who has not signed in: a private route answers 401.
 
-## Workers, flows and schedules
+## Workers, flows and tasks
 
 Jobs do not run on their own in a test. \`await context.settle()\` runs every job that is due, and those they make,
 until none is left:
@@ -113,7 +113,7 @@ expect(read.archivedAt).not.toBeNull()
 \`\`\`
 
 - \`context.clock\` stands still: \`context.clock.advance(ms)\` and \`context.clock.set(iso)\` move it.
-- A schedule: \`await context.base.schedules.tick()\`, advance the clock past its time, \`tick()\` again, then \`settle()\`.
+- A task: \`await context.base.schedules.tick()\`, advance the clock past its time, \`tick()\` again, then \`settle()\`.
 - A failed job is retried after 10 seconds, doubling: advance the clock and settle again, or pass
   \`worker: { backoffMs: 0 }\` to \`testContext\`.
 - \`context.email.sent\` holds the emails sent; none goes out.

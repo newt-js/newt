@@ -1,36 +1,39 @@
-import { Module }                            from '@newt-js/core'
-import { UseCase }                           from '@newt-js/core'
-import { eventsOf }                          from '@newt-js/core'
-import type { ContextBase }                  from '@newt-js/core/application'
-import type { HttpRouter }                   from '@newt-js/core/http'
+import { Module }                                                    from '@newt-js/core'
+import { UseCase }                                                   from '@newt-js/core'
+import { eventsOf }                                                  from '@newt-js/core'
+import type { ContextBase }                                          from '@newt-js/core/application'
+import type { HttpRouter }                                           from '@newt-js/core/http'
 // --------------------------------------------------------
-import type { UserDTO }                      from '../user'
-import { UserHasNoAccess }                   from '../user'
-import { AccessAlreadyRedeemed }             from './errors/access-already-redeemed'
-import { InvalidUserEmailLink }              from './errors/invalid-user-email-link'
-import { UserEmailLink_Created }             from './events/user-email-link-created'
-import { UserEmailLink_Updated }             from './events/user-email-link-updated'
-import type { LinkEmail }                    from './services/link-emails'
-import { accessEmail }                       from './services/link-emails'
-import { accountExistsEmail }                from './services/link-emails'
-import { resetEmail }                        from './services/link-emails'
-import { signUpEmail }                       from './services/link-emails'
-import { UserEmailLink }                     from './user-email-link'
-import type { UserEmailLink_Deps }           from './user-email-link.deps'
-import { UserEmailLink_Repository }          from './user-email-link.repository'
-import { registerUserEmailLinkRoutes }       from './user-email-link.routes'
-import type { UserEmailLinkDTO }             from './user-email-link.schema'
-import type { UserEmailLinkIssueDTO }        from './user-email-link.schema'
-import { UserEmailLinkIssueSchema }          from './user-email-link.schema'
-import type { UserEmailLinkIssuedDTO }       from './user-email-link.schema'
-import type { UserEmailLinkRedeemableDTO }   from './user-email-link.schema'
-import { UserEmailLinkRedeemableSchema }     from './user-email-link.schema'
-import type { UserEmailLinkResendAccessDTO } from './user-email-link.schema'
-import { UserEmailLinkResendAccessSchema }   from './user-email-link.schema'
-import { registerUserEmailLinkWorkers }      from './user-email-link.workers'
-import { UserEmailLinkId }                   from './value-objects/user-email-link-id'
-import { UserEmailLinkPurpose }              from './value-objects/user-email-link-purpose'
-import { UserId }                            from './value-objects/user-id'
+import type { UserDTO }                                              from '../user'
+import { UserHasNoAccess }                                           from '../user'
+import { AccessAlreadyRedeemed }                                     from './errors/access-already-redeemed'
+import { InvalidUserEmailLink }                                      from './errors/invalid-user-email-link'
+import { UserEmailLink_Created }                                     from './events/user-email-link-created'
+import { UserEmailLink_Updated }                                     from './events/user-email-link-updated'
+import type { LinkEmail }                                            from './services/link-emails'
+import { accessEmail }                                               from './services/link-emails'
+import { accountExistsEmail }                                        from './services/link-emails'
+import { resetEmail }                                                from './services/link-emails'
+import { signUpEmail }                                               from './services/link-emails'
+import { UserEmailLink }                                             from './user-email-link'
+import type { UserEmailLink_Deps }                                   from './user-email-link.deps'
+import { UserEmailLink_Repository }                                  from './user-email-link.repository'
+import { registerUserEmailLinkRoutes }                               from './user-email-link.routes'
+import type { UserEmailLinkDTO }                                     from './user-email-link.schema'
+import type { UserEmailLinkIssueDTO }                                from './user-email-link.schema'
+import { UserEmailLinkIssueSchema }                                  from './user-email-link.schema'
+import type { UserEmailLinkIssuedDTO }                               from './user-email-link.schema'
+import type { UserEmailLinkRedeemableDTO }                           from './user-email-link.schema'
+import { UserEmailLinkRedeemableSchema }                             from './user-email-link.schema'
+import type { UserEmailLinkResendAccessDTO }                         from './user-email-link.schema'
+import { UserEmailLinkResendAccessSchema }                           from './user-email-link.schema'
+import { UserEmailLinkId }                                           from './value-objects/user-email-link-id'
+import { UserEmailLinkPurpose }                                      from './value-objects/user-email-link-purpose'
+import { UserId }                                                    from './value-objects/user-id'
+import { UserEmailLink_AnswerRepeatedSignUp_On_UserSignUp_Created }  from './workers/user-email-link.answer-repeated-sign-up.on.user-sign-up.created'
+import { UserEmailLink_SendAccessEmail_On_User_AccessGranted }       from './workers/user-email-link.send-access-email.on.user.access-granted'
+import { UserEmailLink_SendResetEmail_On_UserPasswordReset_Created } from './workers/user-email-link.send-reset-email.on.user-password-reset.created'
+import { UserEmailLink_SendSignUpEmail_On_User_SignedUp }            from './workers/user-email-link.send-sign-up-email.on.user.signed-up'
 
 type LinkToSend = { user: UserDTO, purpose: UserEmailLinkPurpose, email: LinkEmail, earlier?: UserEmailLink[] }
 
@@ -49,9 +52,13 @@ export class UserEmailLink_Module extends Module {
   ): UserEmailLink_Module {
     const repository = new UserEmailLink_Repository(base, deps)
     const module = new UserEmailLink_Module(base, repository, router, deps)
-    registerUserEmailLinkWorkers(module, deps)
     return module
   }
+
+  readonly sendAccessEmailOnUserAccessGranted = new UserEmailLink_SendAccessEmail_On_User_AccessGranted()
+  readonly sendSignUpEmailOnUserSignedUp = new UserEmailLink_SendSignUpEmail_On_User_SignedUp()
+  readonly answerRepeatedSignUpOnUserSignUpCreated = new UserEmailLink_AnswerRepeatedSignUp_On_UserSignUp_Created()
+  readonly sendResetEmailOnUserPasswordResetCreated = new UserEmailLink_SendResetEmail_On_UserPasswordReset_Created()
 
   readonly events
   readonly routes

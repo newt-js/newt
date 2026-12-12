@@ -328,24 +328,28 @@ See [Repositories, filters and pages](/concepts/repositories/).
 
 See [Events and subscriptions](/concepts/events/).
 
-### `defineEvent(name, schema)`
+### `DomainEvent<Schema>`
 
-A class of event. Its payload is parsed by `schema`, which must give back what it takes (no transforms or defaults; brands only on strings and numbers).
+The base of a class of event, to extend. The class says its name, `static readonly eventName`, and the schema of its payload, `static readonly schema`, which parses what it is made with and must give back what it takes (no transforms or defaults; brands only on strings and numbers).
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
-export const Task_Completed = defineEvent(
-  'task.completed',
-  TaskSchema.pick({ id: true }),
-)
+const TaskCompletedSchema = TaskSchema.pick({ id: true })
+
+export class Task_Completed extends DomainEvent<typeof TaskCompletedSchema> {
+
+  static readonly eventName = 'task.completed'
+  static readonly schema = TaskCompletedSchema
+
+}
 ```
 
 An instance has `name`, `payload` and `occurredAt` (from the clock).
 
 :::caution
-A payload is stored and parsed again when a job runs. A schema with `.transform()` or `.default()` would change it on the way, so `defineEvent` does not type-check with one.
+A payload is stored and parsed again when a job runs. A schema with `.transform()` or `.default()` would change it on the way, so `eventsOf` does not type-check with one, nor with a class whose `schema` is not the one it extends `DomainEvent` with.
 :::
 
-The class has `eventName`. A payload that fails the schema throws `InvalidEvent`.
+A payload that fails the schema throws `InvalidEvent`.
 
 ### `eventsOf(bus, classes)`
 
@@ -381,9 +385,9 @@ this.events = eventsOf(base.bus, {
 
 | Export | Signature |
 |---|---|
-| `DomainEvent<T>` | `{ id?, name, payload: T, occurredAt: string, actor?: string \| null }` |
-| `PublishedEvent<T>` | `DomainEvent<T> & { id: EventId, actor: string \| null }` |
-| `DomainEventClass<T>` | `{ eventName: string, new(payload: T): DomainEvent<T> }` |
+| `EventRecord<T>` | `{ id?, name, payload: T, occurredAt: string, actor?: string \| null }` |
+| `PublishedEvent<T>` | `EventRecord<T> & { id: EventId, actor: string \| null }` |
+| `DomainEventClass<T>` | `{ eventName: string, new(payload: T): EventRecord<T> }` |
 | `EventMeta` | `{ id: EventId, name, occurredAt, actor: string \| null, signal?: AbortSignal }` |
 | `Json` | Any JSON value. |
 | `EventBus` | `EventPublisher & { subscribe(pattern, handler, subscription?) }`. A pattern is a name or `prefix.*`. |
@@ -538,30 +542,74 @@ See [Contexts and modules](/concepts/contexts-and-modules/).
 
 ### `Module`
 
-The base class of a module: a name, its use cases and its subscriptions.
+The base class of a module: a name, its use cases, its workers and its tasks.
 
 | Member | What it does |
 |---|---|
 | `constructor(name, useCaseRunner, deps?)` | Registers the module in its context. `name` is camelCase and does not start with `newt`. `deps` are the other modules it uses. |
 | `name` | The module's name. |
 | `useCaseRunner` | The runner its `@UseCase` methods use. |
-| `on(event, useCase, args?, options?)` | Runs `useCase` as a job when `event` happens: an event of another module, or a schedule of its own, never one of its own events. `args(payload, meta)` returns the use case's arguments; it can be left out when the use case takes none. |
+| `addWorker(worker, deps)` | Runs the worker's use case as a job when its event happens: an event of another module, never one of its own. Its context calls it when it opens, for each `Worker` the module holds in a field, with the deps the module was given. Returns a function that unsubscribes. |
+| `addTask(task, schedules)` | Runs the task's use case as a job at its cron, with the context's `base.schedules`. Its context calls it when it opens, for each `Task` the module holds in a field. Returns a function that unsubscribes. |
 | `flow(method, input, { key? })` | `protected`. A `FlowCall` of one of its `@Flow()` methods, for a save to `defer`. The key has no dots or spaces. |
 
-```ts title="src/contexts/tasks/modules/notification/notification.workers.ts"
-notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
-  { id: completed.id },
-])
-notifications.on(notifications.digestSchedule, 'sendDigest')
+Your module does not call them: it holds each worker and task in a field, which its context finds.
+
+```ts title="src/contexts/tasks/modules/notification/notification.module.ts"
+export class Notification_Module extends Module {
+
+  readonly notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()
+  readonly sendDigestTask = new Notification_SendDigest_Task()
+
+  readonly events
+  // ...
 ```
 
-| Option (`ReactionOptions`) | Default | Meaning |
+### `Worker<M, D>`
+
+What a module runs on an event of another: one use case of its own. A class of the module's `workers/`, named after its file: `notification.notify-assignee.on.task.completed.ts` holds `Notification_NotifyAssignee_On_Task_Completed`. Its queue is named after it, `notification.notifyAssignee_on_task.completed`.
+
+| Member | Default | Meaning |
 |---|---|---|
-| `queue` | `<module>.<useCase>_on_<event>` | The job queue's name. One given by hand still starts with `<module>.`. |
+| `event(deps)` | — | The event it runs on, from a module in `deps`. |
+| `run(module, payload, meta)` | — | Calls one use case of `module` with what the event carries. |
 | `attempts` | `5` | Tries before the job is dead. |
 | `when(payload)` | — | Only events it returns `true` for. |
 
-`Reaction` is the type of `on`'s `args` and `options`.
+```ts title="src/contexts/tasks/modules/notification/workers/notification.notify-assignee.on.task.completed.ts"
+export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notification_Module, Notification_Deps> {
+
+  event(deps: Notification_Deps) {
+    return deps.task.events.completed
+  }
+
+  run(notifications: Notification_Module, completed: Task_Completed['payload']) {
+    return notifications.notifyAssignee({ taskId: completed.id })
+  }
+
+}
+```
+
+### `Task<M>`
+
+What a module runs at its times: one use case of its own, with no input. A class of the module's `tasks/`, named after its file: `notification.send-digest.ts` holds `Notification_SendDigest_Task`. Its schedule is named `notification.sendDigest`.
+
+| Member | Meaning |
+|---|---|
+| `cron` | When it runs, a cron of five fields. |
+| `run(module)` | Calls one use case of `module`. |
+
+```ts title="src/contexts/tasks/modules/notification/tasks/notification.send-digest.ts"
+export class Notification_SendDigest_Task extends Task<Notification_Module> {
+
+  readonly cron = '0 8 * * 1'
+
+  run(notifications: Notification_Module) {
+    return notifications.sendDigest()
+  }
+
+}
+```
 
 ### Flows
 
@@ -772,15 +820,12 @@ See [Scheduled tasks](/concepts/schedules/). `base.schedules` is the context's `
 
 | Member | Signature | What it does |
 |---|---|---|
-| `define` | `(name, cron) => DomainEventEmitter<ScheduleTick>` | A schedule named `<module>.<name>`. Returns an event you subscribe to with `Module.on`. |
+| `define` | `(name, cron) => DomainEventEmitter<ScheduleTick>` | A schedule named `<module>.<name>`. The context's `Module.addTask` calls it, for each task a module holds. |
 | `start()`, `stop()` | | `BoundedContext` calls them. |
 | `tick()` | `=> Promise<void>` | Looks once for what is due. |
 
 ```ts
-this.remindOverdueSchedule = base.schedules.define(
-  'task.remindOverdue',
-  '0 9 * * *',
-)
+readonly remindOverdueTask = new Task_RemindOverdue_Task() // defines task.remindOverdue when the context opens
 ```
 
 A cron has five fields: minute, hour, day of month, month, day of week (0–7, both 0 and 7 are Sunday). `ScheduleTick` is `{ dueAt: string }`.
