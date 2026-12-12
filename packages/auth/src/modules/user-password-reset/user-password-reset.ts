@@ -9,11 +9,6 @@ import type { UserPasswordResetDTO }        from './user-password-reset.schema'
 import type { UserPasswordResetReferences } from './user-password-reset.schema'
 import { UserPasswordResetSchema }          from './user-password-reset.schema'
 
-export type UserPasswordResetCreateProps = {
-  application: ApplicationDTO,
-  email: string,
-}
-
 export class UserPasswordReset extends Entity<typeof UserPasswordResetSchema, typeof UserPasswordResetSchema, UserPasswordResetReferences> {
 
   private constructor(input: EntityInput<Resolved<z.input<typeof UserPasswordResetSchema>, UserPasswordResetReferences>>, isNew: boolean) {
@@ -24,7 +19,7 @@ export class UserPasswordReset extends Entity<typeof UserPasswordResetSchema, ty
     return new UserPasswordReset(dto, false)
   }
 
-  static create(props: UserPasswordResetCreateProps): UserPasswordReset {
+  static create(props: { application: ApplicationDTO, email: string }): UserPasswordReset {
     const reset = new UserPasswordReset(props, true)
     reset.trackEvent(new UserPasswordReset_Created(reset.data))
     return reset

@@ -195,11 +195,9 @@ export type NoteDTO = Resolved<DTO<typeof NoteSchema>, NoteReferences>
 The entity takes it as its third type, and is given the workspace, never its id alone:
 
 \`\`\`ts
-export type NoteCreateProps = { name: string, workspace: WorkspaceDTO }
-
 export class Note extends Entity<typeof NoteSchema, typeof NoteSchema, NoteReferences> {
   // …
-  static create(props: NoteCreateProps): Note {
+  static create(props: { name: string, workspace: WorkspaceDTO }): Note {
     const note = new Note({ ...props, archivedAt: null }, true)
     note.trackEvent(new Note_Created(note.data))
     return note

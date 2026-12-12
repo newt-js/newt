@@ -15,11 +15,6 @@ import { ApplicationRegistration }         from './value-objects/application-reg
 /** auth's own application: the one its admins sign in to. */
 const AUTH_SLUG = 'auth'
 
-export type ApplicationCreateProps = Pick<z.output<typeof ApplicationSchema>, 'slug' | 'name' | 'homeUrl'>
-
-/** What of an application can change: its slug never does. */
-export type ApplicationUpdateProps = Partial<Pick<z.output<typeof ApplicationSchema>, 'name' | 'registration' | 'homeUrl'>>
-
 export class Application extends Entity<typeof ApplicationSchema> {
 
   private constructor(input: EntityInput<z.input<typeof ApplicationSchema>>, isNew: boolean) {
@@ -30,7 +25,7 @@ export class Application extends Entity<typeof ApplicationSchema> {
     return new Application(dto, false)
   }
 
-  static create(props: ApplicationCreateProps): Application {
+  static create(props: Pick<z.output<typeof ApplicationSchema>, 'slug' | 'name' | 'homeUrl'>): Application {
     const application = new Application(
       { ...props, registration: 'closed' },
       true,
@@ -41,9 +36,9 @@ export class Application extends Entity<typeof ApplicationSchema> {
 
   /**
    * Changes what is given, and says so: always `updated`, and besides, `renamed` or `registrationChanged` for what
-   * changed of those. auth's own registration stays closed, and its home its console.
+   * changed of those. auth's own registration stays closed, and its home its console. Its slug never changes.
    */
-  update(changes: ApplicationUpdateProps): void {
+  update(changes: Partial<Pick<z.output<typeof ApplicationSchema>, 'name' | 'registration' | 'homeUrl'>>): void {
     if (this.data.slug === AUTH_SLUG && changes.registration !== undefined && !changes.registration.equals(ApplicationRegistration.closed)) {
       throw new AuthRegistrationClosed()
     }

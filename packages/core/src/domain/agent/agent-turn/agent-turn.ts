@@ -9,11 +9,6 @@ import type { AgentTurnDTO }    from './agent-turn.schema'
 import type { AgentTurnFields } from './agent-turn.schema'
 import { AgentTurnSchema }      from './agent-turn.schema'
 
-export type AgentTurnCreateProps = { agent: string, key: string, input: Json }
-
-/** What it took, whatever it ended with. */
-export type AgentTurnEndProps = { usage: AgentUsage | null, calls: AgentTurnCall[], now: Date }
-
 export class AgentTurn extends Entity<typeof AgentTurnSchema> {
 
   private constructor(input: EntityInput<AgentTurnFields>, isNew: boolean, private readonly events: AgentTurnEvents) {
@@ -24,7 +19,7 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
     return new AgentTurn(dto, false, events)
   }
 
-  static create(props: AgentTurnCreateProps, events: AgentTurnEvents): AgentTurn {
+  static create(props: { agent: string, key: string, input: Json }, events: AgentTurnEvents): AgentTurn {
     const nothing = { output: null, failure: null, usage: null, calls: [], endedAt: null }
     const turn = new AgentTurn({ ...props, ...nothing, state: 'waiting' }, true, events)
     turn.trackEvent(new events.created(turn.told()))
@@ -41,11 +36,11 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
     this.trackEvent(new this.events.started(this.told()))
   }
 
-  answer({ output, usage, calls, now }: AgentTurnEndProps & { output: Json }): void {
+  answer({ output, usage, calls, now }: { output: Json, usage: AgentUsage | null, calls: AgentTurnCall[], now: Date }): void {
     this.end({ state: 'answered', output, usage, calls, endedAt: now.toISOString() })
   }
 
-  fail({ failure, usage, calls, now }: AgentTurnEndProps & { failure: string }): void {
+  fail({ failure, usage, calls, now }: { failure: string, usage: AgentUsage | null, calls: AgentTurnCall[], now: Date }): void {
     this.end({ state: 'failed', failure, usage, calls, endedAt: now.toISOString() })
   }
 

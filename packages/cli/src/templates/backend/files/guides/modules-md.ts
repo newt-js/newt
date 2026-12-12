@@ -33,9 +33,7 @@ A change is a method of the entity. It checks its rule, calls \`this.change({ â€
 and tracks its events:
 
 \`\`\`ts
-export type NoteRenameProps = { name: string }
-
-rename({ name }: NoteRenameProps): void {
+rename({ name }: { name: string }): void {
   if (this.data.archivedAt) {
     throw new NoteArchived()
   }
@@ -45,7 +43,7 @@ rename({ name }: NoteRenameProps): void {
 }
 \`\`\`
 
-- A method takes its own \`<Entity><Method>Props\` type, declared next to the entity, never a DTO.
+- A method takes the object it needs written in place, \`{ name: string }\`, never a DTO nor a \`â€¦Props\` type.
 - \`this.data\` is its fields, parsed; only the entity reads it. \`toDTO()\` is what use cases return.
 - \`this.change\` parses the whole entity again with its schema and moves \`updatedAt\`; it never takes \`id\`,
   \`createdAt\` or \`updatedAt\`.

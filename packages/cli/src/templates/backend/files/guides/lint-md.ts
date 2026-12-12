@@ -41,7 +41,7 @@ place: the table says where it goes.
 
 | Rule | What it wants |
 |---|---|
-| \`entity-method-params\` | An entity's methods take \`<Entity><Method>Props\`, declared beside it, never a DTO nor an object type written in place. |
+| \`entity-method-params\` | An entity's methods take the object they need written in place, never a DTO nor a \`…Props\` type. |
 | \`entity-updated\` | A method that calls \`this.change(…)\` also tracks \`<Entity>_Updated\`: \`newt add event <ctx>/<m> updated\`, then \`this.trackEvent(new Note_Updated(this.data))\`. |
 | \`repository-public-methods\` | A repository has no public methods: what a module decides is in its use cases and entity. |
 | \`route-context\` | A route never starts with its context's name, unless it is its module's plural: the router puts \`/<context>/api\` before it. |

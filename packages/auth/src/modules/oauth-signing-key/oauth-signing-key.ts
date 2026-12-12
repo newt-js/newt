@@ -9,12 +9,6 @@ import { OauthSigningKeySchema }       from './oauth-signing-key.schema'
 import type { PublicJwk }              from './oauth-signing-key.schema'
 import type { OauthSigningKeyId }      from './value-objects/oauth-signing-key-id'
 
-export type OauthSigningKeyGenerateProps = {
-  id: OauthSigningKeyId,
-  publicJwk: PublicJwk,
-  privateKeyEncrypted: string,
-}
-
 export class OauthSigningKey extends Entity<typeof OauthSigningKeySchema, typeof OauthSigningKeyPublicSchema> {
 
   private constructor(input: EntityInput<z.input<typeof OauthSigningKeySchema>>, isNew: boolean) {
@@ -26,7 +20,7 @@ export class OauthSigningKey extends Entity<typeof OauthSigningKeySchema, typeof
   }
 
   /** A new key, made by the module: its private half comes already encrypted. */
-  static generate(props: OauthSigningKeyGenerateProps): OauthSigningKey {
+  static generate(props: { id: OauthSigningKeyId, publicJwk: PublicJwk, privateKeyEncrypted: string }): OauthSigningKey {
     const key = new OauthSigningKey({ ...props, retiredAt: null }, true)
     key.trackEvent(new OauthSigningKey_Created(key.toDTO()))
     return key

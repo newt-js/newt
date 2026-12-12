@@ -15,20 +15,6 @@ import { UserCredentialSchema }            from './user-credential.schema'
 import { UserCredentialKind }              from './value-objects/user-credential-kind'
 import type { UserEmailLinkId }            from './value-objects/user-email-link-id'
 
-export type UserCredentialPasswordProps = {
-  user: UserDTO,
-  secretHash: string,
-}
-
-export type UserCredentialPasswordFromEmailLinkProps = UserCredentialPasswordProps & {
-  emailLinkId: UserEmailLinkId,
-}
-
-export type UserCredentialChangeFromEmailLinkProps = {
-  secretHash: string,
-  emailLinkId: UserEmailLinkId,
-}
-
 type UserCredentialRowDTO = Resolved<UserCredentialFields, UserCredentialReferences>
 
 export class UserCredential extends Entity<typeof UserCredentialSchema, typeof UserCredentialPublicSchema, UserCredentialReferences> {
@@ -47,7 +33,7 @@ export class UserCredential extends Entity<typeof UserCredentialSchema, typeof U
   }
 
   /** A password, by its hash: the password itself is never kept. */
-  static password(props: UserCredentialPasswordProps): UserCredential {
+  static password(props: { user: UserDTO, secretHash: string }): UserCredential {
     const input = { ...props, kind: UserCredentialKind.password }
     const credential = new UserCredential(input, true)
     credential.trackEvent(new UserCredential_Created(credential.data))
@@ -55,7 +41,7 @@ export class UserCredential extends Entity<typeof UserCredentialSchema, typeof U
   }
 
   /** A first password, set from an email link: it tells, so the link is spent. */
-  static passwordFromEmailLink({ emailLinkId, ...props }: UserCredentialPasswordFromEmailLinkProps): UserCredential {
+  static passwordFromEmailLink({ emailLinkId, ...props }: { user: UserDTO, secretHash: string, emailLinkId: UserEmailLinkId }): UserCredential {
     const credential = UserCredential.password(props)
     credential.trackEvent(new UserCredential_SetFromEmailLink({ userId: credential.data.userId, emailLinkId }))
     return credential
@@ -71,7 +57,7 @@ export class UserCredential extends Entity<typeof UserCredentialSchema, typeof U
   }
 
   /** Another password, set from an email link: it tells, so the link is spent. */
-  changeSecretFromEmailLink({ secretHash, emailLinkId }: UserCredentialChangeFromEmailLinkProps): void {
+  changeSecretFromEmailLink({ secretHash, emailLinkId }: { secretHash: string, emailLinkId: UserEmailLinkId }): void {
     this.changeSecret(secretHash)
     this.trackEvent(new UserCredential_SetFromEmailLink({ userId: this.data.userId, emailLinkId }))
   }

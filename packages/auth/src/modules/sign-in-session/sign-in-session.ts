@@ -18,15 +18,6 @@ import type { UserId }                  from './value-objects/user-id'
 /** How long a session lasts, however much it is used. */
 const LIFETIME_MS = 8 * 60 * 60 * 1000
 
-export type SignInSessionOpenProps = {
-  application: ApplicationDTO,
-  user: UserDTO,
-  attemptId: SignInAttemptId,
-  amr: SignInStep[],
-  tokenHash: string,
-  now: Date,
-}
-
 type SignInSessionRowDTO = Resolved<SignInSessionFields, SignInSessionReferences>
 
 export class SignInSession
@@ -41,7 +32,14 @@ export class SignInSession
   }
 
   /** A session of the attempt's user, for as long as LIFETIME_MS. */
-  static open({ now, ...props }: SignInSessionOpenProps): SignInSession {
+  static open({ now, ...props }: {
+    application: ApplicationDTO,
+    user: UserDTO,
+    attemptId: SignInAttemptId,
+    amr: SignInStep[],
+    tokenHash: string,
+    now: Date,
+  }): SignInSession {
     const expiresAt = new Date(now.getTime() + LIFETIME_MS).toISOString()
     const session = new SignInSession({ ...props, expiresAt, endedAt: null }, true)
     session.trackEvent(new SignInSession_Created(session.data))

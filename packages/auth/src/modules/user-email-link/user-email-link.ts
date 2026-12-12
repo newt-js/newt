@@ -17,13 +17,6 @@ const HOUR_MS = 60 * 60 * 1000
 /** How long each works: who was given access, or signed up, has some days; who asked to reset its password is there, waiting for it. */
 const LIFETIME_MS: Record<UserEmailLinkPurpose['value'], number> = { access: 3 * 24 * HOUR_MS, reset: HOUR_MS }
 
-export type UserEmailLinkCreateProps = {
-  user: UserDTO,
-  purpose: UserEmailLinkPurpose,
-  tokenHash: string,
-  now: Date,
-}
-
 type UserEmailLinkRowDTO = Resolved<UserEmailLinkFields, UserEmailLinkReferences>
 
 export class UserEmailLink
@@ -37,7 +30,7 @@ export class UserEmailLink
     return new UserEmailLink(row, false)
   }
 
-  static create({ now, ...props }: UserEmailLinkCreateProps): UserEmailLink {
+  static create({ now, ...props }: { user: UserDTO, purpose: UserEmailLinkPurpose, tokenHash: string, now: Date }): UserEmailLink {
     const expiresAt = new Date(now.getTime() + LIFETIME_MS[props.purpose.value]).toISOString()
     const link = new UserEmailLink({ ...props, expiresAt, usedAt: null }, true)
     link.trackEvent(new UserEmailLink_Created(link.data))

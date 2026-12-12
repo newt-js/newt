@@ -355,14 +355,13 @@ Por qué: la primera escritura da por recibido el evento del worker, así que lo
 
 ### newt/entity-method-params
 
-En el `<módulo>.ts` de un módulo, ningún método no privado de la entidad recibe un DTO (un tipo cuyo nombre acaba en `DTO`) ni un tipo objeto escrito en el sitio. Recibe `<Entidad><Método>Props`, declarado a su lado. El constructor y `fromDTO` son la excepción.
+En el `<módulo>.ts` de un módulo, ningún método no privado de la entidad recibe un DTO (un tipo cuyo nombre acaba en `DTO`) ni un tipo `…Props`. Recibe el objeto que necesita, escrito en el sitio; un campo suyo puede ser un DTO. El constructor y `fromDTO` son la excepción.
 
 ```ts
 static create(input: TaskCreateDTO): Task { /* ... */ }        // mal
-static create(input: { name: string }): Task { /* ... */ }      // mal
+static create(props: TaskCreateProps): Task { /* ... */ }      // mal
 
-export type TaskCreateProps = { name: string }
-static create(props: TaskCreateProps): Task { /* ... */ }      // bien
+static create(props: { name: string }): Task { /* ... */ }  // bien
 ```
 
 Por qué: la entidad habla con sus propias palabras, así un cambio en el contrato de la API no la cambia.
@@ -372,11 +371,11 @@ Por qué: la entidad habla con sus propias palabras, así un cambio en el contra
 Un método de una entidad que llama a `this.change(…)` también registra su evento `<Entidad>_Updated`, `this.trackEvent(new <Entidad>_Updated(…))`, además de cualquier evento que nombre lo que cambió.
 
 ```ts
-rename(props: NoteRenameProps): void {
+rename(props: { name: string }): void {
   this.change({ name: props.name }) // mal: no registra Note_Updated
 }
 
-rename(props: NoteRenameProps): void {
+rename(props: { name: string }): void {
   this.change({ name: props.name })
   this.trackEvent(new Note_Updated(this.data)) // bien
 }

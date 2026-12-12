@@ -14,18 +14,6 @@ import { ApplicationClient_Deleted }        from './events/application-client-de
 import { ApplicationClient_Updated }        from './events/application-client-updated'
 import type { RedirectUri }                 from './value-objects/redirect-uri'
 
-export type ApplicationClientRegisterProps = {
-  application: ApplicationDTO,
-  name: string,
-  secretHash: string,
-  redirectUris: RedirectUri[],
-  postLogoutRedirectUris: RedirectUri[],
-  backchannelLogoutUri: RedirectUri | null,
-}
-
-/** What of a client can change; what is not given stays as it is. */
-export type ApplicationClientUpdateProps = Partial<Pick<z.output<typeof ApplicationClientSchema>, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>
-
 type ApplicationClientRowDTO = Resolved<ApplicationClientFields, ApplicationClientReferences>
 
 export class ApplicationClient
@@ -39,14 +27,26 @@ export class ApplicationClient
     return new ApplicationClient(row, false)
   }
 
-  static register(props: ApplicationClientRegisterProps): ApplicationClient {
+  static register(props: {
+    application: ApplicationDTO,
+    name: string,
+    secretHash: string,
+    redirectUris: RedirectUri[],
+    postLogoutRedirectUris: RedirectUri[],
+    backchannelLogoutUri: RedirectUri | null,
+  }): ApplicationClient {
     const client = new ApplicationClient(props, true)
     client.trackEvent(new ApplicationClient_Created(client.data))
     return client
   }
 
-  /** Changes what is given; the same as before changes nothing, and nothing is told. */
-  update(changes: ApplicationClientUpdateProps): void {
+  /**
+   * Changes what is given; the same as before changes nothing, and nothing is told. What of a client can change; what is
+   * not given stays as it is.
+   */
+  update(
+    changes: Partial<Pick<z.output<typeof ApplicationClientSchema>, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>,
+  ): void {
     this.change(Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)))
     if (this.hasPendingChanges) {
       this.trackEvent(new ApplicationClient_Updated(this.data))

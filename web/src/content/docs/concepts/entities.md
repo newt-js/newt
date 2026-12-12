@@ -22,8 +22,6 @@ import { Task_Created }     from './events/task-created'
 import type { TaskDTO }     from './task.schema'
 import { TaskSchema }       from './task.schema'
 
-export type TaskCreateProps = { name: string }
-
 export class Task extends Entity<typeof TaskSchema> {
 
   private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
@@ -34,7 +32,7 @@ export class Task extends Entity<typeof TaskSchema> {
     return new Task(dto, false)
   }
 
-  static create(props: TaskCreateProps): Task {
+  static create(props: { name: string }): Task {
     const task = new Task(props, true)
     task.trackEvent(new Task_Created(task.data))
     return task
@@ -135,7 +133,7 @@ Put the rule in the entity, not in the use case. `complete()` refuses a task alr
 
 To delete it, a method calls the protected `markAsDeleted()`. The repository deletes the row on the next save, or only stamps its `deletedAt` when the repository uses `softDelete` (see [Repositories](/concepts/repositories/)). An entity never saved throws `NewEntityNotDeletable`, and one already deleted throws `EntityAlreadyDeleted`.
 
-A method of an entity takes its own words. The lint rule `entity-method-params` refuses a parameter typed with a DTO or an object written in place: declare `export type TaskRenameProps = { … }` next to the entity and take that. The constructor and `fromDTO` are the exceptions.
+A method of an entity takes its own words, written in place: `rename({ name }: { name: string })`. The lint rule `entity-method-params` refuses a parameter typed with a DTO or with a `…Props` type. The constructor and `fromDTO` are the exceptions.
 
 ## Telling what happened
 
@@ -212,12 +210,6 @@ A reference is a field named `<name>Id`, and the entity shows it as `<name>`. An
 The entity takes its references as its third type:
 
 ```ts title="order.ts"
-export type OrderCreateProps = {
-  customer: CustomerDTO,
-  lines: { product: ProductDTO, quantity: number }[],
-}
-export type OrderChangeCustomerProps = { customer: CustomerDTO }
-
 export class Order extends Entity<
   typeof OrderSchema,
   typeof OrderSchema,
@@ -232,11 +224,14 @@ export class Order extends Entity<
     return new Order(dto, false)
   }
 
-  static create(props: OrderCreateProps): Order {
+  static create(props: {
+    customer: CustomerDTO,
+    lines: { product: ProductDTO, quantity: number }[],
+  }): Order {
     return new Order(props, true)
   }
 
-  changeCustomer({ customer }: OrderChangeCustomerProps): void {
+  changeCustomer({ customer }: { customer: CustomerDTO }): void {
     this.change({ customer })
     this.trackEvent(new Order_Updated(this.data))
   }

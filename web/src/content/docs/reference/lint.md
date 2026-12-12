@@ -355,14 +355,13 @@ Why: the first write takes the worker's event as received, so what fails after i
 
 ### newt/entity-method-params
 
-In a module's `<module>.ts`, no non-private method of the entity takes a DTO (a type whose name ends in `DTO`) or an object type written in place. It takes `<Entity><Method>Props`, declared beside it. The constructor and `fromDTO` are exceptions.
+In a module's `<module>.ts`, no non-private method of the entity takes a DTO (a type whose name ends in `DTO`) or a `…Props` type. It takes the object it needs, written in place; a field of it may be a DTO. The constructor and `fromDTO` are exceptions.
 
 ```ts
 static create(input: TaskCreateDTO): Task { /* ... */ }        // wrong
-static create(input: { name: string }): Task { /* ... */ }      // wrong
+static create(props: TaskCreateProps): Task { /* ... */ }      // wrong
 
-export type TaskCreateProps = { name: string }
-static create(props: TaskCreateProps): Task { /* ... */ }      // right
+static create(props: { name: string }): Task { /* ... */ }  // right
 ```
 
 Why: the entity speaks its own words, so a change in the API contract does not change it.
@@ -372,11 +371,11 @@ Why: the entity speaks its own words, so a change in the API contract does not c
 A method of an entity that calls `this.change(…)` also tracks its `<Entity>_Updated` event, `this.trackEvent(new <Entity>_Updated(…))`, besides any event that names what changed.
 
 ```ts
-rename(props: NoteRenameProps): void {
+rename(props: { name: string }): void {
   this.change({ name: props.name }) // wrong: tracks no Note_Updated
 }
 
-rename(props: NoteRenameProps): void {
+rename(props: { name: string }): void {
   this.change({ name: props.name })
   this.trackEvent(new Note_Updated(this.data)) // right
 }

@@ -9,12 +9,6 @@ import type { UserSignUpDTO }        from './user-sign-up.schema'
 import type { UserSignUpReferences } from './user-sign-up.schema'
 import { UserSignUpSchema }          from './user-sign-up.schema'
 
-export type UserSignUpRequestProps = {
-  application: ApplicationDTO,
-  email: string,
-  name: string,
-}
-
 export class UserSignUp extends Entity<typeof UserSignUpSchema, typeof UserSignUpSchema, UserSignUpReferences> {
 
   private constructor(input: EntityInput<Resolved<z.input<typeof UserSignUpSchema>, UserSignUpReferences>>, isNew: boolean) {
@@ -25,7 +19,7 @@ export class UserSignUp extends Entity<typeof UserSignUpSchema, typeof UserSignU
     return new UserSignUp(dto, false)
   }
 
-  static request(props: UserSignUpRequestProps): UserSignUp {
+  static request(props: { application: ApplicationDTO, email: string, name: string }): UserSignUp {
     const signUp = new UserSignUp(props, true)
     signUp.trackEvent(new UserSignUp_Created(signUp.data))
     return signUp
