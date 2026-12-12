@@ -145,6 +145,10 @@ describe('pagesAt', () => {
     const gzipped = (await answerOf([router], new Request(`http://ws.test${await href()}`, { headers: { 'accept-encoding': 'gzip, br' } })))!
     expect([gzipped.headers.get('content-encoding'), gzipped.headers.get('vary')]).toEqual(['gzip', 'accept-encoding'])
     expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await gzipped.arrayBuffer())))).toBe('.btn { color: red }\n.mine { color: green }')
+    const refused = (await answerOf([router], new Request(`http://ws.test${await href()}`, { headers: { 'accept-encoding': 'gzip;q=0, br' } })))!
+    expect(refused.headers.get('content-encoding')).toBeNull()
+    // At the path of what it said before, it is what it says now, not kept.
+    expect((await at(first)).headers.get('cache-control')).toBe('no-cache')
   })
 
   test('the kit\'s styles come first, then those of each component of components/ui/, then the rest; no other CSS of the pages', async () => {
@@ -226,7 +230,7 @@ describe('pagesAt', () => {
         `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
         'export const Rows = region("rows", {',
         '  url: true,',
-        '  signals: z.object({ search: z.string().default(""), kind: z.enum(["", "person"]).catch("") }),',
+        '  signals: z.object({ search: z.string().max(10).default(""), kind: z.enum(["", "person"]).catch("") }),',
         '  render: ({ search, kind }) => new Html(`<tbody>${search.length} ${kind}</tbody>`),',
         '})',
       ].join('\n'),
@@ -241,9 +245,11 @@ describe('pagesAt', () => {
     const [, signals] = /<body data-signals="([^"]*)"/.exec(page)!
     expect(JSON.parse(signals!.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&amp;', '&'))).toEqual({ search: 'a"<b', kind: '' })
     const [, effect] = /data-effect="([^"]*)"/.exec(page)!
-    expect(effect).toContain('String($search) === &quot;&quot; ? query.delete(&quot;search&quot;) : query.set(&quot;search&quot;, $search)')
+    expect(effect).toContain('String($search ?? \'\') === &quot;&quot; ? query.delete(&quot;search&quot;) : query.set(&quot;search&quot;, $search)')
     expect(effect).toContain('history.replaceState(')
     expect(await text('/?kind=person')).toContain('<tbody id="rows">0 person</tbody>')
+    // One that does not parse, as a link edited by hand, is left out: the page paints as it would without it.
+    expect(await text(`/?search=${'x'.repeat(11)}&kind=person`)).toContain('<tbody id="rows">0 person</tbody>')
     expect(await text('/plain')).toBe('<html><body>plain</body></html>')
   })
 
@@ -296,15 +302,19 @@ describe('pagesAt', () => {
     const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
     const router = await pagesAt(folder, '', { context })
     const text = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
-    const input = encodeURIComponent(JSON.stringify({ contactId: 'c-1' }))
+    const pinned = encodeURIComponent(JSON.stringify({ contactId: 'c-1' }))
 
     const page = await text('/contacts/c-1')
-    expect(page).toContain(`@get('/_newt/regions/sheet?input=${input}' + (evt.detail.key &amp;&amp; `)
-    expect(page).toContain(`? '&amp;key=' + evt.detail.key`)
+    expect(page).toContain(`<section id="sheet" data-pinned="&amp;pinned=${pinned}" data-on:newt-repaint__window="`)
+    expect(page).toContain(`@get('/_newt/regions/sheet?' + (el.dataset.pinned ?? '')`)
     expect(page).toContain('>c-1</section>')
-    const again = await text(`/_newt/regions/sheet?input=${input}`)
-    expect(again).toContain(`@get('/_newt/regions/sheet?input=${input}'`)
+    // Painted again whole, it keeps them; asked for an item, or with no pins, it has them not.
+    const again = await text(`/_newt/regions/sheet?&pinned=${pinned}`)
+    expect(again).toContain(`data-pinned="&amp;pinned=${pinned}"`)
     expect(again).toContain('>c-1</section>')
+    expect(await text('/_newt/regions/sheet')).toContain('>none</section>')
+    // What a refresh sends for that request alone goes over them.
+    expect(await text(`/_newt/regions/sheet?input=${encodeURIComponent(JSON.stringify({ contactId: 'c-2' }))}&pinned=${pinned}`)).toContain('>c-2</section>')
   })
 
   test('a region refreshed to append adds what is inside its element to the one in the page: two pages leave the rows of both', async () => {
@@ -339,6 +349,12 @@ describe('pagesAt', () => {
     expect(await text(`/_newt/regions/rows?append&input=${encodeURIComponent('{"page":1}')}&datastar=${encodeURIComponent('{"page":0}')}`)).toBe(next)
     expect((await answerOf([router], new Request('http://ws.test/_newt/regions/rows?append&input=nope')))!.status).toBe(400)
     expect(appended(await text('/'), next)).toBe('<table><tbody id="rows"><tr><td>Ana</td></tr><tr><td>Luis</td></tr><tr><td>Marta</td></tr><tr><td>Pau</td></tr></tbody></table>')
+    // With the token of the row that asked for it, in its place: gone, as the tabs changed meanwhile, nothing is painted.
+    expect(await text(`/_newt/regions/rows?append=t1&input=${encodeURIComponent('{"page":1}')}`)).toBe('event: datastar-patch-elements\ndata: selector #rows > [data-more="t1"]\ndata: mode replace\ndata: elements <tr><td>Marta</td></tr><tr><td>Pau</td></tr>\n\n')
+    // A token, or a key, that a selector could not name as it is: a 400, never a line of the stream.
+    for (const query of ['append=t%22%5D%2Cbody', 'key=x%22%5D%0Adata%3A%20elements%20%3Cb%3E', 'key=']) {
+      expect((await answerOf([router], new Request(`http://ws.test/_newt/regions/rows?${query}`)))!.status).toBe(400)
+    }
   })
 
   test('an action is a POST at the path of its file: it parses the signals with its schema and runs, its errors painted by field, guarded as a page of its folder', async () => {
@@ -441,7 +457,7 @@ describe('pagesAt', () => {
     const router = await pagesAt(folder, '/app', { context })
     const at = (path: string, signal?: AbortSignal) => answerOf([router], new Request(`http://ws.test${path}`, signal ? { signal } : {}))
 
-    expect(await (await at('/app/contacts'))!.text()).toBe(`<tbody id="contact-rows" data-on:newt-repaint__window="evt.detail.region === 'contact-rows' &amp;&amp; @get('/app/_newt/regions/contact-rows' + (evt.detail.key &amp;&amp; el.querySelector('[data-item]:not([data-item=&quot;' + evt.detail.key + '&quot;])') ? '?key=' + evt.detail.key + (el.querySelector('[data-item=&quot;' + evt.detail.key + '&quot;]') ? '&amp;present' : '') : ''))"></tbody><p id="quiet"></p>`)
+    expect(await (await at('/app/contacts'))!.text()).toBe(`<tbody id="contact-rows" data-on:newt-repaint__window="evt.detail.region === 'contact-rows' &amp;&amp; @get('/app/_newt/regions/contact-rows?' + (el.dataset.pinned ?? '') + (evt.detail.key &amp;&amp; el.querySelector('[data-item]:not([data-item=&quot;' + evt.detail.key + '&quot;])') ? '&amp;key=' + evt.detail.key + (el.querySelector('[data-item=&quot;' + evt.detail.key + '&quot;]') ? '&amp;present' : '') : ''))"></tbody><p id="quiet"></p>`)
     const closing = new AbortController()
     const reader = (await at('/app/_newt/live/contacts', closing.signal))!.body!.getReader()
     await reader.read()

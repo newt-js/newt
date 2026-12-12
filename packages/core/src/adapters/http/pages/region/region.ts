@@ -4,6 +4,7 @@ import { z }                   from 'zod'
 import type { PublishedEvent } from '../../../../domain/events/event/published-event'
 import { INPUT }               from '../action/action'
 import { queryValueOf }        from '../action/action'
+import type { PatchMode }      from '../datastar-events/datastar-events'
 import { REPAINT }             from '../datastar-events/datastar-events'
 import { ITEM_KEY }            from '../live/live'
 import type { LivePage }       from '../live/live'
@@ -50,7 +51,8 @@ export type RegionOptions<S extends Signals, Modules> = {
   /**
    * Its signals are kept in its page's URL, as its query: `/contacts?kind=person&search=ana`, for a link to show what
    * the one who shared it saw. Painted in its page, it reads them from there; changed in the browser, the URL says them
-   * again, without the ones at their default. They come from the URL as text: its schema takes strings, or coerces them.
+   * again, without the ones at their default. They come from the URL as text: its schema takes strings, as `z.enum(['', 'archived'])`; not `z.coerce.boolean()`,
+   * which takes `false` as true. One that does not parse is left out, as if it were not there.
    * Only some of them, by their names: `url: ['search', 'kind']`.
    */
   url?: boolean | ReadonlyArray<keyof z.input<S> & string>
@@ -123,7 +125,7 @@ export function definitionOf(region: Region): RegionDefinition {
 /**
  * A region painted with these signals, parsed with its schema, its element given its name as id. One painted again on
  * events also listens, on its window, for newt to say so: then it asks its endpoint for itself, with what its page gave
- * it, `pinned`, as `<ContactSheet contactId={…} />` does, over the page's signals.
+ * it, `pinned`, as `<ContactSheet contactId={…} />` does, over the page's signals: kept on its element, as data-pinned.
  */
 export async function paintRegion(definition: RegionDefinition, given: unknown, props: RegionProps, pinned: Record<string, unknown> = {}): Promise<Html> {
   const { modules, actor, request, key } = props
@@ -145,13 +147,14 @@ export async function paintRegion(definition: RegionDefinition, given: unknown, 
   const endpoint = endpoints.get(definition)
   // Its items, each by its key: the one an event names is asked for alone, and said whether the page has it. With no
   // other, all of it: empty, it says so as it does, and its last one taken away, it says it is empty.
-  const asked = Object.keys(pinned).length > 0 ? `${endpoint}?${INPUT}=${queryValueOf(pinned)}` : endpoint
-  const one = `'${asked === endpoint ? '?' : '&amp;'}${KEY}=' + evt.detail.key + (el.querySelector('[${ITEM}=&quot;' + evt.detail.key + '&quot;]') ? '&amp;${PRESENT}' : '')`
+  // What its page gave it, kept on its element: what it asks for itself with, live or refreshed.
+  const pins = Object.keys(pinned).length > 0 ? ` ${PINNED}="&amp;${PIN}=${queryValueOf(pinned)}"` : ''
+  const one = `'&amp;${KEY}=' + evt.detail.key + (el.querySelector('[${ITEM}=&quot;' + evt.detail.key + '&quot;]') ? '&amp;${PRESENT}' : '')`
   const other = `el.querySelector('[${ITEM}]:not([${ITEM}=&quot;' + evt.detail.key + '&quot;])')`
   const listening = on.length > 0 && endpoint !== undefined
-    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get('${asked}' + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
+    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get('${endpoint}?' + (el.dataset.pinned ?? '') + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
     : ''
-  return new Html(`<${opening[1]} id="${name}"${listening}${opening[2]}>${painted.slice(opening[0].length)}`)
+  return new Html(`<${opening[1]} id="${name}"${pins}${listening}${opening[2]}>${painted.slice(opening[0].length)}`)
 }
 
 /** Where each region is painted again, as pagesAt serves it: under its pages' prefix. */
@@ -175,8 +178,14 @@ export type RefreshOptions<S extends Signals = Signals> = {
   input?: Partial<z.input<S>>
 }
 
-/** The query that asks a region's endpoint to append. */
+/** The query that asks a region's endpoint to append: bare, below what is there; with the token of more(), in place of its row. */
 export const APPEND = 'append'
+
+/** The query that carries what a page gave a region, as its element keeps it. */
+export const PIN = 'pinned'
+
+/** The attribute of a region's element that keeps what its page gave it. */
+export const PINNED = 'data-pinned'
 
 /**
  * What has Datastar paint a region again, for a `data-on:…` of the page: `@get` of its endpoint, which sends the page's
@@ -188,8 +197,32 @@ export function refresh<S extends Signals>(region: Region<S>, { append = false, 
   if (path === undefined) {
     throw new Error(`The region ${name} has no endpoint: it is painted again only when a *.region.tsx in the pages' folder exports it`)
   }
-  const query = [...append ? [APPEND] : [], ...input === undefined ? [] : [`${INPUT}=${queryValueOf(input)}`]]
-  return `@get('${path}${query.length > 0 ? `?${query.join('&')}` : ''}')`
+  return asking(name, path, [...append ? [APPEND] : [], ...input === undefined ? [] : [`${INPUT}=${queryValueOf(input)}`]])
+}
+
+/** `@get` of a region's endpoint with this query, and what its page gave it, as its element keeps it. */
+function asking(name: string, path: string, query: string[]): string {
+  return `@get('${path}?${query.join('&')}' + (document.getElementById('${name}')?.dataset.pinned ?? ''))`
+}
+
+/** The attribute that marks the row that asks for a region's next page: what that page, once it comes, takes the place of. */
+export const MORE = 'data-more'
+
+/**
+ * The last row of a region that grows as one scrolls, while there are more: as it comes into view, it asks for the
+ * next page, as `input` says which, and that page takes its place, with a row like it at its end if there are more.
+ * `<Row {...more(ContactRows, { cursor, search, kind, state })}>`. Put in `input` what the page is of, its search and
+ * tabs, beside its cursor: a page that comes once they changed, and the rows with them, finds its row no longer there,
+ * and is not painted.
+ */
+export function more<S extends Signals>(region: Region<S>, input: Partial<z.input<S>>): { [MORE]: string, 'data-on-intersect__once': string } {
+  const { name } = definitionOf(region)
+  const path = endpoints.get(definitionOf(region))
+  if (path === undefined) {
+    throw new Error(`The region ${name} has no endpoint: it is painted again only when a *.region.tsx in the pages' folder exports it`)
+  }
+  const token = Bun.hash(JSON.stringify(input)).toString(36)
+  return { [MORE]: token, 'data-on-intersect__once': asking(name, path, [`${APPEND}=${token}`, `${INPUT}=${queryValueOf(input)}`]) }
 }
 
 /** What is inside a region's element, painted with its id: what is appended to it. */
@@ -203,9 +236,11 @@ export function insideOf(painted: string, name: string): string {
 }
 
 /** The signals of a region kept in the URL, as its page's query says them: only those there. */
-function fromUrl({ url }: RegionDefinition, request: Request): Record<string, string> {
+function fromUrl({ url, signals }: RegionDefinition, request: Request): Record<string, string> {
   const query = new URL(request.url).searchParams
-  return Object.fromEntries(url.filter(each => query.has(each)).map(each => [each, query.get(each)!]))
+  const { shape } = signals as unknown as z.ZodObject
+  // One that does not parse, as a link edited by hand, is left out: the page paints as it would without it.
+  return Object.fromEntries(url.filter(each => query.has(each) && (shape[each] as z.ZodType).safeParse(query.get(each)).success).map(each => [each, query.get(each)!]))
 }
 
 /** The signal kept in the URL: its value as its page was painted, and the one that leaves it out of the URL. */
@@ -250,7 +285,7 @@ export function withUrlSignals(page: string, kept: ReadonlyMap<string, UrlSignal
   }
   const values = Object.fromEntries([...kept].map(([name, { value }]) => [name, value]))
   const said = [...kept].map(([name, { otherwise }]) =>
-    `String($${name}) === ${JSON.stringify(otherwise)} ? query.delete(${JSON.stringify(name)}) : query.set(${JSON.stringify(name)}, $${name})`)
+    `String($${name} ?? '') === ${JSON.stringify(otherwise)} ? query.delete(${JSON.stringify(name)}) : query.set(${JSON.stringify(name)}, $${name})`)
   const effect = [
     'const query = new URLSearchParams(location.search)',
     ...said,
@@ -270,27 +305,57 @@ export const KEY = 'key'
 /** The query of a region asked for one item alone, when the page has it already. */
 export const PRESENT = 'present'
 
+/** The attribute that says where an item goes, painted alone, in a page that has it not. */
+export const PLACE = 'data-place'
+
+const PLACED = /\sdata-place="([^"]*)"/
+
+/**
+ * Where an item painted alone goes in a page that has it not: `first`, at the top, its default; `last`, at the end,
+ * once the page has all of them; before the item with that key, as the list sorts them. Where that is not there, as it
+ * is in a page not yet loaded, it is not painted: it comes with its page.
+ */
+export type ItemPlace = 'first' | 'last' | { before: string }
+
 /**
  * Marks an item of a region, a row, with its key: an event whose region says that key paints it again alone, and the
  * rest stays as it is. `<Row {...item(contact.id)}>`. Its key: letters, digits, hyphens and underscores, as an id's.
+ * Painted alone, `place` says where it goes in a page that has it not yet.
  */
-export function item(key: string): { [ITEM]: string } {
-  if (!ITEM_KEY.test(key)) {
-    throw new Error(`The item ${JSON.stringify(key)}: an item's key holds only letters, digits, hyphens and underscores, as an id`)
+export function item(key: string, place: ItemPlace = 'first'): { [ITEM]: string, [PLACE]?: string } {
+  for (const each of [key, ...typeof place === 'object' ? [place.before] : []]) {
+    if (!ITEM_KEY.test(each)) {
+      throw new Error(`The item ${JSON.stringify(each)}: an item's key holds only letters, digits, hyphens and underscores, as an id`)
+    }
   }
-  return { [ITEM]: key }
+  return place === 'first' ? { [ITEM]: key } : { [ITEM]: key, [PLACE]: place === 'last' ? 'last' : `before:${place.before}` }
 }
 
 /**
  * What a region asked for one item alone answers, from what it painted: that item instead of the one the page has, or
- * at the top of its others if the page has it not; and if it painted none, as the item is no longer one it shows,
- * the one the page has taken away.
+ * where its place says if the page has it not; and if it painted none, as the item is no longer one it shows, the one
+ * the page has taken away. It paints that item, or none: another is a mistake of its render.
  */
-export function itemEvents(name: string, key: string, painted: string, present: boolean, patch: (html: string, options: { selector: string, mode: 'outer' | 'prepend' | 'remove' }) => string): string[] {
+export function itemEvents(name: string, key: string, painted: string, present: boolean, patch: (html: string, options: { selector: string, mode: PatchMode }) => string): string[] {
   const inside = insideOf(painted, name).trim()
   const selector = `#${name} > [${ITEM}="${key}"]`
   if (inside === '') {
     return present ? [patch('', { selector, mode: 'remove' })] : []
   }
-  return [present ? patch(inside, { selector, mode: 'outer' }) : patch(inside, { selector: `#${name}`, mode: 'prepend' })]
+  const keys = [...inside.matchAll(/\sdata-item="([^"]*)"/g)].map(each => each[1])
+  if (keys.length !== 1 || keys[0] !== key) {
+    throw new Error(`The region ${name}, asked for its item ${key} alone, paints ${keys.length === 0 ? 'no item' : `the items ${keys.join(', ')}`}: it paints that one, marked with item(key), or nothing`)
+  }
+  const place = PLACED.exec(inside)?.[1]
+  const alone = inside.replace(PLACED, '')
+  if (present) {
+    return [patch(alone, { selector, mode: 'outer' })]
+  }
+  if (place === undefined) {
+    return [patch(alone, { selector: `#${name}`, mode: 'prepend' })]
+  }
+  // At the end only if the page has every one: else its last is the row that asks for more, and it comes with them.
+  return place === 'last'
+    ? [patch(alone, { selector: `#${name} > [${ITEM}]:last-child`, mode: 'after' })]
+    : [patch(alone, { selector: `#${name} > [${ITEM}="${place.slice('before:'.length)}"]`, mode: 'before' })]
 }

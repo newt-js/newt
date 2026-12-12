@@ -3,16 +3,16 @@ export type Stylesheet = {
   /** Its text and hash now: read again whenever one of its files changed since. */
   now(): Promise<{ css: string, hash: string }>
   /** Its text now, gzipped: once each time it changes, a tenth of what it weighs. */
-  gzipped(): Promise<Uint8Array>
+  gzipped(): Promise<Uint8Array<ArrayBuffer>>
 }
 
 /** The stylesheet of these CSS files, in their order: nothing compiles them, so each is CSS a browser reads. */
 export function stylesheetOf(files: string[]): Stylesheet {
-  let kept: { stamps: string, css: string, hash: string, gzip?: Uint8Array } | null = null
+  let kept: { stamps: string, css: string, hash: string, gzip?: Uint8Array<ArrayBuffer> } | null = null
   return {
     async gzipped() {
       const { css } = await this.now()
-      kept!.gzip ??= Bun.gzipSync(css)
+      kept!.gzip ??= new Uint8Array(Bun.gzipSync(css))
       return kept!.gzip
     },
     async now() {

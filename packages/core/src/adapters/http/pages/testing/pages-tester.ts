@@ -74,9 +74,9 @@ function textOf(html: string): string {
   return html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'').replace(/&amp;/g, '&')
 }
 
-/** The path inside an expression of Datastar's: `@post('/a?b')` is `/a?b`. */
+/** The path inside an expression of Datastar's: `@post('/a?b')`, or a refresh's `@get('/a?b' + …)`, is `/a?b`. */
 function pathOf(expression: string): string {
-  return /@(?:get|post)\('([^']+)'\)/.exec(expression)![1]!
+  return /@(?:get|post)\('([^']+)'/.exec(expression)![1]!.replace(/\?$/, '')
 }
 
 /**

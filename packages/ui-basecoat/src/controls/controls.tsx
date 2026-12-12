@@ -27,7 +27,7 @@ export type InputProps = Passthrough & {
 export function Input({ bind, type = 'text', placeholder, label, id, value, required, shortcut, ...rest }: InputProps) {
   const focusing = shortcut === undefined ? {} : {
     'aria-keyshortcuts': `Meta+${shortcut.toUpperCase()}`,
-    'data-on:keydown__window': `(evt.metaKey || evt.ctrlKey) && evt.key === ${JSON.stringify(shortcut)} && (evt.preventDefault(), el.focus())`,
+    'data-on:keydown__window': `(evt.metaKey || evt.ctrlKey) && (evt.key.toLowerCase() === ${JSON.stringify(shortcut.toLowerCase())} || evt.code === ${JSON.stringify(`Key${shortcut.toUpperCase()}`)}) && (evt.preventDefault(), el.focus())`,
   }
   return <input class="input" type={type} id={id} data-bind={bind} placeholder={placeholder} aria-label={label} value={value} required={required} {...focusing} {...passthroughOf(rest)} />
 }

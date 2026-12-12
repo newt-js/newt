@@ -23,6 +23,6 @@ test('a control binds its signal in the value of data-bind, where HTML keeps its
 test('an input with a shortcut takes the cursor as ⌘ or Ctrl and its key are pressed anywhere in the page', async () => {
   expect(String(await <Input type="search" bind={at('search')} shortcut="k" />)).toBe([
     '<input class="input" type="search" data-bind="search" aria-keyshortcuts="Meta+K" ',
-    'data-on:keydown__window="(evt.metaKey || evt.ctrlKey) &amp;&amp; evt.key === &quot;k&quot; &amp;&amp; (evt.preventDefault(), el.focus())">',
+    'data-on:keydown__window="(evt.metaKey || evt.ctrlKey) &amp;&amp; (evt.key.toLowerCase() === &quot;k&quot; || evt.code === &quot;KeyK&quot;) &amp;&amp; (evt.preventDefault(), el.focus())">',
   ].join(''))
 })
