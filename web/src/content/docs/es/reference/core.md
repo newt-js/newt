@@ -367,23 +367,21 @@ export class Task_Completed extends DomainEvent<typeof TaskCompletedSchema> {
 Una instancia tiene `name`, `payload` y `occurredAt` (del reloj).
 
 :::caution
-El payload se guarda y se vuelve a validar cuando se ejecuta un job. Un schema con `.transform()` o `.default()` lo cambiaría por el camino, así que `eventsOf` no compila con uno así, ni con una clase cuyo `schema` no sea el que pasa a `DomainEvent`.
+El payload se guarda y se vuelve a validar cuando se ejecuta un job. Un schema con `.transform()` o `.default()` lo cambiaría por el camino, así que `new DomainEventEmitter(bus, EventClass)` no compila con uno así, ni con un payload que no sea JSON, ni con una clase cuyo `schema` no sea el que pasa a `DomainEvent`.
 :::
 
 Un payload que no pasa el schema lanza `InvalidEvent`.
 
-### `eventsOf(bus, classes)`
+### `DomainEventEmitter<C>`
 
-Convierte clases de evento en los emisores que ofrece un módulo.
+Una clase de evento atada al bus del contexto que la publica. Un módulo ofrece uno por evento, en su campo `events`. `C` es la clase del evento: `DomainEventEmitter<typeof Task_Completed>`.
 
 ```ts
-this.events = eventsOf(base.bus, {
-  created: Task_Created,
-  completed: Task_Completed,
-})
+readonly events = {
+  created: new DomainEventEmitter(this.bus, Task_Created),
+  completed: new DomainEventEmitter(this.bus, Task_Completed),
+}
 ```
-
-### `DomainEventEmitter<TPayload>`
 
 | Miembro | Qué hace |
 |---|---|
@@ -416,7 +414,6 @@ Lo habitual es suscribirse con `Module.on`; mira [Módulos](#módulos).
 | `EventHandler` | `(event: PublishedEvent, signal?: AbortSignal) => void \| Promise<void>` |
 | `EventSource<T>` | Cualquier cosa con `subscribe`, como un emisor. |
 | `HandlerQueue` | `` `${string}.${string}_on_${string}` ``: la cola de un handler. |
-| `EmittersOf<Classes>` | Lo que devuelve `eventsOf`. |
 | `InvalidEvent` | Error: un payload no pasa su schema. |
 
 ## Errores
@@ -567,9 +564,10 @@ La clase base de un módulo: un nombre, sus casos de uso, sus workers y sus tare
 
 | Miembro | Qué hace |
 |---|---|
-| `constructor(name, useCaseRunner, deps?)` | Registra el módulo en su contexto. `name` va en camelCase y no empieza por `newt`. `deps` son los otros módulos que usa. |
+| `constructor(name, base, deps?)` | Registra el módulo en su contexto. `name` va en camelCase y no empieza por `newt`. `base` es la base del contexto (`ModuleBase`: `{ useCaseRunner, bus }`). `deps` son los otros módulos que usa. |
 | `name` | El nombre del módulo. |
 | `useCaseRunner` | El runner que usan sus métodos `@UseCase`. |
+| `bus` | `protected`. El bus de su contexto: `new DomainEventEmitter(this.bus, Task_Created)`. |
 | `addWorker(worker, deps)` | Ejecuta el caso de uso del worker como job cuando ocurre su evento: un evento de otro módulo, nunca uno de los suyos. Lo llama su contexto al abrirse, por cada `Worker` que el módulo guarda en un campo, con las deps que recibió el módulo. Devuelve una función que cancela la suscripción. |
 | `addTask(task, schedules)` | Ejecuta el caso de uso de la tarea como job según su cron, con el `base.schedules` del contexto. Lo llama su contexto al abrirse, por cada `Task` que el módulo guarda en un campo. Devuelve una función que cancela la suscripción. |
 | `flow(method, input, { key? })` | `protected`. Un `FlowCall` de uno de sus métodos `@Flow()`, para que un guardado lo pase en `defer`. La clave no lleva puntos ni espacios. |

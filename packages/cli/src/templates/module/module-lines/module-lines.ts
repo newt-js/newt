@@ -8,7 +8,7 @@ export function moduleLines({ name, type }: ModuleNames, withDeps: boolean) {
     initialize: `  static initialize(\n    base: ContextBase,\n    router: HttpRouter,\n${deps(`    deps: ${type}_Deps,\n`)}  ): ${type}_Module {`,
     created: `    const repository = new ${type}_Repository(base)\n${fittedCall('    ', `const module = new ${type}_Module`, ['base', 'repository', 'router', ...withDeps ? ['deps'] : []])}`,
     constructor: `  private constructor(\n    base: ContextBase,\n    private readonly repository: ${type}_Repository,\n    router: HttpRouter,\n${deps(`    private readonly deps: ${type}_Deps,\n`)}  ) {`,
-    super: `    super('${name}', base.useCaseRunner${deps(', deps')})`,
+    super: `    super('${name}', base${deps(', deps')})`,
     routes: `    this.routes = register${type}Routes(router, this${deps(', deps')})`,
   }
 }

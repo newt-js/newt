@@ -14,7 +14,7 @@ const platform = new Platform({ cluster: new MemoryCluster() })
 
 class Tax_Module extends Module {
   constructor(base: ContextBase) {
-    super('tax', base.useCaseRunner)
+    super('tax', base)
   }
 
   @UseCase()
@@ -23,7 +23,7 @@ class Tax_Module extends Module {
 
 class Order_Module extends Module {
   constructor(base: ContextBase, deps: object) {
-    super('order', base.useCaseRunner, deps)
+    super('order', base, deps)
   }
 
   @UseCase()

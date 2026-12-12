@@ -1,9 +1,9 @@
+import { DomainEventEmitter }                from '@newt-js/core'
 import { Module }                            from '@newt-js/core'
 import type { Page }                         from '@newt-js/core'
 import type { PageRequest }                  from '@newt-js/core'
 import { UseCase }                           from '@newt-js/core'
 import { currentActor }                      from '@newt-js/core'
-import { eventsOf }                          from '@newt-js/core'
 import { mapPage }                           from '@newt-js/core'
 import type { ContextBase }                  from '@newt-js/core/application'
 import type { HttpRouter }                   from '@newt-js/core/http'
@@ -54,7 +54,14 @@ export class User_Module extends Module {
 
   readonly signUpOnUserSignUpCreated = new User_SignUp_On_UserSignUp_Created()
 
-  readonly events
+  readonly events = {
+    updated: new DomainEventEmitter(this.bus, User_Updated),
+    created: new DomainEventEmitter(this.bus, User_Created),
+    accessGranted: new DomainEventEmitter(this.bus, User_AccessGranted),
+    accessRevoked: new DomainEventEmitter(this.bus, User_AccessRevoked),
+    signedUp: new DomainEventEmitter(this.bus, User_SignedUp),
+  }
+
   readonly routes
 
   private constructor(
@@ -63,14 +70,7 @@ export class User_Module extends Module {
     router: HttpRouter,
     private readonly deps: User_Deps,
   ) {
-    super('user', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      updated: User_Updated,
-      created: User_Created,
-      accessGranted: User_AccessGranted,
-      accessRevoked: User_AccessRevoked,
-      signedUp: User_SignedUp,
-    })
+    super('user', base, deps)
     this.routes = registerUserRoutes(router, this, deps, base.rateLimits)
   }
 

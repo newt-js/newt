@@ -1,18 +1,18 @@
-import { describe }       from 'bun:test'
-import { expect }         from 'bun:test'
-import { test }           from 'bun:test'
-import { z }              from 'zod'
+import { describe }           from 'bun:test'
+import { expect }             from 'bun:test'
+import { test }               from 'bun:test'
+import { z }                  from 'zod'
 // --------------------------------------------------------
-import { MemoryDatabase } from '../../../adapters/database/memory/memory-database/memory-database'
-import { DomainEvent }    from '../../../domain/events/event/domain-event'
-import { eventsOf }       from '../../../domain/events/events-of/events-of'
-import { Module }         from '../../../domain/module/module/module'
-import { Task }           from '../../../domain/module/task/task'
-import { Worker }         from '../../../domain/module/worker/worker'
-import { MemoryCluster }  from '../../cluster/memory-cluster/memory-cluster'
-import { Platform }       from '../../platform/platform/platform'
-import { ContextBase }    from '../context-base/context-base'
-import { BoundedContext } from './bounded-context'
+import { MemoryDatabase }     from '../../../adapters/database/memory/memory-database/memory-database'
+import { DomainEventEmitter } from '../../../domain/events/domain-event-emitter/domain-event-emitter'
+import { DomainEvent }        from '../../../domain/events/event/domain-event'
+import { Module }             from '../../../domain/module/module/module'
+import { Task }               from '../../../domain/module/task/task'
+import { Worker }             from '../../../domain/module/worker/worker'
+import { MemoryCluster }      from '../../cluster/memory-cluster/memory-cluster'
+import { Platform }           from '../../platform/platform/platform'
+import { ContextBase }        from '../context-base/context-base'
+import { BoundedContext }     from './bounded-context'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 
@@ -52,10 +52,10 @@ describe('BoundedContext', () => {
     }
     const base = new ContextBase({ name: 'shop', platform, database: new MemoryDatabase() })
     const billing = new ContextBase({ name: 'billing', platform, database: new MemoryDatabase() })
-    const order = new Of_Module('order', base.useCaseRunner)
+    const order = new Of_Module('order', base)
 
     expect(() => new Of_Context(base, { order })).not.toThrow()
-    expect(() => new Of_Context(base, { invoice: new Of_Module('invoice', billing.useCaseRunner) })).toThrow('The context shop: invoice is a module of the context billing: a context holds only its own modules')
+    expect(() => new Of_Context(base, { invoice: new Of_Module('invoice', billing) })).toThrow('The context shop: invoice is a module of the context billing: a context holds only its own modules')
     expect(() => new Of_Context(base, { sale: order })).toThrow('The context shop: order is given as sale: each module goes under its own name, order')
   })
 
@@ -66,7 +66,7 @@ describe('BoundedContext', () => {
       static readonly eventName = 'customer.created'
       static readonly schema = CustomerSchema
     }
-    const customers = eventsOf(base.bus, { created: Customer_Created })
+    const customers = { created: new DomainEventEmitter(base.bus, Customer_Created) }
     type Order_Deps = { customer: { events: typeof customers } }
     class Order_Welcome_On_Customer_Created extends Worker<Order_Module, Order_Deps> {
       event(deps: Order_Deps) {
@@ -87,7 +87,7 @@ describe('BoundedContext', () => {
       readonly purgeTask = new Order_Purge_Task()
       readonly done: string[] = []
       constructor(deps: Order_Deps) {
-        super('order', base.useCaseRunner, deps)
+        super('order', base, deps)
       }
       async welcome(id: string): Promise<void> {
         this.done.push(`welcome ${id}`)

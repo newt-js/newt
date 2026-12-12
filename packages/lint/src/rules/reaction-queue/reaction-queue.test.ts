@@ -84,12 +84,11 @@ tester.run('reaction-queue', asRule(reactionQueue), {
 
 const ORDER_TYPED = `${ORDER}/order.module.ts`
 const typedModule = `
-declare class Emitter { subscribe(handler: (payload: unknown) => unknown, subscription: { strategy: string, queue: string }): () => void }
-declare function eventsOf<C>(bus: unknown, classes: C): { readonly [K in keyof C]: Emitter }
-declare const base: { bus: unknown, schedules: { define(name: string, cron: string): Emitter } }
+declare class DomainEventEmitter { constructor(bus: unknown, eventClass: unknown); subscribe(handler: (payload: unknown) => unknown, subscription: { strategy: string, queue: string }): () => void }
+declare const base: { bus: unknown, schedules: { define(name: string, cron: string): DomainEventEmitter } }
 export class Order_Placed { static readonly eventName = 'order.placed' }
 export class Order_Module {
-  readonly events = eventsOf(base.bus, { added: Order_Placed })
+  readonly events = { added: new DomainEventEmitter(base.bus, Order_Placed) }
   readonly purgeSchedule
   constructor() {
     this.purgeSchedule = base.schedules.define('order.nightly', '0 3 * * *')

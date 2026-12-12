@@ -1,24 +1,22 @@
-import type { Clock }            from '../../../../domain/clock/clock'
-import type { EventBus }         from '../../../../domain/events/bus/event-bus'
-import { DomainEventEmitter }    from '../../../../domain/events/domain-event-emitter/domain-event-emitter'
-import type { DomainEventClass } from '../../../../domain/events/event/domain-event-class'
-import type { Records }          from '../../../../domain/repository/records/records'
-import { UseCaseRunner }         from '../../../../domain/use-case/use-case-runner/use-case-runner'
-import type { Database }         from '../../../database/database'
-import { platformScope }         from '../../../platform/platform-scope/platform-scope'
-import { Platform }              from '../../../platform/platform/platform'
-import { PollLoop }              from '../../poll-loop/poll-loop'
-import { Cron }                  from '../cron/cron'
-import type { ScheduleTick }     from '../schedule-tick'
-import { tickOf }                from '../tick-of/tick-of'
-import type { TickRow }          from '../tick-row'
+import type { Clock }         from '../../../../domain/clock/clock'
+import type { EventBus }      from '../../../../domain/events/bus/event-bus'
+import { DomainEventEmitter } from '../../../../domain/events/domain-event-emitter/domain-event-emitter'
+import type { Records }       from '../../../../domain/repository/records/records'
+import { UseCaseRunner }      from '../../../../domain/use-case/use-case-runner/use-case-runner'
+import type { Database }      from '../../../database/database'
+import { platformScope }      from '../../../platform/platform-scope/platform-scope'
+import { Platform }           from '../../../platform/platform/platform'
+import { PollLoop }           from '../../poll-loop/poll-loop'
+import { Cron }               from '../cron/cron'
+import { tickOf }             from '../tick-of/tick-of'
+import type { TickRow }       from '../tick-row'
 
 /** `<module>.<name>`. */
 const NAME = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/
 
 const LOOK_EVERY_MS = 60_000
 
-type Schedule = { name: string, cron: Cron, event: DomainEventClass<ScheduleTick, ScheduleTick>, firedAt?: string }
+type Schedule = { name: string, cron: Cron, event: ReturnType<typeof tickOf>, firedAt?: string }
 
 export class Schedules {
 
@@ -34,7 +32,7 @@ export class Schedules {
     private readonly clock: Clock,
   ) {}
 
-  define(name: string, cron: string): DomainEventEmitter<ScheduleTick> {
+  define(name: string, cron: string): DomainEventEmitter<ReturnType<typeof tickOf>> {
     if (!NAME.test(name)) {
       throw new Error(`A schedule is named as an event, '<module>.<name>', as 'order.nightly': '${name}' is not`)
     }

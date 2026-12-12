@@ -66,7 +66,7 @@ El evento lleva la entidad entera, como dice `TaskSchema`. Si el módulo no tien
 ## Siguientes pasos
 
 - Emítelo desde un método de la entidad, con los datos de la entidad: `this.trackEvent(new Task_Completed(this.data))`. El `create` del módulo hace lo mismo con `created`: `task.trackEvent(new Task_Created(task.data))`.
-- newt lo añade a `eventsOf` en `<module>.module.ts`, como `completed: Task_Completed`, para que otros módulos se suscriban.
+- newt lo añade al campo `events` de `<module>.module.ts`, como `completed: new DomainEventEmitter(this.bus, Task_Completed)`, para que otros módulos se suscriban.
 
 ## Errores
 

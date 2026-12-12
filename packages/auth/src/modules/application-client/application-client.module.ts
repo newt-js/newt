@@ -1,8 +1,8 @@
+import { DomainEventEmitter }                    from '@newt-js/core'
 import { Module }                                from '@newt-js/core'
 import type { Page }                             from '@newt-js/core'
 import type { PageRequest }                      from '@newt-js/core'
 import { UseCase }                               from '@newt-js/core'
-import { eventsOf }                              from '@newt-js/core'
 import { mapPage }                               from '@newt-js/core'
 import type { ContextBase }                      from '@newt-js/core/application'
 import type { HttpRouter }                       from '@newt-js/core/http'
@@ -46,7 +46,12 @@ export class ApplicationClient_Module extends Module {
     return module
   }
 
-  readonly events
+  readonly events = {
+    created: new DomainEventEmitter(this.bus, ApplicationClient_Created),
+    deleted: new DomainEventEmitter(this.bus, ApplicationClient_Deleted),
+    updated: new DomainEventEmitter(this.bus, ApplicationClient_Updated),
+  }
+
   readonly routes
 
   private constructor(
@@ -55,12 +60,7 @@ export class ApplicationClient_Module extends Module {
     router: HttpRouter,
     private readonly deps: ApplicationClient_Deps,
   ) {
-    super('applicationClient', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      created: ApplicationClient_Created,
-      deleted: ApplicationClient_Deleted,
-      updated: ApplicationClient_Updated,
-    })
+    super('applicationClient', base, deps)
     this.routes = registerApplicationClientRoutes(router, this)
   }
 

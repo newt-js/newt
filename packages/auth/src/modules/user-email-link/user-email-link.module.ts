@@ -1,6 +1,6 @@
+import { DomainEventEmitter }                                        from '@newt-js/core'
 import { Module }                                                    from '@newt-js/core'
 import { UseCase }                                                   from '@newt-js/core'
-import { eventsOf }                                                  from '@newt-js/core'
 import type { ContextBase }                                          from '@newt-js/core/application'
 import type { HttpRouter }                                           from '@newt-js/core/http'
 // --------------------------------------------------------
@@ -60,7 +60,11 @@ export class UserEmailLink_Module extends Module {
   readonly answerRepeatedSignUpOnUserSignUpCreated = new UserEmailLink_AnswerRepeatedSignUp_On_UserSignUp_Created()
   readonly sendResetEmailOnUserPasswordResetCreated = new UserEmailLink_SendResetEmail_On_UserPasswordReset_Created()
 
-  readonly events
+  readonly events = {
+    updated: new DomainEventEmitter(this.bus, UserEmailLink_Updated),
+    created: new DomainEventEmitter(this.bus, UserEmailLink_Created),
+  }
+
   readonly routes
 
   private constructor(
@@ -69,11 +73,7 @@ export class UserEmailLink_Module extends Module {
     router: HttpRouter,
     private readonly deps: UserEmailLink_Deps,
   ) {
-    super('userEmailLink', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      updated: UserEmailLink_Updated,
-      created: UserEmailLink_Created,
-    })
+    super('userEmailLink', base, deps)
     this.routes = registerUserEmailLinkRoutes(router, this)
   }
 

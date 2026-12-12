@@ -178,7 +178,10 @@ export class Task_Module extends Module {
 
   readonly addFirstTaskOnProjectCreated = new Task_AddFirstTask_On_Project_Created()
 
-  readonly events
+  readonly events = {
+    created: new DomainEventEmitter(this.bus, Task_Created),
+  }
+
   readonly routes
 
   private constructor(
@@ -187,10 +190,7 @@ export class Task_Module extends Module {
     router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
-    super('task', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      created: Task_Created,
-    })
+    super('task', base, deps)
     this.routes = registerTaskRoutes(router, this, deps)
   }
 
@@ -260,10 +260,11 @@ Reading a `storage` that was not given throws.
 
 ### Module
 
-`Module` is the class every module extends. Its constructor takes the module's name, the context's `useCaseRunner` and, optionally, its deps. It gives you:
+`Module` is the class every module extends. Its constructor takes the module's name, the context's `base` and, optionally, its deps. It gives you:
 
 - `name`: the module's name, `'task'`.
 - `useCaseRunner`: the runner its use cases go through.
+- `bus`: `protected`, the bus of its context. Its emitters go by it: `new DomainEventEmitter(this.bus, Task_Created)`.
 - `addWorker(worker, deps)`: runs a worker's use case when its event happens. Its context calls it, for each worker the module holds in a field. See [Events and subscriptions](/concepts/events/).
 - `addTask(task, schedules)`: runs a task's use case at its cron. Its context calls it, for each task the module holds in a field. See [Scheduled tasks](/concepts/schedules/).
 

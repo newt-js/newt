@@ -42,7 +42,9 @@ export type AppendBlockChange = { action: 'append-block', path: string, block: s
 
 export type AddClassMemberChange = { action: 'add-class-member', path: string, className: string, name: string, member: string, imports: string[] }
 
-export type AddObjectPropertyChange = { action: 'add-object-property', path: string, call: string, argument: number, key: string, value: string, imports: string[], createArgument?: boolean }
+/** A property of an object: one a call is given (`M.initialize(base, router, { … })`), or the one a field starts as (`readonly events = { … }`). */
+export type AddObjectPropertyChange = { action: 'add-object-property', path: string, key: string, value: string, imports: string[] }
+  & ({ call: string, argument: number, createArgument?: boolean } | { field: string })
 
 /** A property of a type, `type X = { … }`. */
 export type AddTypePropertyChange = { action: 'add-type-property', path: string, type: string, key: string, value: string, imports: string[] }

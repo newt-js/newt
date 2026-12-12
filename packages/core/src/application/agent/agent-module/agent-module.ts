@@ -7,8 +7,8 @@ import type { AgentTurnDTO }       from '../../../domain/agent/agent-turn/agent-
 import type { Agent }              from '../../../domain/agent/agent/agent'
 import { AgentTurnAlreadyWorking } from '../../../domain/agent/errors/agent-turn-already-working/agent-turn-already-working'
 import { AgentTurnNotFound }       from '../../../domain/agent/errors/agent-turn-not-found/agent-turn-not-found'
+import { DomainEventEmitter }      from '../../../domain/events/domain-event-emitter/domain-event-emitter'
 import type { Json }               from '../../../domain/events/event/json'
-import { eventsOf }                from '../../../domain/events/events-of/events-of'
 import type { FlowCall }           from '../../../domain/flow/flow-call'
 import { Module }                  from '../../../domain/module/module/module'
 import { mapPage }                 from '../../../domain/pagination/map-page/map-page'
@@ -54,9 +54,14 @@ export abstract class AgentModule<Input extends Json, Output extends Json> exten
   private readonly longest: number
 
   protected constructor(name: string, protected readonly base: ContextBase, deps: object, { agent, longest = 60 * 60_000, next = 'answered' }: AgentModuleOptions) {
-    super(name, base.useCaseRunner, deps)
+    super(name, base, deps)
     const classes = this.classes = agentTurnEvents(name)
-    this.events = eventsOf(base.bus, classes)
+    this.events = {
+      created: new DomainEventEmitter(this.bus, classes.created),
+      updated: new DomainEventEmitter(this.bus, classes.updated),
+      started: new DomainEventEmitter(this.bus, classes.started),
+      finished: new DomainEventEmitter(this.bus, classes.finished),
+    }
     this.turns = new AgentTurn_Repository(base, classes)
     this.agent = agent
     this.longest = longest

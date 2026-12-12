@@ -5,8 +5,8 @@ import { z }                   from 'zod'
 // --------------------------------------------------------
 import { MemoryDatabase }      from '../../../adapters/database/memory/memory-database/memory-database'
 import { now }                 from '../../../domain/clock/now/now'
+import { DomainEventEmitter }  from '../../../domain/events/domain-event-emitter/domain-event-emitter'
 import type { EventRecord }    from '../../../domain/events/event/event-record'
-import { eventsOf }            from '../../../domain/events/events-of/events-of'
 import type { EventSource }    from '../../../domain/events/subscription/event-source'
 import { Module }              from '../../../domain/module/module/module'
 import { UseCase }             from '../../../domain/use-case/use-case/use-case'
@@ -27,7 +27,7 @@ class Order_Placed implements EventRecord<{ id: string }> {
 
 class Product_Module extends Module {
   constructor(base: ContextBase) {
-    super('product', base.useCaseRunner)
+    super('product', base)
   }
 
   @UseCase()
@@ -41,8 +41,8 @@ class Order_Module extends Module {
   readonly nightly
 
   constructor(base: ContextBase, private readonly deps: Order_Deps) {
-    super('order', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, { placed: Order_Placed })
+    super('order', base, deps)
+    this.events = { placed: new DomainEventEmitter(this.bus, Order_Placed) }
     this.nightly = base.schedules.define('order.nightly', '0 3 * * *')
   }
 
@@ -57,7 +57,7 @@ class Invoice_Module extends Module {
   readonly orders: EventSource<{ id: string }>
 
   constructor(base: ContextBase, deps: { orders: Order_Module['events'] }) {
-    super('invoice', base.useCaseRunner, deps)
+    super('invoice', base, deps)
     this.orders = deps.orders.placed
   }
 
@@ -122,7 +122,7 @@ describe('describeApplication', () => {
     const order = new Order_Module(shop, { product, payments: { charge: async () => {} }, billing: { invoice: undefined as never } })
     class Deep_Module extends Module {
       constructor(base: ContextBase, deps: object) {
-        super('deep', base.useCaseRunner, deps)
+        super('deep', base, deps)
       }
     }
     const loop: Record<string, unknown> = { product }
@@ -154,7 +154,7 @@ describe('describeApplication', () => {
     expect(elsewhere instanceof Module).toBe(false)
     class Copy_Module extends Module {
       constructor(base: ContextBase, deps: object) {
-        super('copy', base.useCaseRunner, deps)
+        super('copy', base, deps)
       }
     }
     new Copy_Module(shop, { billing: { tax: elsewhere }, changed: told })

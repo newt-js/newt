@@ -6,7 +6,7 @@ import { moduleLines }      from '../module-lines/module-lines'
 export function moduleTs(names: ModuleNames): string {
   const { folder, module, type } = names
   const lines = moduleLines(names, false)
-  return `import { eventsOf, mapPage, Module, UseCase, type Page, type PageRequest } from '@newt-js/core'
+  return `import { DomainEventEmitter, mapPage, Module, UseCase, type Page, type PageRequest } from '@newt-js/core'
 import type { ContextBase } from '@newt-js/core/application'
 import type { HttpRouter } from '@newt-js/core/http'
 import { ${type}NotFound } from './errors/${folder}-not-found'
@@ -23,14 +23,14 @@ ${lines.created}
     return module
   }
 
-  readonly events
+  readonly events = {
+    created: new DomainEventEmitter(this.bus, ${type}_Created),
+  }
+
   readonly routes
 
 ${lines.constructor}
 ${lines.super}
-    this.events = eventsOf(base.bus, {
-      created: ${type}_Created,
-    })
 ${lines.routes}
   }
 

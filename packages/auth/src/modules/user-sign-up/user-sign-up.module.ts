@@ -1,6 +1,6 @@
+import { DomainEventEmitter }        from '@newt-js/core'
 import { Module }                    from '@newt-js/core'
 import { UseCase }                   from '@newt-js/core'
-import { eventsOf }                  from '@newt-js/core'
 import type { ContextBase }          from '@newt-js/core/application'
 import type { HttpRouter }           from '@newt-js/core/http'
 // --------------------------------------------------------
@@ -35,7 +35,10 @@ export class UserSignUp_Module extends Module {
     return module
   }
 
-  readonly events
+  readonly events = {
+    created: new DomainEventEmitter(this.bus, UserSignUp_Created),
+  }
+
   readonly routes
   private readonly ofAnEmail
 
@@ -45,10 +48,7 @@ export class UserSignUp_Module extends Module {
     router: HttpRouter,
     private readonly deps: UserSignUp_Deps,
   ) {
-    super('userSignUp', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      created: UserSignUp_Created,
-    })
+    super('userSignUp', base, deps)
     // Each one sends an email: whoever asks, no one gets more than a few.
     this.ofAnEmail = base.rateLimits.define('userSignUp.ofAnEmail', { limit: 3, windowMs: 15 * 60_000 })
     this.routes = registerUserSignUpRoutes(router, this, base.rateLimits)

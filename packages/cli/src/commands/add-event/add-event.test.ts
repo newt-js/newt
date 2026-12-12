@@ -45,7 +45,7 @@ describe('newt add event', () => {
     const output = await addEvent(['sales/order', 'shipped'], backend)
     expect(output.text).toEndWith('Next steps:\n  emit it from a method of the entity: this.trackEvent(new Order_Shipped(this.data))')
     const module = await Bun.file(join(backend, 'src/contexts/sales/modules/order/order.module.ts')).text()
-    expect(module).toContain('shipped: Order_Shipped')
+    expect(module).toContain('shipped: new DomainEventEmitter(this.bus, Order_Shipped)')
     expect(module).toMatch(/import \{ Order_Shipped \} +from '\.\/events\/order-shipped'/)
   })
 

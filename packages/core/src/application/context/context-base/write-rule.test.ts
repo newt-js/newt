@@ -1,23 +1,23 @@
-import { beforeEach }       from 'bun:test'
-import { describe }         from 'bun:test'
-import { expect }           from 'bun:test'
-import { test }             from 'bun:test'
-import { z }                from 'zod'
+import { beforeEach }         from 'bun:test'
+import { describe }           from 'bun:test'
+import { expect }             from 'bun:test'
+import { test }               from 'bun:test'
+import { z }                  from 'zod'
 // --------------------------------------------------------
-import { MemoryDatabase }   from '../../../adapters/database/memory/memory-database/memory-database'
-import type { EntityInput } from '../../../domain/entity/entity-input'
-import { Entity }           from '../../../domain/entity/entity/entity'
-import type { EventRecord } from '../../../domain/events/event/event-record'
-import { eventsOf }         from '../../../domain/events/events-of/events-of'
-import { Module }           from '../../../domain/module/module/module'
-import { Repository }       from '../../../domain/repository/repository/repository'
-import { UseCase }          from '../../../domain/use-case/use-case/use-case'
-import type { WriteRule }   from '../../../domain/use-case/write-rule'
-import { uuidV7 }           from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
-import { captureLines }     from '../../platform/capture-lines/capture-lines'
-import { Platform }         from '../../platform/platform/platform'
-import { ContextBase }      from './context-base'
+import { MemoryDatabase }     from '../../../adapters/database/memory/memory-database/memory-database'
+import type { EntityInput }   from '../../../domain/entity/entity-input'
+import { Entity }             from '../../../domain/entity/entity/entity'
+import { DomainEventEmitter } from '../../../domain/events/domain-event-emitter/domain-event-emitter'
+import type { EventRecord }   from '../../../domain/events/event/event-record'
+import { Module }             from '../../../domain/module/module/module'
+import { Repository }         from '../../../domain/repository/repository/repository'
+import { UseCase }            from '../../../domain/use-case/use-case/use-case'
+import type { WriteRule }     from '../../../domain/use-case/write-rule'
+import { uuidV7 }             from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
+import { MemoryCluster }      from '../../cluster/memory-cluster/memory-cluster'
+import { captureLines }       from '../../platform/capture-lines/capture-lines'
+import { Platform }           from '../../platform/platform/platform'
+import { ContextBase }        from './context-base'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 
@@ -58,8 +58,8 @@ class Written implements EventRecord<{ text: string }> {
 class Diary extends Module {
   readonly events
   constructor(base: ContextBase, private readonly log: Log) {
-    super('diary', base.useCaseRunner)
-    this.events = eventsOf(base.bus, { written: Written })
+    super('diary', base)
+    this.events = { written: new DomainEventEmitter(this.bus, Written) }
   }
   @UseCase()
   async writeBoth(text: string) {
@@ -73,7 +73,7 @@ class Diary extends Module {
 
 class Log extends Module {
   constructor(base: ContextBase, private readonly notes: Notes) {
-    super('log', base.useCaseRunner)
+    super('log', base)
   }
   @UseCase()
   async add(text: string) {
@@ -128,7 +128,7 @@ describe('the write rule', () => {
     const otherDiary = new Diary(other, new Log(other, new Notes(other, 'note', { scope: 'none' })))
     class Caller extends Module {
       constructor() {
-        super('caller', shop.useCaseRunner)
+        super('caller', shop)
       }
       @UseCase()
       async callTheirs() {
@@ -184,7 +184,7 @@ describe('the write rule', () => {
 
 class Journal extends Module {
   constructor(base: ContextBase, private readonly notes: Notes, private readonly log: Log) {
-    super('journal', base.useCaseRunner)
+    super('journal', base)
   }
   @UseCase()
   async writeThenLog(text: string) {

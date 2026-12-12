@@ -57,7 +57,7 @@ class Things extends Repository<Thing, ThingRow> {
 
 class Tally extends Module {
   constructor(base: ContextBase, private readonly things: Things) {
-    super('tally', base.useCaseRunner)
+    super('tally', base)
   }
   @UseCase()
   async record(name: string, count: number, shelf: string | null) {
@@ -70,7 +70,7 @@ class Shelf extends Module {
   failures = 0
   held: Promise<void> = Promise.resolve()
   constructor(base: ContextBase, private readonly things: Things, private readonly tally: Tally) {
-    super('shelf', base.useCaseRunner)
+    super('shelf', base)
   }
   @UseCase()
   async put(name: string, options: { key?: string, also?: boolean, then?: () => void } = {}) {

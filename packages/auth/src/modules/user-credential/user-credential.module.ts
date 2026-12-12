@@ -1,9 +1,9 @@
+import { DomainEventEmitter }                          from '@newt-js/core'
 import { DuplicateValue }                              from '@newt-js/core'
 import { Flow }                                        from '@newt-js/core'
 import { Module }                                      from '@newt-js/core'
 import type { Step }                                   from '@newt-js/core'
 import { UseCase }                                     from '@newt-js/core'
-import { eventsOf }                                    from '@newt-js/core'
 import type { ContextBase }                            from '@newt-js/core/application'
 import type { HttpRouter }                             from '@newt-js/core/http'
 // --------------------------------------------------------
@@ -61,7 +61,13 @@ export class UserCredential_Module extends Module {
 
   readonly deleteOnUserAccessRevoked = new UserCredential_Delete_On_User_AccessRevoked()
 
-  readonly events
+  readonly events = {
+    updated: new DomainEventEmitter(this.bus, UserCredential_Updated),
+    created: new DomainEventEmitter(this.bus, UserCredential_Created),
+    deleted: new DomainEventEmitter(this.bus, UserCredential_Deleted),
+    setFromEmailLink: new DomainEventEmitter(this.bus, UserCredential_SetFromEmailLink),
+  }
+
   readonly routes
 
   private constructor(
@@ -70,13 +76,7 @@ export class UserCredential_Module extends Module {
     private readonly router: HttpRouter,
     private readonly deps: UserCredential_Deps,
   ) {
-    super('userCredential', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      updated: UserCredential_Updated,
-      created: UserCredential_Created,
-      deleted: UserCredential_Deleted,
-      setFromEmailLink: UserCredential_SetFromEmailLink,
-    })
+    super('userCredential', base, deps)
     this.routes = registerUserCredentialRoutes(router, this, deps, base.rateLimits)
   }
 

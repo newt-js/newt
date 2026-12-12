@@ -79,8 +79,10 @@ function typesOf(checker: ts.TypeChecker, map: ParserServicesWithTypeInformation
       if (!symbol) return undefined
       for (const declaration of symbol.declarations ?? []) {
         const initializer = ts.isPropertyDeclaration(declaration) || ts.isVariableDeclaration(declaration) || ts.isPropertyAssignment(declaration) ? declaration.initializer : undefined
-        for (const value of [initializer, ...assigned(declaration.parent, symbol)]) {
-          if (!value) continue
+        for (const assignedValue of [initializer, ...assigned(declaration.parent, symbol)]) {
+          if (!assignedValue) continue
+          // `new DomainEventEmitter(this.bus, Order_Placed)`: the event is its class's.
+          const value = ts.isNewExpression(assignedValue) && assignedValue.arguments?.[1] ? assignedValue.arguments[1] : assignedValue
           const eventName = checker.getTypeAtLocation(value).getProperty('eventName')
           const name = literal(eventName && checker.getTypeOfSymbol(eventName)) ?? scheduled(value)
           if (name) return name
@@ -217,7 +219,7 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
           if (told && event !== told) context.report({ node: queue, messageId: 'event', data: { on: '_on_', event: told } })
           return
         }
-        // Without a program, only the key it is read from in `events` (`eventsOf`'s) says the event.
+        // Without a program, only the key it is read from in `events` says the event.
         const emitter = callee.object
         const key = emitter.type === 'MemberExpression' && !emitter.computed && emitter.property.type === 'Identifier'
           && emitter.object.type === 'MemberExpression' && !emitter.object.computed && emitter.object.property.type === 'Identifier'

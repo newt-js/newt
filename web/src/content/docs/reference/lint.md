@@ -168,8 +168,8 @@ A module is named after its folder, in camelCase: the name it gives `super`, and
 
 ```ts
 // modules/workspace-member/workspace-member.module.ts
-super('members', base.useCaseRunner, deps)                        // wrong
-super('workspaceMember', base.useCaseRunner, deps)                // right
+super('members', base, deps)                        // wrong
+super('workspaceMember', base, deps)                // right
 base.rateLimits.define('invites', { limit: 20, windowMs: 60_000 })          // wrong
 base.rateLimits.define('workspaceMember.invites', { limit: 20, windowMs: 60_000 }) // right
 ```

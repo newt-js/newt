@@ -7,8 +7,8 @@ import { z }                  from 'zod'
 import { MemoryDatabase }     from '../../../adapters/database/memory/memory-database/memory-database'
 import type { EntityInput }   from '../../../domain/entity/entity-input'
 import { Entity }             from '../../../domain/entity/entity/entity'
+import { DomainEventEmitter } from '../../../domain/events/domain-event-emitter/domain-event-emitter'
 import { DomainEvent }        from '../../../domain/events/event/domain-event'
-import { eventsOf }           from '../../../domain/events/events-of/events-of'
 import { Module }             from '../../../domain/module/module/module'
 import { Repository }         from '../../../domain/repository/repository/repository'
 import { UseCase }            from '../../../domain/use-case/use-case/use-case'
@@ -49,15 +49,15 @@ class Invoices extends Repository<Invoice, InvoiceRow> {
 class Orders extends Module {
   readonly events
   constructor(base: ContextBase) {
-    super('order', base.useCaseRunner)
-    this.events = eventsOf(base.bus, { placed: Placed })
+    super('order', base)
+    this.events = { placed: new DomainEventEmitter(this.bus, Placed) }
   }
 }
 
 class Billing extends Module {
   failures = 0
   constructor(base: ContextBase, private readonly invoices: Invoices) {
-    super('invoice', base.useCaseRunner)
+    super('invoice', base)
   }
   @UseCase()
   async invoice(order: string) {

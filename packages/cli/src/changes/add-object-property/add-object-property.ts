@@ -23,15 +23,42 @@ function callIn(source: ts.SourceFile, call: string, argument: number): Found | 
   return found
 }
 
-/** Adds a property to the object a call is given, `eventsOf(bus, { … })`, with its imports; a key it has already is left alone. */
+/** The object a field of a class starts as: `readonly events = { … }`. */
+function fieldIn(source: ts.SourceFile, field: string): ts.ObjectLiteralExpression | undefined {
+  let found: ts.ObjectLiteralExpression | undefined
+  const visit = (node: ts.Node) => {
+    if (found) return
+    if (ts.isPropertyDeclaration(node) && node.name.getText(source) === field && node.initializer && ts.isObjectLiteralExpression(node.initializer)) found = node.initializer
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return found
+}
+
+/**
+ * Adds a property to an object, with its imports: to the one a call is given (`M.initialize(base, router, { … })`), or
+ * to the one a field starts as (`readonly events = { … }`). A key it has already is left alone.
+ */
 export async function addObjectProperty(change: AddObjectPropertyChange, files: VirtualFiles): Promise<ChangeOutcome> {
-  const { path, call, argument, key, value, imports, createArgument } = change
+  const { path, key, value, imports } = change
   const text = await files.read(path)
   const source = ts.createSourceFile(path, text ?? '', ts.ScriptTarget.Latest, true)
+  const property = key === value ? key : `${key}: ${value}`
+  if ('field' in change) {
+    const object = fieldIn(source, change.field)
+    if (text === null || !object) {
+      return { status: 'skipped', note: 'not as newt wrote it', failed: true, warnings: [`${path} has no field ${change.field} that starts as an object, so newt did not change it: add ${key}: ${value} to it`] }
+    }
+    if (object.properties.some(each => propertyKey(each) === key)) {
+      return { status: 'skipped', note: 'up to date', warnings: [] }
+    }
+    await files.write(path, addedImports(withProperty(text, source, object, property), imports))
+    return { status: 'updated', warnings: [] }
+  }
+  const { call, argument, createArgument } = change
   const found = callIn(source, call, argument)
   const object = found?.object
   const creatable = found && !object && createArgument && found.call.arguments.length === argument
-  const property = key === value ? key : `${key}: ${value}`
   if (text === null || (!object && !creatable)) {
     return { status: 'skipped', note: 'not as newt wrote it', failed: true, warnings: [`${path} calls no ${call} with an object, so newt did not change it: add ${key}: ${value} to it`] }
   }

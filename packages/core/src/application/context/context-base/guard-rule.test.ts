@@ -87,7 +87,7 @@ class Columns extends Repository<Column, ColumnRow> {
 
 class Board extends Module {
   constructor(base: ContextBase, readonly columns: Columns) {
-    super('column', base.useCaseRunner)
+    super('column', base)
   }
   @UseCase()
   async add(boardId: string, name: string) {

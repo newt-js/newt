@@ -1,6 +1,6 @@
+import { DomainEventEmitter }            from '@newt-js/core'
 import { Module }                        from '@newt-js/core'
 import { UseCase }                       from '@newt-js/core'
-import { eventsOf }                      from '@newt-js/core'
 import type { ContextBase }              from '@newt-js/core/application'
 import type { HttpRouter }               from '@newt-js/core/http'
 import type { JWTPayload }               from 'jose'
@@ -42,7 +42,10 @@ export class OauthSigningKey_Module extends Module {
     return module
   }
 
-  readonly events
+  readonly events = {
+    created: new DomainEventEmitter(this.bus, OauthSigningKey_Created),
+  }
+
   readonly routes
 
   private constructor(
@@ -50,10 +53,7 @@ export class OauthSigningKey_Module extends Module {
     private readonly repository: OauthSigningKey_Repository,
     router: HttpRouter,
   ) {
-    super('oauthSigningKey', base.useCaseRunner)
-    this.events = eventsOf(base.bus, {
-      created: OauthSigningKey_Created,
-    })
+    super('oauthSigningKey', base)
     this.routes = registerOauthSigningKeyRoutes(router, this)
   }
 

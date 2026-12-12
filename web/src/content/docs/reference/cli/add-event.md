@@ -66,7 +66,7 @@ The event carries the whole entity, as `TaskSchema` says. If the module has no `
 ## Next steps
 
 - Emit it from a method of the entity, with the entity's data: `this.trackEvent(new Task_Completed(this.data))`. The module's `create` does the same for `created`: `task.trackEvent(new Task_Created(task.data))`.
-- newt adds it to `eventsOf` in `<module>.module.ts`, as `completed: Task_Completed`, so other modules can subscribe.
+- newt adds it to the module's `events` in `<module>.module.ts`, as `completed: new DomainEventEmitter(this.bus, Task_Completed)`, so other modules can subscribe.
 
 ## Errors
 

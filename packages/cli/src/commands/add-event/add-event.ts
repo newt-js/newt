@@ -37,7 +37,7 @@ export const ADD_EVENT = defineCommand({
       changes: [
         { action: 'create', path: join(folder, 'events', `${module.folder}-${event.folder}.ts`), content: eventTs(module, event, hasSchema) },
         // Other modules subscribe to it through the module's events.
-        { action: 'add-object-property', path: join(folder, `${module.folder}.module.ts`), call: 'eventsOf', argument: 1, key: event.camel, value: type, imports: [`import { ${type} } from './events/${module.folder}-${event.folder}'`] },
+        { action: 'add-object-property', path: join(folder, `${module.folder}.module.ts`), field: 'events', key: event.camel, value: `new DomainEventEmitter(this.bus, ${type})`, imports: ["import { DomainEventEmitter } from '@newt-js/core'", `import { ${type} } from './events/${module.folder}-${event.folder}'`] },
       ],
       nextSteps: [`emit it from a method of the entity: this.trackEvent(new ${type}(this.data))`],
     }

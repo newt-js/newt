@@ -25,7 +25,7 @@ class Session_Module extends Module {
   readonly signIns
 
   constructor(base: ContextBase) {
-    super('session', base.useCaseRunner, {})
+    super('session', base, {})
     this.signIns = base.rateLimits.define('session.signIn', { limit: 2, windowMs: MINUTE })
   }
 

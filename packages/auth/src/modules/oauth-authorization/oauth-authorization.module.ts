@@ -1,7 +1,7 @@
+import { DomainEventEmitter }                                      from '@newt-js/core'
 import { Module }                                                  from '@newt-js/core'
 import { StaleVersion }                                            from '@newt-js/core'
 import { UseCase }                                                 from '@newt-js/core'
-import { eventsOf }                                                from '@newt-js/core'
 import type { ContextBase }                                        from '@newt-js/core/application'
 import type { HttpRouter }                                         from '@newt-js/core/http'
 // --------------------------------------------------------
@@ -123,7 +123,11 @@ export class OauthAuthorization_Module extends Module {
   readonly sendLogoutOnUserAccessRevoked = new OauthAuthorization_SendLogout_On_User_AccessRevoked()
   readonly sendLogoutOnUserCredentialUpdated = new OauthAuthorization_SendLogout_On_UserCredential_Updated()
 
-  readonly events
+  readonly events = {
+    updated: new DomainEventEmitter(this.bus, OauthAuthorization_Updated),
+    created: new DomainEventEmitter(this.bus, OauthAuthorization_Created),
+  }
+
   readonly routes
   /** Where auth's routes are: an application's issuer is its address and this path. */
   private readonly prefix: string
@@ -134,12 +138,8 @@ export class OauthAuthorization_Module extends Module {
     router: HttpRouter,
     private readonly deps: OauthAuthorization_Deps,
   ) {
-    super('oauthAuthorization', base.useCaseRunner, deps)
+    super('oauthAuthorization', base, deps)
     this.prefix = router.prefix
-    this.events = eventsOf(base.bus, {
-      updated: OauthAuthorization_Updated,
-      created: OauthAuthorization_Created,
-    })
     this.routes = registerOauthAuthorizationRoutes(router, this, { rateLimits: base.rateLimits, signInSessions: deps.signInSession })
   }
 

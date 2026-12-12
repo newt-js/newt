@@ -210,7 +210,7 @@ describe('a payload', () => {
       constructor(readonly payload: { dueAt: string, paidAt?: string }) {}
     }
 
-    expect(new DomainEventEmitter(recordingBus().bus, DueOn).name).toBe(Due.eventName)
+    expect(DueOn.eventName).toBe(Due.eventName)
   })
 })
 

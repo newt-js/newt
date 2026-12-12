@@ -93,12 +93,16 @@ The event goes out when the repository saves the entity:
 
 Newt also records who emitted it: the `userId` of the current [actor](/concepts/actor-and-scope/), or `null`.
 
-## Making events public: eventsOf
+## Making events public: events
 
-A module lists the events others may react to in its `events` field, with `eventsOf`:
+A module lists the events others may react to in its `events` field, one `DomainEventEmitter` each:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
-readonly events
+readonly events = {
+  created: new DomainEventEmitter(this.bus, Task_Created),
+  completed: new DomainEventEmitter(this.bus, Task_Completed),
+}
+
 readonly routes
 
 private constructor(
@@ -107,14 +111,12 @@ private constructor(
   router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
-  super('task', base.useCaseRunner, deps)
-  this.events = eventsOf(base.bus, {
-    created: Task_Created,
-    completed: Task_Completed,
-  })
+  super('task', base, deps)
   this.routes = registerTaskRoutes(router, this, deps)
 }
 ```
+
+A `DomainEventEmitter` is an event class bound to the bus of the context that publishes it, `this.bus`. So a module of another context can subscribe to it too.
 
 Each key becomes something you can subscribe to: `tasks.events.completed`. Its `index.ts` also exports the event class as a type, so a worker of another module can type its payload:
 
@@ -314,7 +316,7 @@ See [Testing](/guides/testing/).
 newt add event tasks/task completed
 ```
 
-It creates `events/task-completed.ts`, whose payload is the entity's schema. Track it from an entity method yourself, `this.trackEvent(new Task_Completed(this.data))`; newt adds it to `eventsOf`. See [newt add event](/reference/cli/add-event/).
+It creates `events/task-completed.ts`, whose payload is the entity's schema. Track it from an entity method yourself, `this.trackEvent(new Task_Completed(this.data))`; newt adds it to the module's `events`. See [newt add event](/reference/cli/add-event/).
 
 `newt add worker` runs an existing use case on an event of a module it uses:
 

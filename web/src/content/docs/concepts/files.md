@@ -65,7 +65,7 @@ export class Task_Module extends Module {
     router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
-    super('task', base.useCaseRunner, deps)
+    super('task', base, deps)
     this.attachments = base.storage.private.in('task')
     // ...
   }

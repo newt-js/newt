@@ -168,8 +168,8 @@ Un módulo se llama como su carpeta, en camelCase: el nombre que pasa a `super`,
 
 ```ts
 // modules/workspace-member/workspace-member.module.ts
-super('members', base.useCaseRunner, deps)                        // mal
-super('workspaceMember', base.useCaseRunner, deps)                // bien
+super('members', base, deps)                        // mal
+super('workspaceMember', base, deps)                // bien
 base.rateLimits.define('invites', { limit: 20, windowMs: 60_000 })          // mal
 base.rateLimits.define('workspaceMember.invites', { limit: 20, windowMs: 60_000 }) // bien
 ```

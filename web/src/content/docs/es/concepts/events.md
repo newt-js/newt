@@ -93,12 +93,16 @@ El evento sale cuando el repositorio guarda la entidad:
 
 Newt también apunta quién lo emitió: el `userId` del [actor](/es/concepts/actor-and-scope/) actual, o `null`.
 
-## Hacer públicos los eventos: eventsOf
+## Hacer públicos los eventos: events
 
-Un módulo declara los eventos a los que pueden reaccionar otros en su campo `events`, con `eventsOf`:
+Un módulo declara los eventos a los que pueden reaccionar otros en su campo `events`, un `DomainEventEmitter` por evento:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
-readonly events
+readonly events = {
+  created: new DomainEventEmitter(this.bus, Task_Created),
+  completed: new DomainEventEmitter(this.bus, Task_Completed),
+}
+
 readonly routes
 
 private constructor(
@@ -107,14 +111,12 @@ private constructor(
   router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
-  super('task', base.useCaseRunner, deps)
-  this.events = eventsOf(base.bus, {
-    created: Task_Created,
-    completed: Task_Completed,
-  })
+  super('task', base, deps)
   this.routes = registerTaskRoutes(router, this, deps)
 }
 ```
+
+Un `DomainEventEmitter` es una clase de evento atada al bus del contexto que la publica, `this.bus`. Por eso un módulo de otro contexto también puede suscribirse a él.
 
 Cada clave pasa a ser algo a lo que suscribirse: `tasks.events.completed`. Su `index.ts` exporta además la clase del evento como tipo, para que un worker de otro módulo pueda tipar su payload:
 
@@ -314,7 +316,7 @@ Consulta [Testing](/es/guides/testing/).
 newt add event tasks/task completed
 ```
 
-Crea `events/task-completed.ts`, con el schema de la entidad como payload. El `trackEvent` desde un método de la entidad lo escribes tú, `this.trackEvent(new Task_Completed(this.data))`; newt lo añade a `eventsOf`. Consulta [newt add event](/es/reference/cli/add-event/).
+Crea `events/task-completed.ts`, con el schema de la entidad como payload. El `trackEvent` desde un método de la entidad lo escribes tú, `this.trackEvent(new Task_Completed(this.data))`; newt lo añade al campo `events` del módulo. Consulta [newt add event](/es/reference/cli/add-event/).
 
 `newt add worker` ejecuta un caso de uso existente con un evento de un módulo que usa:
 

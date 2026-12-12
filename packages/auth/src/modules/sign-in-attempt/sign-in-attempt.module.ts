@@ -1,6 +1,6 @@
+import { DomainEventEmitter }            from '@newt-js/core'
 import { Module }                        from '@newt-js/core'
 import { UseCase }                       from '@newt-js/core'
-import { eventsOf }                      from '@newt-js/core'
 import type { ContextBase }              from '@newt-js/core/application'
 import type { HttpRouter }               from '@newt-js/core/http'
 // --------------------------------------------------------
@@ -41,7 +41,11 @@ export class SignInAttempt_Module extends Module {
     return new SignInAttempt_Module(base, repository, router, deps)
   }
 
-  readonly events
+  readonly events = {
+    updated: new DomainEventEmitter(this.bus, SignInAttempt_Updated),
+    completed: new DomainEventEmitter(this.bus, SignInAttempt_Completed),
+  }
+
   readonly routes
 
   private constructor(
@@ -50,11 +54,7 @@ export class SignInAttempt_Module extends Module {
     router: HttpRouter,
     private readonly deps: SignInAttempt_Deps,
   ) {
-    super('signInAttempt', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      updated: SignInAttempt_Updated,
-      completed: SignInAttempt_Completed,
-    })
+    super('signInAttempt', base, deps)
     this.routes = registerSignInAttemptRoutes(router, this, base.rateLimits)
   }
 

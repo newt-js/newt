@@ -16,7 +16,7 @@ class Report_Module extends Module {
   readonly nightly
 
   constructor(base: ContextBase, deps: object) {
-    super('report', base.useCaseRunner, deps)
+    super('report', base, deps)
     this.nightly = base.schedules.define('report.nightly', '0 3 * * *')
   }
 

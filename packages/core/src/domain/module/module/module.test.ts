@@ -1,18 +1,18 @@
-import { describe }          from 'bun:test'
-import { expect }            from 'bun:test'
-import { test }              from 'bun:test'
-import { z }                 from 'zod'
+import { describe }           from 'bun:test'
+import { expect }             from 'bun:test'
+import { test }               from 'bun:test'
+import { z }                  from 'zod'
 // --------------------------------------------------------
-import type { EventBus }     from '../../events/bus/event-bus'
-import type { EventHandler } from '../../events/bus/event-handler'
-import { DomainEvent }       from '../../events/event/domain-event'
-import { eventsOf }          from '../../events/events-of/events-of'
-import type { Subscription } from '../../events/subscription/subscription'
-import { UseCaseRunner }     from '../../use-case/use-case-runner/use-case-runner'
-import { isModule }          from '../is-module/is-module'
-import { Task }              from '../task/task'
-import { Worker }            from '../worker/worker'
-import { Module }            from './module'
+import type { EventBus }      from '../../events/bus/event-bus'
+import type { EventHandler }  from '../../events/bus/event-handler'
+import { DomainEventEmitter } from '../../events/domain-event-emitter/domain-event-emitter'
+import { DomainEvent }        from '../../events/event/domain-event'
+import type { Subscription }  from '../../events/subscription/subscription'
+import { UseCaseRunner }      from '../../use-case/use-case-runner/use-case-runner'
+import { isModule }           from '../is-module/is-module'
+import { Task }               from '../task/task'
+import { Worker }             from '../worker/worker'
+import { Module }             from './module'
 
 const PlacedSchema = z.object({ id: z.string(), total: z.number() })
 
@@ -24,7 +24,7 @@ class Placed extends DomainEvent<typeof PlacedSchema> {
 class Orders extends Module {
   readonly calls: unknown[][] = []
   constructor() {
-    super('order', new UseCaseRunner())
+    super('order', { useCaseRunner: new UseCaseRunner(), bus: recordingBus().bus })
   }
 
   async fulfil(id: string, eventId: string): Promise<void> {
@@ -51,7 +51,7 @@ function recordingBus() {
 describe('on', () => {
   test('subscribes a handler on the queue its module, use case and event say, and calls the use case with what args make', async () => {
     const { bus, subscriptions } = recordingBus()
-    const { placed } = eventsOf(bus, { placed: Placed })
+    const placed = new DomainEventEmitter(bus, Placed)
     const orders = new Orders()
 
     orders.on(placed, 'fulfil', (order, { id }) => [order.id, id])
@@ -65,10 +65,10 @@ describe('on', () => {
 
   test('a module subscribes on the queue <module>.<use case>_on_<event>', () => {
     const { bus, subscriptions } = recordingBus()
-    const { placed } = eventsOf(bus, { placed: Placed })
+    const placed = new DomainEventEmitter(bus, Placed)
     class Invoices extends Module {
       constructor() {
-        super('invoice', new UseCaseRunner())
+        super('invoice', { useCaseRunner: new UseCaseRunner(), bus })
       }
 
       async open(): Promise<void> {}
@@ -81,7 +81,7 @@ describe('on', () => {
 
   test('a use case that takes nothing needs no args', async () => {
     const { bus, subscriptions } = recordingBus()
-    const { placed } = eventsOf(bus, { placed: Placed })
+    const placed = new DomainEventEmitter(bus, Placed)
     const orders = new Orders()
 
     orders.on(placed, 'purge')
@@ -92,7 +92,7 @@ describe('on', () => {
 
   test('passes attempts and when on, and keeps a queue said by hand', () => {
     const { bus, subscriptions } = recordingBus()
-    const { placed } = eventsOf(bus, { placed: Placed })
+    const placed = new DomainEventEmitter(bus, Placed)
     const orders = new Orders()
     const when = (order: { total: number }) => order.total > 0
 
@@ -104,20 +104,20 @@ describe('on', () => {
   })
 
   test("a queue said by hand is still the module's", () => {
-    const { placed } = eventsOf(recordingBus().bus, { placed: Placed })
+    const placed = new DomainEventEmitter(recordingBus().bus, Placed)
 
     expect(() => new Orders().on(placed, 'fulfil', (order, { id }) => [order.id, id], { queue: 'invoice.fulfil_on_order.placed' })).toThrow("order.on(order.placed, 'fulfil'): a queue said by hand is still order's, 'order.<use case>_on_order.placed', not 'invoice.fulfil_on_order.placed': leave queue out, and on names it")
   })
 
   test('a queue said by hand still ends with its event', () => {
-    const { placed } = eventsOf(recordingBus().bus, { placed: Placed })
+    const placed = new DomainEventEmitter(recordingBus().bus, Placed)
 
     expect(() => new Orders().on(placed, 'purge', undefined, { queue: 'order.purge_on_order.shipped' })).toThrow("A handler's queue is '<module>.<use case>_on_order.placed'")
   })
 })
 
 describe('addWorker', () => {
-  type Deps = { placed: ReturnType<typeof eventsOf<{ placed: typeof Placed }>>['placed'] }
+  type Deps = { placed: DomainEventEmitter<typeof Placed> }
 
   class Order_Fulfil_On_Order_Placed extends Worker<Orders, Deps> {
     event(deps: Deps) {
@@ -130,7 +130,7 @@ describe('addWorker', () => {
 
   test('subscribes the worker on the queue its class names, and runs it with what the event carries', async () => {
     const { bus, subscriptions } = recordingBus()
-    const { placed } = eventsOf(bus, { placed: Placed })
+    const placed = new DomainEventEmitter(bus, Placed)
     const orders = new Orders()
 
     orders.addWorker(new Order_Fulfil_On_Order_Placed(), { placed })
@@ -144,7 +144,7 @@ describe('addWorker', () => {
 
   test('passes its attempts and when on', () => {
     const { bus, subscriptions } = recordingBus()
-    const { placed } = eventsOf(bus, { placed: Placed })
+    const placed = new DomainEventEmitter(bus, Placed)
     class Order_Fulfil_On_Order_Paid extends Order_Fulfil_On_Order_Placed {
       override readonly attempts = 10
       override when(order: { total: number }) {
@@ -160,7 +160,7 @@ describe('addWorker', () => {
   })
 
   test("refuses a worker whose class does not say its module, its use case and its event", () => {
-    const { placed } = eventsOf(recordingBus().bus, { placed: Placed })
+    const placed = new DomainEventEmitter(recordingBus().bus, Placed)
     class Invoice_Open_On_Order_Placed extends Order_Fulfil_On_Order_Placed {}
     class FulfilPlaced extends Order_Fulfil_On_Order_Placed {}
 
@@ -188,7 +188,7 @@ describe('addTask', () => {
           static readonly eventName = name
           static readonly schema = TickSchema
         }
-        return eventsOf(bus, { tick: Tick }).tick
+        return new DomainEventEmitter(bus, Tick)
       },
     }
     const orders = new Orders()
@@ -215,7 +215,7 @@ describe('a module', () => {
     const runner = new UseCaseRunner({ context: 'shop' })
     class Stock extends Module {
       constructor() {
-        super('stock', runner, { warehouse: 'main' })
+        super('stock', { useCaseRunner: runner, bus: recordingBus().bus }, { warehouse: 'main' })
       }
     }
     const stock = new Stock()
@@ -226,7 +226,7 @@ describe('a module', () => {
   test('is named with one word in camelCase, and refuses any other name', () => {
     class Named extends Module {
       constructor(name: string) {
-        super(name, new UseCaseRunner())
+        super(name, { useCaseRunner: new UseCaseRunner(), bus: recordingBus().bus })
       }
     }
 

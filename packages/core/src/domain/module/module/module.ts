@@ -1,26 +1,29 @@
-import { DomainEventEmitter } from '../../events/domain-event-emitter/domain-event-emitter'
-import { queueOf }            from '../../events/event-of-queue/event-of-queue'
-import type { EventMeta }     from '../../events/event/event-meta'
-import type { Json }          from '../../events/event/json'
-import type { EventSource }   from '../../events/subscription/event-source'
-import type { HandlerQueue }  from '../../events/subscription/subscription'
-import type { Subscription }  from '../../events/subscription/subscription'
-import type { FlowCall }      from '../../flow/flow-call'
-import { flowNameOf }         from '../../flow/flow-name/flow-name'
-import type { Step }          from '../../flow/step'
-import { captureScopes }      from '../../scope/capture-scopes/capture-scopes'
-import { UseCaseRunner }      from '../../use-case/use-case-runner/use-case-runner'
-import { MODULE_BRAND }       from '../is-module/is-module'
-import { MODULE_NAME }        from '../module-name/module-name'
-import { moduleNameError }    from '../module-name/module-name'
-import type { Reaction }      from '../reaction/reaction'
-import type { Task }          from '../task/task'
-import { useCaseOfTask }      from '../task/task'
-import type { Worker }        from '../worker/worker'
-import { useCaseOfWorker }    from '../worker/worker'
+import type { EventBus }     from '../../events/bus/event-bus'
+import { queueOf }           from '../../events/event-of-queue/event-of-queue'
+import type { EventMeta }    from '../../events/event/event-meta'
+import type { Json }         from '../../events/event/json'
+import type { EventSource }  from '../../events/subscription/event-source'
+import type { HandlerQueue } from '../../events/subscription/subscription'
+import type { Subscription } from '../../events/subscription/subscription'
+import type { FlowCall }     from '../../flow/flow-call'
+import { flowNameOf }        from '../../flow/flow-name/flow-name'
+import type { Step }         from '../../flow/step'
+import { captureScopes }     from '../../scope/capture-scopes/capture-scopes'
+import { UseCaseRunner }     from '../../use-case/use-case-runner/use-case-runner'
+import { MODULE_BRAND }      from '../is-module/is-module'
+import { MODULE_NAME }       from '../module-name/module-name'
+import { moduleNameError }   from '../module-name/module-name'
+import type { Reaction }     from '../reaction/reaction'
+import type { Task }         from '../task/task'
+import { useCaseOfTask }     from '../task/task'
+import type { Worker }       from '../worker/worker'
+import { useCaseOfWorker }   from '../worker/worker'
 
 /** Where a module's tasks are scheduled: its context's `base.schedules`. */
 export type TaskSchedules = { define(name: string, cron: string): EventSource<Json> & { readonly name: string } }
+
+/** What a module is made with, of its context's base: who runs its use cases, and the bus its events go by. */
+export type ModuleBase = { readonly useCaseRunner: UseCaseRunner, readonly bus: EventBus }
 
 /** A key of flows says whose wait for each other, as `proposal:42`: it ends a guard's name, so it has no dots or spaces. */
 const FLOW_KEY = /^[^.\s]+$/
@@ -31,19 +34,26 @@ export abstract class Module {
     return true
   }
 
+  readonly useCaseRunner: UseCaseRunner
+
+  /** The bus of its context: its events go by it, `created: new DomainEventEmitter(this.bus, Order_Created)`. */
+  protected readonly bus: EventBus
+
   constructor(
     public readonly name: string,
-    public readonly useCaseRunner: UseCaseRunner,
+    base: ModuleBase,
     deps?: object,
   ) {
     if (!MODULE_NAME.test(name)) {
       throw moduleNameError(name)
     }
-    useCaseRunner.registry?.module(this, deps)
+    this.useCaseRunner = base.useCaseRunner
+    this.bus = base.bus
+    base.useCaseRunner.registry?.module(this, deps)
   }
 
   on<TPayload, K extends UseCaseName<this>, TSeen extends TPayload = TPayload>(
-    event: Pick<DomainEventEmitter<TPayload>, 'name' | 'subscribe'>,
+    event: EventSource<TPayload> & { readonly name: string },
     useCase: K,
     ...[args, options]: Reaction<this[K], TPayload, TSeen>
   ): () => void {

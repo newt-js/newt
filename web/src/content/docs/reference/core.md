@@ -367,23 +367,21 @@ export class Task_Completed extends DomainEvent<typeof TaskCompletedSchema> {
 An instance has `name`, `payload` and `occurredAt` (from the clock).
 
 :::caution
-A payload is stored and parsed again when a job runs. A schema with `.transform()` or `.default()` would change it on the way, so `eventsOf` does not type-check with one, nor with a class whose `schema` is not the one it extends `DomainEvent` with.
+A payload is stored and parsed again when a job runs. A schema with `.transform()` or `.default()` would change it on the way, so `new DomainEventEmitter(bus, EventClass)` does not type-check with one, nor with a non-JSON payload, nor with a class whose `schema` is not the one it extends `DomainEvent` with.
 :::
 
 A payload that fails the schema throws `InvalidEvent`.
 
-### `eventsOf(bus, classes)`
+### `DomainEventEmitter<C>`
 
-Turns event classes into emitters a module offers.
+An event class bound to the bus of the context that publishes it. A module offers one per event, in its `events` field. `C` is the event class: `DomainEventEmitter<typeof Task_Completed>`.
 
 ```ts
-this.events = eventsOf(base.bus, {
-  created: Task_Created,
-  completed: Task_Completed,
-})
+readonly events = {
+  created: new DomainEventEmitter(this.bus, Task_Created),
+  completed: new DomainEventEmitter(this.bus, Task_Completed),
+}
 ```
-
-### `DomainEventEmitter<TPayload>`
 
 | Member | What it does |
 |---|---|
@@ -416,7 +414,6 @@ this.events = eventsOf(base.bus, {
 | `EventHandler` | `(event: PublishedEvent, signal?: AbortSignal) => void \| Promise<void>` |
 | `EventSource<T>` | Anything with `subscribe`, like an emitter. |
 | `HandlerQueue` | `` `${string}.${string}_on_${string}` ``: a handler's queue. |
-| `EmittersOf<Classes>` | What `eventsOf` returns. |
 | `InvalidEvent` | Error: a payload does not pass its schema. |
 
 ## Errors
@@ -567,9 +564,10 @@ The base class of a module: a name, its use cases, its workers and its tasks.
 
 | Member | What it does |
 |---|---|
-| `constructor(name, useCaseRunner, deps?)` | Registers the module in its context. `name` is camelCase and does not start with `newt`. `deps` are the other modules it uses. |
+| `constructor(name, base, deps?)` | Registers the module in its context. `name` is camelCase and does not start with `newt`. `base` is the context's base (`ModuleBase`: `{ useCaseRunner, bus }`). `deps` are the other modules it uses. |
 | `name` | The module's name. |
 | `useCaseRunner` | The runner its `@UseCase` methods use. |
+| `bus` | `protected`. The bus of its context: `new DomainEventEmitter(this.bus, Task_Created)`. |
 | `addWorker(worker, deps)` | Runs the worker's use case as a job when its event happens: an event of another module, never one of its own. Its context calls it when it opens, for each `Worker` the module holds in a field, with the deps the module was given. Returns a function that unsubscribes. |
 | `addTask(task, schedules)` | Runs the task's use case as a job at its cron, with the context's `base.schedules`. Its context calls it when it opens, for each `Task` the module holds in a field. Returns a function that unsubscribes. |
 | `flow(method, input, { key? })` | `protected`. A `FlowCall` of one of its `@Flow()` methods, for a save to `defer`. The key has no dots or spaces. |

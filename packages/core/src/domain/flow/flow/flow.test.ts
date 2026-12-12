@@ -33,7 +33,7 @@ class Invoice extends Module {
   readonly totals: number[] = []
 
   constructor(flows?: Flows) {
-    super('invoice', new UseCaseRunner({ context: 'shop', flows }))
+    super('invoice', { useCaseRunner: new UseCaseRunner({ context: 'shop', flows }), bus: { publish: () => {}, subscribe: () => () => {} } })
   }
 
   @Flow()

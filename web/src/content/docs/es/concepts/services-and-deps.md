@@ -73,7 +73,7 @@ private constructor(
   router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
-  super('task', base.useCaseRunner, deps)
+  super('task', base, deps)
   // ...
 }
 ```

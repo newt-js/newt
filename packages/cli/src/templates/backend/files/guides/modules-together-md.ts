@@ -36,8 +36,15 @@ export class Workspace_Archived extends DomainEvent<typeof WorkspaceSchema> {
 }
 \`\`\`
 
-and adds it to the module's \`eventsOf\`, in \`workspace.module.ts\`, so other modules can subscribe:
-\`this.events = eventsOf(base.bus, { created: Workspace_Created, archived: Workspace_Archived })\`.
+and adds it to the module's \`events\`, in \`workspace.module.ts\`, so other modules can subscribe, those of other
+contexts too: an emitter goes by the bus of the context that publishes it.
+
+\`\`\`ts
+readonly events = {
+  created: new DomainEventEmitter(this.bus, Workspace_Created),
+  archived: new DomainEventEmitter(this.bus, Workspace_Archived),
+}
+\`\`\`
 
 Then, as it says, track it in the entity method that makes the change:
 \`this.trackEvent(new Workspace_Archived(this.data))\`. It goes out when \`persist\` saves the entity, in the same
