@@ -48,7 +48,10 @@ rename({ name }: { name: string }): void {
   With two fields or more, each goes on a line of its own.
 - \`this.data\` is its fields, parsed; only the entity reads it. \`toDTO()\` is what use cases return.
 - \`this.change\` parses the whole entity again with its fields and moves \`updatedAt\`; it never takes \`id\`,
-  \`createdAt\` or \`updatedAt\`.
+  \`createdAt\` or \`updatedAt\`. A field given \`undefined\` stays as it is.
+- \`this.change\` returns the fields that changed: what it already is is not one of them. A method that tells
+  one event per change reads them, \`if (changed.includes('name')) { … }\`, and tracks \`<Entity>_Updated\` when
+  \`changed.length\`.
 - A method that calls \`this.change\` tracks \`<Entity>_Updated\` too, besides the event that names what happened.
   Make it once with \`bunx newt add event work/note updated\`.
 - \`now()\` from \`@newt-js/core\` is the time: tests move it. Never \`new Date()\`.

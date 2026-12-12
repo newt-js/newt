@@ -150,10 +150,27 @@ describe('change', () => {
       }
     }
     const tidy = Tidy.of()
-    tidy.apply({ name: '  Bea  ', tags: undefined })
+    tidy.apply({ name: '  Bea  ' })
 
-    expect(tidy.toDTO()).toMatchObject({ name: 'Bea', tags: [] })
-    expect(tidy.getChanges()).toEqual({ name: 'Bea', tags: [] })
+    expect(tidy.toDTO()).toMatchObject({ name: 'Bea' })
+    expect(tidy.getChanges()).toEqual({ name: 'Bea' })
+  })
+
+  test('a change says which fields changed: a field given undefined, or what it already is, is not one of them', () => {
+    const Named = z.object({ id: z.string(), name: z.string(), tags: z.array(z.string()), createdAt: z.string().default(''), updatedAt: z.string().default('') })
+    class Card extends Entity<typeof Named> {
+      static of() {
+        return new Card(Named, { id: 'c', name: 'x', tags: ['a'], version: 1 }, false)
+      }
+      apply(changes: { name?: string | undefined, tags?: string[] | undefined }) {
+        return this.change(changes)
+      }
+    }
+    const card = Card.of()
+
+    expect(card.apply({ name: 'y', tags: undefined })).toEqual(['name'])
+    expect(card.apply({ name: 'y', tags: ['a'] })).toEqual([])
+    expect(card.toDTO()).toMatchObject({ name: 'y', tags: ['a'] })
   })
 
   test('a change the schema refuses as a whole, across fields, is refused, and changes nothing', () => {

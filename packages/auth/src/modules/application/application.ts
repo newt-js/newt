@@ -45,22 +45,15 @@ export class Application extends Entity<typeof ApplicationFields> {
     if (this.data.slug === AUTH_SLUG && changes.homeUrl !== undefined) {
       throw new AuthHomeFixed()
     }
-    const before = this.toDTO()
-    // What is not given stays as it is.
-    this.change(Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)))
-    const after = this.toDTO()
-    const renamed = after.name !== before.name
-    const registrationChanged = after.registration !== before.registration
-    const homeChanged = after.homeUrl !== before.homeUrl
-    if (!renamed && !registrationChanged && !homeChanged) {
-      return
+    const changed = this.change(changes)
+    if (changed.length) {
+      this.trackEvent(new Application_Updated(this.toDTO()))
     }
-    this.trackEvent(new Application_Updated(after))
-    if (renamed) {
-      this.trackEvent(new Application_Renamed(after))
+    if (changed.includes('name')) {
+      this.trackEvent(new Application_Renamed(this.toDTO()))
     }
-    if (registrationChanged) {
-      this.trackEvent(new Application_RegistrationChanged(after))
+    if (changed.includes('registration')) {
+      this.trackEvent(new Application_RegistrationChanged(this.toDTO()))
     }
   }
 

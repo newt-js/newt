@@ -128,11 +128,16 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
     return this.decoded as z.infer<TSchema>
   }
 
-  protected change(partial: Partial<Omit<Resolved<z.input<TSchema>, TReferences>, 'id'>>): void {
+  /**
+   * Changes the fields it is given, and says which of them changed: a field given `undefined` is left as it is, and one
+   * given what it already is does not change.
+   */
+  protected change(partial: { [K in keyof Omit<Resolved<z.input<TSchema>, TReferences>, 'id'>]?: Resolved<z.input<TSchema>, TReferences>[K] | undefined }): Array<Extract<keyof z.infer<TSchema>, string>> {
     if (this.deletion !== 'none') {
       throw new DeletedEntityNotChangeable()
     }
-    const given = Object.entries(keptOf(partial, this.schema.shape, this.references)).filter(([key]) => key !== 'id')
+    const defined = Object.fromEntries(Object.entries(partial).filter(([, value]) => value !== undefined))
+    const given = Object.entries(keptOf(defined, this.schema.shape, this.references)).filter(([key]) => key !== 'id')
     for (const [key] of given) {
       if (TIMESTAMP_FIELDS.includes(key)) {
         throw new UnknownEntityField(key, 'the framework keeps it, and a save never stores a change to it')
@@ -143,19 +148,20 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
     }
     const parsed = this.parsed({ ...this.current, ...Object.fromEntries(given) }, this.constructor.name, this.id)
 
-    let mutated = false
+    const changed: string[] = []
     for (const [key] of given) {
       const value = plain(parsed[key])
       if (!isDeepStrictEqual(this.current[key], value)) {
         this.current[key] = value
-        mutated = true
+        changed.push(key)
       }
     }
-    if (mutated) {
+    if (changed.length) {
       this.current.updatedAt = clockNow().toISOString()
       this.changed = true
       this.decoded = null
     }
+    return changed as Array<Extract<keyof z.infer<TSchema>, string>>
   }
 
   getChanges(): Partial<Plain<z.infer<TSchema>>> | null {

@@ -124,12 +124,30 @@ Pon la regla en la entidad, no en el caso de uso. `complete()` rechaza una tarea
 
 `change` mantiene estas reglas:
 
-- `id` se ignora.
+- `id` se ignora, y también un campo que recibe `undefined`: se queda como está.
 - `createdAt` y `updatedAt` lanzan `UnknownEntityField`: los lleva newt.
 - Un campo que el schema no tiene lanza `UnknownEntityField`.
 - Se valida otra vez la entidad entera. Si ya no pasa, lanza `InvalidEntity` y no cambia nada.
 - `updatedAt` pasa a ahora solo cuando un valor cambió de verdad.
 - Una entidad borrada lanza `DeletedEntityNotChangeable`.
+- Devuelve los campos que cambiaron. Un campo que recibe lo que ya tiene no es uno de ellos.
+
+Un método que cuenta un evento por cambio lee lo que devuelve `change`:
+
+```ts title="src/contexts/tasks/modules/task/task.ts"
+update({ title, done }: {
+  title?: string | undefined,
+  done?: boolean | undefined,
+}): void {
+  const changed = this.change({ title, doneAt: done === undefined ? undefined : done ? now().toISOString() : null })
+  if (changed.includes('title')) {
+    this.trackEvent(new Task_Renamed(this.data))
+  }
+  if (changed.length) {
+    this.trackEvent(new Task_Updated(this.data))
+  }
+}
+```
 
 Para borrarla, un método llama al protegido `markAsDeleted()`. El repositorio borra la fila en el siguiente guardado, o solo rellena su `deletedAt` si el repositorio usa `softDelete` (ver [Repositorios](/es/concepts/repositories/)). Una entidad nunca guardada lanza `NewEntityNotDeletable`, y una ya borrada lanza `EntityAlreadyDeleted`.
 

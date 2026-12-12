@@ -124,12 +124,30 @@ Put the rule in the entity, not in the use case. `complete()` refuses a task alr
 
 `change` holds these rules:
 
-- `id` is ignored.
+- `id` is ignored, and so is a field given `undefined`: it stays as it is.
 - `createdAt` and `updatedAt` throw `UnknownEntityField`: newt keeps them.
 - A field the schema does not have throws `UnknownEntityField`.
 - The whole entity is parsed again. If it no longer passes, it throws `InvalidEntity` and nothing changes.
 - `updatedAt` moves to now only when a value really changed.
 - A deleted entity throws `DeletedEntityNotChangeable`.
+- It returns the fields that changed. A field given what it already is is not one of them.
+
+A method that tells one event per change reads what `change` returns:
+
+```ts title="src/contexts/tasks/modules/task/task.ts"
+update({ title, done }: {
+  title?: string | undefined,
+  done?: boolean | undefined,
+}): void {
+  const changed = this.change({ title, doneAt: done === undefined ? undefined : done ? now().toISOString() : null })
+  if (changed.includes('title')) {
+    this.trackEvent(new Task_Renamed(this.data))
+  }
+  if (changed.length) {
+    this.trackEvent(new Task_Updated(this.data))
+  }
+}
+```
 
 To delete it, a method calls the protected `markAsDeleted()`. The repository deletes the row on the next save, or only stamps its `deletedAt` when the repository uses `softDelete` (see [Repositories](/concepts/repositories/)). An entity never saved throws `NewEntityNotDeletable`, and one already deleted throws `EntityAlreadyDeleted`.
 

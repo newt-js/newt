@@ -50,7 +50,7 @@ export class Task extends Entity<typeof TaskFields> {
 | `isDeleted` | getter | `true` after `markAsDeleted()`. |
 | `hasPendingChanges` | getter | New, marked as deleted, or changed since read. |
 | `data` | protected getter | The current fields. |
-| `change(partial)` | protected | Sets fields and parses them again. Bumps `updatedAt` when something changed. |
+| `change(partial)` | protected | Sets the fields given, `undefined` ones left as they are, and parses them again. Bumps `updatedAt` when something changed. Returns the fields that changed. |
 | `markAsDeleted()` | protected | Marks it for deletion at the next save. |
 | `trackEvent(event)` | protected | Keeps an event to publish when it is saved. A second event with the same name replaces the first. |
 | `getChanges()` | method | The changed fields, or `null`. |

@@ -46,8 +46,7 @@ export class ApplicationClient
   update(
     changes: Partial<Pick<z.output<typeof ApplicationClientFields>, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>,
   ): void {
-    this.change(Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)))
-    if (this.hasPendingChanges) {
+    if (this.change(changes).length) {
       this.trackEvent(new ApplicationClient_Updated(this.data))
     }
   }

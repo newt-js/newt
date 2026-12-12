@@ -50,16 +50,14 @@ export class User extends Entity<typeof UserFields, typeof UserFields, UserRefer
 
   /** The same name as before changes nothing, and nothing is told. */
   rename(name: string): void {
-    this.change({ name })
-    if (this.hasPendingChanges) {
+    if (this.change({ name }).length) {
       this.trackEvent(new User_Updated(this.data))
     }
   }
 
   /** Its email is its own: it opened a link sent there. One already verified changes nothing, and nothing is told. */
   verifyEmail(): void {
-    this.change({ emailVerified: true })
-    if (this.hasPendingChanges) {
+    if (this.change({ emailVerified: true }).length) {
       this.trackEvent(new User_Updated(this.data))
     }
   }
