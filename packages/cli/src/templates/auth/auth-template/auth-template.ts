@@ -6,7 +6,6 @@ import { CONTEXTS_FOLDER }       from '../../../project/backend-contexts/backend
 import { openingLines }          from '../../context/context-template/context-template'
 import type { TemplateVersions } from '../../template-versions/template-versions'
 import { AUTH_CONTEXT_TS }       from '../files/auth-context-ts'
-import { AUTH_SITE_TS }          from '../files/auth-site-ts'
 
 export const AUTH = contextNames('auth')
 
@@ -35,7 +34,6 @@ export function authTemplate({ backend, versions }: AuthTemplateOptions): FileCh
   const folder = at(join(CONTEXTS_FOLDER, AUTH.folder))
   return [
     { action: 'create', path: join(folder, 'auth.context.ts'), content: AUTH_CONTEXT_TS },
-    { action: 'create', path: join(folder, 'auth.site.ts'), content: AUTH_SITE_TS },
     { action: 'complete-json', path: at('package.json'), values: { dependencies: { '@newt-js/auth': versions.newt } } },
     { action: 'complete-env', path: at('.env'), variables: authEnv(false) },
     { action: 'complete-env', path: at('.env.example'), variables: authEnv(true) },

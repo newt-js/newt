@@ -9,13 +9,13 @@ import { authTemplate }     from '../../templates/auth/auth-template/auth-templa
 import { templateVersions } from '../../templates/template-versions/template-versions'
 import { defineCommand }    from '../command'
 
-/** The contexts whose site gives no host: they answer at any host but those another context takes. */
+/** The contexts that still answer where siteOf says, at any host but those another context takes. */
 async function contextsAtNoHost(backend: string): Promise<string[]> {
   const names = (await backendContexts(backend)).map(each => each.name).filter(name => name !== AUTH.folder)
   const atNoHost: string[] = []
   for (const name of names) {
-    const site = await Bun.file(join(backend, CONTEXTS_FOLDER, name, `${name}.site.ts`)).text().catch(() => '')
-    if (!/\bhost\b/.test(site.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, ''))) atNoHost.push(name)
+    const context = await Bun.file(join(backend, CONTEXTS_FOLDER, name, `${name}.context.ts`)).text().catch(() => '')
+    if (context.includes(`siteOf('${name}')`)) atNoHost.push(name)
   }
   return atNoHost
 }
@@ -35,7 +35,7 @@ export const ADD_AUTH = defineCommand({
       changes: authTemplate({ backend: relative(cwd, backend), versions }),
       nextSteps: [
         'bun install: @newt-js/auth is a dependency now',
-        ...atNoHost.map(name => `${name} answers at no host, and auth takes the host of PUBLIC_URL, whose requests are then its contexts' alone: give ${name} that host in ${name}.site.ts, siteOf('${name}', { host, app: '/${name}', api: '/${name}/api' })`),
+        ...atNoHost.map(name => `${name} answers at no host, and auth takes the host of PUBLIC_URL, whose requests are then its contexts' alone: give ${name} that host in the open of ${name}.context.ts: const site = { host, app: '/${name}', api: '/${name}/api' }`),
         "sign a context's people in through auth with @newt-js/auth/client: docs/newt/contexts.md#auth says how",
         'bun run dev',
       ],

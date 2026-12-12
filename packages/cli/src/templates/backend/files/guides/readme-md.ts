@@ -49,8 +49,7 @@ src/index.ts                    startBackend: opens the contexts and serves them
 src/auth.ts                     authenticate: who calls, for every context's router
 src/contexts/contexts.ts        the contexts the backend opens
 ${parts.testDatabaseLine}src/contexts/<context>/
-  <context>.context.ts          opens its database and files, builds its modules in initialize
-  <context>.site.ts             where it answers: its API at /<context>/api
+  <context>.context.ts          where it answers, opens its database and files, builds its modules in initialize
   migrations/                   its SQL, <number>_<name>_up.sql and _down.sql
   scopes/                       the scopes of its accounts, as workspace-scope.ts
   modules/<module>/

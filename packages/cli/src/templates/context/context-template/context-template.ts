@@ -9,7 +9,6 @@ import { SRC_AUTH_TS }        from '../../backend/files/src-auth-ts'
 import { STORE_DATABASES }    from '../../stores/store-databases'
 import { STORE_FILES }        from '../../stores/store-files'
 import { contextTs }          from '../files/context-ts'
-import { siteTs }             from '../files/site-ts'
 
 export type ContextTemplateOptions = { backend: string, packageName: string, names: ContextNames, stores: Required<{ [K in keyof BackendStores]: NonNullable<BackendStores[K]> }>, migrated?: boolean, besideAuth?: boolean }
 
@@ -29,8 +28,7 @@ export function contextTemplate({ backend, packageName, names, stores, migrated 
   const folder = at(join(CONTEXTS_FOLDER, names.folder))
   const variables = { ...database.contextEnv(names.env, names.folder, packageName), ...files.contextEnv(names.env, names.folder, packageName) }
   return [
-    { action: 'create', path: join(folder, `${names.folder}.context.ts`), content: contextTs(names, stores) },
-    { action: 'create', path: join(folder, `${names.folder}.site.ts`), content: siteTs(names, besideAuth) },
+    { action: 'create', path: join(folder, `${names.folder}.context.ts`), content: contextTs(names, stores, besideAuth) },
     // Once it has a migration, add module removed it: the folder needs it no more.
     ...migrated ? [] : [{ action: 'create' as const, path: join(folder, 'migrations/.gitkeep'), content: '' }],
     { action: 'create', path: at('src/auth.ts'), content: SRC_AUTH_TS, kept: AUTH_KEPT },

@@ -30,17 +30,33 @@ export const contextUsesHead = ({ type }: ContextNames) => `export type ${type}_
 /** The line of <ctx>.context.ts that opens its class, above which goes the type of the contexts it is opened with. */
 export const contextClassHead = ({ type }: ContextNames) => `export class ${type}_Context extends BoundedContext {`
 
-export function contextTs(names: ContextNames, stores: ContextStores): string {
-  const { folder, type, camel } = names
+/**
+ * Where it answers, in its open. Beside newt's auth, which takes the host of PUBLIC_URL, at that host too: a host a
+ * context takes is its contexts' alone.
+ */
+function siteLines(folder: string, besideAuth: boolean): string {
+  if (besideAuth) {
+    return `    // At the host of PUBLIC_URL, beside auth: a host taken by a context is theirs alone.
+    const site = {
+      host: new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname,
+      app: '/${folder}',
+      api: '/${folder}/api',
+    }`
+  }
+  return `    // Its app at /${folder} and its API at /${folder}/api, unless .env says otherwise.
+    const site = siteOf('${folder}')`
+}
+
+export function contextTs(names: ContextNames, stores: ContextStores, besideAuth = false): string {
+  const { folder, type } = names
   const database = STORE_DATABASES[stores.database]
   const files = STORE_FILES[stores.files]
   return `import { join } from 'node:path'
 import { BoundedContext, ContextBase, type DataPlace, type Platform } from '@newt-js/core/application'
 import { ${database.adapter} } from '${database.from}'
 import { ${files.adapter} } from '${files.from}'
-import { HttpRouter, openData, type ContextToRun } from '@newt-js/core/http'
+import { HttpRouter, openData, ${besideAuth ? '' : 'siteOf, '}type ContextToRun } from '@newt-js/core/http'
 import { authenticate } from '../../auth'
-import { ${camel}Site } from './${folder}.site'
 
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
@@ -57,7 +73,7 @@ ${contextInitializeHead(names, false)}
   }
 
 ${contextOpenHead(names, false)}
-    const site = ${camel}Site()
+${siteLines(folder, besideAuth)}
     const router = new HttpRouter({ prefix: site.api, host: site.host })
     router.authenticateWith(authenticate)
     const { database, storage } = await openData('${folder}', {

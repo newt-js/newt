@@ -51,12 +51,12 @@ Of a module of another context, import only what its \`index.ts\` offers.
 newt's auth is a context of sign-in in its package, \`@newt-js/auth\`: an OpenID Connect provider whose applications each
 have their own people. \`bunx newt add auth\` puts it beside the others, in \`src/contexts/auth/\`:
 
-- \`auth.context.ts\` exports \`Auth_Context\`: as a value it opens the package's context where \`auth.site.ts\` says, as
-  every context is opened in \`contexts.ts\`; as a type it is that context, which \`newt add deps <context>/<module> auth\`
-  hands a module. Its modules and migrations are the package's: the command line and the lint leave them alone.
-- \`auth.site.ts\` puts its API at \`/auth/api\`, at the host of \`PUBLIC_URL\` and at a subdomain of it for each
-  application, as part of its issuer: \`http://staff.localhost:3000/auth/api\`. A host a context takes is its contexts'
-  alone, so the others answer at that host too: \`siteOf('staff', { host, app: '/staff', api: '/staff/api' })\`, as
+- \`auth.context.ts\` exports \`Auth_Context\`: as a value it opens the package's context, as every context is opened in
+  \`contexts.ts\`; as a type it is that context, which \`newt add deps <context>/<module> auth\` hands a module. Its
+  modules and migrations are the package's: the command line and the lint leave them alone.
+- Its open puts its API at \`/auth/api\`, at the host of \`PUBLIC_URL\` and at a subdomain of it for each application, as
+  part of its issuer: \`http://staff.localhost:3000/auth/api\`. A host a context takes is its contexts' alone, so the
+  others answer at that host too: \`const site = { host, app: '/staff', api: '/staff/api' }\` in their open, as
   \`newt add context\` writes them once auth is there.
 - It serves no screens: the apps make their own, with the DTOs \`@newt-js/auth\` exports.
 
