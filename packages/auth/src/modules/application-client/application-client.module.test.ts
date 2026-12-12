@@ -1,4 +1,5 @@
 import { NotFoundError }                 from '@newt-js/core'
+import type { RowOf }                    from '@newt-js/core'
 import type { TestContext }              from '@newt-js/core/application/testing'
 import { testContext }                   from '@newt-js/core/application/testing'
 import { MemoryCluster }                 from '@newt-js/core/cluster/memory'
@@ -12,8 +13,8 @@ import { join }                          from 'node:path'
 import { ZodError }                      from 'zod'
 // --------------------------------------------------------
 import { Auth_Context }                  from '../../auth.context'
+import type { ApplicationClient }        from './application-client'
 import type { ApplicationClient_Module } from './application-client.module'
-import type { ApplicationClientRow }     from './application-client.repository'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 const JSON_HEADERS = { 'content-type': 'application/json' }
@@ -81,7 +82,7 @@ test('its secret is seen once, when registered, and kept only as a hash', async 
   expect(await applicationClients.get(client.id)).not.toHaveProperty('secretHash')
   expect(told).toHaveLength(1)
   expect(told[0]).not.toHaveProperty('secretHash')
-  const [row] = await context.base.database.records<ApplicationClientRow>('application_client').find({})
+  const [row] = await context.base.database.records<RowOf<ApplicationClient>>('application_client').find({})
   expect(row!.secretHash).not.toContain(secret)
   expect((await register()).secret).not.toBe(secret)
 })

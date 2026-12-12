@@ -1,6 +1,7 @@
 import { z }               from 'zod'
 // --------------------------------------------------------
 import type { Json }       from '../../events/event/json'
+import type { Row }        from '../../repository/records/row'
 import type { AgentUsage } from '../agent/agent'
 
 /** How a turn goes: it waits its key's turn, works, and ends answered or failed. */
@@ -33,7 +34,7 @@ export const AgentTurnSchema = z.object({
 export const AgentTurnEventSchema = AgentTurnSchema.pick({ id: true, agent: true, key: true, state: true, failure: true, endedAt: true, createdAt: true, updatedAt: true })
 
 export type AgentTurnFields = z.infer<typeof AgentTurnSchema>
-export type AgentTurnRow = AgentTurnFields & { version: number }
+export type AgentTurnRow = Row<typeof AgentTurnSchema>
 export type AgentTurnEventDTO = z.infer<typeof AgentTurnEventSchema>
 
 /** A turn as its module reads it, with what it was asked and answered as it keeps them. */

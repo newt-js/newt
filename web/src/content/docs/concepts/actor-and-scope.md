@@ -188,8 +188,7 @@ Scope every repository whose rows all belong to one account. A `teamId` filter i
 Every repository passes options as its third argument. The generated one has no scope:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-const records = base.database.records<TaskRow>('task')
-super(base, records, { scope: 'none' })
+super(base, base.database.records('task'), { scope: 'none' })
 ```
 
 To scope it, name the field and how to read its current value:
@@ -197,11 +196,10 @@ To scope it, name the field and how to read its current value:
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
 import { team } from '../../scopes/team'
 
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    const records = base.database.records<TaskRow>('task')
-    super(base, records, {
+    super(base, base.database.records('task'), {
       scope: {
         field: 'teamId',
         current: () => {

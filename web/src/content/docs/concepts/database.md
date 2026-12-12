@@ -213,8 +213,7 @@ You do not call these from a module. Repositories, the event bus and the workers
 `records(table)` returns the rows of one table: `find`, `count`, `countBy`, `insert`, `update`, `delete` and `deleteMany`. A [repository](/concepts/repositories/) turns them into entities:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-const records = base.database.records<TaskRow>('task')
-super(base, records, { scope: 'none' })
+super(base, base.database.records('task'), { scope: 'none' })
 ```
 
 `update` and `delete` check the row's `version`. If someone saved it in the meantime, they throw `StaleVersion`. A unique constraint that fails throws `DuplicateValue`, with the fields involved. Both are [conflict errors](/concepts/errors/): by default newt runs the use case again (up to 3 times, once for a duplicate) and then answers `409`.

@@ -15,6 +15,7 @@ import type { ReadOptions }        from '../read-options'
 import type { FindOptions }        from '../records/find-options'
 import type { NewRow }             from '../records/new-row'
 import type { Records }            from '../records/records'
+import type { Row }                from '../records/row'
 import type { RowCount }           from '../records/row-count'
 import type { StoredRow }          from '../records/stored-row'
 import type { RepositoryCriteria } from '../repository-criteria'
@@ -29,12 +30,15 @@ const NOT_DELETED: Criteria<SoftDeletedRow> = Object.freeze({ deletedAt: null })
 /** The entities of other modules an entity references, as it declares them: `{ customerId: CustomerDTO }`. */
 export type ReferencesOf<E> = E extends { readonly '~references'?: infer R } ? NonNullable<R> : {}
 
+/** The row an entity is kept in, read from its schema: its fields as JSON, and its version. */
+export type RowOf<E> = E extends { readonly '~schema'?: infer S } ? NonNullable<S> extends infer T extends EntitySchema ? Row<T> & StoredRow : never : never
+
 /** A row with the entities it references in place of their ids: what an entity is built from. */
-export type ResolvedRow<Row, E> = Resolved<Row, ReferencesOf<E>>
+export type ResolvedRow<E, R = RowOf<E>> = Resolved<R, ReferencesOf<E>>
 
 export abstract class Repository<
   E extends Entity<EntitySchema>,
-  Row extends StoredRow,
+  Row extends StoredRow = RowOf<E>,
   D extends RepositoryDeps = RepositoryDeps,
 > extends BaseRepository<E, D> {
 
@@ -43,7 +47,7 @@ export abstract class Repository<
   }
 
   /** An entity from its row, with the entities it references in place of their ids. */
-  protected abstract toEntity(row: ResolvedRow<Row, E>): E
+  protected abstract toEntity(row: ResolvedRow<E, Row>): E
 
   protected toRow(entity: E): NewRow<Row> {
     const row = entity[forRepository].storedFields() as Record<string, unknown>
@@ -61,7 +65,7 @@ export abstract class Repository<
     const rows = await this.records.find(this.visible(criteria, everyScope), findOptions)
     const { references } = this.options
     const resolved = references ? await resolveReference(rows, references as object) : rows
-    return resolved.map(row => this.toEntity(row as ResolvedRow<Row, E>))
+    return resolved.map(row => this.toEntity(row as ResolvedRow<E, Row>))
   }
 
   count(criteria?: RepositoryCriteria<Row>, options?: { everyScope?: boolean | undefined }): Promise<number>

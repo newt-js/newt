@@ -390,10 +390,10 @@ Why: whoever wants to know of every change of an entity listens to one event.
 A class that extends `Repository` (or `BaseRepository`) declares no public method and overrides none: `persist`, `find`, `count`, `paginate` and `purge` are all it has. It only says how rows are read and written, in the protected `toEntity`, `toRow` and `toChanges`.
 
 ```ts
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   async findOverdue() { /* ... */ }                           // wrong
-  protected toEntity(row: ResolvedRow<TaskRow, Task>): Task { // right
+  protected toEntity(row: ResolvedRow<Task>): Task { // right
     return Task.fromDTO(row)
   }
 
@@ -535,7 +535,7 @@ No code names a table starting with `newt_`, neither in `records('…')` nor in 
 ```ts
 base.database.records('newt_job')            // wrong
 db.query('SELECT * FROM newt_job')           // wrong
-base.database.records<TaskRow>('task')       // right
+base.database.records('task')                // right
 ```
 
 Why: `newt_…` tables are newt's (jobs, schedule ticks, idempotency keys, applied migrations) and may change in any release.

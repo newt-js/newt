@@ -13,26 +13,19 @@ newt's `Repository` already knows how to read, save, check versions and publish 
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
 import { Repository }       from '@newt-js/core'
-import type { DTO }         from '@newt-js/core'
 import type { ResolvedRow } from '@newt-js/core'
 import type { ContextBase } from '@newt-js/core/application'
 // --------------------------------------------------------
 import { Task }             from './task'
-import type { TaskSchema }  from './task.schema'
 
-type TaskFields = DTO<typeof TaskSchema>
-
-export type TaskRow = TaskFields & { version: number }
-
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    const records = base.database.records<TaskRow>('task')
-    super(base, records, { scope: 'none' })
+    super(base, base.database.records('task'), { scope: 'none' })
   }
 
   protected toEntity(
-    row: ResolvedRow<TaskRow, Task>,
+    row: ResolvedRow<Task>,
   ): Task {
     return Task.fromDTO(row)
   }
@@ -43,7 +36,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 The constructor takes:
 
 - The context's base, for its transactions, its events and its use case runner.
-- `base.database.records<TaskRow>('task')`: the rows of the table `task`.
+- `base.database.records('task')`: the rows of the table `task`, typed by its entity's schema.
 - Options: `scope` (required, `'none'` or a scope), `softDelete` (default `false`) and, when its entity references others, `references`. See [Scope](#scope), [Soft delete](#soft-delete) and [References to other modules](#references-to-other-modules).
 
 A repository has no methods of its own: `find`, `count`, `paginate`, `persist` and `purge`, which newt gives it, are all a use case calls. The lint rule `repository-public-methods` refuses a public method, or one that overrides those: what a module decides belongs in its use cases and its entity.
@@ -241,14 +234,13 @@ Of the retries, at most one follows a `DuplicateValue` by default (`conflictRetr
 When its entity references entities of other modules (see [Entities](/concepts/entities/#references-to-other-modules)), a repository is given, in its options, how each one loads: the other module's `find`, by id. Every read resolves them before it builds the entities:
 
 ```ts title="order.repository.ts"
-export class Order_Repository extends Repository<Order, OrderRow> {
+export class Order_Repository extends Repository<Order> {
 
   constructor(base: ContextBase, references: Loads<OrderReferences>) {
-    const records = base.database.records<OrderRow>('order')
-    super(base, records, { scope: 'none', references })
+    super(base, base.database.records('order'), { scope: 'none', references })
   }
 
-  protected toEntity(row: ResolvedRow<OrderRow, Order>): Order {
+  protected toEntity(row: ResolvedRow<Order>): Order {
     return Order.fromDTO(row)   // { customer, lines: [{ product, quantity }], version, ... }
   }
 
@@ -289,8 +281,7 @@ A string holding the NUL character or a lone surrogate cannot be stored as text.
 A scope keeps a repository to the rows of one owner, such as the current workspace:
 
 ```ts
-const records = base.database.records<TaskRow>('task')
-super(base, records, {
+super(base, base.database.records('task'), {
   scope: { field: 'workspaceId', current: currentWorkspaceId },
 })
 ```

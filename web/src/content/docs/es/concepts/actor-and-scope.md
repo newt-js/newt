@@ -188,8 +188,7 @@ Da un scope a todo repositorio cuyas filas sean todas de una sola cuenta. Un fil
 Todo repositorio pasa sus opciones como tercer argumento. El generado no tiene scope:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-const records = base.database.records<TaskRow>('task')
-super(base, records, { scope: 'none' })
+super(base, base.database.records('task'), { scope: 'none' })
 ```
 
 Para darle uno, indica el campo y cómo leer su valor actual:
@@ -197,11 +196,10 @@ Para darle uno, indica el campo y cómo leer su valor actual:
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
 import { team } from '../../scopes/team'
 
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    const records = base.database.records<TaskRow>('task')
-    super(base, records, {
+    super(base, base.database.records('task'), {
       scope: {
         field: 'teamId',
         current: () => {

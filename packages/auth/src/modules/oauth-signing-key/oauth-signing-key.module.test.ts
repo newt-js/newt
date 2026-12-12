@@ -1,3 +1,4 @@
+import type { RowOf }                  from '@newt-js/core'
 import type { TestContext }            from '@newt-js/core/application/testing'
 import { testContext }                 from '@newt-js/core/application/testing'
 import { MemoryCluster }               from '@newt-js/core/cluster/memory'
@@ -14,8 +15,8 @@ import { join }                        from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }                from '../../auth.context'
 import { NoSigningKey }                from './errors/no-signing-key'
+import type { OauthSigningKey }        from './oauth-signing-key'
 import type { OauthSigningKey_Module } from './oauth-signing-key.module'
-import type { OauthSigningKeyRow }     from './oauth-signing-key.repository'
 import type { Jwks }                   from './oauth-signing-key.schema'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
@@ -63,7 +64,7 @@ test('the JWKS and the table never show a private key in clear', async () => {
   await oauthSigningKeys.ensureActiveKey()
 
   expect(JSON.stringify(await jwksByRoute())).not.toMatch(/"(d|p|q|dp|dq|qi)":/)
-  const [row] = await context.base.database.records<OauthSigningKeyRow>('oauth_signing_key').find({})
+  const [row] = await context.base.database.records<RowOf<OauthSigningKey>>('oauth_signing_key').find({})
   expect(row!.privateKeyEncrypted).not.toContain('"d"')
 })
 

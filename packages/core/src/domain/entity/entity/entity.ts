@@ -39,6 +39,8 @@ type Fields = Record<string, unknown>
 export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema = TSchema, TReferences extends References = {}> {
   /** Its references, for the types alone: a repository reads them to know what to load. */
   declare readonly '~references'?: TReferences
+  /** The schema of what it keeps, for the types alone: a repository reads its row from it. */
+  declare readonly '~schema'?: TSchema
 
   private initial: Fields | null
   /** What it keeps, as JSON: each value object, its value. */

@@ -390,10 +390,10 @@ Por qué: quien quiere saber de cada cambio de una entidad escucha un solo event
 Una clase que extiende `Repository` (o `BaseRepository`) no declara métodos públicos ni sobrescribe ninguno: `persist`, `find`, `count`, `paginate` y `purge` es todo lo que tiene. Solo dice cómo se leen y escriben las filas, en los protegidos `toEntity`, `toRow` y `toChanges`.
 
 ```ts
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   async findOverdue() { /* ... */ }                           // mal
-  protected toEntity(row: ResolvedRow<TaskRow, Task>): Task { // bien
+  protected toEntity(row: ResolvedRow<Task>): Task { // bien
     return Task.fromDTO(row)
   }
 
@@ -535,7 +535,7 @@ Ningún código nombra una tabla que empiece por `newt_`, ni en `records('…')`
 ```ts
 base.database.records('newt_job')            // mal
 db.query('SELECT * FROM newt_job')           // mal
-base.database.records<TaskRow>('task')       // bien
+base.database.records('task')                // bien
 ```
 
 Por qué: las tablas `newt_…` son de newt (jobs, ejecuciones de tareas programadas, claves de idempotencia, migraciones aplicadas) y pueden cambiar en cualquier versión.

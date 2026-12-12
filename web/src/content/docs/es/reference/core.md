@@ -197,18 +197,18 @@ Miembros: `run(name, fn, options?)`, `receive()`, `checkWriteRule()`, `checkOneM
 
 Mira [Repositorios, filtros y páginas](/es/concepts/repositories/).
 
-### `Repository<E, Row, D = RepositoryDeps>`
+### `Repository<E, Row = RowOf<E>, D = RepositoryDeps>`
 
 Lee y guarda un tipo de entidad en una tabla.
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
+    super(base, base.database.records('task'), { scope: 'none' })
   }
 
-  protected toEntity(row: ResolvedRow<TaskRow, Task>): Task {
+  protected toEntity(row: ResolvedRow<Task>): Task {
     return Task.fromDTO(row)
   }
 
@@ -218,7 +218,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 | Miembro | Firma | Qué hace |
 |---|---|---|
 | `constructor` | `(deps: D, records: Records<Row>, options: RepositoryOptions<Row, ReferencesOf<E>>)` | |
-| `toEntity` | `protected abstract (row: ResolvedRow<Row, E>) => E` | Construye la entidad a partir de una fila, con las entidades que referencia su entidad en lugar de sus ids. |
+| `toEntity` | `protected abstract (row: ResolvedRow<E, Row>) => E` | Construye la entidad a partir de una fila, con las entidades que referencia su entidad en lugar de sus ids. |
 | `toRow` | `protected (entity: E) => NewRow<Row>` | La fila que se inserta. Sobrescríbelo para guardar otras columnas. |
 | `toChanges` | `protected (entity: E) => Partial<NewRow<Row>>` | Las columnas que se actualizan. |
 | `find` | `(criteria?, options?: ReadOptions<Row>) => Promise<E[]>` | Las entidades que cumplen los criterios. |
@@ -234,7 +234,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 | `softDelete` | `false` | Borrar pone `deletedAt` en vez de quitar la fila; las lecturas se saltan esas filas. |
 | `references` | obligatoria cuando su entidad tiene referencias | `Loads<References>`: cómo se carga cada entidad que referencia su entidad. Cada lectura las resuelve, una vez por referencia para todas sus filas. Ver [Referencias a otros módulos](/es/concepts/repositories/#referencias-a-otros-módulos). |
 
-`ReadOptions<Row>` es `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` lee más allá del scope. `ResolvedRow<Row, E>` es la fila que recibe `toEntity`, con las entidades que referencia su entidad en lugar de sus ids; `ReferencesOf<E>` es lo que referencia una entidad.
+`ReadOptions<Row>` es `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` lee más allá del scope. `RowOf<E>` es la fila en que se guarda una entidad, leída de su esquema: sus campos como JSON y su `version`. `ResolvedRow<E>` es la fila que recibe `toEntity`, con las entidades que referencia su entidad en lugar de sus ids; `ReferencesOf<E>` es lo que referencia una entidad.
 
 `SaveHooks` es `{ before?, after?, guard?, defer? }`. `guard` nombra las claves que se bloquean mientras se guarda (en Postgres y MySQL). `after` necesita un `guard`. `defer` recibe los [flujos](/es/concepts/flows/) del módulo que se ejecutan cuando el guardado confirma, guardados en su transacción: `this.flow(this.countDone, input, { key })`.
 

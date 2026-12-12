@@ -1,18 +1,19 @@
-import type { TestContext }      from '@newt-js/core/application/testing'
-import { testContext }           from '@newt-js/core/application/testing'
-import { MemoryCluster }         from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }        from '@newt-js/core/database/sqlite'
-import { HttpRouter }            from '@newt-js/core/http'
-import { afterEach }             from 'bun:test'
-import { beforeEach }            from 'bun:test'
-import { expect }                from 'bun:test'
-import { spyOn }                 from 'bun:test'
-import { test }                  from 'bun:test'
-import { join }                  from 'node:path'
+import type { RowOf }           from '@newt-js/core'
+import type { TestContext }     from '@newt-js/core/application/testing'
+import { testContext }          from '@newt-js/core/application/testing'
+import { MemoryCluster }        from '@newt-js/core/cluster/memory'
+import { SqliteDatabase }       from '@newt-js/core/database/sqlite'
+import { HttpRouter }           from '@newt-js/core/http'
+import { afterEach }            from 'bun:test'
+import { beforeEach }           from 'bun:test'
+import { expect }               from 'bun:test'
+import { spyOn }                from 'bun:test'
+import { test }                 from 'bun:test'
+import { join }                 from 'node:path'
 // --------------------------------------------------------
-import { Auth_Context }          from '../../auth.context'
-import { InvalidUserEmailLink }  from './errors/invalid-user-email-link'
-import type { UserEmailLinkRow } from './user-email-link.repository'
+import { Auth_Context }         from '../../auth.context'
+import { InvalidUserEmailLink } from './errors/invalid-user-email-link'
+import type { UserEmailLink }   from './user-email-link'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000
@@ -49,8 +50,8 @@ function tokenSent(index: number): string {
   return context.email.sent[index]!.text.split('#token=')[1]!
 }
 
-function linksOf(userId: string): Promise<UserEmailLinkRow[]> {
-  return context.base.database.records<UserEmailLinkRow>('user_email_link').find({ userId: userId as UserEmailLinkRow['userId'] })
+function linksOf(userId: string): Promise<RowOf<UserEmailLink>[]> {
+  return context.base.database.records<RowOf<UserEmailLink>>('user_email_link').find({ userId: userId as RowOf<UserEmailLink>['userId'] })
 }
 
 test('someone given access gets an email with its link, in its application\'s name', async () => {

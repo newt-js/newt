@@ -1,18 +1,14 @@
-import { Repository }                    from '@newt-js/core'
-import type { ResolvedRow }              from '@newt-js/core'
-import type { ContextBase }              from '@newt-js/core/application'
+import { Repository }                   from '@newt-js/core'
+import type { ResolvedRow }             from '@newt-js/core'
+import type { ContextBase }             from '@newt-js/core/application'
 // --------------------------------------------------------
-import { OauthAuthorization }            from './oauth-authorization'
-import type { OauthAuthorization_Deps }  from './oauth-authorization.deps'
-import type { OauthAuthorizationFields } from './oauth-authorization.schema'
+import { OauthAuthorization }           from './oauth-authorization'
+import type { OauthAuthorization_Deps } from './oauth-authorization.deps'
 
-export type OauthAuthorizationRow = OauthAuthorizationFields & { version: number }
-
-export class OauthAuthorization_Repository extends Repository<OauthAuthorization, OauthAuthorizationRow> {
+export class OauthAuthorization_Repository extends Repository<OauthAuthorization> {
 
   constructor(base: ContextBase, { applicationClient, user }: OauthAuthorization_Deps) {
-    const records = base.database.records<OauthAuthorizationRow>('oauth_authorization')
-    super(base, records, {
+    super(base, base.database.records('oauth_authorization'), {
       scope: 'none',
       references: {
         clientId: ids => applicationClient.find({ field: 'id', op: 'in', value: ids }),
@@ -21,7 +17,7 @@ export class OauthAuthorization_Repository extends Repository<OauthAuthorization
     })
   }
 
-  protected toEntity(row: ResolvedRow<OauthAuthorizationRow, OauthAuthorization>): OauthAuthorization {
+  protected toEntity(row: ResolvedRow<OauthAuthorization>): OauthAuthorization {
     return OauthAuthorization.fromDTO(row)
   }
 

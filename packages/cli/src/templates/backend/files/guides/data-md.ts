@@ -213,12 +213,11 @@ Events carry \`this.data\`, which keeps the id; \`toDTO()\` has the workspace in
 The repository loads them on every read, through the other module's \`find\`, which its module gives it:
 
 \`\`\`ts
-// note.repository.ts: the references come from the entity, so it is still Repository<Note, NoteRow>
-export class Note_Repository extends Repository<Note, NoteRow> {
+// note.repository.ts: the references come from the entity, so it is still Repository<Note>
+export class Note_Repository extends Repository<Note> {
 
   constructor(base: ContextBase, references: Loads<NoteReferences>) {
-    const records = base.database.records<NoteRow>('note')
-    super(base, records, { scope: 'none', references })
+    super(base, base.database.records('note'), { scope: 'none', references })
   }
 
 }

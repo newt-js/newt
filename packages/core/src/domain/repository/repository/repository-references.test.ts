@@ -30,7 +30,7 @@ class Order extends Entity<typeof OrderSchema, typeof OrderSchema, OrderReferenc
     return new Order(OrderSchema, props, true)
   }
 
-  static fromDTO(dto: ResolvedRow<OrderRow, Order>) {
+  static fromDTO(dto: ResolvedRow<Order, OrderRow>) {
     return new Order(OrderSchema, dto, false)
   }
 
@@ -44,7 +44,7 @@ class Orders extends Repository<Order, OrderRow> {
     super({ transactions: database, bus: { publish: () => {} } }, database.records<OrderRow>('orders'), { scope: 'none', references })
   }
 
-  protected toEntity(row: ResolvedRow<OrderRow, Order>): Order {
+  protected toEntity(row: ResolvedRow<Order, OrderRow>): Order {
     return Order.fromDTO(row)
   }
 
@@ -161,7 +161,7 @@ describe('a repository of entities with references', () => {
         super({ transactions: database, bus: { publish: () => {} } }, database.records<OrderRow>('orders'), { scope: 'none' })
       }
 
-      protected toEntity(row: ResolvedRow<OrderRow, Order>) {
+      protected toEntity(row: ResolvedRow<Order, OrderRow>) {
         return Order.fromDTO(row)
       }
     }

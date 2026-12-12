@@ -1,21 +1,22 @@
-import type { TestContext }           from '@newt-js/core/application/testing'
-import { testContext }                from '@newt-js/core/application/testing'
-import { MemoryCluster }              from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }             from '@newt-js/core/database/sqlite'
-import { HttpRouter }                 from '@newt-js/core/http'
-import { afterEach }                  from 'bun:test'
-import { beforeEach }                 from 'bun:test'
-import { expect }                     from 'bun:test'
-import { test }                       from 'bun:test'
-import type { JSONWebKeySet }         from 'jose'
-import { createLocalJWKSet }          from 'jose'
-import { jwtVerify }                  from 'jose'
-import { join }                       from 'node:path'
+import type { RowOf }              from '@newt-js/core'
+import type { TestContext }        from '@newt-js/core/application/testing'
+import { testContext }             from '@newt-js/core/application/testing'
+import { MemoryCluster }           from '@newt-js/core/cluster/memory'
+import { SqliteDatabase }          from '@newt-js/core/database/sqlite'
+import { HttpRouter }              from '@newt-js/core/http'
+import { afterEach }               from 'bun:test'
+import { beforeEach }              from 'bun:test'
+import { expect }                  from 'bun:test'
+import { test }                    from 'bun:test'
+import type { JSONWebKeySet }      from 'jose'
+import { createLocalJWKSet }       from 'jose'
+import { jwtVerify }               from 'jose'
+import { join }                    from 'node:path'
 // --------------------------------------------------------
-import { Auth_Context }               from '../../auth.context'
-import type { OauthAuthorizationRow } from './oauth-authorization.repository'
-import type { OauthDiscoveryDTO }     from './oauth-authorization.schema'
-import type { OauthTokensDTO }        from './oauth-authorization.schema'
+import { Auth_Context }            from '../../auth.context'
+import type { OauthAuthorization } from './oauth-authorization'
+import type { OauthDiscoveryDTO }  from './oauth-authorization.schema'
+import type { OauthTokensDTO }     from './oauth-authorization.schema'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 const BACKOFFICE = 'http://backoffice.auth.test'
@@ -143,7 +144,7 @@ test('with a session of the application, the browser goes back to the client wit
   expect(location!.searchParams.get('iss')).toBe(ISSUER)
   const code = location!.searchParams.get('code')!
   expect(code.length).toBeGreaterThanOrEqual(43)
-  const rows = await context.base.database.records<OauthAuthorizationRow>('oauth_authorization').find({})
+  const rows = await context.base.database.records<RowOf<OauthAuthorization>>('oauth_authorization').find({})
   expect(rows).toMatchObject([{ userId: abelId, clientId: client.id, nonce: 'the nonce', amr: ['password'] }])
   expect(JSON.stringify(rows)).not.toContain(code)
 })
@@ -159,7 +160,7 @@ test('without a session, the browser goes to sign in to the application, and com
   const back = new URL(location!.searchParams.get('return_to')!)
   expect(`${back.origin}${back.pathname}`).toBe(`${ISSUER}/oauth-authorizations/authorize`)
   expect(back.searchParams.get('code_challenge')).toBe(new URLSearchParams(query).get('code_challenge'))
-  expect(await context.base.database.records<OauthAuthorizationRow>('oauth_authorization').find({})).toEqual([])
+  expect(await context.base.database.records<RowOf<OauthAuthorization>>('oauth_authorization').find({})).toEqual([])
 })
 
 test('a session of another application is no session here', async () => {

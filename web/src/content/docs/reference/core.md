@@ -197,18 +197,18 @@ Members: `run(name, fn, options?)`, `receive()`, `checkWriteRule()`, `checkOneMo
 
 See [Repositories, filters and pages](/concepts/repositories/).
 
-### `Repository<E, Row, D = RepositoryDeps>`
+### `Repository<E, Row = RowOf<E>, D = RepositoryDeps>`
 
 Reads and saves one kind of entity in one table.
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
+    super(base, base.database.records('task'), { scope: 'none' })
   }
 
-  protected toEntity(row: ResolvedRow<TaskRow, Task>): Task {
+  protected toEntity(row: ResolvedRow<Task>): Task {
     return Task.fromDTO(row)
   }
 
@@ -218,7 +218,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 | Member | Signature | What it does |
 |---|---|---|
 | `constructor` | `(deps: D, records: Records<Row>, options: RepositoryOptions<Row, ReferencesOf<E>>)` | |
-| `toEntity` | `protected abstract (row: ResolvedRow<Row, E>) => E` | Builds the entity from a row, with the entities its entity references in place of their ids. |
+| `toEntity` | `protected abstract (row: ResolvedRow<E, Row>) => E` | Builds the entity from a row, with the entities its entity references in place of their ids. |
 | `toRow` | `protected (entity: E) => NewRow<Row>` | The row to insert. Override to store other columns. |
 | `toChanges` | `protected (entity: E) => Partial<NewRow<Row>>` | The columns to update. |
 | `find` | `(criteria?, options?: ReadOptions<Row>) => Promise<E[]>` | Entities that match. |
@@ -234,7 +234,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 | `softDelete` | `false` | A delete sets `deletedAt` instead of removing the row; reads skip those rows. |
 | `references` | required when its entity has references | `Loads<References>`: how each entity its entity references loads. Every read resolves them, once per reference for all its rows. See [References to other modules](/concepts/repositories/#references-to-other-modules). |
 
-`ReadOptions<Row>` is `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` reads past the scope. `ResolvedRow<Row, E>` is the row `toEntity` takes, with the entities its entity references in place of their ids; `ReferencesOf<E>` is what an entity references.
+`ReadOptions<Row>` is `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` reads past the scope. `RowOf<E>` is the row an entity is kept in, read from its schema: its fields as JSON and its `version`. `ResolvedRow<E>` is the row `toEntity` takes, with the entities its entity references in place of their ids; `ReferencesOf<E>` is what an entity references.
 
 `SaveHooks` is `{ before?, after?, guard?, defer? }`. `guard` names the keys to lock while saving (on Postgres and MySQL). `after` needs a `guard`. `defer` takes the [flows](/concepts/flows/) of the module to run once the save commits, kept in its transaction: `this.flow(this.countDone, input, { key })`.
 
