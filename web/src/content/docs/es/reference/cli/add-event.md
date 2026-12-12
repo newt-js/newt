@@ -51,17 +51,17 @@ Next steps:
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
 import { DomainEvent } from '@newt-js/core'
 // --------------------------------------------------------
-import { TaskSchema }  from '../task.schema'
+import { TaskFields }  from '../task.fields'
 
-export class Task_Completed extends DomainEvent<typeof TaskSchema> {
+export class Task_Completed extends DomainEvent<typeof TaskFields> {
 
   static readonly eventName = 'task.completed'
-  static readonly schema = TaskSchema
+  static readonly schema = TaskFields
 
 }
 ```
 
-El evento lleva la entidad entera, como dice `TaskSchema`. Si el módulo no tiene `TaskSchema` en `<module>.schema.ts`, el schema del evento es `z.object({ id: z.string() })`.
+El evento lleva la entidad entera, como dice `TaskFields`. Si el módulo no tiene `TaskFields` en `<module>.fields.ts`, el schema del evento es `z.object({ id: z.string() })`.
 
 ## Siguientes pasos
 

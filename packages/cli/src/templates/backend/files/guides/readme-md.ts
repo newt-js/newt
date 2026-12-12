@@ -19,7 +19,7 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
    use case whose entity method nobody writes does nothing.
 3. **Write the rule in the entity**, in a method that checks, calls \`this.change(…)\` and tracks its events; the use case
    reads the entity, calls that method and saves it with \`persist\`.
-4. **A field in a schema needs its column**: the next migration pair in the context's \`migrations/\`.
+4. **A field of the entity needs its column**: the next migration pair in the context's \`migrations/\`.
 5. **Run \`bun run typecheck\`, \`bun run test\` and \`bun run lint\`** after every change. All three must pass.
    \`bun run lint --fix\` fixes imports and style. Never turn a rule off: its message says what to write instead.
 
@@ -28,7 +28,7 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
 | A context | \`bunx newt add context <context>\` |
 | newt's auth, where people sign in, beside the contexts | \`bunx newt add auth\` |
 | A module: entity, use cases, routes, table, test | \`bunx newt add module <context>/<module>\` |
-| A use case, its input schema and its test | \`bunx newt add use-case <context>/<module> <use-case>\` |
+| A use case, its input and its test | \`bunx newt add use-case <context>/<module> <use-case>\` |
 | A route that calls a use case | \`bunx newt add route <context>/<module> <use-case>\` (\`--method\`, \`--path\`) |
 | An event | \`bunx newt add event <context>/<module> <event>\` |
 | An error | \`bunx newt add error <context>/<module> <error> --kind <validation, unauthorized, forbidden, not-found, conflict>\` |
@@ -55,7 +55,8 @@ ${parts.testDatabaseLine}src/contexts/<context>/
   modules/<module>/
     <module>.module.ts          its use cases, the @UseCase() methods
     <module>.ts                 its one entity
-    <module>.schema.ts          its zod schemas, DTOs and filter
+    <module>.fields.ts          what its entity is: its fields and their rules
+    <module>.contract.ts        what crosses it: its DTO, the input of each use case, its filter
     <module>.repository.ts      how its entity is read and saved
     <module>.routes.ts          its HTTP routes
     <module>.deps.ts            the modules it uses
@@ -88,7 +89,7 @@ a thing goes before writing it:
 
 - One module, one entity. What grows with use or is listed on its own (a workspace's notes) is a module of its own
   that keeps the other's id, never an array inside it.
-- Every public method of a module is a \`@UseCase()\`; it parses its input with its schema first.
+- Every public method of a module is a \`@UseCase()\`; it parses its input first, \`XCreateInput.parse(input)\`.
 - A use case saves only its own module. To change another, that module reacts to an event, or the save defers a flow.
 - A module never reacts to its own events. Another module is reached through \`this.deps\`, and imported only through
   its \`index.ts\` (\`'../workspace'\`), as types and errors.

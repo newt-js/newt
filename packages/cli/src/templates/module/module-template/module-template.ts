@@ -7,16 +7,17 @@ import { CONTEXTS_FOLDER }   from '../../../project/backend-contexts/backend-con
 import { fittedCall }        from '../../fitted-call/fitted-call'
 import { fitting }           from '../../fitted-call/fitted-call'
 import type { DatabaseKind } from '../../stores/store-databases'
+import { contractTs }        from '../files/contract-ts'
 import { entityTs }          from '../files/entity-ts'
 import { errorNotFoundTs }   from '../files/error-not-found-ts'
 import { eventCreatedTs }    from '../files/event-created-ts'
+import { fieldsTs }          from '../files/fields-ts'
 import { idTs }              from '../files/id-ts'
 import { indexTs }           from '../files/index-ts'
 import { moduleTestTs }      from '../files/module-test-ts'
 import { moduleTs }          from '../files/module-ts'
 import { repositoryTs }      from '../files/repository-ts'
 import { routesTs }          from '../files/routes-ts'
-import { schemaTs }          from '../files/schema-ts'
 import { moduleMigration }   from '../migrations'
 
 export type ModuleTemplateOptions = { backend: string, context: ContextNames, names: ModuleNames, database: DatabaseKind, migration: string }
@@ -36,7 +37,8 @@ export function moduleTemplate({ backend, context, names, database, migration }:
   const folder = join(contextFolder, 'modules', names.folder)
   const files: Record<string, string> = {
     [`attributes/${names.folder}-id.ts`]: idTs(names),
-    [`${names.folder}.schema.ts`]: schemaTs(names),
+    [`${names.folder}.fields.ts`]: fieldsTs(names),
+    [`${names.folder}.contract.ts`]: contractTs(names),
     [`events/${names.folder}-created.ts`]: eventCreatedTs(names),
     [`errors/${names.folder}-not-found.ts`]: errorNotFoundTs(names),
     [`${names.folder}.ts`]: entityTs(names),

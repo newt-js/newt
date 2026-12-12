@@ -72,7 +72,7 @@ const page = await fetch(`${api}/tasks`).then(response => response.json())
 
 - El navegador envía las cookies del backend con estas peticiones, así que una cookie de sesión las autentica. Mira [autenticación](/es/guides/authentication/).
 - Un `POST`, `PUT`, `PATCH` o `DELETE` desde la página pasa la comprobación de origen cruzado, porque viene del propio origen del backend.
-- Importa los tipos de los schemas del contexto con `import type`, para que la app nunca copie un DTO a mano ni importe código del servidor.
+- Importa los tipos de los contratos del contexto con `import type`, para que la app nunca copie un DTO a mano ni importe código del servidor.
 
 :::tip
 Lee el `code` de una respuesta de error, como `task.not_found`, para decidir qué muestra la página. Mira [errores](/es/concepts/errors/).

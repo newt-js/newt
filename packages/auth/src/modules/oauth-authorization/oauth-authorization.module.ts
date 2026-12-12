@@ -17,25 +17,20 @@ import { UnsupportedGrantType }                                    from './error
 import { OauthAuthorization_Created }                              from './events/oauth-authorization-created'
 import { OauthAuthorization_Updated }                              from './events/oauth-authorization-updated'
 import { OauthAuthorization }                                      from './oauth-authorization'
+import { OauthAuthorizationAuthorizeInput }                        from './oauth-authorization.contract'
+import type { OauthAuthorizationAuthorizeOutput }                  from './oauth-authorization.contract'
+import type { OauthAuthorizationDTO }                              from './oauth-authorization.contract'
+import type { OauthAuthorizationDiscoveryOutput }                  from './oauth-authorization.contract'
+import { OauthAuthorizationEndSessionInput }                       from './oauth-authorization.contract'
+import type { OauthAuthorizationEndSessionOutput }                 from './oauth-authorization.contract'
+import { OauthAuthorizationExchangeInput }                         from './oauth-authorization.contract'
+import type { OauthAuthorizationExchangeOutput }                   from './oauth-authorization.contract'
+import { OauthAuthorizationSendLogoutInput }                       from './oauth-authorization.contract'
+import { OauthAuthorizationUserInfoInput }                         from './oauth-authorization.contract'
+import type { OauthAuthorizationUserInfoOutput }                   from './oauth-authorization.contract'
 import type { OauthAuthorization_Deps }                            from './oauth-authorization.deps'
 import { OauthAuthorization_Repository }                           from './oauth-authorization.repository'
 import { registerOauthAuthorizationRoutes }                        from './oauth-authorization.routes'
-import type { OauthAuthorizationAuthorizeDTO }                     from './oauth-authorization.schema'
-import { OauthAuthorizationAuthorizeSchema }                       from './oauth-authorization.schema'
-import type { OauthAuthorizationDTO }                              from './oauth-authorization.schema'
-import type { OauthAuthorizationEndSessionDTO }                    from './oauth-authorization.schema'
-import { OauthAuthorizationEndSessionSchema }                      from './oauth-authorization.schema'
-import type { OauthAuthorizationExchangeDTO }                      from './oauth-authorization.schema'
-import { OauthAuthorizationExchangeSchema }                        from './oauth-authorization.schema'
-import type { OauthAuthorizationRedirectDTO }                      from './oauth-authorization.schema'
-import type { OauthAuthorizationSendLogoutDTO }                    from './oauth-authorization.schema'
-import { OauthAuthorizationSendLogoutSchema }                      from './oauth-authorization.schema'
-import type { OauthAuthorizationUserInfoDTO }                      from './oauth-authorization.schema'
-import { OauthAuthorizationUserInfoSchema }                        from './oauth-authorization.schema'
-import type { OauthDiscoveryDTO }                                  from './oauth-authorization.schema'
-import type { OauthEndSessionDTO }                                 from './oauth-authorization.schema'
-import type { OauthTokensDTO }                                     from './oauth-authorization.schema'
-import type { OauthUserInfoDTO }                                   from './oauth-authorization.schema'
 import { sendLogoutToken }                                         from './services/send-logout-token'
 import { OauthAuthorization_SendLogout_On_UserCredential_Updated } from './workers/oauth-authorization.send-logout.on.user-credential.updated'
 import { OauthAuthorization_SendLogout_On_User_AccessRevoked }     from './workers/oauth-authorization.send-logout.on.user.access-revoked'
@@ -145,7 +140,7 @@ export class OauthAuthorization_Module extends Module {
 
   /** The OpenID configuration of the application at a host: each one has its own issuer. */
   @UseCase()
-  async discovery(host: string): Promise<OauthDiscoveryDTO> {
+  async discovery(host: string): Promise<OauthAuthorizationDiscoveryOutput> {
     const issuer = await this.issuerAt(host)
     return {
       issuer,
@@ -175,8 +170,8 @@ export class OauthAuthorization_Module extends Module {
    * session of the application, or with one of another than the login_hint, the browser goes to sign in, and comes back here.
    */
   @UseCase()
-  async authorize(input: OauthAuthorizationAuthorizeDTO): Promise<OauthAuthorizationRedirectDTO> {
-    const { host, cookies, query } = OauthAuthorizationAuthorizeSchema.parse(input)
+  async authorize(input: OauthAuthorizationAuthorizeInput): Promise<OauthAuthorizationAuthorizeOutput> {
+    const { host, cookies, query } = OauthAuthorizationAuthorizeInput.parse(input)
     const { application, url } = await this.deps.application.fromHost(host)
     const issuer = `${url}${this.prefix}`
     const client = await this.clientOf(query.client_id)
@@ -227,8 +222,8 @@ export class OauthAuthorization_Module extends Module {
    * A code used twice, late, or by another client is refused, all with the same error.
    */
   @UseCase()
-  async exchange(input: OauthAuthorizationExchangeDTO): Promise<OauthTokensDTO> {
-    const { host, clientId, clientSecret, form } = OauthAuthorizationExchangeSchema.parse(input)
+  async exchange(input: OauthAuthorizationExchangeInput): Promise<OauthAuthorizationExchangeOutput> {
+    const { host, clientId, clientSecret, form } = OauthAuthorizationExchangeInput.parse(input)
     const { application, url } = await this.deps.application.fromHost(host)
     const client = await this.deps.applicationClient.verifySecret({ clientId, secret: clientSecret })
     if (client?.application.id !== application.id) {
@@ -262,8 +257,8 @@ export class OauthAuthorization_Module extends Module {
    * link from anywhere signs no one out. It ends nothing: this module never writes sessions.
    */
   @UseCase()
-  async endSession(input: OauthAuthorizationEndSessionDTO): Promise<OauthEndSessionDTO> {
-    const { host, query } = OauthAuthorizationEndSessionSchema.parse(input)
+  async endSession(input: OauthAuthorizationEndSessionInput): Promise<OauthAuthorizationEndSessionOutput> {
+    const { host, query } = OauthAuthorizationEndSessionInput.parse(input)
     const { application, url } = await this.deps.application.fromHost(host)
     const hint = query.id_token_hint === undefined
       ? null
@@ -293,8 +288,8 @@ export class OauthAuthorization_Module extends Module {
    * the application at that host: an id_token, an expired token or one of another application, `InvalidToken`.
    */
   @UseCase()
-  async userInfo(input: OauthAuthorizationUserInfoDTO): Promise<OauthUserInfoDTO> {
-    const { host, accessToken } = OauthAuthorizationUserInfoSchema.parse(input)
+  async userInfo(input: OauthAuthorizationUserInfoInput): Promise<OauthAuthorizationUserInfoOutput> {
+    const { host, accessToken } = OauthAuthorizationUserInfoInput.parse(input)
     const { url } = await this.deps.application.fromHost(host)
     const claims = await this.deps.oauthSigningKey.verify({ token: accessToken, issuer: `${url}${this.prefix}`, type: 'at+jwt' })
     const now = Math.floor(this.base.clock.now().getTime() / 1000)
@@ -318,8 +313,8 @@ export class OauthAuthorization_Module extends Module {
    * nothing of it ends every session of the user. One that does not take it, and it is sent again to all: twice is as once.
    */
   @UseCase()
-  async sendLogout(input: OauthAuthorizationSendLogoutDTO): Promise<void> {
-    const { userId, signedInUntil } = OauthAuthorizationSendLogoutSchema.parse(input)
+  async sendLogout(input: OauthAuthorizationSendLogoutInput): Promise<void> {
+    const { userId, signedInUntil } = OauthAuthorizationSendLogoutInput.parse(input)
     const { application } = await this.deps.user.get(userId.value)
     const clients = (await this.deps.applicationClient.find({ applicationId: application.id })).filter(each => each.backchannelLogoutUri !== null)
     if (clients.length === 0) {
@@ -354,7 +349,7 @@ export class OauthAuthorization_Module extends Module {
   private async tokensOf(
     { client, user, scopes, nonce, amr, authTime }: OauthAuthorizationDTO,
     { issuer, audience, now }: { issuer: string, audience: string, now: Date },
-  ): Promise<OauthTokensDTO> {
+  ): Promise<OauthAuthorizationExchangeOutput> {
     const iat = Math.floor(now.getTime() / 1000)
     const common = { iss: issuer, sub: user.id, iat, exp: iat + TOKEN_LIFETIME_S, auth_time: Math.floor(Date.parse(authTime) / 1000), amr }
     const idClaims = { ...common, aud: client.id, azp: client.id, ...nonce === null ? {} : { nonce }, ...this.claimsOf(user, scopes) }

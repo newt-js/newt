@@ -80,26 +80,28 @@ export class DueDate extends Day {
 
 ## Using one in a schema
 
-Put its `schema()` in the module's schema. The field then has the value object's rules:
+Put its `schema()` in the module's fields. The field then has the value object's rules:
 
-```ts title="src/contexts/tasks/modules/task/task.schema.ts"
-export const TaskSchema = z.object({
+```ts title="src/contexts/tasks/modules/task/task.fields.ts"
+export const TaskFields = z.object({
   id: TaskId.schema(),
   name: z.string().trim().min(1).max(100),
   priority: Priority.schema(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
-
-export type TaskDTO = DTO<typeof TaskSchema>
 ```
 
-The entity holds the objects: `this.data.priority` is a `Priority`, so the entity calls `this.data.priority.isUrgent()`. Its row, its `toDTO()` and its events' `payload` are JSON and hold the value: `TaskDTO['priority']` is the string, as `DTO<typeof TaskSchema>` says. A worker is given the objects again (`Task_Completed['data']`).
+```ts title="src/contexts/tasks/modules/task/task.contract.ts"
+export type TaskDTO = DTO<typeof TaskFields>
+```
+
+The entity holds the objects: `this.data.priority` is a `Priority`, so the entity calls `this.data.priority.isUrgent()`. Its row, its `toDTO()` and its events' `payload` are JSON and hold the value: `TaskDTO['priority']` is the string, as `DTO<typeof TaskFields>` says. A worker is given the objects again (`Task_Completed['data']`).
 
 Inside a schema, a bad value fails like any other zod check: HTTP answers `400` with the code `validation`. Only `new Priority(text)` throws your own error.
 
 :::caution
-A new field in the schema needs its column too. Write a migration for it (see [Database and migrations](/concepts/database/)).
+A new field in the fields needs its column too. Write a migration for it (see [Database and migrations](/concepts/database/)).
 :::
 
 ## ValueObject

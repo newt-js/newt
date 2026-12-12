@@ -1,10 +1,10 @@
 import { DomainEvent }                   from '@newt-js/core'
 // --------------------------------------------------------
-import { ApplicationClientPublicSchema } from '../application-client.schema'
+import { ApplicationClientPublicFields } from '../application-client.fields'
 
-export class ApplicationClient_Deleted extends DomainEvent<typeof ApplicationClientPublicSchema> {
+export class ApplicationClient_Deleted extends DomainEvent<typeof ApplicationClientPublicFields> {
 
   static readonly eventName = 'applicationClient.deleted'
-  static readonly schema = ApplicationClientPublicSchema
+  static readonly schema = ApplicationClientPublicFields
 
 }

@@ -5,10 +5,9 @@ import { default as crypto }                from 'node:crypto'
 import type { z }                           from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }              from '../application'
-import type { ApplicationClientFields }     from './application-client.schema'
-import { ApplicationClientPublicSchema }    from './application-client.schema'
-import type { ApplicationClientReferences } from './application-client.schema'
-import { ApplicationClientSchema }          from './application-client.schema'
+import type { ApplicationClientReferences } from './application-client.contract'
+import { ApplicationClientFields }          from './application-client.fields'
+import { ApplicationClientPublicFields }    from './application-client.fields'
 import type { RedirectUri }                 from './attributes/redirect-uri'
 import { ApplicationClient_Created }        from './events/application-client-created'
 import { ApplicationClient_Deleted }        from './events/application-client-deleted'
@@ -17,10 +16,10 @@ import { ApplicationClient_Updated }        from './events/application-client-up
 type ApplicationClientRowDTO = Resolved<ApplicationClientFields, ApplicationClientReferences>
 
 export class ApplicationClient
-  extends Entity<typeof ApplicationClientSchema, typeof ApplicationClientPublicSchema, ApplicationClientReferences> {
+  extends Entity<typeof ApplicationClientFields, typeof ApplicationClientPublicFields, ApplicationClientReferences> {
 
-  private constructor(input: EntityInput<Resolved<z.input<typeof ApplicationClientSchema>, ApplicationClientReferences>>, isNew: boolean) {
-    super(ApplicationClientSchema, input, isNew, ApplicationClientPublicSchema)
+  private constructor(input: EntityInput<Resolved<z.input<typeof ApplicationClientFields>, ApplicationClientReferences>>, isNew: boolean) {
+    super(ApplicationClientFields, input, isNew, ApplicationClientPublicFields)
   }
 
   static fromDTO(row: ApplicationClientRowDTO & { version: number }): ApplicationClient {
@@ -45,7 +44,7 @@ export class ApplicationClient
    * not given stays as it is.
    */
   update(
-    changes: Partial<Pick<z.output<typeof ApplicationClientSchema>, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>,
+    changes: Partial<Pick<z.output<typeof ApplicationClientFields>, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>,
   ): void {
     this.change(Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)))
     if (this.hasPendingChanges) {

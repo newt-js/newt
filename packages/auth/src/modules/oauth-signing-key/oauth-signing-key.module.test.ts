@@ -1,23 +1,23 @@
-import type { RowOf }                  from '@newt-js/core'
-import type { TestContext }            from '@newt-js/core/application/testing'
-import { testContext }                 from '@newt-js/core/application/testing'
-import { MemoryCluster }               from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }              from '@newt-js/core/database/sqlite'
-import { HttpRouter }                  from '@newt-js/core/http'
-import { afterEach }                   from 'bun:test'
-import { beforeEach }                  from 'bun:test'
-import { expect }                      from 'bun:test'
-import { test }                        from 'bun:test'
-import { createLocalJWKSet }           from 'jose'
-import { decodeProtectedHeader }       from 'jose'
-import { jwtVerify }                   from 'jose'
-import { join }                        from 'node:path'
+import type { RowOf }                     from '@newt-js/core'
+import type { TestContext }               from '@newt-js/core/application/testing'
+import { testContext }                    from '@newt-js/core/application/testing'
+import { MemoryCluster }                  from '@newt-js/core/cluster/memory'
+import { SqliteDatabase }                 from '@newt-js/core/database/sqlite'
+import { HttpRouter }                     from '@newt-js/core/http'
+import { afterEach }                      from 'bun:test'
+import { beforeEach }                     from 'bun:test'
+import { expect }                         from 'bun:test'
+import { test }                           from 'bun:test'
+import { createLocalJWKSet }              from 'jose'
+import { decodeProtectedHeader }          from 'jose'
+import { jwtVerify }                      from 'jose'
+import { join }                           from 'node:path'
 // --------------------------------------------------------
-import { Auth_Context }                from '../../auth.context'
-import { NoSigningKey }                from './errors/no-signing-key'
-import type { OauthSigningKey }        from './oauth-signing-key'
-import type { OauthSigningKey_Module } from './oauth-signing-key.module'
-import type { Jwks }                   from './oauth-signing-key.schema'
+import { Auth_Context }                   from '../../auth.context'
+import { NoSigningKey }                   from './errors/no-signing-key'
+import type { OauthSigningKey }           from './oauth-signing-key'
+import type { OauthSigningKeyJwksOutput } from './oauth-signing-key.contract'
+import type { OauthSigningKey_Module }    from './oauth-signing-key.module'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 const ISSUER = 'http://backoffice.auth.test/auth/api'
@@ -37,10 +37,10 @@ beforeEach(async () => {
 
 afterEach(() => context.close())
 
-async function jwksByRoute(): Promise<Jwks> {
+async function jwksByRoute(): Promise<OauthSigningKeyJwksOutput> {
   const response = await router.answer(new Request('http://backend.test/auth/api/oauth-signing-keys'))
   expect(response?.status).toBe(200)
-  return await response!.json() as Jwks
+  return await response!.json() as OauthSigningKeyJwksOutput
 }
 
 test('signs nothing until auth has made its key', async () => {

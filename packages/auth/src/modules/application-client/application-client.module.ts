@@ -1,32 +1,28 @@
-import { DomainEventEmitter }                    from '@newt-js/core'
-import { Module }                                from '@newt-js/core'
-import type { Page }                             from '@newt-js/core'
-import type { PageRequest }                      from '@newt-js/core'
-import { UseCase }                               from '@newt-js/core'
-import { mapPage }                               from '@newt-js/core'
-import type { ContextBase }                      from '@newt-js/core/application'
-import type { HttpRouter }                       from '@newt-js/core/http'
+import { DomainEventEmitter }                   from '@newt-js/core'
+import { Module }                               from '@newt-js/core'
+import type { Page }                            from '@newt-js/core'
+import type { PageRequest }                     from '@newt-js/core'
+import { UseCase }                              from '@newt-js/core'
+import { mapPage }                              from '@newt-js/core'
+import type { ContextBase }                     from '@newt-js/core/application'
+import type { HttpRouter }                      from '@newt-js/core/http'
 // --------------------------------------------------------
-import { ApplicationClient }                     from './application-client'
-import type { ApplicationClient_Deps }           from './application-client.deps'
-import { ApplicationClient_Repository }          from './application-client.repository'
-import { registerApplicationClientRoutes }       from './application-client.routes'
-import type { ApplicationClientDTO }             from './application-client.schema'
-import { ApplicationClientFilter }               from './application-client.schema'
-import type { ApplicationClientFilterDTO }       from './application-client.schema'
-import type { ApplicationClientRegisterDTO }     from './application-client.schema'
-import { ApplicationClientRegisterSchema }       from './application-client.schema'
-import type { ApplicationClientRegisteredDTO }   from './application-client.schema'
-import type { ApplicationClientSortDTO }         from './application-client.schema'
-import type { ApplicationClientUpdateDTO }       from './application-client.schema'
-import { ApplicationClientUpdateSchema }         from './application-client.schema'
-import type { ApplicationClientVerifySecretDTO } from './application-client.schema'
-import { ApplicationClientVerifySecretSchema }   from './application-client.schema'
-import { ApplicationClientId }                   from './attributes/application-client-id'
-import { ApplicationClientNotFound }             from './errors/application-client-not-found'
-import { ApplicationClient_Created }             from './events/application-client-created'
-import { ApplicationClient_Deleted }             from './events/application-client-deleted'
-import { ApplicationClient_Updated }             from './events/application-client-updated'
+import { ApplicationClient }                    from './application-client'
+import type { ApplicationClientDTO }            from './application-client.contract'
+import { ApplicationClientFilter }              from './application-client.contract'
+import { ApplicationClientRegisterInput }       from './application-client.contract'
+import type { ApplicationClientRegisterOutput } from './application-client.contract'
+import type { ApplicationClientSort }           from './application-client.contract'
+import { ApplicationClientUpdateInput }         from './application-client.contract'
+import { ApplicationClientVerifySecretInput }   from './application-client.contract'
+import type { ApplicationClient_Deps }          from './application-client.deps'
+import { ApplicationClient_Repository }         from './application-client.repository'
+import { registerApplicationClientRoutes }      from './application-client.routes'
+import { ApplicationClientId }                  from './attributes/application-client-id'
+import { ApplicationClientNotFound }            from './errors/application-client-not-found'
+import { ApplicationClient_Created }            from './events/application-client-created'
+import { ApplicationClient_Deleted }            from './events/application-client-deleted'
+import { ApplicationClient_Updated }            from './events/application-client-updated'
 
 /** A secret too long to guess needs no slow hash: SHA-256, as the tokens of sessions. */
 function hashOf(secret: string): string {
@@ -66,8 +62,8 @@ export class ApplicationClient_Module extends Module {
 
   /** A client of an application with a new secret, seen only in what this returns. */
   @UseCase()
-  async register(input: ApplicationClientRegisterDTO): Promise<ApplicationClientRegisteredDTO> {
-    const { applicationId, postLogoutRedirectUris = [], backchannelLogoutUri = null, ...props } = ApplicationClientRegisterSchema.parse(input)
+  async register(input: ApplicationClientRegisterInput): Promise<ApplicationClientRegisterOutput> {
+    const { applicationId, postLogoutRedirectUris = [], backchannelLogoutUri = null, ...props } = ApplicationClientRegisterInput.parse(input)
     const application = await this.deps.application.get(applicationId.value)
     const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
     const client = ApplicationClient.register({ application, postLogoutRedirectUris, backchannelLogoutUri, secretHash: hashOf(secret), ...props })
@@ -86,8 +82,8 @@ export class ApplicationClient_Module extends Module {
 
   /** Changes its name or its addresses; its secret stays. */
   @UseCase()
-  async update(input: ApplicationClientUpdateDTO): Promise<ApplicationClientDTO> {
-    const { id, ...changes } = ApplicationClientUpdateSchema.parse(input)
+  async update(input: ApplicationClientUpdateInput): Promise<ApplicationClientDTO> {
+    const { id, ...changes } = ApplicationClientUpdateInput.parse(input)
     const [client] = await this.repository.find({ id }, { limit: 1 })
     if (!client) {
       throw new ApplicationClientNotFound()
@@ -109,21 +105,21 @@ export class ApplicationClient_Module extends Module {
   }
 
   @UseCase()
-  async find(criteria: ApplicationClientFilterDTO, sort?: ApplicationClientSortDTO): Promise<ApplicationClientDTO[]> {
+  async find(criteria: ApplicationClientFilter, sort?: ApplicationClientSort): Promise<ApplicationClientDTO[]> {
     const found = await this.repository.find(ApplicationClientFilter.toCriteria(criteria), { orderBy: ApplicationClientFilter.toOrder(sort) })
     return found.map(each => each.toDTO())
   }
 
   @UseCase()
-  async paginate(criteria: ApplicationClientFilterDTO, page: PageRequest): Promise<Page<ApplicationClientDTO>> {
+  async paginate(criteria: ApplicationClientFilter, page: PageRequest): Promise<Page<ApplicationClientDTO>> {
     const found = await this.repository.paginate(ApplicationClientFilter.toCriteria(criteria), page, { newestFirst: true })
     return mapPage(found, each => each.toDTO())
   }
 
   /** The client of an id, when the secret is its own; otherwise none, whichever was wrong. */
   @UseCase()
-  async verifySecret(input: ApplicationClientVerifySecretDTO): Promise<ApplicationClientDTO | null> {
-    const parsed = ApplicationClientVerifySecretSchema.safeParse(input)
+  async verifySecret(input: ApplicationClientVerifySecretInput): Promise<ApplicationClientDTO | null> {
+    const parsed = ApplicationClientVerifySecretInput.safeParse(input)
     if (!parsed.success) {
       return null
     }

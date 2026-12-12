@@ -114,7 +114,8 @@ bunx newt add module tasks/task
 
 ```txt
   created  src/contexts/tasks/modules/task/attributes/task-id.ts
-  created  src/contexts/tasks/modules/task/task.schema.ts
+  created  src/contexts/tasks/modules/task/task.fields.ts
+  created  src/contexts/tasks/modules/task/task.contract.ts
   created  src/contexts/tasks/modules/task/events/task-created.ts
   created  src/contexts/tasks/modules/task/errors/task-not-found.ts
   created  src/contexts/tasks/modules/task/task.ts

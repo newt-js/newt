@@ -2,8 +2,8 @@ import { Entity }                          from '@newt-js/core'
 import type { EntityInput }                from '@newt-js/core'
 import type { z }                          from 'zod'
 // --------------------------------------------------------
-import type { ApplicationDTO }             from './application.schema'
-import { ApplicationSchema }               from './application.schema'
+import type { ApplicationDTO }             from './application.contract'
+import { ApplicationFields }               from './application.fields'
 import { ApplicationRegistration }         from './attributes/application-registration'
 import { AuthHomeFixed }                   from './errors/auth-home-fixed'
 import { AuthRegistrationClosed }          from './errors/auth-registration-closed'
@@ -15,17 +15,17 @@ import { Application_Updated }             from './events/application-updated'
 /** auth's own application: the one its admins sign in to. */
 const AUTH_SLUG = 'auth'
 
-export class Application extends Entity<typeof ApplicationSchema> {
+export class Application extends Entity<typeof ApplicationFields> {
 
-  private constructor(input: EntityInput<z.input<typeof ApplicationSchema>>, isNew: boolean) {
-    super(ApplicationSchema, input, isNew)
+  private constructor(input: EntityInput<z.input<typeof ApplicationFields>>, isNew: boolean) {
+    super(ApplicationFields, input, isNew)
   }
 
   static fromDTO(dto: ApplicationDTO & { version: number }): Application {
     return new Application(dto, false)
   }
 
-  static create(props: Pick<z.output<typeof ApplicationSchema>, 'slug' | 'name' | 'homeUrl'>): Application {
+  static create(props: Pick<z.output<typeof ApplicationFields>, 'slug' | 'name' | 'homeUrl'>): Application {
     const application = new Application(
       { ...props, registration: 'closed' },
       true,
@@ -38,7 +38,7 @@ export class Application extends Entity<typeof ApplicationSchema> {
    * Changes what is given, and says so: always `updated`, and besides, `renamed` or `registrationChanged` for what
    * changed of those. auth's own registration stays closed, and its home its console. Its slug never changes.
    */
-  update(changes: Partial<Pick<z.output<typeof ApplicationSchema>, 'name' | 'registration' | 'homeUrl'>>): void {
+  update(changes: Partial<Pick<z.output<typeof ApplicationFields>, 'name' | 'registration' | 'homeUrl'>>): void {
     if (this.data.slug === AUTH_SLUG && changes.registration !== undefined && !changes.registration.equals(ApplicationRegistration.closed)) {
       throw new AuthRegistrationClosed()
     }

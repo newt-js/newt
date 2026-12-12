@@ -53,7 +53,8 @@ newthub/
                 └── task/
                     ├── index.ts
                     ├── task.ts
-                    ├── task.schema.ts
+                    ├── task.fields.ts
+                    ├── task.contract.ts
                     ├── task.repository.ts
                     ├── task.module.ts
                     ├── task.module.test.ts
@@ -170,12 +171,13 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 | Fichero | Para qué sirve |
 |---|---|
 | `<módulo>.ts` | la entidad: una tarea y sus reglas |
-| `<módulo>.schema.ts` | la forma de una tarea, lo que recibe cada caso de uso, los filtros |
+| `<módulo>.fields.ts` | qué es una tarea: sus campos y sus reglas, que comprueban la entidad y sus eventos |
+| `<módulo>.contract.ts` | lo que cruza el módulo: su DTO, lo que recibe cada caso de uso, el filtro y el orden |
 | `<módulo>.repository.ts` | guarda y carga tareas |
 | `<módulo>.module.ts` | la clase del módulo: sus casos de uso |
 | `<módulo>.routes.ts` | las rutas HTTP, cada una llama a un caso de uso |
 | `<módulo>.module.test.ts` | los tests del módulo |
-| `index.ts` | lo que otros módulos pueden importar de él: el tipo de su módulo, sus DTOs, sus errores |
+| `index.ts` | lo que otros módulos pueden importar de él: el tipo de su módulo, los tipos de su contrato, sus errores |
 
 Consulta [entidades](/es/concepts/entities/), [schemas y DTOs](/es/concepts/schemas-and-dtos/), [repositorios](/es/concepts/repositories/), [casos de uso](/es/concepts/use-cases/) y [HTTP y rutas](/es/concepts/http/).
 

@@ -17,9 +17,9 @@ import { Auth_Context }            from '../../auth.context'
 import type { Application_Module } from '../application'
 import { SetupClosed }             from './errors/setup-closed'
 import { User }                    from './user'
+import type { UserDTO }            from './user.contract'
 import type { User_Module }        from './user.module'
 import { User_Repository }         from './user.repository'
-import type { UserDTO }            from './user.schema'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 /** auth's own application, which the first migration creates. */

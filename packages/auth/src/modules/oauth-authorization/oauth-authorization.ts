@@ -7,10 +7,9 @@ import type { ApplicationClientDTO }         from '../application-client'
 import type { UserDTO }                      from '../user'
 import { OauthAuthorization_Created }        from './events/oauth-authorization-created'
 import { OauthAuthorization_Updated }        from './events/oauth-authorization-updated'
-import type { OauthAuthorizationFields }     from './oauth-authorization.schema'
-import { OauthAuthorizationPublicSchema }    from './oauth-authorization.schema'
-import type { OauthAuthorizationReferences } from './oauth-authorization.schema'
-import { OauthAuthorizationSchema }          from './oauth-authorization.schema'
+import type { OauthAuthorizationReferences } from './oauth-authorization.contract'
+import { OauthAuthorizationFields }          from './oauth-authorization.fields'
+import { OauthAuthorizationPublicFields }    from './oauth-authorization.fields'
 
 /** A code is exchanged at once by the client's backend: a minute is plenty, and little for a thief. */
 const CODE_LIFETIME_MS = 60 * 1000
@@ -21,10 +20,10 @@ const CODE_VERIFIER = /^[\w.~-]{43,128}$/
 type OauthAuthorizationRowDTO = Resolved<OauthAuthorizationFields, OauthAuthorizationReferences>
 
 export class OauthAuthorization
-  extends Entity<typeof OauthAuthorizationSchema, typeof OauthAuthorizationPublicSchema, OauthAuthorizationReferences> {
+  extends Entity<typeof OauthAuthorizationFields, typeof OauthAuthorizationPublicFields, OauthAuthorizationReferences> {
 
-  private constructor(input: EntityInput<Resolved<z.input<typeof OauthAuthorizationSchema>, OauthAuthorizationReferences>>, isNew: boolean) {
-    super(OauthAuthorizationSchema, input, isNew, OauthAuthorizationPublicSchema)
+  private constructor(input: EntityInput<Resolved<z.input<typeof OauthAuthorizationFields>, OauthAuthorizationReferences>>, isNew: boolean) {
+    super(OauthAuthorizationFields, input, isNew, OauthAuthorizationPublicFields)
   }
 
   static fromDTO(row: OauthAuthorizationRowDTO & { version: number }): OauthAuthorization {

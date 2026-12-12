@@ -53,7 +53,8 @@ newthub/
                 └── task/
                     ├── index.ts
                     ├── task.ts
-                    ├── task.schema.ts
+                    ├── task.fields.ts
+                    ├── task.contract.ts
                     ├── task.repository.ts
                     ├── task.module.ts
                     ├── task.module.test.ts
@@ -170,12 +171,13 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 | File | What it is for |
 |---|---|
 | `<module>.ts` | the entity: one task and its rules |
-| `<module>.schema.ts` | the shape of a task, what each use case takes, the filters |
+| `<module>.fields.ts` | what a task is: its fields and their rules, which the entity and its events check |
+| `<module>.contract.ts` | what crosses the module: its DTO, what each use case takes, the filter and the sort |
 | `<module>.repository.ts` | saves and loads tasks |
 | `<module>.module.ts` | the module class: its use cases |
 | `<module>.routes.ts` | the HTTP routes, each calling one use case |
 | `<module>.module.test.ts` | the module's tests |
-| `index.ts` | what other modules may import of it: its module's type, its DTOs, its errors |
+| `index.ts` | what other modules may import of it: its module's type, the types of its contract, its errors |
 
 See [entities](/concepts/entities/), [schemas and DTOs](/concepts/schemas-and-dtos/), [repositories](/concepts/repositories/), [use cases](/concepts/use-cases/) and [HTTP and routes](/concepts/http/).
 

@@ -10,14 +10,14 @@ import { User_AccessRevoked }  from './events/user-access-revoked'
 import { User_Created }        from './events/user-created'
 import { User_SignedUp }       from './events/user-signed-up'
 import { User_Updated }        from './events/user-updated'
-import type { UserDTO }        from './user.schema'
-import type { UserReferences } from './user.schema'
-import { UserSchema }          from './user.schema'
+import type { UserDTO }        from './user.contract'
+import type { UserReferences } from './user.contract'
+import { UserFields }          from './user.fields'
 
-export class User extends Entity<typeof UserSchema, typeof UserSchema, UserReferences> {
+export class User extends Entity<typeof UserFields, typeof UserFields, UserReferences> {
 
-  private constructor(input: EntityInput<Resolved<z.input<typeof UserSchema>, UserReferences>>, isNew: boolean) {
-    super(UserSchema, input, isNew)
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserFields>, UserReferences>>, isNew: boolean) {
+    super(UserFields, input, isNew)
   }
 
   static fromDTO(dto: UserDTO & { version: number }): User {

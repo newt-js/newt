@@ -8,12 +8,11 @@ import { UserPasswordResetId }             from './attributes/user-password-rese
 import { UserPasswordResetNotFound }       from './errors/user-password-reset-not-found'
 import { UserPasswordReset_Created }       from './events/user-password-reset-created'
 import { UserPasswordReset }               from './user-password-reset'
+import { UserPasswordResetCreateInput }    from './user-password-reset.contract'
+import type { UserPasswordResetDTO }       from './user-password-reset.contract'
 import type { UserPasswordReset_Deps }     from './user-password-reset.deps'
 import { UserPasswordReset_Repository }    from './user-password-reset.repository'
 import { registerUserPasswordResetRoutes } from './user-password-reset.routes'
-import type { UserPasswordResetCreateDTO } from './user-password-reset.schema'
-import { UserPasswordResetCreateSchema }   from './user-password-reset.schema'
-import type { UserPasswordResetDTO }       from './user-password-reset.schema'
 
 /** Lost passwords. A reset is only kept, so that it takes and answers the same whether its email is known or not: `userEmailLink` writes to its user. */
 export class UserPasswordReset_Module extends Module {
@@ -49,8 +48,8 @@ export class UserPasswordReset_Module extends Module {
 
   /** Someone asks to choose a new password in the application of a host. */
   @UseCase()
-  async create(input: UserPasswordResetCreateDTO): Promise<void> {
-    const { host, email } = UserPasswordResetCreateSchema.parse(input)
+  async create(input: UserPasswordResetCreateInput): Promise<void> {
+    const { host, email } = UserPasswordResetCreateInput.parse(input)
     const { application } = await this.deps.application.fromHost(host)
     await this.ofAnEmail.take(`${application.id}:${email}`)
     await this.repository.persist(UserPasswordReset.create({ application, email }))

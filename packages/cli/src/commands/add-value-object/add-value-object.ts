@@ -31,7 +31,7 @@ export const ADD_VALUE_OBJECT = defineCommand({
       const path = join(folder, 'attributes', `${value.folder}.ts`)
       return {
         changes: [{ action: 'create' as const, path, content: foreignIdTs(value) }],
-        nextSteps: [`keep it in the module's schema, ${value.type}.schema(), and give its value, .value, to the use cases of ${owner}`],
+        nextSteps: [`keep it in the module's fields, ${value.type}.schema(), and give its value, .value, to the use cases of ${owner}`],
       }
     }
     const changes = [
@@ -48,7 +48,7 @@ export const ADD_VALUE_OBJECT = defineCommand({
       changes,
       nextSteps: [
         `give it its rules, z.string().trim().min(1).max(100) in ${value.folder}.ts, and its logic, as methods`,
-        `use it in the module's schema, ${value.type}.schema(), and where a value comes in, new ${value.type}(text)`,
+        `use it in the module's fields, ${value.type}.schema(), and where a value comes in, new ${value.type}(text)`,
       ],
     }
   },

@@ -72,7 +72,7 @@ const page = await fetch(`${api}/tasks`).then(response => response.json())
 
 - The browser sends the backend's cookies with these requests, so a session cookie signs them in. See [authentication](/guides/authentication/).
 - A `POST`, `PUT`, `PATCH` or `DELETE` from the page passes the cross-origin check, because it comes from the backend's own origin.
-- Import the types of the context's schemas with `import type`, so the app never copies a DTO by hand, and never imports server code.
+- Import the types of the context's contracts with `import type`, so the app never copies a DTO by hand, and never imports server code.
 
 :::tip
 Read the `code` of an error answer, such as `task.not_found`, to decide what the page shows. See [errors](/concepts/errors/).

@@ -58,7 +58,7 @@ If you pass `uses`, list every context, even those that use none (`[]`). A missi
 | Files | Rules |
 |---|---|
 | Every linted file | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `worker-one-write`, `entity-updated`, `flow-steps`, `route-body-unchecked`, `route-public-rate-limit`, `framework-tables`, `repository-public-methods`, `no-disable`, and the rules from other plugins |
-| A module's files (`**/modules/<module>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
+| A module's files (`**/modules/<module>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `contract-imports`, `use-case-files`, `module-transactions` |
 | Files in the contexts folder (with `contexts`) | `context-imports`, `published-modules`, `module-place`, `route-context`; `module-imports` for files outside the modules |
 | A context's app (`<context>/app/**/*.{ts,tsx}`, with `contexts`) | `app-files`, `app-imports`, `app-styles`, `app-html`, `app-signal-reads`, `app-size`, `app-components`, `imports-and-exports`, `no-disable` |
 
@@ -66,14 +66,14 @@ Without `contexts`, `route-context` still runs on module files.
 
 ## What may import what
 
-This is what the import rules (`context-imports`, `published-modules`, `module-imports`, `schema-imports`) allow, with the `tasks` and `chat` contexts as the example:
+This is what the import rules (`context-imports`, `published-modules`, `module-imports`, `contract-imports`) allow, with the `tasks` and `chat` contexts as the example:
 
 ```mermaid
 flowchart TD
   chat["chat context"] -->|"only if chat.context.ts imports tasks: tasks.context.ts and the index.ts of the modules it publishes"| tasks["tasks context"]
   task["task module"] -->|"any file"| own["task's own files"]
   task -->|"only its index.ts, by its folder: '../project'"| project["project module"]
-  schema["task.schema.ts"] -->|"only"| deps["zod, @newt-js/core, attributes/, import type from another module's folder"]
+  contract["task.fields.ts, task.contract.ts"] -->|"only"| deps["zod, @newt-js/core, attributes/, its own fields, import type from another module's folder"]
 ```
 
 Each rule is described in the sections that follow.
@@ -84,7 +84,7 @@ Each rule is described in the sections that follow.
 
 A module has only its own files, named after it.
 
-Allowed in `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (what it offers the others), any `*.test.ts`, and the folders `events/`, `errors/`, `attributes/`, `services/`, `workers/` (what it runs on events of other modules: `task.<use-case>.on.<module>.<event>.ts`, or `task.<use-case>.on.<context>.<module>.<event>.ts` for an event of another context), `tasks/` (what it runs at its times: `task.<use-case>.ts`) and `clients/` (what it talks to outside through: `<client>/<client>-client.ts`, and its adapters in `adapters/<adapter>/`). An event's file starts with the module's name. The class a worker's or a task's file exports is named after it.
+Allowed in `modules/task/`: `task.module.ts`, `task.ts`, `task.fields.ts`, `task.contract.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (what it offers the others), any `*.test.ts`, and the folders `events/`, `errors/`, `attributes/`, `services/`, `workers/` (what it runs on events of other modules: `task.<use-case>.on.<module>.<event>.ts`, or `task.<use-case>.on.<context>.<module>.<event>.ts` for an event of another context), `tasks/` (what it runs at its times: `task.<use-case>.ts`) and `clients/` (what it talks to outside through: `<client>/<client>-client.ts`, and its adapters in `adapters/<adapter>/`). An event's file starts with the module's name. The class a worker's or a task's file exports is named after it.
 
 ```txt
 modules/task/helpers.ts                                  wrong: not a file a module has
@@ -105,12 +105,12 @@ A module keeps one entity: only its `<module>.ts` declares a class that extends 
 
 ```ts
 // modules/task/task.ts
-export class Task extends Entity<typeof TaskSchema> {
+export class Task extends Entity<typeof TaskFields> {
 
   /* ... */
 
 }
-export class Comment extends Entity<typeof CommentSchema> {
+export class Comment extends Entity<typeof CommentFields> {
 
   /* ... */
 
@@ -126,14 +126,14 @@ Why: each module guards one thing; another entity is another module, referenced 
 A module reaches another module of its context only through its API:
 
 - its use cases, through the dependency [`newt add deps`](/reference/cli/add-deps/) wires (`this.deps.project.get(...)`), and its events through that same dependency (a worker's `event(deps)` returns `deps.project.events.created`);
-- what its `index.ts` offers, imported from the module's folder (`'../project'`): the type of its module, its DTOs and events as types, and its errors as they are, to tell a known error apart with `instanceof` (`newt/module-index` says what it may hold).
+- what its `index.ts` offers, imported from the module's folder (`'../project'`): the type of its module, the types of its contract and events, and its errors as they are, to tell a known error apart with `instanceof` (`newt/module-index` says what it may hold).
 
-Everything else is the module's own: its schemas, entity, value objects, repository, routes, workers and services.
+Everything else is the module's own: its fields, contract, entity, value objects, repository, routes, workers and services.
 
 ```ts
 // modules/task/task.module.ts
 import { Project_Repository } from '../project/project.repository' // wrong
-import type { ProjectDTO }    from '../project/project.schema'     // wrong: through its index.ts
+import type { ProjectDTO }    from '../project/project.contract'   // wrong: through its index.ts
 import type { ProjectDTO }    from '../project'                    // right
 import type { Project_Module } from '../project'                   // right
 import { ProjectNotFound }    from '../project'                    // right
@@ -145,19 +145,19 @@ The modules of a context never use each other in a cycle: in a `<module>.deps.ts
 
 A file of no module (such as the context's `<context>.context.ts`) may import what it composes, but re-exports of a module only what its `index.ts` offers, by its folder.
 
-Why: through another module's entity, repository or schema, a module would read, write, build or parse its data behind its use cases, and a change inside that module would break it.
+Why: through another module's entity, repository, fields or contract, a module would read, write, build or parse its data behind its use cases, and a change inside that module would break it.
 
 ### newt/module-index
 
-A module's `index.ts` is what it offers the others, and it only re-exports, name by name: the types of its `<module>.module.ts`, of its `<module>.schema.ts` and of its `events/` (`export type { … }`), and its `errors/` (`export { … }`), the only values. Never `export *`, never code of its own, and never a schema or a filter: names that end in `Schema` or `Filter` are refused.
+A module's `index.ts` is what it offers the others, and it only re-exports, name by name: the types of its `<module>.module.ts`, of its `<module>.contract.ts` (its DTO, inputs, outputs, filter and sort) and of its `events/` (`export type { … }`), and its `errors/` (`export { … }`), the only values. Never `export *`, never code of its own, and never its fields: a name that ends in `Fields` is what its entity is inside, and is refused.
 
 ```ts
 // modules/note/index.ts
-export * from './note.schema'                        // wrong: name each thing
-export { NoteSchema }         from './note.schema'   // wrong: a schema, and not as a type
+export * from './note.contract'                              // wrong: name each thing
+export type { NoteFields }    from './note.fields'           // wrong: the entity's fields
 export { NoteNotFound }       from './errors/note-not-found' // right
 export type { Note_Module }   from './note.module'           // right
-export type { NoteDTO }       from './note.schema'           // right
+export type { NoteDTO }       from './note.contract'         // right
 ```
 
 Why: a name goes out only when it is written here, and no server code goes with the types.
@@ -210,29 +210,30 @@ Another context is reached only through what it offers: its class, in `<name>.co
 
 ```ts
 // src/contexts/chat/modules/message/message.module.ts
-import type { TaskDTO } from '../../../tasks/modules/task/task.schema' // wrong: tasks's own
-import type { TaskDTO } from '../../../tasks/modules/task'             // right, if tasks publishes task
-import type { Tasks_Context } from '../../../tasks/tasks.context'      // right
+import type { TaskDTO } from '../../../tasks/modules/task/task.contract' // wrong: tasks's own
+import type { TaskDTO } from '../../../tasks/modules/task'               // right, if tasks publishes task
+import type { Tasks_Context } from '../../../tasks/tasks.context'        // right
 ```
 
 Why: a context decides what the others may use of it, and keeps the rest free to change.
 
-### newt/schema-imports
+### newt/contract-imports
 
-A module's `<module>.schema.ts` imports only `zod`, `@newt-js/core` (its root, not an adapter's entry), the module's own `attributes/` and other modules' DTO types (`import type` from the module's folder, its `index.ts`).
+A module's `<module>.fields.ts` and `<module>.contract.ts` import only `zod`, `@newt-js/core` (its root, not an adapter's entry), the module's own value objects (`attributes/`), the contract also its own fields, and other modules' DTO types (`import type` from the module's folder, its `index.ts`).
 
 ```ts
-// modules/task/task.schema.ts
+// modules/task/task.contract.ts
 import { Task }            from './task'                      // wrong
 import { ProjectDTO }      from '../project'                  // wrong: types only
 import type { ProjectDTO } from '../project'                  // right
 import { Priority }        from './attributes/priority'    // right
 import { ProjectId }       from './attributes/project-id'  // right: task's own
+import { TaskFields }      from './task.fields'            // right: its own fields
 ```
 
 What of another module may be imported at all is `newt/module-imports`'s to say, so a file of it other than its `index.ts` is reported there.
 
-Why: the schema is the module's contract; it says what the data is, not how the module works.
+Why: the fields say what the entity is, and the contract what crosses the module; neither says how the module works.
 
 ## Use cases
 
@@ -241,9 +242,9 @@ Why: the schema is the module's contract; it says what the data is, not how the 
 In a `*.module.ts`, every public method of a class that extends `Module` is marked `@UseCase()`. A public function in a field, or in a public constructor parameter, is refused too.
 
 ```ts
-async archive(input: TaskArchiveDTO) { /* ... */ } // wrong
+async archive(input: TaskArchiveInput) { /* ... */ } // wrong
 @UseCase()
-async archive(input: TaskArchiveDTO) { /* ... */ } // right
+async archive(input: TaskArchiveInput) { /* ... */ } // right
 private toRow(task: Task) { /* ... */ }            // right: private
 ```
 
@@ -251,17 +252,17 @@ Why: `@UseCase` is what runs a method as a use case (write rule, retry on confli
 
 ### newt/use-case-params
 
-A use case's parameters are attributes (a value object, or a single attribute such as an id as a plain `string` or `number`) or DTOs of the module's schema, and each input DTO is parsed with its schema.
+A use case's parameters are attributes (a value object, or a single attribute such as an id as a plain `string` or `number`) or types of the module's contract, and each parameter typed with an input is parsed with that schema.
 
-Refused: a parameter with no type, `unknown` or `any`, an object type written in place, and an input DTO (`z.input<typeof XSchema>`) that nothing parses with `XSchema.parse` (in the use case or in a private method it hands it to).
+Refused: a parameter with no type, `unknown` or `any`, an object type written in place, and a parameter typed with an input (`z.input<typeof XInput>`) that nothing parses with `XInput.parse` (in the use case or in a private method it hands it to).
 
 ```ts
 @UseCase()
 async completeTask(input: { id: string }) { /* ... */ } // wrong: object written in place
 
 @UseCase()
-async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
-  const { id } = TaskCompleteTaskSchema.parse(input) // right
+async completeTask(input: TaskCompleteTaskInput): Promise<TaskDTO> {
+  const { id } = TaskCompleteTaskInput.parse(input) // right
   // ...
 }
 ```
@@ -318,7 +319,7 @@ What a module does with its files is done by use cases named after it: `uploadUr
 
 ```ts
 @UseCase()
-async attach(input: DocumentAttachDTO) {
+async attach(input: DocumentAttachInput) {
   await this.files.uploadUrl(/* ... */) // wrong: call it from uploadStart
 }
 ```
@@ -355,10 +356,10 @@ Why: the first write takes the worker's event as received, so what fails after i
 
 ### newt/entity-method-params
 
-In a module's `<module>.ts`, no non-private method of the entity takes a DTO (a type whose name ends in `DTO`) or a `…Props` type. It takes the object it needs, written in place; a field of it may be a DTO. With two fields or more, each goes on a line of its own (`--fix` puts them so). The constructor and `fromDTO` are exceptions.
+In a module's `<module>.ts`, no non-private method of the entity takes a type of the contract (a name that ends in `DTO` or `Input`) or a `…Props` type. It takes the object it needs, written in place; a field of it may be a DTO. With two fields or more, each goes on a line of its own (`--fix` puts them so). The constructor and `fromDTO` are exceptions.
 
 ```ts
-static create(input: TaskCreateDTO): Task { /* ... */ }        // wrong
+static create(input: TaskCreateInput): Task { /* ... */ }        // wrong
 static create(props: TaskCreateProps): Task { /* ... */ }      // wrong
 
 static create(props: { name: string }): Task { /* ... */ }  // right
@@ -438,7 +439,7 @@ In a `*.routes.ts`, the request body is never given a type before something pars
 ```ts
 router.post('/tasks', async request =>
   Response.json(
-    await tasks.create((await request.json()) as TaskCreateDTO),
+    await tasks.create((await request.json()) as TaskCreateInput),
   ),
 ) // wrong
 

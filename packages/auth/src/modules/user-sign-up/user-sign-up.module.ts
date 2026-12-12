@@ -1,21 +1,20 @@
-import { DomainEventEmitter }        from '@newt-js/core'
-import { Module }                    from '@newt-js/core'
-import { UseCase }                   from '@newt-js/core'
-import type { ContextBase }          from '@newt-js/core/application'
-import type { HttpRouter }           from '@newt-js/core/http'
+import { DomainEventEmitter }       from '@newt-js/core'
+import { Module }                   from '@newt-js/core'
+import { UseCase }                  from '@newt-js/core'
+import type { ContextBase }         from '@newt-js/core/application'
+import type { HttpRouter }          from '@newt-js/core/http'
 // --------------------------------------------------------
-import type { ApplicationDTO }       from '../application'
-import { UserSignUpId }              from './attributes/user-sign-up-id'
-import { SignUpClosed }              from './errors/sign-up-closed'
-import { UserSignUpNotFound }        from './errors/user-sign-up-not-found'
-import { UserSignUp_Created }        from './events/user-sign-up-created'
-import { UserSignUp }                from './user-sign-up'
-import type { UserSignUp_Deps }      from './user-sign-up.deps'
-import { UserSignUp_Repository }     from './user-sign-up.repository'
-import { registerUserSignUpRoutes }  from './user-sign-up.routes'
-import type { UserSignUpDTO }        from './user-sign-up.schema'
-import type { UserSignUpRequestDTO } from './user-sign-up.schema'
-import { UserSignUpRequestSchema }   from './user-sign-up.schema'
+import type { ApplicationDTO }      from '../application'
+import { UserSignUpId }             from './attributes/user-sign-up-id'
+import { SignUpClosed }             from './errors/sign-up-closed'
+import { UserSignUpNotFound }       from './errors/user-sign-up-not-found'
+import { UserSignUp_Created }       from './events/user-sign-up-created'
+import { UserSignUp }               from './user-sign-up'
+import type { UserSignUpDTO }       from './user-sign-up.contract'
+import { UserSignUpRequestInput }   from './user-sign-up.contract'
+import type { UserSignUp_Deps }     from './user-sign-up.deps'
+import { UserSignUp_Repository }    from './user-sign-up.repository'
+import { registerUserSignUpRoutes } from './user-sign-up.routes'
 
 type SignUpOf = { application: ApplicationDTO, email: string }
 
@@ -56,8 +55,8 @@ export class UserSignUp_Module extends Module {
 
   /** Someone asks to sign up to the application of a host, if it is open. */
   @UseCase()
-  async request(input: UserSignUpRequestDTO): Promise<void> {
-    const { host, email, name } = UserSignUpRequestSchema.parse(input)
+  async request(input: UserSignUpRequestInput): Promise<void> {
+    const { host, email, name } = UserSignUpRequestInput.parse(input)
     const { application } = await this.deps.application.fromHost(host)
     if (!await this.maySignUpWithPassword({ application, email })) {
       throw new SignUpClosed()

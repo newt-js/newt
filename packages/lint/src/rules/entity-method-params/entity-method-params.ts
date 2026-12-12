@@ -35,7 +35,7 @@ function oneByLine(literal: TSESTree.TSTypeLiteral): boolean {
 
 /**
  * An entity takes its own words, written in place: in a module's `<m>.ts`, no method of its
- * class takes a DTO (a type whose name ends with `DTO`), the contract of the use cases, nor a
+ * class takes a type of the contract (one whose name ends with `DTO` or `Input`), what crosses the use cases, nor a
  * `…Props` type: it takes the object it needs, `{ name: string }`, written where it is taken.
  * A field of that object may be a DTO. With two fields or more, each goes on a line of its
  * own, which it fixes. Its constructor and `fromDTO`, which read it back from
@@ -48,7 +48,7 @@ export const entityMethodParams: TSESLint.RuleModule<'dto' | 'props' | 'lines'> 
     fixable: 'whitespace',
     docs: { description: 'An entity takes the object it needs, written in place, never a DTO.' },
     messages: {
-      dto: "'{{method}}' of {{entity}} takes '{{name}}', a DTO: an entity takes its own words. Write the object it needs in place, `{ … }`, even when it says the same.",
+      dto: "'{{method}}' of {{entity}} takes '{{name}}', a type of the module's contract: an entity takes its own words. Write the object it needs in place, `{ … }`, even when it says the same.",
       props: "'{{method}}' of {{entity}} takes '{{name}}': write the object it needs in place, `{ … }`, without a type of its own.",
       lines: "'{{method}}' of {{entity}} takes an object of several fields: put each on a line of its own.",
     },
@@ -77,7 +77,7 @@ export const entityMethodParams: TSESLint.RuleModule<'dto' | 'props' | 'lines'> 
             })
           }
           const all = [...names(type)]
-          const dto = all.find(name => name.endsWith('DTO'))
+          const dto = all.find(name => /(?:DTO|Input)$/.test(name))
           if (dto) {
             context.report({ node, messageId: 'dto', data: { method, entity, name: dto } })
             continue

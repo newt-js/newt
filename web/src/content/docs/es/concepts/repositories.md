@@ -36,7 +36,7 @@ export class Task_Repository extends Repository<Task> {
 El constructor recibe:
 
 - La base del contexto, por su base de datos, sus transacciones, sus eventos y su ejecutor de casos de uso.
-- `'task'`: la tabla en que guarda sus entidades. Su tipo sale del esquema de su entidad.
+- `'task'`: la tabla en que guarda sus entidades. Su tipo sale de los campos de su entidad.
 - Opciones: `scope` (obligatoria, `'none'` o un scope), `softDelete` (por defecto `false`) y, cuando su entidad referencia otras, `references`. Ver las secciones Scope, Borrado lógico y [Referencias a otros módulos](#referencias-a-otros-módulos).
 
 Un repositorio no tiene métodos propios: `find`, `count`, `paginate`, `persist` y `purge`, que le da newt, son todo lo que llama un caso de uso. La regla del lint `repository-public-methods` rechaza un método público, o uno que sobrescriba esos: lo que decide un módulo va en sus casos de uso y en su entidad.

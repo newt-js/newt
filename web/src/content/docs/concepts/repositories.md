@@ -36,7 +36,7 @@ export class Task_Repository extends Repository<Task> {
 The constructor takes:
 
 - The context's base, for its database, its transactions, its events and its use case runner.
-- `'task'`: the table it keeps its entities in. Their type comes from its entity's schema.
+- `'task'`: the table it keeps its entities in. Their type comes from its entity's fields.
 - Options: `scope` (required, `'none'` or a scope), `softDelete` (default `false`) and, when its entity references others, `references`. See [Scope](#scope), [Soft delete](#soft-delete) and [References to other modules](#references-to-other-modules).
 
 A repository has no methods of its own: `find`, `count`, `paginate`, `persist` and `purge`, which newt gives it, are all a use case calls. The lint rule `repository-public-methods` refuses a public method, or one that overrides those: what a module decides belongs in its use cases and its entity.

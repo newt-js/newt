@@ -1,10 +1,10 @@
-import type { ContextBase }          from '@newt-js/core/application'
-import type { HttpRouter }           from '@newt-js/core/http'
-import { bodyOf }                    from '@newt-js/core/http'
-import { requestHost }               from '@newt-js/core/http'
+import type { ContextBase }            from '@newt-js/core/application'
+import type { HttpRouter }             from '@newt-js/core/http'
+import { bodyOf }                      from '@newt-js/core/http'
+import { requestHost }                 from '@newt-js/core/http'
 // --------------------------------------------------------
-import type { UserSignUp_Module }    from './user-sign-up.module'
-import type { UserSignUpRequestDTO } from './user-sign-up.schema'
+import type { UserSignUpRequestInput } from './user-sign-up.contract'
+import type { UserSignUp_Module }      from './user-sign-up.module'
 
 export function registerUserSignUpRoutes(router: HttpRouter, userSignUps: UserSignUp_Module, rateLimits: ContextBase['rateLimits']) {
   const requests = rateLimits.define('userSignUp.requests', { limit: 10, windowMs: 60_000 })
@@ -13,7 +13,7 @@ export function registerUserSignUpRoutes(router: HttpRouter, userSignUps: UserSi
     const body = await bodyOf(request)
     // As given, but for the host the request came to, never one in the body: it says the application.
     const host = requestHost(request) ?? new URL(request.url).host
-    await userSignUps.request({ ...body as UserSignUpRequestDTO, host })
+    await userSignUps.request({ ...body as UserSignUpRequestInput, host })
     return new Response(null, { status: 204 })
   }, { public: true, rateLimit: { limit: requests, by: 'ip' } })
   return { one: router.group('/user-sign-ups/:userSignUpId') }

@@ -26,16 +26,16 @@ describe('newt add event', () => {
     const backend = await moduleProject()
     expect((await addEvent(['sales/order', 'price-changed'], backend)).code).toBe(0)
     const event = await Bun.file(join(backend, ORDER_MODULE, 'events/order-price-changed.ts')).text()
-    expect(event).toContain("export class Order_PriceChanged extends DomainEvent<typeof OrderSchema> {\n\n  static readonly eventName = 'order.priceChanged'\n  static readonly schema = OrderSchema\n\n}")
+    expect(event).toContain("export class Order_PriceChanged extends DomainEvent<typeof OrderFields> {\n\n  static readonly eventName = 'order.priceChanged'\n  static readonly schema = OrderFields\n\n}")
     const entity = join(backend, ORDER_MODULE, 'order.ts')
     const code = (await Bun.file(entity).text()).replace(/\n\n}\n$/, SHIP)
     await Bun.write(entity, sortedImports(entity, `import { Order_PriceChanged } from './events/order-price-changed'\n${code}`))
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
 
-  test('in a module without the schema newt writes, a payload of its own', async () => {
+  test('in a module without the fields newt writes, a payload of its own', async () => {
     const backend = await moduleProject()
-    await rm(join(backend, ORDER_MODULE, 'order.schema.ts'))
+    await rm(join(backend, ORDER_MODULE, 'order.fields.ts'))
     await addEvent(['sales/order', 'shipped'], backend)
     expect(await Bun.file(join(backend, ORDER_MODULE, 'events/order-shipped.ts')).text()).toContain("const OrderShippedSchema = z.object({ id: z.string() })\n\nexport class Order_Shipped extends DomainEvent<typeof OrderShippedSchema> {\n\n  static readonly eventName = 'order.shipped'\n  static readonly schema = OrderShippedSchema\n\n}")
   })

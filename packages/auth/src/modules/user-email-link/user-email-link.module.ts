@@ -19,17 +19,14 @@ import { accountExistsEmail }                                        from './ser
 import { resetEmail }                                                from './services/link-emails'
 import { signUpEmail }                                               from './services/link-emails'
 import { UserEmailLink }                                             from './user-email-link'
+import type { UserEmailLinkDTO }                                     from './user-email-link.contract'
+import { UserEmailLinkIssueInput }                                   from './user-email-link.contract'
+import type { UserEmailLinkIssueOutput }                             from './user-email-link.contract'
+import { UserEmailLinkRedeemableInput }                              from './user-email-link.contract'
+import { UserEmailLinkResendAccessInput }                            from './user-email-link.contract'
 import type { UserEmailLink_Deps }                                   from './user-email-link.deps'
 import { UserEmailLink_Repository }                                  from './user-email-link.repository'
 import { registerUserEmailLinkRoutes }                               from './user-email-link.routes'
-import type { UserEmailLinkDTO }                                     from './user-email-link.schema'
-import type { UserEmailLinkIssueDTO }                                from './user-email-link.schema'
-import { UserEmailLinkIssueSchema }                                  from './user-email-link.schema'
-import type { UserEmailLinkIssuedDTO }                               from './user-email-link.schema'
-import type { UserEmailLinkRedeemableDTO }                           from './user-email-link.schema'
-import { UserEmailLinkRedeemableSchema }                             from './user-email-link.schema'
-import type { UserEmailLinkResendAccessDTO }                         from './user-email-link.schema'
-import { UserEmailLinkResendAccessSchema }                           from './user-email-link.schema'
 import { UserEmailLink_AnswerRepeatedSignUp_On_UserSignUp_Created }  from './workers/user-email-link.answer-repeated-sign-up.on.user-sign-up.created'
 import { UserEmailLink_SendAccessEmail_On_User_AccessGranted }       from './workers/user-email-link.send-access-email.on.user.access-granted'
 import { UserEmailLink_SendResetEmail_On_UserPasswordReset_Created } from './workers/user-email-link.send-reset-email.on.user-password-reset.created'
@@ -132,8 +129,8 @@ export class UserEmailLink_Module extends Module {
    * Once the user proved its email with one, it has its password, and there is nothing to resend.
    */
   @UseCase()
-  async resendAccess(input: UserEmailLinkResendAccessDTO): Promise<void> {
-    const { userId } = UserEmailLinkResendAccessSchema.parse(input)
+  async resendAccess(input: UserEmailLinkResendAccessInput): Promise<void> {
+    const { userId } = UserEmailLinkResendAccessInput.parse(input)
     const user = await this.deps.user.get(userId.value)
     if (user.revokedAt !== null) {
       throw new UserHasNoAccess()
@@ -150,8 +147,8 @@ export class UserEmailLink_Module extends Module {
    * asks for a name too, and goes on to `returnTo`. The links sent before stop working.
    */
   @UseCase()
-  async issue(input: UserEmailLinkIssueDTO): Promise<UserEmailLinkIssuedDTO> {
-    const { userId, returnTo } = UserEmailLinkIssueSchema.parse(input)
+  async issue(input: UserEmailLinkIssueInput): Promise<UserEmailLinkIssueOutput> {
+    const { userId, returnTo } = UserEmailLinkIssueInput.parse(input)
     const user = await this.deps.user.get(userId.value)
     const now = this.base.clock.now()
     const earlier = await this.linksOf(userId.value, UserEmailLinkPurpose.access)
@@ -197,8 +194,8 @@ export class UserEmailLink_Module extends Module {
 
   /** The link of a token while it works: for one of those purposes, unused, in time, and of a user with access. Any other token, `InvalidUserEmailLink`. */
   @UseCase()
-  async redeemable(input: UserEmailLinkRedeemableDTO): Promise<UserEmailLinkDTO> {
-    const parsed = UserEmailLinkRedeemableSchema.safeParse(input)
+  async redeemable(input: UserEmailLinkRedeemableInput): Promise<UserEmailLinkDTO> {
+    const parsed = UserEmailLinkRedeemableInput.safeParse(input)
     const [link] = parsed.success
       ? await this.repository.find({ tokenHash: this.hashOf(parsed.data.token), purpose: { in: parsed.data.purposes } }, { limit: 1 })
       : []

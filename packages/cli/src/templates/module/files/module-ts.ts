@@ -14,7 +14,7 @@ import { ${type}_Created } from './events/${folder}-created'
 import { ${type} } from './${folder}'
 import { ${type}_Repository } from './${folder}.repository'
 import { register${type}Routes } from './${folder}.routes'
-import { ${type}CreateSchema, ${type}Filter, type ${type}CreateDTO, type ${type}DTO, type ${type}FilterDTO, type ${type}SortDTO } from './${folder}.schema'
+import { ${type}CreateInput, ${type}Filter, type ${type}DTO, type ${type}Sort } from './${folder}.contract'
 import { ${type}Id } from './attributes/${folder}-id'
 
 export class ${type}_Module extends Module {
@@ -35,8 +35,8 @@ ${lines.routes}
   }
 
   @UseCase()
-${fitting(`  async create(input: ${type}CreateDTO): Promise<${type}DTO> {`, `  async create(\n    input: ${type}CreateDTO,\n  ): Promise<${type}DTO> {`)}
-    const props = ${type}CreateSchema.parse(input)
+${fitting(`  async create(input: ${type}CreateInput): Promise<${type}DTO> {`, `  async create(\n    input: ${type}CreateInput,\n  ): Promise<${type}DTO> {`)}
+    const props = ${type}CreateInput.parse(input)
 ${fitting(`    const ${module} = ${type}.create(props)`, `    const ${module} =\n      ${type}.create(props)`)}
     await this.repository.persist(${module})
     return ${module}.toDTO()
@@ -56,8 +56,8 @@ ${fitting(`    const ${module} = ${type}.create(props)`, `    const ${module} =\
 
   @UseCase()
   async find(
-    criteria: ${type}FilterDTO,
-    sort?: ${type}SortDTO,
+    criteria: ${type}Filter,
+    sort?: ${type}Sort,
   ): Promise<${type}DTO[]> {
     const found = await this.repository.find(
       ${type}Filter.toCriteria(criteria),
@@ -68,7 +68,7 @@ ${fitting(`    const ${module} = ${type}.create(props)`, `    const ${module} =\
 
   @UseCase()
   async paginate(
-    criteria: ${type}FilterDTO,
+    criteria: ${type}Filter,
     page: PageRequest,
   ): Promise<Page<${type}DTO>> {
     const found = await this.repository.paginate(

@@ -47,7 +47,7 @@ newt add value-object tasks/task priority
 
 Next steps:
   give it its rules, z.string().trim().min(1).max(100) in priority.ts, and its logic, as methods
-  use it in the module's schema, Priority.schema(), and where a value comes in, new Priority(text)
+  use it in the module's fields, Priority.schema(), and where a value comes in, new Priority(text)
 ```
 
 ```ts title="src/contexts/tasks/modules/task/attributes/priority.ts"
@@ -73,7 +73,7 @@ El error es un `ValidationError` (HTTP 400) con el código `<module>.invalid_<no
 
 ### El id de otro módulo
 
-Cuando el nombre es el id de otro módulo del contexto, como `project-id` en `tasks/task`, newt escribe solo ese id, para que el módulo lo guarde en su schema:
+Cuando el nombre es el id de otro módulo del contexto, como `project-id` en `tasks/task`, newt escribe solo ese id, para que el módulo lo guarde en sus campos:
 
 ```sh
 newt add value-object tasks/task project-id
@@ -83,7 +83,7 @@ newt add value-object tasks/task project-id
   created  src/contexts/tasks/modules/task/attributes/project-id.ts
 
 Next steps:
-  keep it in the module's schema, ProjectId.schema(), and give its value, .value, to the use cases of project
+  keep it in the module's fields, ProjectId.schema(), and give its value, .value, to the use cases of project
 ```
 
 ```ts title="src/contexts/tasks/modules/task/attributes/project-id.ts"
@@ -99,7 +99,7 @@ export class ProjectId extends Uuid {
 ## Siguientes pasos
 
 - Dale sus reglas, en lugar de `z.string().trim().min(1).max(100)`, y su lógica, como métodos.
-- Usa `Priority.schema()` en el schema del módulo, y `new Priority(text)` donde llega un valor.
+- Usa `Priority.schema()` en los campos del módulo, y `new Priority(text)` donde llega un valor.
 
 ## Errores
 

@@ -19,13 +19,13 @@ import type { EntityInput } from '@newt-js/core'
 import type { z }           from 'zod'
 // --------------------------------------------------------
 import { Task_Created }     from './events/task-created'
-import type { TaskDTO }     from './task.schema'
-import { TaskSchema }       from './task.schema'
+import type { TaskDTO }     from './task.contract'
+import { TaskFields }       from './task.fields'
 
-export class Task extends Entity<typeof TaskSchema> {
+export class Task extends Entity<typeof TaskFields> {
 
-  private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
-    super(TaskSchema, input, isNew)
+  private constructor(input: EntityInput<z.input<typeof TaskFields>>, isNew: boolean) {
+    super(TaskFields, input, isNew)
   }
 
   static fromDTO(dto: TaskDTO & { version: number }): Task {
@@ -73,7 +73,7 @@ Las dos pasan por el constructor protegido de `Entity`:
 super(schema, input, isNew, publicSchema?)
 ```
 
-`input` es un `EntityInput<z.input<typeof TaskSchema>>`: los campos del schema, cada value object como objeto o como su valor, con `id`, `createdAt` y `updatedAt` opcionales, más una `version` opcional.
+`input` es un `EntityInput<z.input<typeof TaskFields>>`: los campos del schema, cada value object como objeto o como su valor, con `id`, `createdAt` y `updatedAt` opcionales, más una `version` opcional.
 
 Al construir la entidad, el constructor:
 
@@ -103,7 +103,7 @@ Al construir la entidad, el constructor:
 
 ## Cambiarla
 
-Cambias una entidad con métodos que escribes en ella. Cada uno llama al método protegido `change(partial)`. Supón que añades `doneAt: z.string().nullable()` a `TaskSchema` (y su columna, en una migración):
+Cambias una entidad con métodos que escribes en ella. Cada uno llama al método protegido `change(partial)`. Supón que añades `doneAt: z.string().nullable()` a `TaskFields` (y su columna, en una migración):
 
 ```ts title="src/contexts/tasks/modules/task/task.ts"
 complete(): void {
@@ -158,15 +158,15 @@ Un método de una entidad recibe sus propias palabras, escritas en el sitio: `re
 Por defecto `toDTO()` devuelve todos los campos. Para ocultar algunos, pasa al constructor un segundo schema con menos campos:
 
 ```ts
-const TaskPublicSchema = TaskSchema.omit({ internalNote: true })
+const TaskPublicSchema = TaskFields.omit({ internalNote: true })
 
 export class Task extends Entity<
-  typeof TaskSchema,
+  typeof TaskFields,
   typeof TaskPublicSchema
 > {
 
-  private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
-    super(TaskSchema, input, isNew, TaskPublicSchema)
+  private constructor(input: EntityInput<z.input<typeof TaskFields>>, isNew: boolean) {
+    super(TaskFields, input, isNew, TaskPublicSchema)
   }
 
 }
@@ -176,16 +176,13 @@ Cada campo del schema público tiene que estar en el principal, o el constructor
 
 ## Referencias a otros módulos
 
-Un pedido guarda el id de su cliente, `customerId`, y cada una de sus líneas el id de su producto, `productId`. Decláralos como las referencias del pedido, junto a su schema, cada uno con el DTO de la entidad que nombra:
+Un pedido guarda el id de su cliente, `customerId`, y cada una de sus líneas el id de su producto, `productId`. Decláralos como las referencias del pedido, junto a sus campos, cada uno con el DTO de la entidad que nombra; su contrato las resuelve en su DTO:
 
-```ts title="order.schema.ts"
-import type { DTO }         from '@newt-js/core'
-import type { Resolved }    from '@newt-js/core'
-// --------------------------------------------------------
+```ts title="order.fields.ts"
 import type { CustomerDTO } from '../customer'
 import type { ProductDTO }  from '../product'
 
-export const OrderSchema = z.object({
+export const OrderFields = z.object({
   id: OrderId.schema(),
   customerId: CustomerId.schema(),
   lines: z.array(z.object({
@@ -200,9 +197,14 @@ export type OrderReferences = {
   customerId: CustomerDTO,
   lines: { productId: ProductDTO },
 }
+```
+
+```ts title="order.contract.ts"
+import type { DTO, Resolved } from '@newt-js/core'
+import { OrderFields, type OrderReferences } from './order.fields'
 
 /** { id, customer, lines: { product, quantity }[], createdAt, updatedAt } */
-export type OrderDTO = Resolved<DTO<typeof OrderSchema>, OrderReferences>
+export type OrderDTO = Resolved<DTO<typeof OrderFields>, OrderReferences>
 ```
 
 Una referencia es un campo llamado `<nombre>Id`, y la entidad lo enseña como `<nombre>`. Un id de su mismo tipo (el `parentId` de una tarea) no es una referencia: déjalo fuera.
@@ -211,13 +213,13 @@ La entidad recibe sus referencias como su tercer tipo:
 
 ```ts title="order.ts"
 export class Order extends Entity<
-  typeof OrderSchema,
-  typeof OrderSchema,
+  typeof OrderFields,
+  typeof OrderFields,
   OrderReferences
 > {
 
   private constructor(input: EntityInput<OrderDTO>, isNew: boolean) {
-    super(OrderSchema, input, isNew)
+    super(OrderFields, input, isNew)
   }
 
   static fromDTO(dto: OrderDTO & { version: number }): Order {
@@ -296,7 +298,7 @@ Estos errores significan que el código hizo algo que una entidad no permite. Ex
 
 ## Con el CLI
 
-No hay un comando solo para una entidad: `newt add module` la escribe con su módulo, su schema, su repositorio y su tabla.
+No hay un comando solo para una entidad: `newt add module` la escribe con su módulo, sus campos, su contrato, su repositorio y su tabla.
 
 ```sh
 newt add module tasks/task

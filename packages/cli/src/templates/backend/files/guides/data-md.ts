@@ -62,40 +62,56 @@ ${NOT_NULL(database === 'mysql' ? 'INT' : 'INTEGER')}
 `
 }
 
-/** docs/newt/data.md: schemas, migrations, reads, saves and the ids of other modules. */
+/** docs/newt/data.md: fields and contract, migrations, reads, saves and the ids of other modules. */
 export function dataMd({ database }: Stores): string {
   const parts = { migrations: migrations(database) }
-  return `# Data: schemas, migrations, reads and references
+  return `# Data: fields, contract, migrations, reads and references
 
-## The schema
+## The fields and the contract
 
-\`<module>.schema.ts\` says what the module's entity is and what each use case takes, with zod:
+A module's data is in two files, with zod. \`<module>.fields.ts\` is what its entity is: its fields and the rules of
+each, which the entity checks on every change.
 
 \`\`\`ts
-export const NoteSchema = z.object({
+export const NoteFields = z.object({
   id: NoteId.schema(),
   name: z.string().trim().min(1).max(100),
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
-
-export const NoteCreateSchema = NoteSchema.pick({ name: true })
-
-export type NoteDTO = DTO<typeof NoteSchema>
-export type NoteCreateDTO = z.input<typeof NoteCreateSchema>
 \`\`\`
 
-- The entity's schema names \`id\`, \`createdAt\` and \`updatedAt\`; dates are ISO strings (\`now().toISOString()\`).
-- It is a \`z.object\`, never \`z.looseObject\` or \`.passthrough()\`.
-- A use case's input is picked from it, so each rule is written once. Inputs are \`z.input\`; outputs are \`DTO<…>\`, its
-  JSON: each value object as its value (\`NoteId.schema()\` is a \`NoteId\` in the entity, a string in its DTO and row).
-- It imports only \`zod\`, \`@newt-js/core\`, its own \`attributes/\`, and DTO types of other modules from their folder:
-  \`import type { WorkspaceDTO } from '../workspace'\`.
+\`<module>.contract.ts\` is what crosses the module: the DTO it gives, then the input of each use case, in the order of
+its methods, then how it is searched. Each schema has its type on the next line, with its name:
+
+\`\`\`ts
+export type NoteDTO = DTO<typeof NoteFields>
+
+export const NoteCreateInput = z.object({
+  name: NoteFields.shape.name,
+})
+export type NoteCreateInput = z.input<typeof NoteCreateInput>
+
+export const NoteFilter = defineFilter({ … }, { sort: ['name', 'createdAt'] })
+export type NoteFilter = z.input<typeof NoteFilter.schema>
+
+export type NoteSort = z.input<typeof NoteFilter.sortSchema>
+\`\`\`
+
+- The fields name \`id\`, \`createdAt\` and \`updatedAt\`; dates are ISO strings (\`now().toISOString()\`).
+- They are a \`z.object\`, never \`z.looseObject\` or \`.passthrough()\`.
+- An input takes each field from them, \`NoteFields.shape.name\`, so each rule is written once. Inputs are
+  \`z.input\`; the DTO is \`DTO<…>\`, the entity's JSON: each value object as its value (\`NoteId.schema()\` is a
+  \`NoteId\` in the entity, a string in its DTO and row). What a use case gives that is not the DTO is
+  \`<Module><UseCase>Output\`.
+- The entity and its events import the fields; the module, its routes and its \`index.ts\`, the contract.
+- Both import only \`zod\`, \`@newt-js/core\`, its own \`attributes/\`, and DTO types of other modules from their
+  folder (\`import type { WorkspaceDTO } from '../workspace'\`); the contract also its own fields.
 
 ## Adding a field
 
-1. Add it to the entity's schema, and to the input schemas that take it.
+1. Add it to the fields, and to the inputs that take it.
 2. Give it a value in the entity's \`create\` if callers do not send it (\`archivedAt: null\`).
 ${parts.migrations}
 
@@ -175,27 +191,27 @@ export class WorkspaceId extends Uuid {
 
 It is a class of its own, not \`workspace\`'s: hand \`workspace\` its value, \`workspaceId.value\`.
 
-A use case never returns that id: it returns the workspace in its place. Declare the reference in the schema:
+A use case never returns that id: it returns the workspace in its place. Declare the reference in the contract:
 
 \`\`\`ts
-import type { WorkspaceDTO } from '../workspace'
-
-export const NoteSchema = z.object({
+// note.fields.ts
+export const NoteFields = z.object({
   id: NoteId.schema(),
   workspaceId: WorkspaceId.schema(),
   // …
 })
 
-export type NoteReferences = { workspaceId: WorkspaceDTO }
+// note.contract.ts: { id, workspace, … }, the workspace in place of its id
+import type { WorkspaceDTO } from '../workspace'
 
-/** { id, workspace, … }: the workspace in place of its id */
-export type NoteDTO = Resolved<DTO<typeof NoteSchema>, NoteReferences>
+export type NoteReferences = { workspaceId: WorkspaceDTO }
+export type NoteDTO = Resolved<DTO<typeof NoteFields>, NoteReferences>
 \`\`\`
 
 The entity takes it as its third type, and is given the workspace, never its id alone:
 
 \`\`\`ts
-export class Note extends Entity<typeof NoteSchema, typeof NoteSchema, NoteReferences> {
+export class Note extends Entity<typeof NoteFields, typeof NoteFields, NoteReferences> {
   // …
   static create(props: {
     name: string,
@@ -232,7 +248,7 @@ A use case that takes the id reads the workspace in one call and hands it with \
 when it does not exist:
 
 \`\`\`ts
-const { name, workspaceId } = NoteCreateSchema.parse(input)
+const { name, workspaceId } = NoteCreateInput.parse(input)
 const workspaces = await this.deps.workspace.find({ id: workspaceId.value })
 const note = Note.create({ name, workspace: referenced(workspaces, workspaceId, 'workspace') })
 \`\`\`

@@ -40,9 +40,9 @@ type Emitter = {
   creator: string | null
 }
 
-/** The fields a use case's input schema picks from the entity's: `Note<UseCase>Schema = NoteSchema.pick({ workspaceId: true })`. */
-function pickedFields(schema: string, name: string): string[] {
-  const picked = new RegExp(`\\b${name}\\s*=\\s*\\w+\\.pick\\(\\{([^}]*)\\}`).exec(schema)?.[1] ?? ''
+/** The fields a use case's input takes: `Note<UseCase>Input = z.object({ workspaceId: NoteFields.shape.workspaceId })`. */
+function inputFields(contract: string, name: string): string[] {
+  const picked = new RegExp(`\\b${name}\\s*=\\s*z\\.object\\(\\{([^}]*)\\}`).exec(contract)?.[1] ?? ''
   return [...picked.matchAll(/(\w+)\s*:/g)].map(each => each[1]!)
 }
 
@@ -130,9 +130,9 @@ export const ADD_WORKER = defineCommand({
       throw new CommandError(`${emitter.module} has no event ${event.folder}`)
     }
     const takesInput = useCaseFound.inputs > 0
-    const schema = await Bun.file(join(cwd, file('.schema.ts'))).text().catch(() => '')
+    const contract = await Bun.file(join(cwd, file('.contract.ts'))).text().catch(() => '')
     const emitterId = `${moduleNames(emitter.module).module}Id`
-    const byEmitter = pickedFields(schema, `${module.type}${useCase.type}Schema`).includes(emitterId)
+    const byEmitter = inputFields(contract, `${module.type}${useCase.type}Input`).includes(emitterId)
     const id = `${event.camel}.id.value`
     const input = !takesInput ? null : useCaseFound.input === 'string' ? id : `{ ${byEmitter ? emitterId : 'id'}: ${id} }`
     const eventClass = `${moduleNames(emitter.module).type}_${event.type}`
@@ -150,7 +150,7 @@ export const ADD_WORKER = defineCommand({
     ]
     const warnings = exists ? [] : [
       ...tested ? [] : [`newt cannot tell how to make ${event.folder} happen for ${useCase.camel}, so it wrote no test of ${useCase.camel} on it: write one in ${module.folder}.module.test.ts`],
-      ...takesInput && !byEmitter ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in workers/${workerName}.ts, as { ${emitterId}: ${event.camel}.id.value } when ${module.type}${useCase.type}Schema picks ${emitterId}`] : [],
+      ...takesInput && !byEmitter ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in workers/${workerName}.ts, as { ${emitterId}: ${event.camel}.id.value } when ${module.type}${useCase.type}Input takes ${emitterId}`] : [],
     ]
     const nextSteps = [`bun test ${folder}`]
     return { changes, warnings, nextSteps }

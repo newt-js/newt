@@ -39,10 +39,10 @@ What a module offers the other modules of its context, and all they reach of it 
 
 - its use cases, called through the dependency `newt add deps` wires (`this.deps.folder.get(…)`);
 - its events, subscribed to through that same dependency (`notes.on(folder.events.created, …)`);
-- as types alone (`import type`): its module (`Folder_Module`, the type of the dependency), its DTOs (`FolderDTO`, from `folder.schema.ts`) and its events;
+- as types alone (`import type`): its module (`Folder_Module`, the type of the dependency), the types of its contract (`FolderDTO`, its inputs, filter and sort, from `folder.contract.ts`, never its `FolderFields`) and its events;
 - its errors (`errors/`), as they are, to tell a known error apart with `instanceof`.
 
-Everything else is its own: its schemas as values (another module never parses, builds or reads its data with them), entity, value objects, repository, routes, workers and services. An id a module keeps of another's entity is a value object of its own, `attributes/folder-id.ts` made with `uuidFactory('FolderId')`: its brand is the name, so its type is the other module's, and `FolderDTO['id']` fits it.
+Everything else is its own: its fields and contract as values (another module never parses, builds or reads its data with them), entity, value objects, repository, routes, workers and services. An id a module keeps of another's entity is a value object of its own, `attributes/folder-id.ts` made with `uuidFactory('FolderId')`: its brand is the name, so its type is the other module's, and `FolderDTO['id']` fits it.
 
 ## Rules
 
@@ -50,14 +50,14 @@ Everything else is its own: its schemas as values (another module never parses, 
 
 | Rule | Checks |
 |---|---|
-| `newt/module-files` | A module has only its own files, named after it: `.module`, `.ts` (the entity), `.schema`, `.repository`, `.routes`, `.workers`, `.deps`, `-options`, its tests, and the folders `events/`, `errors/`, `attributes/`, `services/` and `clients/`: what it talks to outside through, a folder each, `clients/git/git-client.ts`, the interface, with an adapter of it in each folder of `adapters/`. |
+| `newt/module-files` | A module has only its own files, named after it: `.module`, `.ts` (the entity), `.fields`, `.contract`, `.repository`, `.routes`, `.workers`, `.deps`, `-options`, its tests, and the folders `events/`, `errors/`, `attributes/`, `services/` and `clients/`: what it talks to outside through, a folder each, `clients/git/git-client.ts`, the interface, with an adapter of it in each folder of `adapters/`. |
 | `newt/module-entity` | A module keeps one entity, the root of its aggregate: only its `<m>.ts` declares a class that extends `Entity`, and only one, however many base classes of its own it goes through. Another entity is a module of its own, referenced by its id. |
-| `newt/module-imports` | A module reaches another of its context only through its API: its use cases, through the dependency `newt add deps` gives it, and, as imports, only the types (`import type`) of its module, its schema (the DTOs) and its events, and its errors. Never its schemas as values, entity, value objects, repository, routes, workers or services. A file of the context outside the modules re-exports only that API. The modules of a context never use each other in a cycle, as their `<m>.deps.ts` say. |
+| `newt/module-imports` | A module reaches another of its context only through its API: its use cases, through the dependency `newt add deps` gives it, and, as imports, only the types (`import type`) of its module, its contract (the DTO, inputs, filter and sort) and its events, and its errors. Never its fields or contract as values, entity, value objects, repository, routes, workers or services. A file of the context outside the modules re-exports only that API. The modules of a context never use each other in a cycle, as their `<m>.deps.ts` say. |
 | `newt/module-names` | A module is named after its folder, in camelCase (`oauth-signing-key` is `oauthSigningKey`): in `super`, and at the start of its events', schedules' and rate limits' names. |
 | `newt/context-imports` | A context imports only the contexts it says it uses, never in a cycle. |
-| `newt/published-modules` | Another context is imported only through its class, `<context>.context.ts`, whose public fields are the modules it publishes (`public readonly workspace: Workspace_Module`), and, of a module it publishes, the types of its module, schema and events, and its errors. Never a module it keeps to itself, nor any other file of it. |
+| `newt/published-modules` | Another context is imported only through its class, `<context>.context.ts`, whose public fields are the modules it publishes (`public readonly workspace: Workspace_Module`), and, of a module it publishes, the types of its module, contract and events, and its errors. Never a module it keeps to itself, nor any other file of it. |
 | `newt/module-place` | A module lives in its context, `<context>/modules/<module>/`: a file in `features/` or `module/` says where to move it, and a folder of `modules/` with no `<folder>.module.ts` is none. Needs `contexts`. |
-| `newt/schema-imports` | A module's schema imports only zod, `@newt-js/core` (its root), the module's value objects and other modules' DTO types (`import type`, which `newt/module-imports` checks). |
+| `newt/contract-imports` | A module's fields and contract import only zod, `@newt-js/core` (its root), the module's value objects (`attributes/`), the contract also its own fields, and other modules' DTO types (`import type`, which `newt/module-imports` checks). |
 
 ### A context's app
 
@@ -65,7 +65,7 @@ The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is
 
 | Rule | Checks |
 |---|---|
-| `newt/app-imports` | A context's app (`<context>/app/`, `.ts` and `.tsx`) imports its own files and, as types alone (`import type`), its context's schemas; never the server's code: no module, repository or other context, and newt, Bun and Node (`bun`, `bun:*`, `node:*`) only as types. |
+| `newt/app-imports` | A context's app (`<context>/app/`, `.ts` and `.tsx`) imports its own files and, as types alone (`import type`), its context's contracts; never the server's code: no module, repository or other context, and newt, Bun and Node (`bun`, `bun:*`, `node:*`) only as types. |
 | `newt/app-files` | Each thing in its place: at the root, `main.tsx`, `app.tsx`, `app.routes.tsx`, `base.ts` and the folders `components/`, `services/`, `guards/`, `pages/` and `features/`. `components/` holds `ui/`, `blocks/` and `layouts/`. In `features/`, `pages/`, `services/` and each of those, a folder per piece, every file and folder in it named after the folder it is in, and every component in a folder of its own, its parts inside it (`clients/clients-list/clients-list.tsx`). `components/ui/` imports none of the others; `blocks/` and `layouts/` import only `ui/`. `pages/` holds no `*.service.ts`, `*.state.ts` nor `*.api.ts`. Only an api file (`*.api.ts`) imports `Requester`, and `main.tsx`, which says where requests go. A feature imports no other feature: they hear each other through events. Outside `features/`, a feature is reached only with `lazy(() => import(…))`, so it is downloaded when opened. |
 | `newt/app-size` | A piece that grows is split: a component file in at most 100 lines, its JSX nested 4 deep, a component with 1 `useService` and 3 `useValue`; a service in at most 150 lines, 7 public methods and 3 `inject()`. Blank lines are not counted. |
 | `newt/app-styles` | Outside `components/ui/`, no `className`, `class` nor `style` (nor inside an `attributes` handed to a component), no `<style>`, no `cn`, `class-variance-authority`, `tailwind-merge` nor `clsx`, and no stylesheet but the theme `main.tsx` imports: an app composes, never styles. |
@@ -78,7 +78,7 @@ The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is
 | Rule | Checks |
 |---|---|
 | `newt/use-case-public-methods` | Every public method of a module is a use case, marked `@UseCase`. |
-| `newt/use-case-params` | A use case's parameters are value objects or DTOs of its schema, and its input DTOs are parsed with that schema. |
+| `newt/use-case-params` | A use case's parameters are value objects or types of its contract, and each parameter typed with an input (`z.input<typeof XInput>`) is parsed with that schema. |
 | `newt/use-case-reads` | `find`, `get` and `paginate` read by criteria; `search` reads by text, as `(text, page)`. |
 | `newt/use-case-batched` | Another module's use case is called once for a batch, never once per item: never inside a loop or a `map`, `forEach`, `flatMap`, `filter`, `reduce`… |
 | `newt/use-case-resolved` | A use case returns the entities its ids reference, as its entity's DTO shows them, never the ids it keeps (`projectId`). |
@@ -89,7 +89,7 @@ The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is
 
 | Rule | Checks |
 |---|---|
-| `newt/entity-method-params` | An entity takes its own `Props`, never a DTO nor an object written in place. |
+| `newt/entity-method-params` | An entity's method takes the object it needs, written in place, never a type of the contract (a name ending in `DTO` or `Input`) nor a `…Props` type. |
 | `newt/repository-public-methods` | A repository declares no public method of its own: `persist`, `find`, `count`, `paginate` and `purge` are all it has. |
 | `newt/route-context` | No route a context's files register, on its router or a group of it, starts with the context: the router already serves them under `/<context>/api`, so `/shop/orders` would answer at `/shop/api/shop/orders`. Paths are read through consts, templates and a group's prefix; one it cannot read is let be. |
 | `newt/route-parent` | A route under one thing of another module (`/folders/:id/notes`) hangs from that module's group, `deps.folder.routes.one`, instead of writing its path again. |

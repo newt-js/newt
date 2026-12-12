@@ -47,14 +47,14 @@ Next steps:
 ```
 
 ```ts title="src/contexts/tasks/modules/task/services/due-dates.ts"
-import type { TaskDTO } from '../task.schema'
+import type { TaskDTO } from '../task.contract'
 
 export function dueDates(task: TaskDTO): TaskDTO {
   return task
 }
 ```
 
-If the module has no `TaskDTO` in `<module>.schema.ts`, the function takes and returns `unknown`.
+If the module has no `TaskDTO` in `<module>.contract.ts`, the function takes and returns `unknown`.
 
 ## Next steps
 

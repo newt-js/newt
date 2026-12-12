@@ -38,7 +38,8 @@ A module is one kind of thing in a context: `task` and `project` in `tasks`. It 
 src/contexts/tasks/modules/task/
   task.module.ts       the use cases
   task.ts              the entity
-  task.schema.ts       the DTOs and the filter
+  task.fields.ts       what a task is: its fields
+  task.contract.ts     what crosses it: the DTO, the inputs, the filter
   task.repository.ts   how a task is read and saved
   task.routes.ts       its HTTP routes
   task.deps.ts         the other modules it uses
@@ -58,7 +59,7 @@ Inside a context, a module reaches another in two ways:
 - It calls the other's use cases, which it gets as a dependency. See [Services and dependencies](/concepts/services-and-deps/).
 - It reacts to the other's events. See [Events and subscriptions](/concepts/events/).
 
-That is a module's API, and all another module reaches of it. Of another module it imports only what that module's `index.ts` offers, by its folder: `import type { ProjectDTO } from '../project'`. An `index.ts` offers, name by name, the types of its module, its DTOs and its events, and its errors (to tell a known error apart). The lint rule `module-imports` refuses the rest: its schemas, entity, value objects, repository, routes, workers and services. `module-index` holds what an `index.ts` may offer.
+That is a module's API, and all another module reaches of it. Of another module it imports only what that module's `index.ts` offers, by its folder: `import type { ProjectDTO } from '../project'`. An `index.ts` offers, name by name, the types of its module, its contract (DTO, inputs, filter, sort) and its events, and its errors (to tell a known error apart). The lint rule `module-imports` refuses the rest: its fields, contract, entity, value objects, repository, routes, workers and services. `module-index` holds what an `index.ts` may offer.
 
 ## How contexts talk to each other
 

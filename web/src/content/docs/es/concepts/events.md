@@ -14,12 +14,12 @@ Defines un evento como una clase que extiende `DomainEvent`: un nombre y un sche
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
 import { DomainEvent } from '@newt-js/core'
 // --------------------------------------------------------
-import { TaskSchema }  from '../task.schema'
+import { TaskFields }  from '../task.fields'
 
-export class Task_Completed extends DomainEvent<typeof TaskSchema> {
+export class Task_Completed extends DomainEvent<typeof TaskFields> {
 
   static readonly eventName = 'task.completed'
-  static readonly schema = TaskSchema
+  static readonly schema = TaskFields
 
 }
 ```
@@ -48,12 +48,12 @@ El payload se guarda como JSON y se vuelve a leer después, así que su schema d
 - [Value objects](/es/concepts/value-objects/) como su `schema()`: el payload guarda su valor, y un worker recibe otra vez el objeto.
 
 :::tip
-`newt add event` le da al evento el schema de la entidad, así que el payload es la entidad tal como cambió. Un payload más pequeño es un `.pick()` de él, como `TaskSchema.pick({ id: true })`: el caso de uso que reacciona lee el resto de la base de datos.
+`newt add event` le da al evento los campos de la entidad, `TaskFields`, así que el payload es la entidad tal como cambió. Un payload más pequeño es un schema propio, campo a campo, como `z.object({ id: TaskFields.shape.id })`: el caso de uso que reacciona lee el resto de la base de datos.
 :::
 
 ## Emitir un evento
 
-Un evento solo sale cuando una entidad lo registra, con `trackEvent`, en el método que hace el cambio. Supón que `TaskSchema` tiene un campo `doneAt` (mira [Entidades](/es/concepts/entities/#cambiarla)):
+Un evento solo sale cuando una entidad lo registra, con `trackEvent`, en el método que hace el cambio. Supón que `TaskFields` tiene un campo `doneAt` (mira [Entidades](/es/concepts/entities/#cambiarla)):
 
 ```ts title="src/contexts/tasks/modules/task/task.ts"
 complete(): void {
@@ -69,8 +69,8 @@ Un caso de uso llama a ese método y guarda la tarea:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
-async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
-  const { id } = TaskCompleteTaskSchema.parse(input)
+async completeTask(input: TaskCompleteTaskInput): Promise<TaskDTO> {
+  const { id } = TaskCompleteTaskInput.parse(input)
   const [task] = await this.repository.find({ id }, { limit: 1 })
   if (!task) {
     throw new TaskNotFound()
@@ -316,7 +316,7 @@ Consulta [Testing](/es/guides/testing/).
 newt add event tasks/task completed
 ```
 
-Crea `events/task-completed.ts`, con el schema de la entidad como payload. El `trackEvent` desde un método de la entidad lo escribes tú, `this.trackEvent(new Task_Completed(this.data))`; newt lo añade al campo `events` del módulo. Consulta [newt add event](/es/reference/cli/add-event/).
+Crea `events/task-completed.ts`, con los campos de la entidad, `TaskFields`, como payload. El `trackEvent` desde un método de la entidad lo escribes tú, `this.trackEvent(new Task_Completed(this.data))`; newt lo añade al campo `events` del módulo. Consulta [newt add event](/es/reference/cli/add-event/).
 
 `newt add worker` ejecuta un caso de uso existente con un evento de un módulo que usa:
 
@@ -324,4 +324,4 @@ Crea `events/task-completed.ts`, con el schema de la entidad como payload. El `t
 newt add worker tasks/notification notify-assignee --on task/completed
 ```
 
-Escribe `workers/notification.notify-assignee.on.task.completed.ts`, añade el campo `notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()` a `notification.module.ts` y exporta `Task_Completed` como tipo desde el `index.ts` de `task`. Le da el id del evento como `taskId` cuando el schema de entrada del caso de uso elige ese campo, y como `id` si no. Para un evento `created`, cuando el caso de uso no recibe entrada, escribe también un test. Rechaza los eventos del propio módulo: mira [Flujos](/es/concepts/flows/). Consulta [newt add worker](/es/reference/cli/add-worker/).
+Escribe `workers/notification.notify-assignee.on.task.completed.ts`, añade el campo `notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()` a `notification.module.ts` y exporta `Task_Completed` como tipo desde el `index.ts` de `task`. Le da el id del evento como `taskId` cuando la entrada del caso de uso toma ese campo, y como `id` si no. Para un evento `created`, cuando el caso de uso no recibe entrada, escribe también un test. Rechaza los eventos del propio módulo: mira [Flujos](/es/concepts/flows/). Consulta [newt add worker](/es/reference/cli/add-worker/).

@@ -10,20 +10,20 @@ import type { SignInStep }               from './attributes/sign-in-step'
 import type { UserId }                   from './attributes/user-id'
 import { SignInAttempt_Completed }       from './events/sign-in-attempt-completed'
 import { SignInAttempt_Updated }         from './events/sign-in-attempt-updated'
-import type { SignInAttemptDTO }         from './sign-in-attempt.schema'
-import type { SignInAttemptProgressDTO } from './sign-in-attempt.schema'
-import type { SignInAttemptReferences }  from './sign-in-attempt.schema'
-import { SignInAttemptSchema }           from './sign-in-attempt.schema'
+import type { SignInAttemptDTO }         from './sign-in-attempt.contract'
+import type { SignInAttemptReferences }  from './sign-in-attempt.contract'
+import type { SignInAttemptStartOutput } from './sign-in-attempt.contract'
+import { SignInAttemptFields }           from './sign-in-attempt.fields'
 
 /** How long one has to finish signing in. */
 const LIFETIME_MS = 10 * 60 * 1000
 /** Wrong answers an attempt takes before it locks: then, start again. */
 const MOST_FAILED_TRIES = 5
 
-export class SignInAttempt extends Entity<typeof SignInAttemptSchema, typeof SignInAttemptSchema, SignInAttemptReferences> {
+export class SignInAttempt extends Entity<typeof SignInAttemptFields, typeof SignInAttemptFields, SignInAttemptReferences> {
 
-  private constructor(input: EntityInput<Resolved<z.input<typeof SignInAttemptSchema>, SignInAttemptReferences>>, isNew: boolean) {
-    super(SignInAttemptSchema, input, isNew)
+  private constructor(input: EntityInput<Resolved<z.input<typeof SignInAttemptFields>, SignInAttemptReferences>>, isNew: boolean) {
+    super(SignInAttemptFields, input, isNew)
   }
 
   static fromDTO(dto: SignInAttemptDTO & { version: number }): SignInAttempt {
@@ -76,7 +76,7 @@ export class SignInAttempt extends Entity<typeof SignInAttemptSchema, typeof Sig
     this.trackEvent(new SignInAttempt_Updated(this.data))
   }
 
-  get progress(): SignInAttemptProgressDTO {
+  get progress(): SignInAttemptStartOutput {
     const { completedAt, expiresAt } = this.data
     return { id: this.id, nextStep: this.nextStep ? plain(this.nextStep) : null, completed: completedAt !== null, expiresAt }
   }

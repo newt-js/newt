@@ -1,22 +1,22 @@
-import type { RowOf }              from '@newt-js/core'
-import type { TestContext }        from '@newt-js/core/application/testing'
-import { testContext }             from '@newt-js/core/application/testing'
-import { MemoryCluster }           from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }          from '@newt-js/core/database/sqlite'
-import { HttpRouter }              from '@newt-js/core/http'
-import { afterEach }               from 'bun:test'
-import { beforeEach }              from 'bun:test'
-import { expect }                  from 'bun:test'
-import { test }                    from 'bun:test'
-import type { JSONWebKeySet }      from 'jose'
-import { createLocalJWKSet }       from 'jose'
-import { jwtVerify }               from 'jose'
-import { join }                    from 'node:path'
+import type { RowOf }                             from '@newt-js/core'
+import type { TestContext }                       from '@newt-js/core/application/testing'
+import { testContext }                            from '@newt-js/core/application/testing'
+import { MemoryCluster }                          from '@newt-js/core/cluster/memory'
+import { SqliteDatabase }                         from '@newt-js/core/database/sqlite'
+import { HttpRouter }                             from '@newt-js/core/http'
+import { afterEach }                              from 'bun:test'
+import { beforeEach }                             from 'bun:test'
+import { expect }                                 from 'bun:test'
+import { test }                                   from 'bun:test'
+import type { JSONWebKeySet }                     from 'jose'
+import { createLocalJWKSet }                      from 'jose'
+import { jwtVerify }                              from 'jose'
+import { join }                                   from 'node:path'
 // --------------------------------------------------------
-import { Auth_Context }            from '../../auth.context'
-import type { OauthAuthorization } from './oauth-authorization'
-import type { OauthDiscoveryDTO }  from './oauth-authorization.schema'
-import type { OauthTokensDTO }     from './oauth-authorization.schema'
+import { Auth_Context }                           from '../../auth.context'
+import type { OauthAuthorization }                from './oauth-authorization'
+import type { OauthAuthorizationDiscoveryOutput } from './oauth-authorization.contract'
+import type { OauthAuthorizationExchangeOutput }  from './oauth-authorization.contract'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 const BACKOFFICE = 'http://backoffice.auth.test'
@@ -49,7 +49,7 @@ test('each application has its own OpenID configuration, at its issuer', async (
   const response = await get(`${ISSUER}/.well-known/openid-configuration`)
 
   expect(response?.status).toBe(200)
-  const discovery = await response!.json() as OauthDiscoveryDTO
+  const discovery = await response!.json() as OauthAuthorizationDiscoveryOutput
   expect(discovery).toMatchObject({
     issuer: ISSUER,
     authorization_endpoint: `${ISSUER}/oauth-authorizations/authorize`,
@@ -71,7 +71,7 @@ test('the host says the application, never the request: no configuration where t
 })
 
 test('the jwks_uri of the configuration gives the keys', async () => {
-  const discovery = await (await get(`${ISSUER}/.well-known/openid-configuration`))!.json() as OauthDiscoveryDTO
+  const discovery = await (await get(`${ISSUER}/.well-known/openid-configuration`))!.json() as OauthAuthorizationDiscoveryOutput
 
   const jwks = await get(discovery.jwks_uri)
 
@@ -257,7 +257,7 @@ test('the whole flow: the code, with its verifier and the client secret, gives a
 
   expect(response?.status).toBe(200)
   expect(response?.headers.get('cache-control')).toBe('no-store')
-  const tokens = await response!.json() as OauthTokensDTO
+  const tokens = await response!.json() as OauthAuthorizationExchangeOutput
   expect(tokens).toMatchObject({ token_type: 'Bearer', expires_in: 300, scope: 'openid email' })
   expect(tokens).not.toHaveProperty('refresh_token')
   const jwks = await jwksOf()
@@ -279,7 +279,7 @@ test('the secret may come in the form too, and without the email scope the id_to
 
   const response = await exchange(exchangeForm(code, verifier, { client_id: client.id, client_secret: client.secret }))
 
-  const tokens = await response!.json() as OauthTokensDTO
+  const tokens = await response!.json() as OauthAuthorizationExchangeOutput
   const id = await jwtVerify(tokens.id_token, await jwksOf(), { issuer: ISSUER, audience: client.id, currentDate: context.clock.now() })
   expect(id.payload).not.toHaveProperty('email')
 })
@@ -348,7 +348,7 @@ async function abelWithIdToken() {
   const { cookie } = await abelSignedIn()
   const { verifier, challenge } = pkce()
   const { location } = await authorize(authorizeQuery(client.id, challenge), cookie)
-  const tokens = await (await exchange(exchangeForm(location!.searchParams.get('code')!, verifier), client))!.json() as OauthTokensDTO
+  const tokens = await (await exchange(exchangeForm(location!.searchParams.get('code')!, verifier), client))!.json() as OauthAuthorizationExchangeOutput
   return { client, cookie, idToken: tokens.id_token }
 }
 
@@ -388,7 +388,7 @@ test('a link from anywhere signs no one out: without a hint, or with an access t
     const { verifier, challenge } = pkce()
     const { location } = await authorize(authorizeQuery(client.id, challenge), cookie)
     const tokens = await exchange(exchangeForm(location!.searchParams.get('code')!, verifier), client)
-    return (await tokens!.json() as OauthTokensDTO).access_token
+    return (await tokens!.json() as OauthAuthorizationExchangeOutput).access_token
   })()
   const eva = await composed['user'].grantAccess({ applicationId: backofficeId, email: 'eva@example.com', name: 'Eva' })
   const evasHint = await composed['oauthSigningKey'].sign({ claims: { iss: ISSUER, sub: eva.id, aud: client.id }, type: 'JWT' })
@@ -490,19 +490,19 @@ function userInfo(accessToken: string, issuer = ISSUER) {
 
 test('UserInfo tells who the access token is of, by its scopes', async () => {
   const { client, abelId, verifier, code } = await codeForAbel('openid email')
-  const tokens = await (await exchange(exchangeForm(code, verifier), client))!.json() as OauthTokensDTO
+  const tokens = await (await exchange(exchangeForm(code, verifier), client))!.json() as OauthAuthorizationExchangeOutput
 
   const response = await userInfo(tokens.access_token)
 
   expect(response?.status).toBe(200)
   expect(await response!.json()).toEqual({ sub: abelId, email: 'abel@example.com', email_verified: false })
-  const discovery = await (await get(`${ISSUER}/.well-known/openid-configuration`))!.json() as OauthDiscoveryDTO
+  const discovery = await (await get(`${ISSUER}/.well-known/openid-configuration`))!.json() as OauthAuthorizationDiscoveryOutput
   expect(discovery.userinfo_endpoint).toBe(`${ISSUER}/oauth-authorizations/userinfo`)
 })
 
 test('UserInfo refuses the access token of a client deleted since', async () => {
   const { client, verifier, code } = await codeForAbel()
-  const tokens = await (await exchange(exchangeForm(code, verifier), client))!.json() as OauthTokensDTO
+  const tokens = await (await exchange(exchangeForm(code, verifier), client))!.json() as OauthAuthorizationExchangeOutput
 
   await composed['applicationClient'].delete(client.id)
 
@@ -519,7 +519,7 @@ test('the code of a client deleted since is no longer exchanged', async () => {
 
 test('UserInfo refuses an id_token, an expired token, a token of another application, and none', async () => {
   const { client, verifier, code } = await codeForAbel()
-  const tokens = await (await exchange(exchangeForm(code, verifier), client))!.json() as OauthTokensDTO
+  const tokens = await (await exchange(exchangeForm(code, verifier), client))!.json() as OauthAuthorizationExchangeOutput
 
   for (const refused of [
     await userInfo(tokens.id_token),

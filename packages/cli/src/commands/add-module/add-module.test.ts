@@ -39,7 +39,7 @@ describe('newt add module', () => {
     expect(await Bun.file(join(backend, 'src/contexts/sales/modules/index.ts')).exists()).toBe(false)
     // What it offers the others, name by name: the type of its module, its DTOs and its errors.
     const index = await read(join(backend, 'src/contexts/sales/modules/order/index.ts'))
-    for (const offered of ['export type { Order_Module }', 'export type { OrderDTO }', 'export type { OrderCreateDTO }', 'export { OrderNotFound }']) {
+    for (const offered of ['export type { Order_Module }', 'export type { OrderDTO }', 'export type { OrderCreateInput }', 'export { OrderNotFound }']) {
       expect(index).toContain(offered)
     }
     expect(await checkGenerated(backend)).toEqual([])

@@ -14,12 +14,12 @@ You define an event as a class that extends `DomainEvent`: a name and a zod sche
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
 import { DomainEvent } from '@newt-js/core'
 // --------------------------------------------------------
-import { TaskSchema }  from '../task.schema'
+import { TaskFields }  from '../task.fields'
 
-export class Task_Completed extends DomainEvent<typeof TaskSchema> {
+export class Task_Completed extends DomainEvent<typeof TaskFields> {
 
   static readonly eventName = 'task.completed'
-  static readonly schema = TaskSchema
+  static readonly schema = TaskFields
 
 }
 ```
@@ -48,12 +48,12 @@ The payload is saved as JSON and read again later, so its schema must give back 
 - [Value objects](/concepts/value-objects/) as their `schema()`: the payload holds their value, and a worker gets the object again.
 
 :::tip
-`newt add event` gives the event the entity's schema, so the payload is the entity as it was changed. A smaller payload is a `.pick()` of it, as `TaskSchema.pick({ id: true })`: the use case that reacts reads the rest from the database.
+`newt add event` gives the event the entity's fields, `TaskFields`, so the payload is the entity as it was changed. A smaller payload is a schema of its own, field by field, as `z.object({ id: TaskFields.shape.id })`: the use case that reacts reads the rest from the database.
 :::
 
 ## Emitting an event
 
-An event goes out only when an entity records it, with `trackEvent`, in the method that makes the change. Say `TaskSchema` has a `doneAt` field (see [Entities](/concepts/entities/#changing-it)):
+An event goes out only when an entity records it, with `trackEvent`, in the method that makes the change. Say `TaskFields` has a `doneAt` field (see [Entities](/concepts/entities/#changing-it)):
 
 ```ts title="src/contexts/tasks/modules/task/task.ts"
 complete(): void {
@@ -69,8 +69,8 @@ A use case calls that method and saves the task:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
-async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
-  const { id } = TaskCompleteTaskSchema.parse(input)
+async completeTask(input: TaskCompleteTaskInput): Promise<TaskDTO> {
+  const { id } = TaskCompleteTaskInput.parse(input)
   const [task] = await this.repository.find({ id }, { limit: 1 })
   if (!task) {
     throw new TaskNotFound()
@@ -316,7 +316,7 @@ See [Testing](/guides/testing/).
 newt add event tasks/task completed
 ```
 
-It creates `events/task-completed.ts`, whose payload is the entity's schema. Track it from an entity method yourself, `this.trackEvent(new Task_Completed(this.data))`; newt adds it to the module's `events`. See [newt add event](/reference/cli/add-event/).
+It creates `events/task-completed.ts`, whose payload is the entity's fields, `TaskFields`. Track it from an entity method yourself, `this.trackEvent(new Task_Completed(this.data))`; newt adds it to the module's `events`. See [newt add event](/reference/cli/add-event/).
 
 `newt add worker` runs an existing use case on an event of a module it uses:
 
@@ -324,4 +324,4 @@ It creates `events/task-completed.ts`, whose payload is the entity's schema. Tra
 newt add worker tasks/notification notify-assignee --on task/completed
 ```
 
-It writes `workers/notification.notify-assignee.on.task.completed.ts`, adds the field `notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()` to `notification.module.ts`, and exports `Task_Completed` as a type from `task`'s `index.ts`. It gives the event's id as `taskId` when the use case's input schema picks that field, and as `id` otherwise. For a `created` event, when the use case takes no input, it also writes a test. It refuses the module's own events: see [Flows](/concepts/flows/). See [newt add worker](/reference/cli/add-worker/).
+It writes `workers/notification.notify-assignee.on.task.completed.ts`, adds the field `notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()` to `notification.module.ts`, and exports `Task_Completed` as a type from `task`'s `index.ts`. It gives the event's id as `taskId` when the use case's input takes that field, and as `id` otherwise. For a `created` event, when the use case takes no input, it also writes a test. It refuses the module's own events: see [Flows](/concepts/flows/). See [newt add worker](/reference/cli/add-worker/).

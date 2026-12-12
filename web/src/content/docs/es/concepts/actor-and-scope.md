@@ -62,10 +62,10 @@ import { UseCase }      from '@newt-js/core'
 import { currentActor } from '@newt-js/core'
 
 @UseCase()
-async create(input: TaskCreateDTO): Promise<TaskDTO> {
+async create(input: TaskCreateInput): Promise<TaskDTO> {
   const { userId } = currentActor()
   const task = Task.create({
-    ...TaskCreateSchema.parse(input),
+    ...TaskCreateInput.parse(input),
     createdBy: userId,
   })
   await this.repository.persist(task)
@@ -214,7 +214,7 @@ export class Task_Repository extends Repository<Task> {
 }
 ```
 
-El campo tiene que ser un campo de la fila: el schema de la entidad tiene `teamId` y la tabla, una columna `team_id`.
+El campo tiene que ser un campo de la fila: los campos de la entidad tienen `teamId` y la tabla, una columna `team_id`.
 
 ### Opciones del repositorio
 
@@ -247,8 +247,8 @@ Igual que el actor, un scope no viaja al job de una suscripción. Su worker se e
 
 ```ts
 @UseCase()
-async notifyAssignee(input: TaskNotifyAssigneeDTO): Promise<void> {
-  const { id, teamId } = TaskNotifyAssigneeSchema.parse(input)
+async notifyAssignee(input: TaskNotifyAssigneeInput): Promise<void> {
+  const { id, teamId } = TaskNotifyAssigneeInput.parse(input)
   await team.run(teamId, async () => {
     const [task] = await this.repository.find({ id }, { limit: 1 })
     // ...

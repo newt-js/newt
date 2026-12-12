@@ -1,29 +1,28 @@
-import { DomainEventEmitter }            from '@newt-js/core'
-import { Module }                        from '@newt-js/core'
-import { UseCase }                       from '@newt-js/core'
-import type { ContextBase }              from '@newt-js/core/application'
-import type { HttpRouter }               from '@newt-js/core/http'
+import { DomainEventEmitter }             from '@newt-js/core'
+import { Module }                         from '@newt-js/core'
+import { UseCase }                        from '@newt-js/core'
+import type { ContextBase }               from '@newt-js/core/application'
+import type { HttpRouter }                from '@newt-js/core/http'
 // --------------------------------------------------------
-import { SignInAttemptId }               from './attributes/sign-in-attempt-id'
-import { SignInStep }                    from './attributes/sign-in-step'
-import { UserId }                        from './attributes/user-id'
-import { SignInAttemptExpired }          from './errors/sign-in-attempt-expired'
-import { SignInAttemptLocked }           from './errors/sign-in-attempt-locked'
-import { SignInAttemptNotFound }         from './errors/sign-in-attempt-not-found'
-import { UnexpectedSignInStep }          from './errors/unexpected-sign-in-step'
-import { WrongCredentials }              from './errors/wrong-credentials'
-import { SignInAttempt_Completed }       from './events/sign-in-attempt-completed'
-import { SignInAttempt_Updated }         from './events/sign-in-attempt-updated'
-import { SignInAttempt }                 from './sign-in-attempt'
-import type { SignInAttempt_Deps }       from './sign-in-attempt.deps'
-import { SignInAttempt_Repository }      from './sign-in-attempt.repository'
-import { registerSignInAttemptRoutes }   from './sign-in-attempt.routes'
-import type { SignInAttemptAnswerDTO }   from './sign-in-attempt.schema'
-import { SignInAttemptAnswerSchema }     from './sign-in-attempt.schema'
-import type { SignInAttemptDTO }         from './sign-in-attempt.schema'
-import type { SignInAttemptProgressDTO } from './sign-in-attempt.schema'
-import type { SignInAttemptStartDTO }    from './sign-in-attempt.schema'
-import { SignInAttemptStartSchema }      from './sign-in-attempt.schema'
+import { SignInAttemptId }                from './attributes/sign-in-attempt-id'
+import { SignInStep }                     from './attributes/sign-in-step'
+import { UserId }                         from './attributes/user-id'
+import { SignInAttemptExpired }           from './errors/sign-in-attempt-expired'
+import { SignInAttemptLocked }            from './errors/sign-in-attempt-locked'
+import { SignInAttemptNotFound }          from './errors/sign-in-attempt-not-found'
+import { UnexpectedSignInStep }           from './errors/unexpected-sign-in-step'
+import { WrongCredentials }               from './errors/wrong-credentials'
+import { SignInAttempt_Completed }        from './events/sign-in-attempt-completed'
+import { SignInAttempt_Updated }          from './events/sign-in-attempt-updated'
+import { SignInAttempt }                  from './sign-in-attempt'
+import { SignInAttemptAnswerInput }       from './sign-in-attempt.contract'
+import type { SignInAttemptAnswerOutput } from './sign-in-attempt.contract'
+import type { SignInAttemptDTO }          from './sign-in-attempt.contract'
+import { SignInAttemptStartInput }        from './sign-in-attempt.contract'
+import type { SignInAttemptStartOutput }  from './sign-in-attempt.contract'
+import type { SignInAttempt_Deps }        from './sign-in-attempt.deps'
+import { SignInAttempt_Repository }       from './sign-in-attempt.repository'
+import { registerSignInAttemptRoutes }    from './sign-in-attempt.routes'
 
 /** The steps every sign-in takes today. Later, the strictest of its application's and its user's policies. */
 const POLICY = [SignInStep.password]
@@ -59,8 +58,8 @@ export class SignInAttempt_Module extends Module {
   }
 
   @UseCase()
-  async start(input: SignInAttemptStartDTO): Promise<SignInAttemptProgressDTO> {
-    const { host, email } = SignInAttemptStartSchema.parse(input)
+  async start(input: SignInAttemptStartInput): Promise<SignInAttemptStartOutput> {
+    const { host, email } = SignInAttemptStartInput.parse(input)
     const { application } = await this.deps.application.fromHost(host)
     const [user] = await this.deps.user.find({ applicationId: application.id, email, revokedAt: null })
     const now = this.base.clock.now()
@@ -83,8 +82,8 @@ export class SignInAttempt_Module extends Module {
    * A locked user answers as a wrong password does, so a lock never tells that an email exists.
    */
   @UseCase()
-  async answerStep(input: SignInAttemptAnswerDTO): Promise<SignInAttemptProgressDTO> {
-    const { attemptId, step, answer } = SignInAttemptAnswerSchema.parse(input)
+  async answerStep(input: SignInAttemptAnswerInput): Promise<SignInAttemptAnswerOutput> {
+    const { attemptId, step, answer } = SignInAttemptAnswerInput.parse(input)
     const [attempt] = await this.repository.find({ id: attemptId }, { limit: 1 })
     if (!attempt) {
       throw new SignInAttemptNotFound()

@@ -35,7 +35,7 @@ function parsesWith(object: string, method: string, schema: string): boolean {
 
 /**
  * The schema a DTO is the input of, by what TypeScript says of its alias:
- * `type BoardCreateDTO = z.input<typeof BoardCreateSchema>` gives `BoardCreateSchema`.
+ * `type BoardCreateInput = z.input<typeof BoardCreateInput>` gives `BoardCreateInput`.
  * `undefined` for any other type: an entity's DTO (`z.infer`), a page request, an id.
  */
 function inputSchemaOf(checker: ts.TypeChecker, reference: ts.Node): string | undefined {
@@ -55,19 +55,19 @@ function inputSchemaOf(checker: ts.TypeChecker, reference: ts.Node): string | un
 /**
  * A use case's inputs say what a caller sends, and are checked all the same: no parameter
  * of a `@UseCase` is typed `unknown` or `any`, nor with an object written in place, which
- * belongs in the module's schema as a DTO. A single attribute, as an id, is a plain
+ * belongs in the module's contract as an input. A single attribute, as an id, is a plain
  * `string` or `number`. With the program typescript-eslint builds, a parameter typed
- * with an input DTO (`z.input<typeof XSchema>`) is parsed with that schema in the use
+ * with an input (`z.input<typeof XInput>`) is parsed with that schema in the use
  * case, or in a private method of the module it hands it to.
  */
 export const useCaseParams: TSESLint.RuleModule<'nothing' | 'inline' | 'unparsed'> = {
   defaultOptions: [],
   meta: {
     type: 'problem',
-    docs: { description: "A use case's parameters are attributes or DTOs of its schema, and its input DTOs are parsed with that schema." },
+    docs: { description: "A use case's parameters are attributes or types of its contract, and its inputs are parsed with their schema." },
     messages: {
-      nothing: "'{{name}}' of the use case '{{useCase}}' is typed as nothing: type it with a DTO of the module's schema (`z.input<typeof …Schema>`), and parse it with that schema.",
-      inline: "'{{name}}' of the use case '{{useCase}}' is an object written in place: name it in the module's schema as a DTO (`z.input<typeof …Schema>`), and parse it with that schema.",
+      nothing: "'{{name}}' of the use case '{{useCase}}' is typed as nothing: type it with an input of the module's contract (`z.input<typeof …Input>`), and parse it with that schema.",
+      inline: "'{{name}}' of the use case '{{useCase}}' is an object written in place: name it in the module's contract as an input (`z.input<typeof …Input>`), and parse it with that schema.",
       unparsed: "'{{name}}' of the use case '{{useCase}}' is a {{type}}, the input of {{schema}}, but nothing parses it: its type checks nothing at run time. Call `{{schema}}.parse({{name}})` first.",
     },
     schema: [],

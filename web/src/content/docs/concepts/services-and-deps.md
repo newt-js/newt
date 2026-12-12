@@ -14,7 +14,7 @@ Both keep a module small without breaking its edges: a service stays inside the 
 A service lives in the module's `services/` folder, one file each:
 
 ```ts title="src/contexts/tasks/modules/task/services/due-dates.ts"
-import type { TaskDTO } from '../task.schema'
+import type { TaskDTO } from '../task.contract'
 
 export function dueDates(task: TaskDTO): TaskDTO {
   return task
@@ -82,8 +82,8 @@ A use case then calls the other module's use cases:
 
 ```ts
 @UseCase()
-async moveToProject(input: TaskMoveToProjectDTO): Promise<TaskDTO> {
-  const { id, projectId } = TaskMoveToProjectSchema.parse(input)
+async moveToProject(input: TaskMoveToProjectInput): Promise<TaskDTO> {
+  const { id, projectId } = TaskMoveToProjectInput.parse(input)
   const project = await this.deps.project.get(projectId)
   // ...
 }
@@ -104,7 +104,7 @@ This is what `task` may reach of `project`, and what the lint refuses:
 flowchart TD
   T["task module"] -->|"this.deps.project: use cases, events"| P["project.module.ts"]
   T -->|"imports from '../project'"| S["project's index.ts: types of its module, DTOs and events; its errors"]
-  T -.->|"refused by lint"| X["project's schemas, entity, repository, value objects, routes, workers, services"]
+  T -.->|"refused by lint"| X["project's fields, contract, entity, repository, value objects, routes, workers, services"]
   P -.->|"refused: a cycle"| T
 ```
 
@@ -112,7 +112,7 @@ What the lint checks:
 
 | Rule | What it refuses |
 |---|---|
-| `module-imports` | Importing anything of another module but what its `index.ts` offers: its entity, repository, schemas, value objects, routes, workers or services. |
+| `module-imports` | Importing anything of another module but what its `index.ts` offers: its entity, repository, fields, contract, value objects, routes, workers or services. |
 | `module-index` | An `index.ts` that offers more than the types of its module, its DTOs and its events, and its errors. |
 | `module-files` | A file or folder a module does not have. `services/` and `<module>.deps.ts` are allowed. |
 | `module-transactions` | A module opening a transaction of its own. |

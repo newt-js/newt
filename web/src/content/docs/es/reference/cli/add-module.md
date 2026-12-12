@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-`newt add module` añade un tipo de cosa a un contexto, como `task` en `tasks`. Escribe un módulo que ya funciona: una entidad, su schema, un repositorio, casos de uso para crear, leer, buscar y listar una página, rutas, una tabla y un test. El módulo nace sin publicar: solo pueden usarlo los módulos de su propio contexto.
+`newt add module` añade un tipo de cosa a un contexto, como `task` en `tasks`. Escribe un módulo que ya funciona: una entidad, sus campos y su contrato, un repositorio, casos de uso para crear, leer, buscar y listar una página, rutas, una tabla y un test. El módulo nace sin publicar: solo pueden usarlo los módulos de su propio contexto.
 
 ## Uso
 
@@ -52,7 +52,8 @@ newt add module tasks/task
 
 ```text
   created  src/contexts/tasks/modules/task/attributes/task-id.ts
-  created  src/contexts/tasks/modules/task/task.schema.ts
+  created  src/contexts/tasks/modules/task/task.fields.ts
+  created  src/contexts/tasks/modules/task/task.contract.ts
   created  src/contexts/tasks/modules/task/events/task-created.ts
   created  src/contexts/tasks/modules/task/errors/task-not-found.ts
   created  src/contexts/tasks/modules/task/task.ts

@@ -18,6 +18,7 @@ import { appStyles }               from './rules/app-styles/app-styles'
 import type { Uses }               from './rules/context-imports/context-imports'
 import { assertUsesTree }          from './rules/context-imports/context-imports'
 import { contextImports }          from './rules/context-imports/context-imports'
+import { contractImports }         from './rules/contract-imports/contract-imports'
 import { entityMethodParams }      from './rules/entity-method-params/entity-method-params'
 import { entityUpdated }           from './rules/entity-updated/entity-updated'
 import { flowSteps }               from './rules/flow-steps/flow-steps'
@@ -40,7 +41,6 @@ import { routeBodyUnchecked }      from './rules/route-body-unchecked/route-body
 import { routeContext }            from './rules/route-context/route-context'
 import { routeParent }             from './rules/route-parent/route-parent'
 import { routePublicRateLimit }    from './rules/route-public-rate-limit/route-public-rate-limit'
-import { schemaImports }           from './rules/schema-imports/schema-imports'
 import { useCaseBatched }          from './rules/use-case-batched/use-case-batched'
 import { useCaseFiles }            from './rules/use-case-files/use-case-files'
 import { useCaseParams }           from './rules/use-case-params/use-case-params'
@@ -81,7 +81,7 @@ export const plugin = {
     'route-public-rate-limit': routePublicRateLimit,
     'route-context': routeContext,
     'route-parent': routeParent,
-    'schema-imports': schemaImports,
+    'contract-imports': contractImports,
     'use-case-files': useCaseFiles,
     'use-case-params': useCaseParams,
     'use-case-public-methods': useCasePublicMethods,
@@ -245,7 +245,7 @@ export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOption
         'newt/reaction-own-events': 'error',
         'newt/reaction-queue': 'error',
         'newt/route-parent': 'error',
-        'newt/schema-imports': 'error',
+        'newt/contract-imports': 'error',
         'newt/use-case-files': 'error',
         'newt/module-transactions': 'error',
         // With the folder of the contexts, every file of a context's is checked above.

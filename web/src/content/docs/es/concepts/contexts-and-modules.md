@@ -38,7 +38,8 @@ Un módulo es un tipo de cosa de un contexto: `task` y `project` en `tasks`. Gua
 src/contexts/tasks/modules/task/
   task.module.ts       los casos de uso
   task.ts              la entidad
-  task.schema.ts       los DTO y el filtro
+  task.fields.ts       qué es una tarea: sus campos
+  task.contract.ts     lo que lo cruza: el DTO, las entradas, el filtro
   task.repository.ts   cómo se lee y se guarda una tarea
   task.routes.ts       sus rutas HTTP
   task.deps.ts         los otros módulos que usa
@@ -58,7 +59,7 @@ Dentro de un contexto, un módulo llega a otro de dos formas:
 - Llama a los casos de uso del otro, que recibe como dependencia. Ver [Servicios y dependencias](/es/concepts/services-and-deps/).
 - Reacciona a los eventos del otro. Ver [Eventos y suscripciones](/es/concepts/events/).
 
-Esa es la API de un módulo, y todo lo que otro módulo alcanza de él. De otro módulo importa solo lo que ofrece su `index.ts`, por su carpeta: `import type { ProjectDTO } from '../project'`. Un `index.ts` ofrece, nombre a nombre, los tipos de su módulo, sus DTOs y sus eventos, y sus errores (para distinguir un error conocido). La regla de lint `module-imports` rechaza el resto: sus schemas, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios. `module-index` vigila lo que puede ofrecer un `index.ts`.
+Esa es la API de un módulo, y todo lo que otro módulo alcanza de él. De otro módulo importa solo lo que ofrece su `index.ts`, por su carpeta: `import type { ProjectDTO } from '../project'`. Un `index.ts` ofrece, nombre a nombre, los tipos de su módulo, de su contrato (DTO, entradas, filtro, orden) y de sus eventos, y sus errores (para distinguir un error conocido). La regla de lint `module-imports` rechaza el resto: sus campos, su contrato, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios. `module-index` vigila lo que puede ofrecer un `index.ts`.
 
 ## Cómo hablan los contextos entre sí
 

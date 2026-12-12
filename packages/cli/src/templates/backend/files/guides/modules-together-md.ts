@@ -19,7 +19,7 @@ A use case saves only its own module: calling a use case of another module that 
 
 - Call its use cases: \`this.deps.workspace.get(id)\`, \`find(…)\`, \`paginate(…)\`.
 - Of its files, import only what its \`index.ts\` offers, from its folder: \`import type { WorkspaceDTO } from '../workspace'\`,
-  and its errors as values, to tell them apart with \`instanceof\`. Its schema, entity, repository and services are its own.
+  and its errors as values, to tell them apart with \`instanceof\`. Its fields, entity, repository and services are its own.
 - No cycles: if \`note\` uses \`workspace\`, \`workspace\` never uses \`note\`, even through a third module.
 - Call it once for a list, never once per item: \`find({ field: 'id', op: 'in', value: ids })\`.
 
@@ -28,10 +28,10 @@ A use case saves only its own module: calling a use case of another module that 
 \`bunx newt add event work/workspace archived\` writes \`events/workspace-archived.ts\`:
 
 \`\`\`ts
-export class Workspace_Archived extends DomainEvent<typeof WorkspaceSchema> {
+export class Workspace_Archived extends DomainEvent<typeof WorkspaceFields> {
 
   static readonly eventName = 'workspace.archived'
-  static readonly schema = WorkspaceSchema
+  static readonly schema = WorkspaceFields
 
 }
 \`\`\`
@@ -78,8 +78,8 @@ Its file and its class say what it runs and on what: \`<module>.<use-case>.on.<m
 before the module for an event of another context (\`note.forget.on.auth.user.deleted.ts\`).
 
 \`event\` is the event it runs on; \`run\` calls one use case of its module with what the event carries. newt gives the
-event's id as \`workspaceId\` when the use case's schema picks it (\`NoteSchema.pick({ workspaceId: true })\`), and as \`id\`
-otherwise: pick the field before adding the worker, or change \`run\`. \`readonly attempts\` and \`when(payload)\` are
+event's id as \`workspaceId\` when the use case's input takes it (\`workspaceId: NoteFields.shape.workspaceId\`), and as \`id\`
+otherwise: add the field before adding the worker, or change \`run\`. \`readonly attempts\` and \`when(payload)\` are
 optional. The use case runs later, on the worker, as a job kept in the context's database:
 
 - It is retried when it throws, 5 times by default, and may run twice: make it safe to repeat.
@@ -90,8 +90,8 @@ optional. The use case runs later, on the worker, as a job kept in the context's
 
 \`\`\`ts
 @UseCase()
-async archiveInWorkspace(input: NoteArchiveInWorkspaceDTO): Promise<void> {
-  const { workspaceId } = NoteArchiveInWorkspaceSchema.parse(input)
+async archiveInWorkspace(input: NoteArchiveInWorkspaceInput): Promise<void> {
+  const { workspaceId } = NoteArchiveInWorkspaceInput.parse(input)
   await workspaceScope.run(workspaceId, async () => {
     const notes = await this.repository.find({ archivedAt: null })
     notes.forEach(note => note.archive())
@@ -112,7 +112,7 @@ import { Flow }      from '@newt-js/core'
 import type { Step } from '@newt-js/core'
 
 @UseCase()
-async create(input: NoteCreateDTO): Promise<NoteDTO> {
+async create(input: NoteCreateInput): Promise<NoteDTO> {
   // …
   await this.repository.persist(note, {
     defer: [this.flow(this.countInWorkspace, { workspaceId }, { key: \`workspace:\${workspaceId}\` })],

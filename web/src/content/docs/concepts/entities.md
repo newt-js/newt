@@ -19,13 +19,13 @@ import type { EntityInput } from '@newt-js/core'
 import type { z }           from 'zod'
 // --------------------------------------------------------
 import { Task_Created }     from './events/task-created'
-import type { TaskDTO }     from './task.schema'
-import { TaskSchema }       from './task.schema'
+import type { TaskDTO }     from './task.contract'
+import { TaskFields }       from './task.fields'
 
-export class Task extends Entity<typeof TaskSchema> {
+export class Task extends Entity<typeof TaskFields> {
 
-  private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
-    super(TaskSchema, input, isNew)
+  private constructor(input: EntityInput<z.input<typeof TaskFields>>, isNew: boolean) {
+    super(TaskFields, input, isNew)
   }
 
   static fromDTO(dto: TaskDTO & { version: number }): Task {
@@ -73,7 +73,7 @@ Both go through the protected constructor of `Entity`:
 super(schema, input, isNew, publicSchema?)
 ```
 
-`input` is an `EntityInput<z.input<typeof TaskSchema>>`: the schema's fields, each value object as an object or its value, with `id`, `createdAt` and `updatedAt` optional, plus an optional `version`.
+`input` is an `EntityInput<z.input<typeof TaskFields>>`: the schema's fields, each value object as an object or its value, with `id`, `createdAt` and `updatedAt` optional, plus an optional `version`.
 
 When it builds the entity, the constructor:
 
@@ -103,7 +103,7 @@ When it builds the entity, the constructor:
 
 ## Changing it
 
-You change an entity through methods you write on it. Each one calls the protected `change(partial)`. Say you add `doneAt: z.string().nullable()` to `TaskSchema` (and its column, in a migration):
+You change an entity through methods you write on it. Each one calls the protected `change(partial)`. Say you add `doneAt: z.string().nullable()` to `TaskFields` (and its column, in a migration):
 
 ```ts title="src/contexts/tasks/modules/task/task.ts"
 complete(): void {
@@ -158,15 +158,15 @@ A method of an entity takes its own words, written in place: `rename({ name }: {
 By default `toDTO()` returns every field. To hide some, give the constructor a second schema with fewer fields:
 
 ```ts
-const TaskPublicSchema = TaskSchema.omit({ internalNote: true })
+const TaskPublicSchema = TaskFields.omit({ internalNote: true })
 
 export class Task extends Entity<
-  typeof TaskSchema,
+  typeof TaskFields,
   typeof TaskPublicSchema
 > {
 
-  private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
-    super(TaskSchema, input, isNew, TaskPublicSchema)
+  private constructor(input: EntityInput<z.input<typeof TaskFields>>, isNew: boolean) {
+    super(TaskFields, input, isNew, TaskPublicSchema)
   }
 
 }
@@ -176,16 +176,13 @@ Every field of the public schema must be in the main one, or the constructor thr
 
 ## References to other modules
 
-An order keeps the id of its customer, `customerId`, and each of its lines the id of its product, `productId`. Declare them as the order's references, next to its schema, each with the DTO of the entity it names:
+An order keeps the id of its customer, `customerId`, and each of its lines the id of its product, `productId`. Declare them as the order's references, next to its fields, each with the DTO of the entity it names; its contract resolves them in its DTO:
 
-```ts title="order.schema.ts"
-import type { DTO }         from '@newt-js/core'
-import type { Resolved }    from '@newt-js/core'
-// --------------------------------------------------------
+```ts title="order.fields.ts"
 import type { CustomerDTO } from '../customer'
 import type { ProductDTO }  from '../product'
 
-export const OrderSchema = z.object({
+export const OrderFields = z.object({
   id: OrderId.schema(),
   customerId: CustomerId.schema(),
   lines: z.array(z.object({
@@ -200,9 +197,14 @@ export type OrderReferences = {
   customerId: CustomerDTO,
   lines: { productId: ProductDTO },
 }
+```
+
+```ts title="order.contract.ts"
+import type { DTO, Resolved } from '@newt-js/core'
+import { OrderFields, type OrderReferences } from './order.fields'
 
 /** { id, customer, lines: { product, quantity }[], createdAt, updatedAt } */
-export type OrderDTO = Resolved<DTO<typeof OrderSchema>, OrderReferences>
+export type OrderDTO = Resolved<DTO<typeof OrderFields>, OrderReferences>
 ```
 
 A reference is a field named `<name>Id`, and the entity shows it as `<name>`. An id of its own kind (a task's `parentId`) is no reference: leave it out.
@@ -211,13 +213,13 @@ The entity takes its references as its third type:
 
 ```ts title="order.ts"
 export class Order extends Entity<
-  typeof OrderSchema,
-  typeof OrderSchema,
+  typeof OrderFields,
+  typeof OrderFields,
   OrderReferences
 > {
 
   private constructor(input: EntityInput<OrderDTO>, isNew: boolean) {
-    super(OrderSchema, input, isNew)
+    super(OrderFields, input, isNew)
   }
 
   static fromDTO(dto: OrderDTO & { version: number }): Order {
@@ -296,7 +298,7 @@ These errors mean the code did something an entity does not allow. They extend `
 
 ## With the CLI
 
-There is no command for an entity alone: `newt add module` writes the entity with its module, schema, repository and table.
+There is no command for an entity alone: `newt add module` writes the entity with its module, fields, contract, repository and table.
 
 ```sh
 newt add module tasks/task

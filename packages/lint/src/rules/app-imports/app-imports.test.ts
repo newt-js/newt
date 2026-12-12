@@ -16,7 +16,7 @@ tester.run('app-imports', asRule(appImports), {
     at("import { list } from '../pages/list'", `${APP}/components/table.tsx`),
     at("import { createRoot } from 'react-dom/client'"),
     at("import type { OrderDTO } from '../modules/order'"),
-    at("import { type OrderDTO, type OrderSortDTO } from '../modules/order'"),
+    at("import { type OrderDTO, type OrderSort } from '../modules/order'"),
     at("export type { OrderDTO } from '../modules/order'"),
     at("export type * from '../modules/order/index'"),
     at("export { type OrderDTO } from '../modules/order'"),
@@ -28,7 +28,7 @@ tester.run('app-imports', asRule(appImports), {
   ],
   invalid: [
     { ...at("import { OrderNotFound } from '../modules/order'"), errors: [{ messageId: 'module', data: { path: '../modules/order', context: 'sales' } }] },
-    { ...at("import type { OrderDTO } from '../modules/order/order.schema'"), errors: [{ messageId: 'outside' }] },
+    { ...at("import type { OrderDTO } from '../modules/order/order.contract'"), errors: [{ messageId: 'outside' }] },
     { ...at("import { Order_Module } from '../modules/order/order.module'"), errors: [{ messageId: 'outside' }] },
     { ...at("import type { Shop_Context } from '../shop.context'"), errors: [{ messageId: 'outside' }] },
     { ...at("import type { Order_Repository } from '../modules/order/order.repository'"), errors: [{ messageId: 'outside' }] },

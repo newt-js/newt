@@ -1,6 +1,12 @@
-import { DomainEvent }                    from '@newt-js/core'
+import { DomainEvent }             from '@newt-js/core'
+import { z }                       from 'zod'
 // --------------------------------------------------------
-import { UserPasswordResetCreatedSchema } from '../user-password-reset.schema'
+import { UserPasswordResetFields } from '../user-password-reset.fields'
+
+/** What is told of a reset: its id alone, its email is read from it. */
+const UserPasswordResetCreatedSchema = z.object({
+  id: UserPasswordResetFields.shape.id,
+})
 
 export class UserPasswordReset_Created extends DomainEvent<typeof UserPasswordResetCreatedSchema> {
 

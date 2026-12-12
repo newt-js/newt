@@ -25,10 +25,10 @@ export const ADD_SERVICE = defineCommand({
     if (RESERVED_WORDS.has(service.camel) || TEMPLATE_VARIABLES.has(service.camel)) {
       throw new CommandError(`'${name}' cannot name a service: its function would take a name JavaScript or newt's code keeps; name it by what it does`)
     }
-    const schema = Bun.file(join(cwd, folder, `${module.folder}.schema.ts`))
-    const hasSchema = await schema.exists() && (await schema.text()).includes(`export type ${module.type}DTO `)
+    const contract = Bun.file(join(cwd, folder, `${module.folder}.contract.ts`))
+    const hasDTO = await contract.exists() && (await contract.text()).includes(`export type ${module.type}DTO `)
     return {
-      changes: [{ action: 'create', path: join(folder, 'services', `${service.folder}.ts`), content: serviceTs(module, service, hasSchema) }],
+      changes: [{ action: 'create', path: join(folder, 'services', `${service.folder}.ts`), content: serviceTs(module, service, hasDTO) }],
       nextSteps: [`call it from the use cases that share it: import { ${service.camel} } from './services/${service.folder}'`],
     }
   },

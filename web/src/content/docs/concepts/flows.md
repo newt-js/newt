@@ -18,8 +18,8 @@ import { Flow } from '@newt-js/core'
 import type { Step } from '@newt-js/core'
 
 @UseCase()
-async complete(input: TaskCompleteDTO): Promise<TaskDTO> {
-  const { id } = TaskCompleteSchema.parse(input)
+async complete(input: TaskCompleteInput): Promise<TaskDTO> {
+  const { id } = TaskCompleteInput.parse(input)
   const task = await this.taskOf(id)
   task.complete(this.base.clock.now())
   const { projectId } = task.toDTO()

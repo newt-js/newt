@@ -5,14 +5,14 @@ import type { z }                           from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }              from '../application'
 import { UserPasswordReset_Created }        from './events/user-password-reset-created'
-import type { UserPasswordResetDTO }        from './user-password-reset.schema'
-import type { UserPasswordResetReferences } from './user-password-reset.schema'
-import { UserPasswordResetSchema }          from './user-password-reset.schema'
+import type { UserPasswordResetDTO }        from './user-password-reset.contract'
+import type { UserPasswordResetReferences } from './user-password-reset.contract'
+import { UserPasswordResetFields }          from './user-password-reset.fields'
 
-export class UserPasswordReset extends Entity<typeof UserPasswordResetSchema, typeof UserPasswordResetSchema, UserPasswordResetReferences> {
+export class UserPasswordReset extends Entity<typeof UserPasswordResetFields, typeof UserPasswordResetFields, UserPasswordResetReferences> {
 
-  private constructor(input: EntityInput<Resolved<z.input<typeof UserPasswordResetSchema>, UserPasswordResetReferences>>, isNew: boolean) {
-    super(UserPasswordResetSchema, input, isNew)
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserPasswordResetFields>, UserPasswordResetReferences>>, isNew: boolean) {
+    super(UserPasswordResetFields, input, isNew)
   }
 
   static fromDTO(dto: UserPasswordResetDTO & { version: number }): UserPasswordReset {

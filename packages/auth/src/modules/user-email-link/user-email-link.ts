@@ -7,10 +7,9 @@ import type { UserDTO }                 from '../user'
 import type { UserEmailLinkPurpose }    from './attributes/user-email-link-purpose'
 import { UserEmailLink_Created }        from './events/user-email-link-created'
 import { UserEmailLink_Updated }        from './events/user-email-link-updated'
-import type { UserEmailLinkFields }     from './user-email-link.schema'
-import { UserEmailLinkPublicSchema }    from './user-email-link.schema'
-import type { UserEmailLinkReferences } from './user-email-link.schema'
-import { UserEmailLinkSchema }          from './user-email-link.schema'
+import type { UserEmailLinkReferences } from './user-email-link.contract'
+import { UserEmailLinkFields }          from './user-email-link.fields'
+import { UserEmailLinkPublicFields }    from './user-email-link.fields'
 
 const HOUR_MS = 60 * 60 * 1000
 
@@ -20,10 +19,10 @@ const LIFETIME_MS: Record<UserEmailLinkPurpose['value'], number> = { access: 3 *
 type UserEmailLinkRowDTO = Resolved<UserEmailLinkFields, UserEmailLinkReferences>
 
 export class UserEmailLink
-  extends Entity<typeof UserEmailLinkSchema, typeof UserEmailLinkPublicSchema, UserEmailLinkReferences> {
+  extends Entity<typeof UserEmailLinkFields, typeof UserEmailLinkPublicFields, UserEmailLinkReferences> {
 
-  private constructor(input: EntityInput<Resolved<z.input<typeof UserEmailLinkSchema>, UserEmailLinkReferences>>, isNew: boolean) {
-    super(UserEmailLinkSchema, input, isNew, UserEmailLinkPublicSchema)
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserEmailLinkFields>, UserEmailLinkReferences>>, isNew: boolean) {
+    super(UserEmailLinkFields, input, isNew, UserEmailLinkPublicFields)
   }
 
   static fromDTO(row: UserEmailLinkRowDTO & { version: number }): UserEmailLink {

@@ -20,21 +20,16 @@ import { User_Created }                      from './events/user-created'
 import { User_SignedUp }                     from './events/user-signed-up'
 import { User_Updated }                      from './events/user-updated'
 import { User }                              from './user'
+import type { UserDTO }                      from './user.contract'
+import { UserFilter }                        from './user.contract'
+import { UserFirstAdminInput }               from './user.contract'
+import { UserGrantAccessInput }              from './user.contract'
+import { UserProveEmailInput }               from './user.contract'
+import { UserRenameInput }                   from './user.contract'
+import type { UserSort }                     from './user.contract'
 import type { User_Deps }                    from './user.deps'
 import { User_Repository }                   from './user.repository'
 import { registerUserRoutes }                from './user.routes'
-import type { UserDTO }                      from './user.schema'
-import { UserFilter }                        from './user.schema'
-import type { UserFilterDTO }                from './user.schema'
-import type { UserFirstAdminDTO }            from './user.schema'
-import { UserFirstAdminSchema }              from './user.schema'
-import type { UserGrantAccessDTO }           from './user.schema'
-import { UserGrantAccessSchema }             from './user.schema'
-import type { UserProveEmailDTO }            from './user.schema'
-import { UserProveEmailSchema }              from './user.schema'
-import type { UserRenameDTO }                from './user.schema'
-import { UserRenameSchema }                  from './user.schema'
-import type { UserSortDTO }                  from './user.schema'
 import { User_SignUp_On_UserSignUp_Created } from './workers/user.sign-up.on.user-sign-up.created'
 
 /** The slug of auth's own application, which its first migration creates. */
@@ -79,8 +74,8 @@ export class User_Module extends Module {
    * was taken from, who is let in again as the same user.
    */
   @UseCase()
-  async grantAccess(input: UserGrantAccessDTO): Promise<UserDTO> {
-    const { applicationId, email, name } = UserGrantAccessSchema.parse(input)
+  async grantAccess(input: UserGrantAccessInput): Promise<UserDTO> {
+    const { applicationId, email, name } = UserGrantAccessInput.parse(input)
     const application = await this.deps.application.get(applicationId.value)
     const [revoked] = await this.repository.find({ applicationId, email, revokedAt: { ne: null } }, { limit: 1 })
     revoked?.grantAccessAgain(name)
@@ -119,8 +114,8 @@ export class User_Module extends Module {
    * until it chooses a name.
    */
   @UseCase()
-  async proveEmail(input: UserProveEmailDTO): Promise<UserDTO> {
-    const { applicationId, email } = UserProveEmailSchema.parse(input)
+  async proveEmail(input: UserProveEmailInput): Promise<UserDTO> {
+    const { applicationId, email } = UserProveEmailInput.parse(input)
     const application = await this.deps.application.get(applicationId.value)
     const [existing] = await this.repository.find({ applicationId, email }, { limit: 1 })
     if (existing?.isRevoked) {
@@ -134,8 +129,8 @@ export class User_Module extends Module {
 
   /** The name a user chose for itself. */
   @UseCase()
-  async rename(input: UserRenameDTO): Promise<void> {
-    const { id, name } = UserRenameSchema.parse(input)
+  async rename(input: UserRenameInput): Promise<void> {
+    const { id, name } = UserRenameInput.parse(input)
     const [user] = await this.repository.find({ id }, { limit: 1 })
     if (!user) {
       throw new UserNotFound()
@@ -157,8 +152,8 @@ export class User_Module extends Module {
 
   /** The setup: the first user of auth, open while auth has none. */
   @UseCase()
-  async createFirstAdmin(input: UserFirstAdminDTO): Promise<UserDTO> {
-    const { email, name } = UserFirstAdminSchema.parse(input)
+  async createFirstAdmin(input: UserFirstAdminInput): Promise<UserDTO> {
+    const { email, name } = UserFirstAdminInput.parse(input)
     const [auth] = await this.deps.application.find({ slug: AUTH_SLUG })
     const ofAuth = { applicationId: new ApplicationId(auth!.id) }
     const [anyone] = await this.repository.find(ofAuth, { limit: 1 })
@@ -192,8 +187,8 @@ export class User_Module extends Module {
 
   @UseCase()
   async find(
-    criteria: UserFilterDTO,
-    sort?: UserSortDTO,
+    criteria: UserFilter,
+    sort?: UserSort,
   ): Promise<UserDTO[]> {
     const found = await this.repository.find(
       UserFilter.toCriteria(criteria),
@@ -204,7 +199,7 @@ export class User_Module extends Module {
 
   @UseCase()
   async paginate(
-    criteria: UserFilterDTO,
+    criteria: UserFilter,
     page: PageRequest,
   ): Promise<Page<UserDTO>> {
     const found = await this.repository.paginate(

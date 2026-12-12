@@ -4,28 +4,26 @@ import { fitting }          from '../../fitted-call/fitted-call'
 /** `export type <name> = <type>`, its type on a line of its own when it does not fit. */
 const typeLine = (name: string, type: string) => fitting(`export type ${name} = ${type}`, `export type ${name} =\n  ${type}`)
 
-export function schemaTs({ folder, type }: ModuleNames): string {
+/** What crosses a module: the DTO it gives, the input of each use case, each with its type under it, and how it is searched. */
+export function contractTs({ folder, type }: ModuleNames): string {
   return `import { defineFilter, type DTO } from '@newt-js/core'
 import { z } from 'zod'
 import { ${type}Id } from './attributes/${folder}-id'
+import { ${type}Fields } from './${folder}.fields'
 
-export const ${type}Schema = z.object({
-  id: ${type}Id.schema(),
-  name: z.string().trim().min(1).max(100),
-  createdAt: z.string(),
-  updatedAt: z.string(),
+${typeLine(`${type}DTO`, `DTO<typeof ${type}Fields>`)}
+
+export const ${type}CreateInput = z.object({
+  name: ${type}Fields.shape.name,
 })
-
-${fitting(`export const ${type}CreateSchema = ${type}Schema.pick({ name: true })`, `export const ${type}CreateSchema = ${type}Schema.pick({\n  name: true,\n})`, `export const ${type}CreateSchema =\n  ${type}Schema.pick({ name: true })`)}
+${typeLine(`${type}CreateInput`, `z.input<typeof ${type}CreateInput>`)}
 
 export const ${type}Filter = defineFilter({
 ${fitting(`  id: { field: 'id', value: ${type}Id.schema(), ops: ['eq', 'in'] },`, `  id: {\n    field: 'id',\n    value: ${type}Id.schema(),\n    ops: ['eq', 'in'],\n  },`)}
   name: { field: 'name', value: z.string(), ops: ['eq', 'ieq', 'icontains'] },
 }, { sort: ['name', 'createdAt'] })
+${typeLine(`${type}Filter`, `z.input<typeof ${type}Filter.schema>`)}
 
-${typeLine(`${type}DTO`, `DTO<typeof ${type}Schema>`)}
-${typeLine(`${type}CreateDTO`, `z.input<typeof ${type}CreateSchema>`)}
-${typeLine(`${type}FilterDTO`, `z.input<typeof ${type}Filter.schema>`)}
-${typeLine(`${type}SortDTO`, `z.input<typeof ${type}Filter.sortSchema>`)}
+${typeLine(`${type}Sort`, `z.input<typeof ${type}Filter.sortSchema>`)}
 `
 }

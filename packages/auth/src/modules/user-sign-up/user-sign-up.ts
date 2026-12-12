@@ -5,14 +5,14 @@ import type { z }                    from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }       from '../application'
 import { UserSignUp_Created }        from './events/user-sign-up-created'
-import type { UserSignUpDTO }        from './user-sign-up.schema'
-import type { UserSignUpReferences } from './user-sign-up.schema'
-import { UserSignUpSchema }          from './user-sign-up.schema'
+import type { UserSignUpDTO }        from './user-sign-up.contract'
+import type { UserSignUpReferences } from './user-sign-up.contract'
+import { UserSignUpFields }          from './user-sign-up.fields'
 
-export class UserSignUp extends Entity<typeof UserSignUpSchema, typeof UserSignUpSchema, UserSignUpReferences> {
+export class UserSignUp extends Entity<typeof UserSignUpFields, typeof UserSignUpFields, UserSignUpReferences> {
 
-  private constructor(input: EntityInput<Resolved<z.input<typeof UserSignUpSchema>, UserSignUpReferences>>, isNew: boolean) {
-    super(UserSignUpSchema, input, isNew)
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserSignUpFields>, UserSignUpReferences>>, isNew: boolean) {
+    super(UserSignUpFields, input, isNew)
   }
 
   static fromDTO(dto: UserSignUpDTO & { version: number }): UserSignUp {

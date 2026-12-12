@@ -10,20 +10,19 @@ import { UserCredential_Created }          from './events/user-credential-create
 import { UserCredential_Deleted }          from './events/user-credential-deleted'
 import { UserCredential_SetFromEmailLink } from './events/user-credential-set-from-email-link'
 import { UserCredential_Updated }          from './events/user-credential-updated'
-import type { UserCredentialFields }       from './user-credential.schema'
-import { UserCredentialPublicSchema }      from './user-credential.schema'
-import type { UserCredentialReferences }   from './user-credential.schema'
-import { UserCredentialSchema }            from './user-credential.schema'
+import type { UserCredentialReferences }   from './user-credential.contract'
+import { UserCredentialFields }            from './user-credential.fields'
+import { UserCredentialPublicFields }      from './user-credential.fields'
 
 type UserCredentialRowDTO = Resolved<UserCredentialFields, UserCredentialReferences>
 
-export class UserCredential extends Entity<typeof UserCredentialSchema, typeof UserCredentialPublicSchema, UserCredentialReferences> {
+export class UserCredential extends Entity<typeof UserCredentialFields, typeof UserCredentialPublicFields, UserCredentialReferences> {
 
   private constructor(
-    input: EntityInput<Resolved<z.input<typeof UserCredentialSchema>, UserCredentialReferences>>,
+    input: EntityInput<Resolved<z.input<typeof UserCredentialFields>, UserCredentialReferences>>,
     isNew: boolean,
   ) {
-    super(UserCredentialSchema, input, isNew, UserCredentialPublicSchema)
+    super(UserCredentialFields, input, isNew, UserCredentialPublicFields)
   }
 
   static fromDTO(

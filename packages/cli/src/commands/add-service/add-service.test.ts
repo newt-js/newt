@@ -17,7 +17,7 @@ describe('newt add service', () => {
     const backend = await moduleProject()
     expect((await addService(['sales/order', 'price-rounding'], backend)).code).toBe(0)
     expect(await Bun.file(join(backend, ORDER_MODULE, 'services/price-rounding.ts')).text()).toBe([
-      "import type { OrderDTO } from '../order.schema'",
+      "import type { OrderDTO } from '../order.contract'",
       '',
       'export function priceRounding(order: OrderDTO): OrderDTO {',
       '  return order',
@@ -27,9 +27,9 @@ describe('newt add service', () => {
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
 
-  test('in a module without the schema newt writes, on what it is given', async () => {
+  test('in a module without the contract newt writes, on what it is given', async () => {
     const backend = await moduleProject()
-    await rm(join(backend, ORDER_MODULE, 'order.schema.ts'))
+    await rm(join(backend, ORDER_MODULE, 'order.contract.ts'))
     await addService(['sales/order', 'price-rounding'], backend)
     expect(await Bun.file(join(backend, ORDER_MODULE, 'services/price-rounding.ts')).text()).toStartWith('export function priceRounding(order: unknown): unknown {')
   })

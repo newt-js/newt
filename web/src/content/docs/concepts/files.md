@@ -139,9 +139,9 @@ sequenceDiagram
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
 async attachmentUploadStart(
-  input: TaskAttachmentUploadStartDTO,
+  input: TaskAttachmentUploadStartInput,
 ): Promise<UploadAddress> {
-  const { id, size } = TaskAttachmentUploadStartSchema.parse(input)
+  const { id, size } = TaskAttachmentUploadStartInput.parse(input)
   return this.attachments.uploadUrl(`${id}/report.pdf`, {
     expiresIn: 600,
     contentType: 'application/pdf',
@@ -209,9 +209,9 @@ A private file is read through a signed link that expires:
 ```ts
 @UseCase()
 async attachmentDownloadUrl(
-  input: TaskAttachmentDownloadUrlDTO,
+  input: TaskAttachmentDownloadUrlInput,
 ): Promise<string> {
-  const { id } = TaskAttachmentDownloadUrlSchema.parse(input)
+  const { id } = TaskAttachmentDownloadUrlInput.parse(input)
   return this.attachments.signedUrl(`${id}/report.pdf`, {
     expiresIn: 300,
     contentType: 'application/pdf',

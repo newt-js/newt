@@ -1,10 +1,10 @@
 import { DomainEvent }       from '@newt-js/core'
 // --------------------------------------------------------
-import { ApplicationSchema } from '../application.schema'
+import { ApplicationFields } from '../application.fields'
 
-export class Application_Renamed extends DomainEvent<typeof ApplicationSchema> {
+export class Application_Renamed extends DomainEvent<typeof ApplicationFields> {
 
   static readonly eventName = 'application.renamed'
-  static readonly schema = ApplicationSchema
+  static readonly schema = ApplicationFields
 
 }

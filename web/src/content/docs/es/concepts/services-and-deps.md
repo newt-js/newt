@@ -14,7 +14,7 @@ Los dos mantienen pequeño un módulo sin romper sus bordes: un servicio se qued
 Un servicio vive en la carpeta `services/` del módulo, un fichero cada uno:
 
 ```ts title="src/contexts/tasks/modules/task/services/due-dates.ts"
-import type { TaskDTO } from '../task.schema'
+import type { TaskDTO } from '../task.contract'
 
 export function dueDates(task: TaskDTO): TaskDTO {
   return task
@@ -82,8 +82,8 @@ Un caso de uso llama entonces a los casos de uso del otro módulo:
 
 ```ts
 @UseCase()
-async moveToProject(input: TaskMoveToProjectDTO): Promise<TaskDTO> {
-  const { id, projectId } = TaskMoveToProjectSchema.parse(input)
+async moveToProject(input: TaskMoveToProjectInput): Promise<TaskDTO> {
+  const { id, projectId } = TaskMoveToProjectInput.parse(input)
   const project = await this.deps.project.get(projectId)
   // ...
 }
@@ -104,7 +104,7 @@ Esto es lo que `task` puede alcanzar de `project`, y lo que rechaza el lint:
 flowchart TD
   T["módulo task"] -->|"this.deps.project: casos de uso, eventos"| P["project.module.ts"]
   T -->|"importa de '../project'"| S["index.ts de project: tipos de su módulo, DTOs y eventos; sus errores"]
-  T -.->|"lo rechaza el lint"| X["schemas, entidad, repositorio, value objects, rutas, workers y servicios de project"]
+  T -.->|"lo rechaza el lint"| X["campos, contrato, entidad, repositorio, value objects, rutas, workers y servicios de project"]
   P -.->|"rechazado: un ciclo"| T
 ```
 
@@ -112,7 +112,7 @@ Lo que comprueba el lint:
 
 | Regla | Qué rechaza |
 |---|---|
-| `module-imports` | Importar de otro módulo algo que no ofrece su `index.ts`: su entidad, su repositorio, sus schemas, sus value objects, sus rutas, sus workers o sus servicios. |
+| `module-imports` | Importar de otro módulo algo que no ofrece su `index.ts`: su entidad, su repositorio, sus campos, su contrato, sus value objects, sus rutas, sus workers o sus servicios. |
 | `module-index` | Un `index.ts` que ofrece más que los tipos de su módulo, sus DTOs y sus eventos, y sus errores. |
 | `module-files` | Un fichero o carpeta que un módulo no tiene. `services/` y `<módulo>.deps.ts` están permitidos. |
 | `module-transactions` | Que un módulo abra una transacción propia. |

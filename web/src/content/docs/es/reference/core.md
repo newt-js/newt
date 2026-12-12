@@ -32,10 +32,10 @@ Mira [Entidades](/es/concepts/entities/).
 La clase base de una entidad: datos comprobados por un schema de zod, con un id, una versión y los eventos que registra.
 
 ```ts title="src/contexts/tasks/modules/task/task.ts"
-export class Task extends Entity<typeof TaskSchema> {
+export class Task extends Entity<typeof TaskFields> {
 
-  private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
-    super(TaskSchema, input, isNew)
+  private constructor(input: EntityInput<z.input<typeof TaskFields>>, isNew: boolean) {
+    super(TaskFields, input, isNew)
   }
 
 }
@@ -147,7 +147,7 @@ Cada uno es una clase: úsala tal cual o extiéndela (`class TaskId extends Uuid
 |---|---|
 | `plain(value)` | El valor como JSON: cada value object de dentro, a cualquier profundidad, su `value`. |
 | `Plain<T>` | El tipo que devuelve `plain`: cada value object, su valor, marcado con su clase, así que el de un `OrderId` no es el de un `UserId`. |
-| `DTO<Schema>` | `Plain<z.output<Schema>>`: lo que son como JSON los objetos de un schema, en una fila, un DTO o un evento. `DTO<typeof TaskSchema>`. |
+| `DTO<Schema>` | `Plain<z.output<Schema>>`: lo que son como JSON los objetos de un schema, en una fila, un DTO o un evento. `DTO<typeof TaskFields>`. |
 
 ## Casos de uso
 
@@ -159,7 +159,7 @@ Un decorador de método. Ejecuta el método con el `UseCaseRunner` del módulo: 
 
 ```ts
 @UseCase()
-async create(input: TaskCreateDTO): Promise<TaskDTO> { … }
+async create(input: TaskCreateInput): Promise<TaskDTO> { … }
 ```
 
 | Opción (`UseCaseOptions`) | Por defecto | Significado |
@@ -276,7 +276,7 @@ Mira [Repositorios, filtros y páginas](/es/concepts/repositories/).
 
 Declara por qué campos puede filtrar un cliente, con qué operadores, y por qué puede ordenar.
 
-```ts title="src/contexts/tasks/modules/task/task.schema.ts"
+```ts title="src/contexts/tasks/modules/task/task.contract.ts"
 export const TaskFilter = defineFilter({
   id: { field: 'id', value: TaskId.schema(), ops: ['eq', 'in'] },
   name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
@@ -354,7 +354,7 @@ Mira [Eventos y suscripciones](/es/concepts/events/).
 La base de una clase de evento, para extenderla. La clase dice su nombre, `static readonly eventName`, y el schema de su payload, `static readonly schema`, que valida lo que recibe y debe devolver lo mismo que recibe (sin transformaciones ni valores por defecto; marcas solo sobre strings y números).
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
-const TaskCompletedSchema = TaskSchema.pick({ id: true })
+const TaskCompletedSchema = z.object({ id: TaskFields.shape.id })
 
 export class Task_Completed extends DomainEvent<typeof TaskCompletedSchema> {
 

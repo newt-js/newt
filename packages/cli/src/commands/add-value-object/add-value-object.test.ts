@@ -33,7 +33,7 @@ describe('newt add value-object', () => {
     await runCommand(ADD_MODULE, ['sales/customer'], { cwd: backend, ask: null })
     await runCommand(ADD_DEPS, ['sales/order', 'customer'], { cwd: backend, ask: null })
     const output = await addValueObject(['sales/order', 'customer-id'], backend)
-    expect(output.text).toBe(`  created  ${ORDER_MODULE}/attributes/customer-id.ts\n\nNext steps:\n  keep it in the module's schema, CustomerId.schema(), and give its value, .value, to the use cases of customer`)
+    expect(output.text).toBe(`  created  ${ORDER_MODULE}/attributes/customer-id.ts\n\nNext steps:\n  keep it in the module's fields, CustomerId.schema(), and give its value, .value, to the use cases of customer`)
     expect(await Bun.file(join(backend, ORDER_MODULE, 'attributes/customer-id.ts')).text()).toContain("export class CustomerId extends Uuid {\n\n  declare private readonly isCustomerId: true\n\n}")
     await Bun.write(join(backend, ORDER_MODULE, 'customer-id.test.ts'), `import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
@@ -55,7 +55,7 @@ test("customer's use cases take the value of the id order keeps", () => {
     expect(output.text).toEndWith([
       'Next steps:',
       '  give it its rules, z.string().trim().min(1).max(100) in sku.ts, and its logic, as methods',
-      "  use it in the module's schema, Sku.schema(), and where a value comes in, new Sku(text)",
+      "  use it in the module's fields, Sku.schema(), and where a value comes in, new Sku(text)",
     ].join('\n'))
   })
 

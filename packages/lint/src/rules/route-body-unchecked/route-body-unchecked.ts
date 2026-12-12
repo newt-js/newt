@@ -44,7 +44,7 @@ export const routeBodyUnchecked: TSESLint.RuleModule<'body'> = {
     type: 'problem',
     docs: { description: 'A route passes the body to a use case as it came; it never asserts its type.' },
     messages: {
-      body: "The body is not {{type}} until something parses it: pass `await bodyOf(request)` as it came to a use case typed with its input DTO, which parses it with that DTO's schema.",
+      body: "The body is not {{type}} until something parses it: pass `await bodyOf(request)` as it came to a use case typed with its input, which parses it with that input's schema.",
     },
     schema: [],
   },

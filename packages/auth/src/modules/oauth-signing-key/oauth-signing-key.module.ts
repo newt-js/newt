@@ -1,31 +1,29 @@
-import { DomainEventEmitter }            from '@newt-js/core'
-import { Module }                        from '@newt-js/core'
-import { UseCase }                       from '@newt-js/core'
-import type { ContextBase }              from '@newt-js/core/application'
-import type { HttpRouter }               from '@newt-js/core/http'
-import type { JWTPayload }               from 'jose'
-import { SignJWT }                       from 'jose'
-import { compactVerify }                 from 'jose'
-import { createLocalJWKSet }             from 'jose'
-import { decodeJwt }                     from 'jose'
-import { exportJWK }                     from 'jose'
-import { generateKeyPair }               from 'jose'
-import { importJWK }                     from 'jose'
+import { DomainEventEmitter }             from '@newt-js/core'
+import { Module }                         from '@newt-js/core'
+import { UseCase }                        from '@newt-js/core'
+import type { ContextBase }               from '@newt-js/core/application'
+import type { HttpRouter }                from '@newt-js/core/http'
+import type { JWTPayload }                from 'jose'
+import { SignJWT }                        from 'jose'
+import { compactVerify }                  from 'jose'
+import { createLocalJWKSet }              from 'jose'
+import { decodeJwt }                      from 'jose'
+import { exportJWK }                      from 'jose'
+import { generateKeyPair }                from 'jose'
+import { importJWK }                      from 'jose'
 // --------------------------------------------------------
-import { OauthSigningKeyId }             from './attributes/oauth-signing-key-id'
-import { NoSigningKey }                  from './errors/no-signing-key'
-import { OauthSigningKey_Created }       from './events/oauth-signing-key-created'
-import { OauthSigningKey }               from './oauth-signing-key'
-import { OauthSigningKey_Repository }    from './oauth-signing-key.repository'
-import { registerOauthSigningKeyRoutes } from './oauth-signing-key.routes'
-import type { Jwks }                     from './oauth-signing-key.schema'
-import type { OauthSigningKeySignDTO }   from './oauth-signing-key.schema'
-import { OauthSigningKeySignSchema }     from './oauth-signing-key.schema'
-import type { OauthSigningKeyVerifyDTO } from './oauth-signing-key.schema'
-import { OauthSigningKeyVerifySchema }   from './oauth-signing-key.schema'
-import type { PublicJwk }                from './oauth-signing-key.schema'
-import { decryptPrivateKey }             from './services/key-encryption'
-import { encryptPrivateKey }             from './services/key-encryption'
+import { OauthSigningKeyId }              from './attributes/oauth-signing-key-id'
+import { NoSigningKey }                   from './errors/no-signing-key'
+import { OauthSigningKey_Created }        from './events/oauth-signing-key-created'
+import { OauthSigningKey }                from './oauth-signing-key'
+import type { OauthSigningKeyJwksOutput } from './oauth-signing-key.contract'
+import { OauthSigningKeySignInput }       from './oauth-signing-key.contract'
+import { OauthSigningKeyVerifyInput }     from './oauth-signing-key.contract'
+import type { PublicJwk }                 from './oauth-signing-key.contract'
+import { OauthSigningKey_Repository }     from './oauth-signing-key.repository'
+import { registerOauthSigningKeyRoutes }  from './oauth-signing-key.routes'
+import { decryptPrivateKey }              from './services/key-encryption'
+import { encryptPrivateKey }              from './services/key-encryption'
 
 /** RS256: the one every OpenID client must accept. */
 const ALGORITHM = 'RS256'
@@ -89,8 +87,8 @@ export class OauthSigningKey_Module extends Module {
 
   /** A token signed with the active key, its `kid` in the header. */
   @UseCase()
-  async sign(input: OauthSigningKeySignDTO): Promise<string> {
-    const { claims, type } = OauthSigningKeySignSchema.parse(input)
+  async sign(input: OauthSigningKeySignInput): Promise<string> {
+    const { claims, type } = OauthSigningKeySignInput.parse(input)
     const key = await this.activeKey()
     if (!key) {
       throw new NoSigningKey()
@@ -103,8 +101,8 @@ export class OauthSigningKey_Module extends Module {
 
   /** The claims of a token of that type signed by one of these keys for that issuer, even expired; of any other, null. */
   @UseCase()
-  async verify(input: OauthSigningKeyVerifyDTO): Promise<JWTPayload | null> {
-    const parsed = OauthSigningKeyVerifySchema.safeParse(input)
+  async verify(input: OauthSigningKeyVerifyInput): Promise<JWTPayload | null> {
+    const parsed = OauthSigningKeyVerifyInput.safeParse(input)
     if (!parsed.success) {
       return null
     }
@@ -120,7 +118,7 @@ export class OauthSigningKey_Module extends Module {
 
   /** The public keys still in use, as `jwks_uri` gives them. */
   @UseCase()
-  async jwks(): Promise<Jwks> {
+  async jwks(): Promise<OauthSigningKeyJwksOutput> {
     const keys = await this.repository.find({ retiredAt: null }, { orderBy: [{ field: 'createdAt', direction: 'desc' }] })
     return { keys: keys.map(each => each.toDTO().publicJwk) }
   }
