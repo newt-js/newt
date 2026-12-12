@@ -186,7 +186,9 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
           // The page's signals, and over them, for this request alone, what the page knew as it painted it.
           const sent = signalsOf(props.request)
           const given = url.searchParams.has(INPUT) ? { ...typeof sent === 'object' && sent !== null ? sent : {}, ...inputOf(url) } : sent
-          return paintRegion(definition, given, { ...props, key: url.searchParams.get(KEY) ?? undefined })
+          // Painted whole, what its page gave it stays, for the next time.
+          const whole = !url.searchParams.has(KEY) && !url.searchParams.has(APPEND)
+          return paintRegion(definition, given, { ...props, key: url.searchParams.get(KEY) ?? undefined }, whole && url.searchParams.has(INPUT) ? inputOf(url) : {})
         },
         layouts: [],
         guards: fileGuards,

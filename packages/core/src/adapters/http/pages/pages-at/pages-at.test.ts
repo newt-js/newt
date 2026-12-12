@@ -270,6 +270,39 @@ describe('pagesAt', () => {
     expect(await text(signals(''))).toContain('<li data-item="a1">Ana</li><li data-item="l2">Luis</li>')
   })
 
+  test('what a page gives a region stays: painted again on its own, it asks for itself with it, and keeps it', async () => {
+    const folder = await pages({
+      'contacts/[contactId]/sheet.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'export const Sheet = region("sheet", {',
+        '  on: ["contact.updated"],',
+        '  signals: z.object({ contactId: z.string().default("none") }),',
+        '  render: ({ contactId }) => new Html(`<section>${contactId}</section>`),',
+        '})',
+      ].join('\n'),
+      'contacts/[contactId]/page.tsx': 'import { Sheet } from "./sheet.region"\nexport default async ({ params }) => `${await Sheet({ contactId: params.contactId })}`\n',
+    })
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, {})
+      }
+    }
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
+    const router = await pagesAt(folder, '', { context })
+    const text = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
+    const input = encodeURIComponent(JSON.stringify({ contactId: 'c-1' }))
+
+    const page = await text('/contacts/c-1')
+    expect(page).toContain(`@get('/_newt/regions/sheet?input=${input}' + (evt.detail.key &amp;&amp; `)
+    expect(page).toContain(`? '&amp;key=' + evt.detail.key`)
+    expect(page).toContain('>c-1</section>')
+    const again = await text(`/_newt/regions/sheet?input=${input}`)
+    expect(again).toContain(`@get('/_newt/regions/sheet?input=${input}'`)
+    expect(again).toContain('>c-1</section>')
+  })
+
   test('a region refreshed to append adds what is inside its element to the one in the page: two pages leave the rows of both', async () => {
     const folder = await pages({
       'rows.region.ts': [

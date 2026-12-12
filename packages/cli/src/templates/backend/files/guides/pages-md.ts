@@ -72,10 +72,14 @@ or none. newt puts it in place of the one the page has, at the top if the page h
 The same function says which pages an event is for, with \`(event, page)\`: \`true\` the region whole, \`false\` nothing.
 A contact's own page repaints only for its contact: \`(event, page) => event.payload.id === page.params.contactId\`.
 
+What a page gives a region, \`<ContactSheet contactId={params.contactId} />\`, stays with it: painted again on its own,
+it asks for itself with it. A page links to another with \`href('/contacts/:contactId', { contactId })\` from
+pages.gen.ts, in the kit's \`<Link>\`.
+
 ## The kit, and the exception
 
 Compose \`Page\`, \`Card\`, \`Stack\`, \`Inline\`, \`Grid\`, \`Table\`, \`Field\`, \`Input\`, \`Select\`, \`Switch\`,
-\`Tabs\`, \`Button\`, \`Badge\`, \`Dialog\`, \`Heading\`, \`Text\`. Nothing outside the kit names Basecoat: no class of its, no
+\`Tabs\`, \`Link\`, \`Avatar\`, \`EmptyState\`, \`Time\`, \`Button\`, \`Badge\`, \`Dialog\`, \`Heading\`, \`Text\`. Nothing outside the kit names Basecoat: no class of its, no
 \`basecoat-css\`, none of its variables.
 
 When the kit has not what a page needs, make it once in \`components/ui/<name>/\`: its \`.tsx\`, with a \`Why:\` line

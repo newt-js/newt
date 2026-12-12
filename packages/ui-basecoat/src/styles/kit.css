@@ -189,3 +189,16 @@
 .ui-empty-state > :last-child:not(p, svg) {
   margin-top: calc(var(--spacing) * 2);
 }
+
+/* Link: underlined as it is hovered; quiet, it reads as the text beside it; back, muted, above what it leaves. */
+.ui-link {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+.ui-link:hover { text-decoration: underline; }
+.ui-link:not([data-variant]) { text-decoration: underline; }
+.ui-link[data-variant='quiet'],
+.ui-link[data-variant='back'] { text-decoration: none; }
+.ui-link[data-variant='back'] { color: var(--color-muted-foreground); font-size: var(--text-sm); }
+.ui-link:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; border-radius: var(--radius-sm); }

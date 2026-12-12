@@ -104,7 +104,8 @@ export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModule
       throw new Error(`The region ${name} is painted outside a page: a region is painted by a page, or by its endpoint`)
     }
     const { children: _, ...values } = given as Record<string, unknown>
-    return paintRegion(definition, { ...fromUrl(definition, page.request), ...values }, page)
+    // What its page gives it stays: painted again on its own, it asks for itself with it.
+    return paintRegion(definition, { ...fromUrl(definition, page.request), ...values }, page, values)
   }
   return Object.assign(component, { [DEFINITION]: definition })
 }
@@ -121,9 +122,10 @@ export function definitionOf(region: Region): RegionDefinition {
 
 /**
  * A region painted with these signals, parsed with its schema, its element given its name as id. One painted again on
- * events also listens, on its window, for newt to say so: then it asks its endpoint for itself.
+ * events also listens, on its window, for newt to say so: then it asks its endpoint for itself, with what its page gave
+ * it, `pinned`, as `<ContactSheet contactId={…} />` does, over the page's signals.
  */
-export async function paintRegion(definition: RegionDefinition, given: unknown, props: RegionProps): Promise<Html> {
+export async function paintRegion(definition: RegionDefinition, given: unknown, props: RegionProps, pinned: Record<string, unknown> = {}): Promise<Html> {
   const { modules, actor, request, key } = props
   const { name, signals, on, url, render } = definition
   const parsed = signals.parse(given)
@@ -143,10 +145,11 @@ export async function paintRegion(definition: RegionDefinition, given: unknown, 
   const endpoint = endpoints.get(definition)
   // Its items, each by its key: the one an event names is asked for alone, and said whether the page has it. With no
   // other, all of it: empty, it says so as it does, and its last one taken away, it says it is empty.
-  const one = `'?${KEY}=' + evt.detail.key + (el.querySelector('[${ITEM}=&quot;' + evt.detail.key + '&quot;]') ? '&amp;${PRESENT}' : '')`
+  const asked = Object.keys(pinned).length > 0 ? `${endpoint}?${INPUT}=${queryValueOf(pinned)}` : endpoint
+  const one = `'${asked === endpoint ? '?' : '&amp;'}${KEY}=' + evt.detail.key + (el.querySelector('[${ITEM}=&quot;' + evt.detail.key + '&quot;]') ? '&amp;${PRESENT}' : '')`
   const other = `el.querySelector('[${ITEM}]:not([${ITEM}=&quot;' + evt.detail.key + '&quot;])')`
   const listening = on.length > 0 && endpoint !== undefined
-    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get('${endpoint}' + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
+    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get('${asked}' + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
     : ''
   return new Html(`<${opening[1]} id="${name}"${listening}${opening[2]}>${painted.slice(opening[0].length)}`)
 }
