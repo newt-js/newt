@@ -51,15 +51,42 @@ A region's signals are the page's, by their names: \`field(ContactRows, 'search'
 action's, under its name: \`field(createContact, 'name')\` is \`createContact.name\`, which its \`<Form initial>\`
 declares and its done empties.
 
+A region with \`url: true\` keeps its signals in its page's URL, \`/contacts?kind=person&search=ana\`: a link shows
+what the one who shared it saw. They come from the URL as text, so its schema takes strings: \`z.enum(['', 'person'])\`,
+never a boolean, nor \`z.coerce.boolean()\`, which takes \`false\` as true. One that does not parse, as a link edited by
+hand, is left out: the page paints as without it.
+
+A long list comes 50 at a time: its last row, \`<Row {...more(ContactRows, { cursor, search, kind, state })}>\`,
+asks as it is seen for the rows after it, which take its place. Put in it what the rows are of, beside the cursor:
+once the tabs or the search changed, the rows that come late find it gone, and are not painted. Its values are for
+that request alone: the cursor is never a signal of the page, so name the ones the URL keeps, \`url: ['search', 'kind']\`.
+
 ## Live
 
 A region that names events, \`on: ['contact.*']\`, is painted again in every page open that shows it once its
 context publishes one, in this tab or any other: an action needs to repaint nothing by hand.
 
+A list repaints the one item an event is about, never all of it: mark each item with its key, \`<Row {...item(contact.id)}>\`,
+and say the key by event, \`on: { 'contact.*': event => event.payload.id }\`. Each page that shows it asks for that item
+alone, with its own signals: its \`render\` gets \`key\` in its props, and paints that one if it is still one it shows,
+or none. newt puts it in place of the one the page has, or takes it away. One the page has not goes where
+\`item(key, place)\` says: \`{ before: key }\` of the one after it, as the list sorts them, or \`'last'\`; where that one
+is not loaded yet, it comes with its page, never twice. Without it, at the top.
+
+The same function says which pages an event is for, with \`(event, page)\`: \`true\` the region whole, \`false\` nothing.
+A contact's own page repaints only for its contact: \`(event, page) => event.payload.id === page.params.contactId\`.
+
+What a page gives a region, \`<ContactSheet contactId={params.contactId} />\`, stays with it, on its element: painted
+again on its own, live or by \`refresh\`, it asks for itself with it.
+
+Every page open is told of every repaint its events name: of a context whose data is each actor's, check
+\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. A page links to another with \`href('/contacts/:contactId', { contactId })\` from
+pages.gen.ts, in the kit's \`<Link>\`.
+
 ## The kit, and the exception
 
 Compose \`Page\`, \`Card\`, \`Stack\`, \`Inline\`, \`Grid\`, \`Table\`, \`Field\`, \`Input\`, \`Select\`, \`Switch\`,
-\`Button\`, \`Badge\`, \`Dialog\`, \`Heading\`, \`Text\`. Nothing outside the kit names Basecoat: no class of its, no
+\`Tabs\`, \`Link\`, \`Avatar\`, \`EmptyState\`, \`Time\`, \`Button\`, \`Badge\`, \`Dialog\`, \`Heading\`, \`Text\`. Nothing outside the kit names Basecoat: no class of its, no
 \`basecoat-css\`, none of its variables.
 
 When the kit has not what a page needs, make it once in \`components/ui/<name>/\`: its \`.tsx\`, with a \`Why:\` line

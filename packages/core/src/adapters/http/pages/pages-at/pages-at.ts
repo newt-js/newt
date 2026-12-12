@@ -26,17 +26,25 @@ import type { Guard }          from '../guard/guard'
 import { writePagesGen }       from '../href/href'
 import { htmlAnswer }          from '../html-answer/html-answer'
 import type { Layout }         from '../layout/layout'
+import { ITEM_KEY }            from '../live/live'
 import { LivePages }           from '../live/live'
 import { inPage }              from '../page-scope/page-scope'
 import type { Page }           from '../page/page'
 import type { PageModules }    from '../page/page'
 import type { PageProps }      from '../page/page'
 import { APPEND }              from '../region/region'
+import { KEY }                 from '../region/region'
+import { MORE }                from '../region/region'
+import { PIN }                 from '../region/region'
+import { PRESENT }             from '../region/region'
 import { definitionOf }        from '../region/region'
 import { insideOf }            from '../region/region'
 import { isRegion }            from '../region/region'
+import { itemEvents }          from '../region/region'
 import { paintRegion }         from '../region/region'
 import { servedAt }            from '../region/region'
+import { urlSignalsOf }        from '../region/region'
+import { withUrlSignals }      from '../region/region'
 import { routeOfPage }         from '../route-of-page/route-of-page'
 import { shapeOf }             from '../route-of-page/route-of-page'
 import type { Stylesheet }     from '../stylesheet/stylesheet'
@@ -121,9 +129,16 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
   const stylesheet = css.length > 0 ? stylesheetOf(css) : null
   if (stylesheet) {
     await stylesheet.now()
-    router.get(`${STYLESHEET}/:hash`, async () => {
+    router.get(`${STYLESHEET}/:hash`, async request => {
+      // Kept for good at the path of what it says now; at another, a page painted before it changed, not kept.
+      const current = new URL(request.url).pathname.endsWith(`/${(await stylesheet.now()).hash}.css`)
+      const headers = { 'content-type': 'text/css; charset=utf-8', 'cache-control': current ? IMMUTABLE : 'no-cache', 'vary': 'accept-encoding' }
+      // Gzipped to whoever takes it so, as every browser does: a tenth of what it weighs.
+      if (takesGzip(request.headers.get('accept-encoding'))) {
+        return new Response(await stylesheet.gzipped(), { headers: { ...headers, 'content-encoding': 'gzip' } })
+      }
       const { css } = await stylesheet.now()
-      return new Response(css, { headers: { 'content-type': 'text/css; charset=utf-8', 'cache-control': IMMUTABLE } })
+      return new Response(css, { headers })
     }, { public: true })
   }
   // Datastar, from newt and not a CDN: it works offline, and always at the version newt was tested with. Imported here,
@@ -175,15 +190,39 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
       }
       regions.set(definition.name, file)
       // A region is a page of its own, with no layout: its element alone, for Datastar to put where its id is.
-      const found: FoundPage = { paint: props => paintRegion(definition, signalsOf(props.request), props), layouts: [], guards: fileGuards, region: definition.name, fromDatastar: true }
+      const found: FoundPage = {
+        paint: props => {
+          const url = new URL(props.request.url)
+          // An item's key, and the token of the row that asks for more, name elements: as an id, or a 400.
+          const key = url.searchParams.get(KEY) ?? undefined
+          for (const each of [key, url.searchParams.get(APPEND) || undefined]) {
+            if (each !== undefined && !ITEM_KEY.test(each)) {
+              throw new MalformedBody(new Error('An item\'s key holds only letters, digits, hyphens and underscores'))
+            }
+          }
+          // The page's signals, and over them, for this request alone, what its page gave it and what it knew as it
+          // painted it.
+          const sent = signalsOf(props.request)
+          const given = url.searchParams.has(INPUT) || url.searchParams.has(PIN)
+            ? { ...typeof sent === 'object' && sent !== null ? sent : {}, ...inputOf(url, PIN), ...inputOf(url) }
+            : sent
+          // Painted whole, what its page gave it stays, for the next time.
+          const whole = key === undefined && !url.searchParams.has(APPEND)
+          return paintRegion(definition, given, { ...props, key }, whole ? inputOf(url, PIN) : {})
+        },
+        layouts: [],
+        guards: fileGuards,
+        region: definition.name,
+        fromDatastar: true,
+      }
       router.get(`${REGIONS}/${definition.name}`, request => answer(found, request, answering), { public: true })
       servedAt(definition, `${prefix}${REGIONS}/${definition.name}`)
       // Painted again, in every page open that shows it, once its context publishes an event it names.
-      for (const event of definition.on) {
+      for (const [event, which] of definition.on) {
         if (!context) {
           throw new Error(`The region ${definition.name} is painted again on ${event}, but its pages were given no context: pagesAt(…, { context })`)
         }
-        context.base.bus.subscribe(event, () => livePages.repaint(definition.name))
+        context.base.bus.subscribe(event, published => livePages.repaint(definition.name, ({ path, props: { params, actor } }) => which(published, { path, params, actor })))
       }
     }
   }
@@ -253,9 +292,18 @@ function ownSignalsOf(signals: unknown, name: string): Record<string, unknown> {
   return typeof own === 'object' && own !== null && !Array.isArray(own) ? own as Record<string, unknown> : {}
 }
 
+/** Whether an Accept-Encoding takes gzip: named, and not with q=0. */
+function takesGzip(header: string | null): boolean {
+  return (header ?? '').split(',').some((each) => {
+    const [coding, ...parameters] = each.split(';').map(part => part.trim().toLowerCase())
+    const q = parameters.find(part => part.startsWith('q='))
+    return coding === 'gzip' && (q === undefined || Number(q.slice(2)) > 0)
+  })
+}
+
 /** What the page sent with an action as it painted it, as its `post` put it in the query: an object, or a 400. */
-function inputOf(url: URL): Record<string, unknown> {
-  const input = url.searchParams.get(INPUT)
+function inputOf(url: URL, name: string = INPUT): Record<string, unknown> {
+  const input = url.searchParams.get(name)
   if (input === null) {
     return {}
   }
@@ -324,7 +372,17 @@ async function answer({ paint, layouts, guards, region, fromDatastar, isPage }: 
     if (region !== undefined) {
       // Appending: what is inside its element, added at the end of the one in the page. Else its element alone, for
       // Datastar to put where its id is.
-      return new URL(request.url).searchParams.has(APPEND)
+      const query = new URL(request.url).searchParams
+      const key = query.get(KEY)
+      if (key !== null) {
+        return eventStream(...itemEvents(region, key, painted.toString(), query.has(PRESENT), patchElements))
+      }
+      // The next page of a list that grows: in place of the row that asked for it, if it is still there.
+      const more = query.get(APPEND)
+      if (more) {
+        return eventStream(patchElements(insideOf(painted.toString(), region), { selector: `#${region} > [${MORE}="${more}"]`, mode: 'replace' }))
+      }
+      return query.has(APPEND)
         ? eventStream(patchElements(insideOf(painted.toString(), region), { selector: `#${region}`, mode: 'append' }))
         : eventStream(patchElements(painted.toString()))
     }
@@ -332,7 +390,7 @@ async function answer({ paint, layouts, guards, region, fromDatastar, isPage }: 
     for (const each of layouts.toReversed()) {
       framed = Promise.resolve(each({ ...props, children: framed }))
     }
-    return htmlAnswer(await framed)
+    return htmlAnswer(withUrlSignals((await framed).toString(), urlSignalsOf(props)))
   }
   // Its regions read the page they are painted in: its modules, its actor and its request.
   const inThisPage = () => inPage(props, run)

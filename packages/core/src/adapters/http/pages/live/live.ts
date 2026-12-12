@@ -1,3 +1,4 @@
+import type { Repaint }   from '../datastar-events/datastar-events'
 import { repaintRegions } from '../datastar-events/datastar-events'
 import type { PageProps } from '../page/page'
 
@@ -22,7 +23,7 @@ export class LivePages {
 
   private readonly open = new Set<LivePage>()
 
-  private readonly toRepaint = new Set<string>()
+  private readonly toRepaint = new Map<LivePage, Map<string, Repaint>>()
 
   /** The pages open now. */
   all(): ReadonlySet<LivePage> {
@@ -67,20 +68,54 @@ export class LivePages {
   }
 
   /**
-   * Has every open page paint this region again, if it shows it. Those asked for at once, as the events of one change,
-   * are sent together, once.
+   * Has the open pages paint this region again, those that show it: every one, or those it says, each as it says, with
+   * `true` the region whole, with a key the item of it with that key alone, and with nothing none of it. Those asked
+   * for at once, as the events of one change, are sent together, once to each page, each one once.
    */
-  repaint(region: string): void {
+  repaint(region: string, which: (page: LivePage) => boolean | string | null | undefined = () => true): void {
     if (this.toRepaint.size === 0) {
       queueMicrotask(() => {
-        const event = repaintRegions([...this.toRepaint])
+        const pending = [...this.toRepaint]
         this.toRepaint.clear()
-        for (const page of this.open) {
-          page.send(event)
+        for (const [page, repaints] of pending) {
+          if (this.open.has(page)) {
+            page.send(repaintRegions([...repaints.values()]))
+          }
         }
       })
     }
-    this.toRepaint.add(region)
+    for (const page of this.open) {
+      let said: ReturnType<typeof which>
+      try {
+        said = which(page)
+      } catch {
+        // What says which pages failed for this one: it paints the region whole, which it asks for as who has it open.
+        said = true
+      }
+      if (said === false || said === null || said === undefined) {
+        continue
+      }
+      const repaints = this.toRepaint.get(page) ?? new Map<string, Repaint>()
+      this.toRepaint.set(page, repaints)
+      if (said === true || !ITEM_KEY.test(said)) {
+        // The region whole: its items, any of them, are in it.
+        for (const [id, told] of repaints) {
+          if (told.region === region && told.key !== undefined) {
+            repaints.delete(id)
+          }
+        }
+        if (!repaints.has(region)) {
+          repaints.set(region, { region })
+        }
+      } else if (!repaints.has(region)) {
+        repaints.set(`${region}#${said}`, { region, key: said })
+      }
+    }
   }
-
 }
+
+/**
+ * What an item's key may be: letters, digits, hyphens and underscores, as an id is, for a selector to name it as it is.
+ * Another, its region is painted again whole.
+ */
+export const ITEM_KEY = /^[\w-]{1,200}$/

@@ -141,6 +141,14 @@ describe('pagesAt', () => {
     await Bun.write(join(folder, 'mine.css'), '.mine { color: green }')
     expect(await href()).not.toBe(first)
     expect(await (await at(await href())).text()).toContain('green')
+    // Gzipped to whoever takes it so, and gzipped again as it changes.
+    const gzipped = (await answerOf([router], new Request(`http://ws.test${await href()}`, { headers: { 'accept-encoding': 'gzip, br' } })))!
+    expect([gzipped.headers.get('content-encoding'), gzipped.headers.get('vary')]).toEqual(['gzip', 'accept-encoding'])
+    expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await gzipped.arrayBuffer())))).toBe('.btn { color: red }\n.mine { color: green }')
+    const refused = (await answerOf([router], new Request(`http://ws.test${await href()}`, { headers: { 'accept-encoding': 'gzip;q=0, br' } })))!
+    expect(refused.headers.get('content-encoding')).toBeNull()
+    // At the path of what it said before, it is what it says now, not kept.
+    expect((await at(first)).headers.get('cache-control')).toBe('no-cache')
   })
 
   test('the kit\'s styles come first, then those of each component of components/ui/, then the rest; no other CSS of the pages', async () => {
@@ -214,6 +222,101 @@ describe('pagesAt', () => {
     await expect(pagesAt(await pages({ 'a.region.ts': regionFile('rows'), 'b/c.region.ts': regionFile('rows') }), '')).rejects.toThrow('a.region.ts and b/c.region.ts both give a region named rows')
   })
 
+  test('a region that keeps its signals in the URL is painted from its query, and its page tells the browser to start with them and say them there', async () => {
+    const folder = await pages({
+      'rows.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'export const Rows = region("rows", {',
+        '  url: true,',
+        '  signals: z.object({ search: z.string().max(10).default(""), kind: z.enum(["", "person"]).catch("") }),',
+        '  render: ({ search, kind }) => new Html(`<tbody>${search.length} ${kind}</tbody>`),',
+        '})',
+      ].join('\n'),
+      'page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `<html><body><table>${await Rows({})}</table></body></html>`\n',
+      'plain/page.tsx': 'export default () => "<html><body>plain</body></html>"\n',
+    })
+    const router = await pagesAt(folder, '')
+    const text = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
+
+    const page = await text(`/?search=${encodeURIComponent('a"<b')}&kind=robot&other=1`)
+    expect(page).toContain('<tbody id="rows">4 </tbody>')
+    const [, signals] = /<body data-signals="([^"]*)"/.exec(page)!
+    expect(JSON.parse(signals!.replaceAll('&quot;', '"').replaceAll('&lt;', '<').replaceAll('&amp;', '&'))).toEqual({ search: 'a"<b', kind: '' })
+    const [, effect] = /data-effect="([^"]*)"/.exec(page)!
+    expect(effect).toContain('String($search ?? \'\') === &quot;&quot; ? query.delete(&quot;search&quot;) : query.set(&quot;search&quot;, $search)')
+    expect(effect).toContain('history.replaceState(')
+    expect(await text('/?kind=person')).toContain('<tbody id="rows">0 person</tbody>')
+    // One that does not parse, as a link edited by hand, is left out: the page paints as it would without it.
+    expect(await text(`/?search=${'x'.repeat(11)}&kind=person`)).toContain('<tbody id="rows">0 person</tbody>')
+    expect(await text('/plain')).toBe('<html><body>plain</body></html>')
+  })
+
+  test('a region asked for one item paints it alone: instead of the one the page has, at the top, or taken away', async () => {
+    const folder = await pages({
+      'rows.region.ts': [
+        `import { region, item } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'const NAMES = { a1: "Ana", l2: "Luis" }',
+        'export const Rows = region("rows", {',
+        '  signals: z.object({ search: z.string().default("") }),',
+        '  render: ({ search }, { key }) => new Html(`<ul>${Object.entries(NAMES)',
+        '    .filter(([id, name]) => (key === undefined || id === key) && name.includes(search))',
+        '    .map(([id, name]) => `<li data-item="${item(id)["data-item"]}">${name}</li>`).join("")}</ul>`),',
+        '})',
+      ].join('\n'),
+      'page.tsx': 'import { Rows } from "./rows.region"\nexport default async () => `${await Rows({})}`\n',
+    })
+    const router = await pagesAt(folder, '')
+    const text = async (query: string) => (await answerOf([router], new Request(`http://ws.test/_newt/regions/rows?${query}`)))!.text()
+    const signals = (search: string) => `datastar=${encodeURIComponent(JSON.stringify({ search }))}`
+
+    expect(await text(`key=a1&present&${signals('')}`)).toBe('event: datastar-patch-elements\ndata: selector #rows > [data-item="a1"]\ndata: elements <li data-item="a1">Ana</li>\n\n')
+    expect(await text(`key=l2&${signals('')}`)).toBe('event: datastar-patch-elements\ndata: selector #rows\ndata: mode prepend\ndata: elements <li data-item="l2">Luis</li>\n\n')
+    expect(await text(`key=a1&present&${signals('Lu')}`)).toBe('event: datastar-patch-elements\ndata: selector #rows > [data-item="a1"]\ndata: mode remove\ndata: elements \n\n')
+    expect(await text(`key=a1&${signals('Lu')}`)).toBe('')
+    expect(await text(signals(''))).toContain('<li data-item="a1">Ana</li><li data-item="l2">Luis</li>')
+  })
+
+  test('what a page gives a region stays: painted again on its own, it asks for itself with it, and keeps it', async () => {
+    const folder = await pages({
+      'contacts/[contactId]/sheet.region.ts': [
+        `import { region } from ${JSON.stringify(join(import.meta.dir, '../region/region'))}`,
+        `import { Html } from ${JSON.stringify(Bun.resolveSync('@newt-js/html', import.meta.dir))}`,
+        `import { z } from ${JSON.stringify(Bun.resolveSync('zod', import.meta.dir))}`,
+        'export const Sheet = region("sheet", {',
+        '  on: ["contact.updated"],',
+        '  signals: z.object({ contactId: z.string().default("none") }),',
+        '  render: ({ contactId }) => new Html(`<section>${contactId}</section>`),',
+        '})',
+      ].join('\n'),
+      'contacts/[contactId]/page.tsx': 'import { Sheet } from "./sheet.region"\nexport default async ({ params }) => `${await Sheet({ contactId: params.contactId })}`\n',
+    })
+    class Ws_Context extends BoundedContext {
+      constructor(base: ContextBase) {
+        super('ws', base, {})
+      }
+    }
+    const context = new Ws_Context(new ContextBase({ name: 'ws', platform: new Platform({ cluster: new MemoryCluster() }), database: new MemoryDatabase() }))
+    const router = await pagesAt(folder, '', { context })
+    const text = async (path: string) => (await answerOf([router], new Request(`http://ws.test${path}`)))!.text()
+    const pinned = encodeURIComponent(JSON.stringify({ contactId: 'c-1' }))
+
+    const page = await text('/contacts/c-1')
+    expect(page).toContain(`<section id="sheet" data-pinned="&amp;pinned=${pinned}" data-on:newt-repaint__window="`)
+    expect(page).toContain(`@get('/_newt/regions/sheet?' + (el.dataset.pinned ?? '')`)
+    expect(page).toContain('>c-1</section>')
+    // Painted again whole, it keeps them; asked for an item, or with no pins, it has them not.
+    const again = await text(`/_newt/regions/sheet?&pinned=${pinned}`)
+    expect(again).toContain(`data-pinned="&amp;pinned=${pinned}"`)
+    expect(again).toContain('>c-1</section>')
+    expect(await text('/_newt/regions/sheet')).toContain('>none</section>')
+    // What a refresh sends for that request alone goes over them.
+    expect(await text(`/_newt/regions/sheet?input=${encodeURIComponent(JSON.stringify({ contactId: 'c-2' }))}&pinned=${pinned}`)).toContain('>c-2</section>')
+  })
+
   test('a region refreshed to append adds what is inside its element to the one in the page: two pages leave the rows of both', async () => {
     const folder = await pages({
       'rows.region.ts': [
@@ -242,7 +345,16 @@ describe('pagesAt', () => {
 
     const next = await text(`/_newt/regions/rows?append&datastar=${encodeURIComponent('{"page":1}')}`)
     expect(next).toBe('event: datastar-patch-elements\ndata: selector #rows\ndata: mode append\ndata: elements <tr><td>Marta</td></tr><tr><td>Pau</td></tr>\n\n')
+    // What the page knew as it painted its last row, sent for that request alone, over the page's signals.
+    expect(await text(`/_newt/regions/rows?append&input=${encodeURIComponent('{"page":1}')}&datastar=${encodeURIComponent('{"page":0}')}`)).toBe(next)
+    expect((await answerOf([router], new Request('http://ws.test/_newt/regions/rows?append&input=nope')))!.status).toBe(400)
     expect(appended(await text('/'), next)).toBe('<table><tbody id="rows"><tr><td>Ana</td></tr><tr><td>Luis</td></tr><tr><td>Marta</td></tr><tr><td>Pau</td></tr></tbody></table>')
+    // With the token of the row that asked for it, in its place: gone, as the tabs changed meanwhile, nothing is painted.
+    expect(await text(`/_newt/regions/rows?append=t1&input=${encodeURIComponent('{"page":1}')}`)).toBe('event: datastar-patch-elements\ndata: selector #rows > [data-more="t1"]\ndata: mode replace\ndata: elements <tr><td>Marta</td></tr><tr><td>Pau</td></tr>\n\n')
+    // A token, or a key, that a selector could not name as it is: a 400, never a line of the stream.
+    for (const query of ['append=t%22%5D%2Cbody', 'key=x%22%5D%0Adata%3A%20elements%20%3Cb%3E', 'key=']) {
+      expect((await answerOf([router], new Request(`http://ws.test/_newt/regions/rows?${query}`)))!.status).toBe(400)
+    }
   })
 
   test('an action is a POST at the path of its file: it parses the signals with its schema and runs, its errors painted by field, guarded as a page of its folder', async () => {
@@ -345,12 +457,12 @@ describe('pagesAt', () => {
     const router = await pagesAt(folder, '/app', { context })
     const at = (path: string, signal?: AbortSignal) => answerOf([router], new Request(`http://ws.test${path}`, signal ? { signal } : {}))
 
-    expect(await (await at('/app/contacts'))!.text()).toBe('<tbody id="contact-rows" data-on:newt-repaint__window="evt.detail.includes(&#39;contact-rows&#39;) &amp;&amp; @get(&#39;/app/_newt/regions/contact-rows&#39;)"></tbody><p id="quiet"></p>'.replaceAll('&#39;', "'"))
+    expect(await (await at('/app/contacts'))!.text()).toBe(`<tbody id="contact-rows" data-on:newt-repaint__window="evt.detail.region === 'contact-rows' &amp;&amp; @get('/app/_newt/regions/contact-rows?' + (el.dataset.pinned ?? '') + (evt.detail.key &amp;&amp; el.querySelector('[data-item]:not([data-item=&quot;' + evt.detail.key + '&quot;])') ? '&amp;key=' + evt.detail.key + (el.querySelector('[data-item=&quot;' + evt.detail.key + '&quot;]') ? '&amp;present' : '') : ''))"></tbody><p id="quiet"></p>`)
     const closing = new AbortController()
     const reader = (await at('/app/_newt/live/contacts', closing.signal))!.body!.getReader()
     await reader.read()
     await context.base.bus.publish({ name: 'contact.created', payload: {}, occurredAt: new Date().toISOString() })
-    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`new CustomEvent('newt-repaint', { detail: ["contact-rows"] })`)
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`for (const detail of [{"region":"contact-rows"}]) window.dispatchEvent(new CustomEvent('newt-repaint', { detail }))`)
     closing.abort()
     // Painted again on events, a region needs the context that publishes them.
     await expect(pagesAt(folder, '/app')).rejects.toThrow('The region contact-rows is painted again on contact.created, but its pages were given no context')
@@ -397,7 +509,7 @@ describe('pagesAt', () => {
 
     const answered = await (await post('createContact', '{"createContact":{"name":"Ana"}}'))!.text()
     expect(answered).not.toContain('contact-rows')
-    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`new CustomEvent('newt-repaint', { detail: ["contact-rows"] })`)
+    expect(new TextDecoder().decode((await reader.read()).value)).toContain(`for (const detail of [{"region":"contact-rows"}]) window.dispatchEvent(new CustomEvent('newt-repaint', { detail }))`)
     closing.abort()
     // Painting a region of its own, it is told what to do instead.
     expect((await post('paintsRows', '{}'))!.status).toBe(500)

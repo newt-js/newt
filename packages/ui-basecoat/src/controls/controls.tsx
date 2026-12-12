@@ -20,11 +20,16 @@ export type InputProps = Passthrough & {
   id?: string
   value?: string | number
   required?: boolean
+  /** The key that, with ⌘ or Ctrl, puts the cursor in it from anywhere in the page: k, for a search box. */
+  shortcut?: string
 }
 
-/** A text box, bound to a signal. */
-export function Input({ bind, type = 'text', placeholder, label, id, value, required, ...rest }: InputProps) {
-  return <input class="input" type={type} id={id} data-bind={bind} placeholder={placeholder} aria-label={label} value={value} required={required} {...passthroughOf(rest)} />
+export function Input({ bind, type = 'text', placeholder, label, id, value, required, shortcut, ...rest }: InputProps) {
+  const focusing = shortcut === undefined ? {} : {
+    'aria-keyshortcuts': `Meta+${shortcut.toUpperCase()}`,
+    'data-on:keydown__window': `(evt.metaKey || evt.ctrlKey) && (evt.key.toLowerCase() === ${JSON.stringify(shortcut.toLowerCase())} || evt.code === ${JSON.stringify(`Key${shortcut.toUpperCase()}`)}) && (evt.preventDefault(), el.focus())`,
+  }
+  return <input class="input" type={type} id={id} data-bind={bind} placeholder={placeholder} aria-label={label} value={value} required={required} {...focusing} {...passthroughOf(rest)} />
 }
 
 export type SelectProps = Passthrough & {

@@ -167,7 +167,9 @@ export const pageFiles: TSESLint.RuleModule<MessageId> = {
         const targetArea = areaOf(targetInside)
         const allowed = MAY_IMPORT[area]
         const sameFolder = area === 'page' && targetArea === 'page' && dirname(targetInside) === dirname(inside)
-        if (sameFolder || allowed.includes(targetArea)) return
+        // The paths of every page, which pagesAt writes for href: any page links to any other.
+        const pagesGen = area === 'page' && /^pages\.gen(\.ts)?$/.test(targetInside)
+        if (sameFolder || pagesGen || allowed.includes(targetArea)) return
         const what = area === 'page' ? 'a page' : `components/${area}/`
         const says = area === 'page' ? 'its own folder and components/' : allowed.map(each => `components/${each}/`).join(', ')
         context.report({ node, messageId: 'imports', data: { specifier, area: what, allowed: says } })

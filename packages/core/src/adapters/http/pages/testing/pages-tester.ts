@@ -22,6 +22,7 @@ export type ActionAnswer = {
 /** A page open, with its live stream: what newt sends it as it changes. */
 export type LivePage = {
   /** The names of the regions the next event has it paint again: it waits for it, a second at most. */
+  /** What it was told to paint again, at once: a region whole by its name, an item of one as `contact-rows#<key>`. */
   repainted(timeoutMs?: number): Promise<string[]>
   /** Closes it, as a browser that leaves the page. */
   close(): void
@@ -40,6 +41,11 @@ export type PagesTester = {
   answer(path: string, init?: RequestInit): Promise<Response>
   /** A region painted on its own with these signals, as Datastar asks for it: its element. */
   region(region: Region<any>, signals?: Record<string, unknown>): Promise<string>
+  /**
+   * One item of a region painted alone, as an event that names its key has a page ask for it: whether the page has it
+   * already, `present`. What it answers, read: its item, where it goes, or nothing.
+   */
+  item(region: Region<any>, key: string, signals?: Record<string, unknown>, options?: { present?: boolean }): Promise<SentEvent[]>
   /**
    * An action sent as its form sends it, with its input as its form's signals; with `form: false`, as a button sends it,
    * its input in its post. What it answered, read.
@@ -68,9 +74,9 @@ function textOf(html: string): string {
   return html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'').replace(/&amp;/g, '&')
 }
 
-/** The path inside an expression of Datastar's: `@post('/a?b')` is `/a?b`. */
+/** The path inside an expression of Datastar's: `@post('/a?b')`, or a refresh's `@get('/a?b' + …)`, is `/a?b`. */
 function pathOf(expression: string): string {
-  return /@(?:get|post)\('([^']+)'\)/.exec(expression)![1]!
+  return /@(?:get|post)\('([^']+)'/.exec(expression)![1]!.replace(/\?$/, '')
 }
 
 /**
@@ -102,6 +108,11 @@ export function pagesTester(router: HttpRouter, { headers = {} }: PagesTesterOpt
         throw new Error(`${path} answers ${page.status}: ${html.slice(0, 200)}`)
       }
       return html
+    },
+    async item(region, key, signals = {}, { present = false } = {}) {
+      const path = pathOf(refresh(region))
+      const query = `key=${encodeURIComponent(key)}${present ? '&present' : ''}&datastar=${encodeURIComponent(JSON.stringify(signals))}`
+      return eventsOf(await (await answer(`${path}?${query}`)).text())
     },
     async region(region, signals = {}) {
       const path = pathOf(refresh(region))
@@ -156,9 +167,9 @@ export function pagesTester(router: HttpRouter, { headers = {} }: PagesTesterOpt
             }
             pending = null
             const text = new TextDecoder().decode(read.value)
-            const names = /CustomEvent\('newt-repaint', \{ detail: (\[[^\]]*\]) \}\)/.exec(text)?.[1]
-            if (names !== undefined) {
-              return JSON.parse(names) as string[]
+            const told = /for \(const detail of (\[.*?\])\) window\.dispatchEvent\(new CustomEvent\('newt-repaint'/.exec(text)?.[1]
+            if (told !== undefined) {
+              return (JSON.parse(told) as { region: string, key?: string }[]).map(({ region, key }) => key === undefined ? region : `${region}#${key}`)
             }
           }
         },

@@ -40,3 +40,16 @@ export function on(event: string, expression: string, modifiers: OnModifiers = {
   }).join('')
   return { [`data-on:${event}${suffix}`]: expression }
 }
+
+/**
+ * What runs as an element comes into view: Datastar's `data-on-intersect`, which `on` cannot write, as it is not an
+ * event of the element's. Once, by default: the last row of a list that asks for the next page.
+ *
+ * ```tsx
+ * <Row {...onIntersect(refresh(ContactRows, { append: true, input: { cursor } }))} />
+ * // <tr data-on-intersect__once="@get('/_newt/regions/contact-rows?append&input=…')">
+ * ```
+ */
+export function onIntersect(expression: string, { once = true }: { once?: boolean } = {}): { [name: `data-on-intersect${string}`]: string } {
+  return { [`data-on-intersect${once ? '__once' : ''}`]: expression }
+}
