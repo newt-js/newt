@@ -4,13 +4,13 @@ import type { z }                          from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }             from './application.schema'
 import { ApplicationSchema }               from './application.schema'
+import { ApplicationRegistration }         from './attributes/application-registration'
 import { AuthHomeFixed }                   from './errors/auth-home-fixed'
 import { AuthRegistrationClosed }          from './errors/auth-registration-closed'
 import { Application_Created }             from './events/application-created'
 import { Application_RegistrationChanged } from './events/application-registration-changed'
 import { Application_Renamed }             from './events/application-renamed'
 import { Application_Updated }             from './events/application-updated'
-import { ApplicationRegistration }         from './value-objects/application-registration'
 
 /** auth's own application: the one its admins sign in to. */
 const AUTH_SLUG = 'auth'

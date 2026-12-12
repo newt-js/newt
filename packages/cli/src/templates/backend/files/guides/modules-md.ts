@@ -12,7 +12,7 @@ change it. The examples are a \`work\` context with the modules \`workspace\` an
 | One thing the app does with notes | a \`@UseCase()\` method of \`Note_Module\`, \`note.module.ts\` |
 | What a note is, and what each use case takes | \`note.schema.ts\` |
 | A failure a client must tell apart | \`errors/<error>.ts\`, made with \`newt add error\` |
-| A value with its own rules (a title, an email) | \`value-objects/<value>.ts\`, made with \`newt add value-object\` |
+| A value with its own rules (a title, an email) | \`attributes/<value>.ts\`, made with \`newt add value-object\` |
 | Steps several use cases share | \`services/<service>.ts\`, a plain function, made with \`newt add service\` |
 | A service outside it talks to (payments, an API) | \`clients/<client>/<client>-client.ts\`, the interface, and its adapters in \`clients/<client>/adapters/<adapter>/\` |
 | Settings the module is given | \`<module>-options.ts\` |
@@ -129,7 +129,7 @@ Errors take details as a second argument, \`super('…', { value })\`, typed as 
 
 ## Value objects
 
-\`bunx newt add value-object work/note title\` writes \`value-objects/title.ts\`, its error and its test:
+\`bunx newt add value-object work/note title\` writes \`attributes/title.ts\`, its error and its test:
 
 \`\`\`ts
 export class Title extends Text {
@@ -157,7 +157,7 @@ no other text to the compiler.
 
 Ids are value objects too, \`class NoteId extends Uuid\`: \`new NoteId(text)\` checks a UUID, \`NoteId.generate()\` makes
 one. An id of another module's entity that this module keeps is a value object of this module's own, with the same
-name: \`value-objects/workspace-id.ts\`, whose \`.value\` it hands to that module. See
+name: \`attributes/workspace-id.ts\`, whose \`.value\` it hands to that module. See
 [data.md](data.md#ids-of-other-modules).
 
 ## Services

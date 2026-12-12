@@ -108,7 +108,7 @@ abstract class ValueObject<T extends Primitive> {           // Primitive: string
 
 `new X(value)` lanza lo que devuelve `invalid`. `equals` es cierto para el mismo valor de la misma clase; nunca compares con `===`. `declare private readonly isX: true` hace de una clase un tipo propio.
 
-```ts title="src/contexts/tasks/modules/task/value-objects/priority.ts"
+```ts title="src/contexts/tasks/modules/task/attributes/priority.ts"
 export class Priority extends Text {
 
   declare private readonly isPriority: true

@@ -19,6 +19,8 @@ import type { ApplicationFilterDTO }       from './application.schema'
 import type { ApplicationSortDTO }         from './application.schema'
 import type { ApplicationUpdateDTO }       from './application.schema'
 import { ApplicationUpdateSchema }         from './application.schema'
+import { ApplicationId }                   from './attributes/application-id'
+import { ApplicationSlug }                 from './attributes/application-slug'
 import { ApplicationNotFound }             from './errors/application-not-found'
 import { SlugTaken }                       from './errors/slug-taken'
 import { Application_Created }             from './events/application-created'
@@ -29,8 +31,6 @@ import { accessUrlOf }                     from './services/application-urls'
 import { applicationUrlOf }                from './services/application-urls'
 import { signInUrlOf }                     from './services/application-urls'
 import { slugAtHost }                      from './services/application-urls'
-import { ApplicationId }                   from './value-objects/application-id'
-import { ApplicationSlug }                 from './value-objects/application-slug'
 
 /** How many slugs made from a name are looked for at once. */
 const SLUGS_AT_ONCE = 10

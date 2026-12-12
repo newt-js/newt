@@ -4,9 +4,9 @@ import { z }                         from 'zod'
 // --------------------------------------------------------
 import type { ApplicationClientDTO } from '../application-client'
 import type { UserDTO }              from '../user'
-import { ApplicationClientId }       from './value-objects/application-client-id'
-import { OauthAuthorizationId }      from './value-objects/oauth-authorization-id'
-import { UserId }                    from './value-objects/user-id'
+import { ApplicationClientId }       from './attributes/application-client-id'
+import { OauthAuthorizationId }      from './attributes/oauth-authorization-id'
+import { UserId }                    from './attributes/user-id'
 
 /** What someone signed in allowed a client: its code is only ever kept hashed, and is exchanged once. */
 export const OauthAuthorizationSchema = z.object({

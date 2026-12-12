@@ -17,7 +17,7 @@ describe('newt add value-object', () => {
   test('a value object, its error and its test of a good value and a bad one, whose lint, types and tests pass', async () => {
     const backend = await moduleProject()
     expect((await addValueObject(['sales/order', 'shipping-code'], backend)).code).toBe(0)
-    expect(await Bun.file(join(backend, ORDER_MODULE, 'value-objects/shipping-code.ts')).text()).toContain("export class ShippingCode extends Text {\n\n  declare private readonly isShippingCode: true\n\n  static override readonly rules = z.string().trim().min(1).max(100)\n")
+    expect(await Bun.file(join(backend, ORDER_MODULE, 'attributes/shipping-code.ts')).text()).toContain("export class ShippingCode extends Text {\n\n  declare private readonly isShippingCode: true\n\n  static override readonly rules = z.string().trim().min(1).max(100)\n")
     expect(await Bun.file(join(backend, ORDER_MODULE, 'errors/invalid-shipping-code.ts')).text()).toContain("readonly code = 'order.invalid_shipping_code'")
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
@@ -33,13 +33,13 @@ describe('newt add value-object', () => {
     await runCommand(ADD_MODULE, ['sales/customer'], { cwd: backend, ask: null })
     await runCommand(ADD_DEPS, ['sales/order', 'customer'], { cwd: backend, ask: null })
     const output = await addValueObject(['sales/order', 'customer-id'], backend)
-    expect(output.text).toBe(`  created  ${ORDER_MODULE}/value-objects/customer-id.ts\n\nNext steps:\n  keep it in the module's schema, CustomerId.schema(), and give its value, .value, to the use cases of customer`)
-    expect(await Bun.file(join(backend, ORDER_MODULE, 'value-objects/customer-id.ts')).text()).toContain("export class CustomerId extends Uuid {\n\n  declare private readonly isCustomerId: true\n\n}")
+    expect(output.text).toBe(`  created  ${ORDER_MODULE}/attributes/customer-id.ts\n\nNext steps:\n  keep it in the module's schema, CustomerId.schema(), and give its value, .value, to the use cases of customer`)
+    expect(await Bun.file(join(backend, ORDER_MODULE, 'attributes/customer-id.ts')).text()).toContain("export class CustomerId extends Uuid {\n\n  declare private readonly isCustomerId: true\n\n}")
     await Bun.write(join(backend, ORDER_MODULE, 'customer-id.test.ts'), `import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 // --------------------------------------------------------
 import type { Customer_Module } from '../customer'
-import { CustomerId }           from './value-objects/customer-id'
+import { CustomerId }           from './attributes/customer-id'
 
 test("customer's use cases take the value of the id order keeps", () => {
   const read = (customers: Customer_Module) =>
@@ -64,6 +64,6 @@ test("customer's use cases take the value of the id order keeps", () => {
     expect((await addValueObject(['sales/order', 'order-id'], backend)).text).toBe('OrderId is there already: every module has its id')
     await Bun.write(join(backend, ORDER_MODULE, 'errors/invalid-email.ts'), 'export class Mine {}\n')
     expect((await addValueObject(['sales/order', 'email'], backend)).text).toStartWith(`${ORDER_MODULE}/errors/invalid-email.ts is there already`)
-    expect(await Bun.file(join(backend, ORDER_MODULE, 'value-objects/email.ts')).exists()).toBe(false)
+    expect(await Bun.file(join(backend, ORDER_MODULE, 'attributes/email.ts')).exists()).toBe(false)
   })
 })

@@ -5,10 +5,10 @@ import { z }                   from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
 import type { UserDTO }        from '../user'
-import { UserCredentialId }    from './value-objects/user-credential-id'
-import { UserCredentialKind }  from './value-objects/user-credential-kind'
-import { UserEmailLinkId }     from './value-objects/user-email-link-id'
-import { UserId }              from './value-objects/user-id'
+import { UserCredentialId }    from './attributes/user-credential-id'
+import { UserCredentialKind }  from './attributes/user-credential-kind'
+import { UserEmailLinkId }     from './attributes/user-email-link-id'
+import { UserId }              from './attributes/user-id'
 
 /** Long enough for a pass phrase, short enough to hash cheaply. */
 const LONGEST_PASSWORD = 256

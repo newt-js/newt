@@ -12,6 +12,7 @@ import { exportJWK }                     from 'jose'
 import { generateKeyPair }               from 'jose'
 import { importJWK }                     from 'jose'
 // --------------------------------------------------------
+import { OauthSigningKeyId }             from './attributes/oauth-signing-key-id'
 import { NoSigningKey }                  from './errors/no-signing-key'
 import { OauthSigningKey_Created }       from './events/oauth-signing-key-created'
 import { OauthSigningKey }               from './oauth-signing-key'
@@ -25,7 +26,6 @@ import { OauthSigningKeyVerifySchema }   from './oauth-signing-key.schema'
 import type { PublicJwk }                from './oauth-signing-key.schema'
 import { decryptPrivateKey }             from './services/key-encryption'
 import { encryptPrivateKey }             from './services/key-encryption'
-import { OauthSigningKeyId }             from './value-objects/oauth-signing-key-id'
 
 /** RS256: the one every OpenID client must accept. */
 const ALGORITHM = 'RS256'

@@ -4,6 +4,8 @@ import type { Resolved }                   from '@newt-js/core'
 import type { z }                          from 'zod'
 // --------------------------------------------------------
 import type { UserDTO }                    from '../user'
+import { UserCredentialKind }              from './attributes/user-credential-kind'
+import type { UserEmailLinkId }            from './attributes/user-email-link-id'
 import { UserCredential_Created }          from './events/user-credential-created'
 import { UserCredential_Deleted }          from './events/user-credential-deleted'
 import { UserCredential_SetFromEmailLink } from './events/user-credential-set-from-email-link'
@@ -12,8 +14,6 @@ import type { UserCredentialFields }       from './user-credential.schema'
 import { UserCredentialPublicSchema }      from './user-credential.schema'
 import type { UserCredentialReferences }   from './user-credential.schema'
 import { UserCredentialSchema }            from './user-credential.schema'
-import { UserCredentialKind }              from './value-objects/user-credential-kind'
-import type { UserEmailLinkId }            from './value-objects/user-email-link-id'
 
 type UserCredentialRowDTO = Resolved<UserCredentialFields, UserCredentialReferences>
 

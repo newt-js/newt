@@ -90,7 +90,7 @@ export type NoteCreateDTO = z.input<typeof NoteCreateSchema>
 - It is a \`z.object\`, never \`z.looseObject\` or \`.passthrough()\`.
 - A use case's input is picked from it, so each rule is written once. Inputs are \`z.input\`; outputs are \`DTO<…>\`, its
   JSON: each value object as its value (\`NoteId.schema()\` is a \`NoteId\` in the entity, a string in its DTO and row).
-- It imports only \`zod\`, \`@newt-js/core\`, its own \`value-objects/\`, and DTO types of other modules from their folder:
+- It imports only \`zod\`, \`@newt-js/core\`, its own \`attributes/\`, and DTO types of other modules from their folder:
   \`import type { WorkspaceDTO } from '../workspace'\`.
 
 ## Adding a field
@@ -163,7 +163,7 @@ A value that must be unique among many is a unique index in a migration: a taken
 ## Ids of other modules
 
 A note keeps the id of its workspace. That id is a value object of \`note\`'s own, with the same name as the
-workspace's, \`value-objects/workspace-id.ts\`:
+workspace's, \`attributes/workspace-id.ts\`:
 
 \`\`\`ts
 export class WorkspaceId extends Uuid {

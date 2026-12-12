@@ -4,9 +4,9 @@ import { defineFilter }        from '@newt-js/core'
 import { z }                   from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
-import { ApplicationClientId } from './value-objects/application-client-id'
-import { ApplicationId }       from './value-objects/application-id'
-import { RedirectUri }         from './value-objects/redirect-uri'
+import { ApplicationClientId } from './attributes/application-client-id'
+import { ApplicationId }       from './attributes/application-id'
+import { RedirectUri }         from './attributes/redirect-uri'
 
 /** A program that signs people in to an application through OAuth. Its secret is only ever kept hashed. */
 export const ApplicationClientSchema = z.object({

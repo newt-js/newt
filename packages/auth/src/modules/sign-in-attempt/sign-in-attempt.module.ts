@@ -4,6 +4,9 @@ import { UseCase }                       from '@newt-js/core'
 import type { ContextBase }              from '@newt-js/core/application'
 import type { HttpRouter }               from '@newt-js/core/http'
 // --------------------------------------------------------
+import { SignInAttemptId }               from './attributes/sign-in-attempt-id'
+import { SignInStep }                    from './attributes/sign-in-step'
+import { UserId }                        from './attributes/user-id'
 import { SignInAttemptExpired }          from './errors/sign-in-attempt-expired'
 import { SignInAttemptLocked }           from './errors/sign-in-attempt-locked'
 import { SignInAttemptNotFound }         from './errors/sign-in-attempt-not-found'
@@ -21,9 +24,6 @@ import type { SignInAttemptDTO }         from './sign-in-attempt.schema'
 import type { SignInAttemptProgressDTO } from './sign-in-attempt.schema'
 import type { SignInAttemptStartDTO }    from './sign-in-attempt.schema'
 import { SignInAttemptStartSchema }      from './sign-in-attempt.schema'
-import { SignInAttemptId }               from './value-objects/sign-in-attempt-id'
-import { SignInStep }                    from './value-objects/sign-in-step'
-import { UserId }                        from './value-objects/user-id'
 
 /** The steps every sign-in takes today. Later, the strictest of its application's and its user's policies. */
 const POLICY = [SignInStep.password]

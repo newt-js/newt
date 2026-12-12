@@ -5,15 +5,15 @@ import type { z }                       from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }          from '../application'
 import type { UserDTO }                 from '../user'
+import type { SignInAttemptId }         from './attributes/sign-in-attempt-id'
+import type { SignInStep }              from './attributes/sign-in-step'
+import type { UserId }                  from './attributes/user-id'
 import { SignInSession_Created }        from './events/sign-in-session-created'
 import { SignInSession_Updated }        from './events/sign-in-session-updated'
 import type { SignInSessionFields }     from './sign-in-session.schema'
 import { SignInSessionPublicSchema }    from './sign-in-session.schema'
 import type { SignInSessionReferences } from './sign-in-session.schema'
 import { SignInSessionSchema }          from './sign-in-session.schema'
-import type { SignInAttemptId }         from './value-objects/sign-in-attempt-id'
-import type { SignInStep }              from './value-objects/sign-in-step'
-import type { UserId }                  from './value-objects/user-id'
 
 /** How long a session lasts, however much it is used. */
 const LIFETIME_MS = 8 * 60 * 60 * 1000

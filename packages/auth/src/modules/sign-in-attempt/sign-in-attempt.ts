@@ -6,14 +6,14 @@ import type { z }                        from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }           from '../application'
 import type { UserDTO }                  from '../user'
+import type { SignInStep }               from './attributes/sign-in-step'
+import type { UserId }                   from './attributes/user-id'
 import { SignInAttempt_Completed }       from './events/sign-in-attempt-completed'
 import { SignInAttempt_Updated }         from './events/sign-in-attempt-updated'
 import type { SignInAttemptDTO }         from './sign-in-attempt.schema'
 import type { SignInAttemptProgressDTO } from './sign-in-attempt.schema'
 import type { SignInAttemptReferences }  from './sign-in-attempt.schema'
 import { SignInAttemptSchema }           from './sign-in-attempt.schema'
-import type { SignInStep }               from './value-objects/sign-in-step'
-import type { UserId }                   from './value-objects/user-id'
 
 /** How long one has to finish signing in. */
 const LIFETIME_MS = 10 * 60 * 1000

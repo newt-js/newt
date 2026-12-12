@@ -4,8 +4,8 @@ import { defineFilter }        from '@newt-js/core'
 import { z }                   from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
-import { ApplicationId }       from './value-objects/application-id'
-import { UserId }              from './value-objects/user-id'
+import { ApplicationId }       from './attributes/application-id'
+import { UserId }              from './attributes/user-id'
 
 /** Kept in lower case: `Ana@Example.com` and `ana@example.com` are one. */
 const EMAIL = z.string().trim().toLowerCase().max(254).pipe(z.email())

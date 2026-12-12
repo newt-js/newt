@@ -46,7 +46,7 @@ src/contexts/tasks/modules/task/
   events/              sus eventos, un fichero cada uno
   workers/             qué hace cuando pasa un evento de otro módulo
   tasks/               qué hace a horas fijas
-  errors/  value-objects/  services/
+  errors/  attributes/  services/
 ```
 
 El lint mantiene esta forma: un módulo tiene solo estos ficheros y carpetas (más sus tests, un `task-options.ts` opcional y una carpeta `clients/`), y una entidad. Una segunda entidad es un módulo aparte. Ver [Estructura de un proyecto](/es/start/project-structure/) para cada fichero.

@@ -9,10 +9,10 @@ import type { ApplicationClientFields }     from './application-client.schema'
 import { ApplicationClientPublicSchema }    from './application-client.schema'
 import type { ApplicationClientReferences } from './application-client.schema'
 import { ApplicationClientSchema }          from './application-client.schema'
+import type { RedirectUri }                 from './attributes/redirect-uri'
 import { ApplicationClient_Created }        from './events/application-client-created'
 import { ApplicationClient_Deleted }        from './events/application-client-deleted'
 import { ApplicationClient_Updated }        from './events/application-client-updated'
-import type { RedirectUri }                 from './value-objects/redirect-uri'
 
 type ApplicationClientRowDTO = Resolved<ApplicationClientFields, ApplicationClientReferences>
 

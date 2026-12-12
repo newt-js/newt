@@ -41,8 +41,8 @@ newt add value-object tasks/task priority
 ```
 
 ```text
-  created  src/contexts/tasks/modules/task/value-objects/priority.ts
-  created  src/contexts/tasks/modules/task/value-objects/priority.test.ts
+  created  src/contexts/tasks/modules/task/attributes/priority.ts
+  created  src/contexts/tasks/modules/task/attributes/priority.test.ts
   created  src/contexts/tasks/modules/task/errors/invalid-priority.ts
 
 Next steps:
@@ -50,7 +50,7 @@ Next steps:
   use it in the module's schema, Priority.schema(), and where a value comes in, new Priority(text)
 ```
 
-```ts title="src/contexts/tasks/modules/task/value-objects/priority.ts"
+```ts title="src/contexts/tasks/modules/task/attributes/priority.ts"
 import { Text }            from '@newt-js/core'
 import { z }               from 'zod'
 // --------------------------------------------------------
@@ -80,13 +80,13 @@ newt add value-object tasks/task project-id
 ```
 
 ```text
-  created  src/contexts/tasks/modules/task/value-objects/project-id.ts
+  created  src/contexts/tasks/modules/task/attributes/project-id.ts
 
 Next steps:
   keep it in the module's schema, ProjectId.schema(), and give its value, .value, to the use cases of project
 ```
 
-```ts title="src/contexts/tasks/modules/task/value-objects/project-id.ts"
+```ts title="src/contexts/tasks/modules/task/attributes/project-id.ts"
 import { Uuid } from '@newt-js/core'
 
 export class ProjectId extends Uuid {

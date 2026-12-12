@@ -27,7 +27,7 @@ tester.run('module-index', asRule(moduleIndex), {
     { code: "export { PriceChange_Module } from './price-change.module'", filename: INDEX, errors: [{ messageId: 'type' }] },
     { code: "export type { PriceChangeSchema, PriceChangeFilter } from './price-change.schema'", filename: INDEX, errors: [{ messageId: 'check' }, { messageId: 'check' }] },
     { code: "export type { PriceChange } from './price-change'", filename: INDEX, errors: [{ messageId: 'source' }] },
-    { code: "export { PriceChangeId } from './value-objects/price-change-id'", filename: INDEX, errors: [{ messageId: 'source' }] },
+    { code: "export { PriceChangeId } from './attributes/price-change-id'", filename: INDEX, errors: [{ messageId: 'source' }] },
     { code: "export type { ProductDTO } from '../product'", filename: INDEX, errors: [{ messageId: 'source' }] },
     { code: 'export const answer = 42', filename: INDEX, errors: [{ messageId: 'statement' }] },
     { code: "import { x } from './price-change.schema'\nexport { x }", filename: INDEX, errors: [{ messageId: 'statement' }, { messageId: 'statement' }] },

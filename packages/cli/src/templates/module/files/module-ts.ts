@@ -15,7 +15,7 @@ import { ${type} } from './${folder}'
 import { ${type}_Repository } from './${folder}.repository'
 import { register${type}Routes } from './${folder}.routes'
 import { ${type}CreateSchema, ${type}Filter, type ${type}CreateDTO, type ${type}DTO, type ${type}FilterDTO, type ${type}SortDTO } from './${folder}.schema'
-import { ${type}Id } from './value-objects/${folder}-id'
+import { ${type}Id } from './attributes/${folder}-id'
 
 export class ${type}_Module extends Module {
 ${lines.initialize}

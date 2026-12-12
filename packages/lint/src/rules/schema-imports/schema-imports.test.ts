@@ -10,7 +10,7 @@ tester.run('schema-imports', asRule(schemaImports), {
     { code: "import { z } from 'zod'", filename: SCHEMA },
     { code: "import { defineFilter } from '@newt-js/core'", filename: SCHEMA },
     { code: "import type { Page } from '@newt-js/core'", filename: SCHEMA },
-    { code: "import { PriceChangeId } from './value-objects/price-change-id'", filename: SCHEMA },
+    { code: "import { PriceChangeId } from './attributes/price-change-id'", filename: SCHEMA },
     { code: "import type { ProductDTO } from '../product'", filename: SCHEMA },
     { code: "import type { UserDTO } from '../../../../../auth/modules/user/index.ts'", filename: SCHEMA },
     // Another context's DTO types: which ones it may take, newt/published-modules says.
@@ -29,7 +29,7 @@ tester.run('schema-imports', asRule(schemaImports), {
     { code: "import type { Product_Module } from '../product/product.module'", filename: SCHEMA, errors: [{ messageId: 'file' }] },
     { code: "import type { ProductDTO } from '../product/product.schema'", filename: SCHEMA, errors: [{ messageId: 'file' }] },
     { code: "import { ProductNotFound } from '../product'", filename: SCHEMA, errors: [{ messageId: 'type' }] },
-    { code: "import { ProductId } from '../product/value-objects/product-id'", filename: SCHEMA, errors: [{ messageId: 'file' }] },
+    { code: "import { ProductId } from '../product/attributes/product-id'", filename: SCHEMA, errors: [{ messageId: 'file' }] },
     { code: "import { money } from '../../../../../../shared/money'", filename: SCHEMA, errors: [{ messageId: 'file' }] },
     // Of another context, its class; of its own, nothing but a schema.
     { code: "import { Customers_Context } from '../../../../customers/customers.context'", filename: SCHEMA, errors: [{ messageId: 'file' }] },

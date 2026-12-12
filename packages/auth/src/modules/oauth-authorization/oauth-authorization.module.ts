@@ -7,6 +7,8 @@ import type { HttpRouter }                                         from '@newt-j
 // --------------------------------------------------------
 import type { ApplicationClientDTO }                               from '../application-client'
 import type { UserDTO }                                            from '../user'
+import { ApplicationClientId }                                     from './attributes/application-client-id'
+import { UserId }                                                  from './attributes/user-id'
 import { InvalidAuthorizationRequest }                             from './errors/invalid-authorization-request'
 import { InvalidClient }                                           from './errors/invalid-client'
 import { InvalidGrant }                                            from './errors/invalid-grant'
@@ -35,8 +37,6 @@ import type { OauthEndSessionDTO }                                 from './oauth
 import type { OauthTokensDTO }                                     from './oauth-authorization.schema'
 import type { OauthUserInfoDTO }                                   from './oauth-authorization.schema'
 import { sendLogoutToken }                                         from './services/send-logout-token'
-import { ApplicationClientId }                                     from './value-objects/application-client-id'
-import { UserId }                                                  from './value-objects/user-id'
 import { OauthAuthorization_SendLogout_On_UserCredential_Updated } from './workers/oauth-authorization.send-logout.on.user-credential.updated'
 import { OauthAuthorization_SendLogout_On_User_AccessRevoked }     from './workers/oauth-authorization.send-logout.on.user.access-revoked'
 

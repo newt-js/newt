@@ -2,10 +2,10 @@ import type { DTO }                from '@newt-js/core'
 import { defineFilter }            from '@newt-js/core'
 import { z }                       from 'zod'
 // --------------------------------------------------------
-import { ApplicationId }           from './value-objects/application-id'
-import { ApplicationRegistration } from './value-objects/application-registration'
-import { ApplicationSlug }         from './value-objects/application-slug'
-import { HomeUrl }                 from './value-objects/home-url'
+import { ApplicationId }           from './attributes/application-id'
+import { ApplicationRegistration } from './attributes/application-registration'
+import { ApplicationSlug }         from './attributes/application-slug'
+import { HomeUrl }                 from './attributes/home-url'
 
 /** The home an admin gives an application: never auth's own page. */
 const GivenHomeUrl = HomeUrl.schema().refine(url => !url.isAuthPage())

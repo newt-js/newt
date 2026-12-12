@@ -3,9 +3,9 @@ import type { Resolved }        from '@newt-js/core'
 import { z }                    from 'zod'
 // --------------------------------------------------------
 import type { UserDTO }         from '../user'
-import { UserEmailLinkId }      from './value-objects/user-email-link-id'
-import { UserEmailLinkPurpose } from './value-objects/user-email-link-purpose'
-import { UserId }               from './value-objects/user-id'
+import { UserEmailLinkId }      from './attributes/user-email-link-id'
+import { UserEmailLinkPurpose } from './attributes/user-email-link-purpose'
+import { UserId }               from './attributes/user-id'
 
 /** A link sent by email that works once and expires. Its token is only ever kept hashed. */
 export const UserEmailLinkSchema = z.object({

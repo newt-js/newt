@@ -4,6 +4,7 @@ import type { Resolved }       from '@newt-js/core'
 import type { z }              from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
+import type { UserId }         from './attributes/user-id'
 import { User_AccessGranted }  from './events/user-access-granted'
 import { User_AccessRevoked }  from './events/user-access-revoked'
 import { User_Created }        from './events/user-created'
@@ -12,7 +13,6 @@ import { User_Updated }        from './events/user-updated'
 import type { UserDTO }        from './user.schema'
 import type { UserReferences } from './user.schema'
 import { UserSchema }          from './user.schema'
-import type { UserId }         from './value-objects/user-id'
 
 export class User extends Entity<typeof UserSchema, typeof UserSchema, UserReferences> {
 

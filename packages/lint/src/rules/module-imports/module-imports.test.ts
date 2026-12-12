@@ -74,7 +74,7 @@ tester.run('module-imports', asRule(moduleImports), {
     { code: "import { Product } from '../product/product'", filename: IN('price-change.ts'), errors: [{ messageId: 'private' }] },
     { code: "import { Tag_Repository } from '../tag/tag.repository'", filename: `${TEMPLATE}/template.module.ts`, errors: [{ messageId: 'private' }] },
     // Another module's value object is its own: an id kept of its entity is one of this module's.
-    { code: "import { ProductId } from '../product/value-objects/product-id'", filename: IN('price-change.ts'), errors: [{ messageId: 'private' }] },
+    { code: "import { ProductId } from '../product/attributes/product-id'", filename: IN('price-change.ts'), errors: [{ messageId: 'private' }] },
     { code: "export * from '../product/infrastructure/product.table'", filename: IN('price-change.ts'), errors: [{ messageId: 'private' }] },
     { code: "import { Product_Repository } from '../product/product.repository'", filename: '/repo/examples/shop/modules/order/order.module.ts', errors: [{ messageId: 'private' }] },
     { code: "import { Product_Repository } from '../product/product.repository.js'", filename: IN('price-change.module.ts'), errors: [{ messageId: 'private' }] },

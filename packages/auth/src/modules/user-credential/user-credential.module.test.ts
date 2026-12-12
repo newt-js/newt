@@ -16,14 +16,14 @@ import { Auth_Context }               from '../../auth.context'
 import type { Application_Module }    from '../application'
 import { UserNotFound }               from '../user'
 import { InvalidUserEmailLink }       from '../user-email-link'
+import { UserCredentialKind }         from './attributes/user-credential-kind'
+import { UserId }                     from './attributes/user-id'
 import { InvalidReturnTo }            from './errors/invalid-return-to'
 import { SetupClosed }                from './errors/setup-closed'
 import { UnknownClient }              from './errors/unknown-client'
 import { UserCredential }             from './user-credential'
 import type { UserCredential_Module } from './user-credential.module'
 import { UserCredential_Repository }  from './user-credential.repository'
-import { UserCredentialKind }         from './value-objects/user-credential-kind'
-import { UserId }                     from './value-objects/user-id'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 /** auth's own application, which the first migration creates. */

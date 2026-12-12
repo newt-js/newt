@@ -60,7 +60,7 @@ ${parts.testDatabaseLine}src/contexts/<context>/
     <module>.routes.ts          its HTTP routes
     <module>.deps.ts            the modules it uses
     index.ts                    what other modules may import of it
-    events/ errors/ value-objects/ services/
+    events/ errors/ attributes/ services/
     workers/                    what it runs on events of other modules: <module>.<use-case>.on.<module>.<event>.ts
     tasks/                      what it runs on a cron: <module>.<use-case>.ts
 \`\`\`

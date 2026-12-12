@@ -1,7 +1,7 @@
 import type { DTO }          from '@newt-js/core'
 import { z }                 from 'zod'
 // --------------------------------------------------------
-import { OauthSigningKeyId } from './value-objects/oauth-signing-key-id'
+import { OauthSigningKeyId } from './attributes/oauth-signing-key-id'
 
 /** A public key as a JWK: what anyone needs to check a signature. */
 const PublicJwkSchema = z.object({

@@ -20,7 +20,7 @@ const at = (file: string) => ({ code: 'export const x = 1', filename: `${CONTEXT
 tester.run('module-place', asRule(modulePlace), {
   valid: [
     at('sales/modules/order/order.module.ts'),
-    at('sales/modules/order/value-objects/order-id.ts'),
+    at('sales/modules/order/attributes/order-id.ts'),
     at('sales/modules/order/__tests__/order.test.ts'),
     at('sales/sales.context.ts'),
     at('sales/app/app.tsx'),

@@ -73,7 +73,7 @@ flowchart TD
   chat["contexto chat"] -->|"solo si chat.context.ts importa tasks: tasks.context.ts y el index.ts de los módulos que publica"| tasks["contexto tasks"]
   task["módulo task"] -->|"cualquier fichero"| own["ficheros propios de task"]
   task -->|"solo su index.ts, por su carpeta: '../project'"| project["módulo project"]
-  schema["task.schema.ts"] -->|"solo"| deps["zod, @newt-js/core, value-objects/, import type de la carpeta de otro módulo"]
+  schema["task.schema.ts"] -->|"solo"| deps["zod, @newt-js/core, attributes/, import type de la carpeta de otro módulo"]
 ```
 
 Cada regla se describe en las secciones siguientes.
@@ -84,7 +84,7 @@ Cada regla se describe en las secciones siguientes.
 
 Un módulo solo tiene sus propios ficheros, con su nombre.
 
-Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `value-objects/`, `services/`, `workers/` (lo que ejecuta con eventos de otros módulos: `task.<use-case>.on.<module>.<event>.ts`, o `task.<use-case>.on.<context>.<module>.<event>.ts` para un evento de otro contexto), `tasks/` (lo que ejecuta a sus horas: `task.<use-case>.ts`) y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo. La clase que exporta el fichero de un worker o de una tarea programada se llama como él.
+Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `attributes/`, `services/`, `workers/` (lo que ejecuta con eventos de otros módulos: `task.<use-case>.on.<module>.<event>.ts`, o `task.<use-case>.on.<context>.<module>.<event>.ts` para un evento de otro contexto), `tasks/` (lo que ejecuta a sus horas: `task.<use-case>.ts`) y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo. La clase que exporta el fichero de un worker o de una tarea programada se llama como él.
 
 ```txt
 modules/task/helpers.ts                                  mal: no es un fichero de módulo
@@ -139,7 +139,7 @@ import type { Project_Module } from '../project'                   // bien
 import { ProjectNotFound }    from '../project'                    // bien
 ```
 
-El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object propio: `value-objects/project-id.ts`, con `class ProjectId extends Uuid`. No es la clase de `project`, así que el módulo le pasa a `project` su valor: `projectId.value`.
+El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object propio: `attributes/project-id.ts`, con `class ProjectId extends Uuid`. No es la clase de `project`, así que el módulo le pasa a `project` su valor: `projectId.value`.
 
 Los módulos de un contexto nunca se usan en ciclo: en un `<módulo>.deps.ts`, se señala el import de un módulo que ya usa a este, directamente o a través de otros.
 
@@ -219,15 +219,15 @@ Por qué: un contexto decide qué pueden usar de él los demás, y deja libre de
 
 ### newt/schema-imports
 
-El `<módulo>.schema.ts` de un módulo importa solo `zod`, `@newt-js/core` (su raíz, no la entrada de un adaptador), los `value-objects/` del propio módulo y los tipos de los DTOs de otros módulos (`import type` de la carpeta del módulo, su `index.ts`).
+El `<módulo>.schema.ts` de un módulo importa solo `zod`, `@newt-js/core` (su raíz, no la entrada de un adaptador), los `attributes/` del propio módulo y los tipos de los DTOs de otros módulos (`import type` de la carpeta del módulo, su `index.ts`).
 
 ```ts
 // modules/task/task.schema.ts
 import { Task }            from './task'                      // mal
 import { ProjectDTO }      from '../project'                  // mal: solo tipos
 import type { ProjectDTO } from '../project'                  // bien
-import { Priority }        from './value-objects/priority'    // bien
-import { ProjectId }       from './value-objects/project-id'  // bien: propio de task
+import { Priority }        from './attributes/priority'    // bien
+import { ProjectId }       from './attributes/project-id'  // bien: propio de task
 ```
 
 Qué se puede importar de otro módulo lo dice `newt/module-imports`, así que un fichero suyo que no sea su `index.ts` se señala allí.

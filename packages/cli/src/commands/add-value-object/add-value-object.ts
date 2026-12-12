@@ -28,15 +28,15 @@ export const ADD_VALUE_OBJECT = defineCommand({
     }
     const owner = modules.find(other => other !== module.folder && `${other}-id` === value.folder)
     if (owner) {
-      const path = join(folder, 'value-objects', `${value.folder}.ts`)
+      const path = join(folder, 'attributes', `${value.folder}.ts`)
       return {
         changes: [{ action: 'create' as const, path, content: foreignIdTs(value) }],
         nextSteps: [`keep it in the module's schema, ${value.type}.schema(), and give its value, .value, to the use cases of ${owner}`],
       }
     }
     const changes = [
-      { action: 'create' as const, path: join(folder, 'value-objects', `${value.folder}.ts`), content: valueObjectTs(value) },
-      { action: 'create' as const, path: join(folder, 'value-objects', `${value.folder}.test.ts`), content: valueObjectTestTs(value) },
+      { action: 'create' as const, path: join(folder, 'attributes', `${value.folder}.ts`), content: valueObjectTs(value) },
+      { action: 'create' as const, path: join(folder, 'attributes', `${value.folder}.test.ts`), content: valueObjectTestTs(value) },
       { action: 'create' as const, path: join(folder, 'errors', `invalid-${value.folder}.ts`), content: invalidValueTs(module, value) },
     ]
     const there = await Promise.all(changes.map(change => Bun.file(join(cwd, change.path)).exists()))

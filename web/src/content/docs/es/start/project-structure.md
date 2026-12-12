@@ -70,7 +70,7 @@ newthub/
                     │   ├── task-not-found.ts
                     │   ├── already-done.ts
                     │   └── invalid-priority.ts
-                    ├── value-objects/
+                    ├── attributes/
                     │   ├── task-id.ts
                     │   ├── priority.ts
                     │   └── priority.test.ts
@@ -195,7 +195,7 @@ Consulta [servicios y dependencias](/es/concepts/services-and-deps/), [eventos y
 |---|---|
 | `events/` | un fichero por evento, como `task.completed` |
 | `errors/` | un fichero por error que lanza el módulo |
-| `value-objects/` | valores con reglas, como un id o una prioridad |
+| `attributes/` | valores con reglas, como un id o una prioridad |
 | `services/` | lógica que comparten varios casos de uso |
 | `workers/` | un fichero por worker, como `task.add-first-task.on.project.created.ts` |
 | `tasks/` | un fichero por tarea programada, como `task.remind-overdue.ts` |

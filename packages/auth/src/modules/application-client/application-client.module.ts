@@ -22,11 +22,11 @@ import type { ApplicationClientUpdateDTO }       from './application-client.sche
 import { ApplicationClientUpdateSchema }         from './application-client.schema'
 import type { ApplicationClientVerifySecretDTO } from './application-client.schema'
 import { ApplicationClientVerifySecretSchema }   from './application-client.schema'
+import { ApplicationClientId }                   from './attributes/application-client-id'
 import { ApplicationClientNotFound }             from './errors/application-client-not-found'
 import { ApplicationClient_Created }             from './events/application-client-created'
 import { ApplicationClient_Deleted }             from './events/application-client-deleted'
 import { ApplicationClient_Updated }             from './events/application-client-updated'
-import { ApplicationClientId }                   from './value-objects/application-client-id'
 
 /** A secret too long to guess needs no slow hash: SHA-256, as the tokens of sessions. */
 function hashOf(secret: string): string {

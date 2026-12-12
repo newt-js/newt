@@ -18,7 +18,7 @@ import type { DTO }     from '@newt-js/core'
 import { defineFilter } from '@newt-js/core'
 import { z }            from 'zod'
 // --------------------------------------------------------
-import { TaskId }       from './value-objects/task-id'
+import { TaskId }       from './attributes/task-id'
 
 export const TaskSchema = z.object({
   id: TaskId.schema(),
@@ -43,7 +43,7 @@ export const TaskCompleteTaskSchema = TaskSchema.pick({ id: true })
 export type TaskCompleteTaskDTO = z.input<typeof TaskCompleteTaskSchema>
 ```
 
-La regla del lint `schema-imports` lo mantiene como contrato. Un fichero de schemas importa solo `zod`, `@newt-js/core`, los `value-objects/` del propio módulo y los tipos de los DTOs de otros módulos, desde su carpeta: `import type { ProjectDTO } from '../project'`. Nunca la entidad, el repositorio ni el módulo, ni el schema de otro módulo como valor: un campo que guarda el id de otro módulo usa un value object del propio módulo (mira [Value objects](/es/concepts/value-objects/)).
+La regla del lint `schema-imports` lo mantiene como contrato. Un fichero de schemas importa solo `zod`, `@newt-js/core`, los `attributes/` del propio módulo y los tipos de los DTOs de otros módulos, desde su carpeta: `import type { ProjectDTO } from '../project'`. Nunca la entidad, el repositorio ni el módulo, ni el schema de otro módulo como valor: un campo que guarda el id de otro módulo usa un value object del propio módulo (mira [Value objects](/es/concepts/value-objects/)).
 
 Así sale todo lo del fichero de `TaskSchema` y del value object del id:
 

@@ -8,6 +8,8 @@ import { mapPage }                           from '@newt-js/core'
 import type { ContextBase }                  from '@newt-js/core/application'
 import type { HttpRouter }                   from '@newt-js/core/http'
 // --------------------------------------------------------
+import { ApplicationId }                     from './attributes/application-id'
+import { UserId }                            from './attributes/user-id'
 import { OwnAccess }                         from './errors/own-access'
 import { SetupClosed }                       from './errors/setup-closed'
 import { UserHasNoAccess }                   from './errors/user-has-no-access'
@@ -33,8 +35,6 @@ import { UserProveEmailSchema }              from './user.schema'
 import type { UserRenameDTO }                from './user.schema'
 import { UserRenameSchema }                  from './user.schema'
 import type { UserSortDTO }                  from './user.schema'
-import { ApplicationId }                     from './value-objects/application-id'
-import { UserId }                            from './value-objects/user-id'
 import { User_SignUp_On_UserSignUp_Created } from './workers/user.sign-up.on.user-sign-up.created'
 
 /** The slug of auth's own application, which its first migration creates. */

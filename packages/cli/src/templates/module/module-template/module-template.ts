@@ -35,7 +35,7 @@ export function moduleTemplate({ backend, context, names, database, migration }:
   const contextFolder = join(backend, CONTEXTS_FOLDER, context.folder)
   const folder = join(contextFolder, 'modules', names.folder)
   const files: Record<string, string> = {
-    [`value-objects/${names.folder}-id.ts`]: idTs(names),
+    [`attributes/${names.folder}-id.ts`]: idTs(names),
     [`${names.folder}.schema.ts`]: schemaTs(names),
     [`events/${names.folder}-created.ts`]: eventCreatedTs(names),
     [`errors/${names.folder}-not-found.ts`]: errorNotFoundTs(names),

@@ -57,7 +57,7 @@ diff --git a/backend/contexts/boards/modules/card/card.module.ts b/backend/conte
  import { Card_Moved } from './events/card-moved'
 -import { CardNotFound } from './errors/card-not-found'
 +import { Card_DueDateSet } from './events/card-due-date-set'
-+import { ReminderChannel } from '../../../notifications/modules/notification/value-objects/reminder-channel'
++import { ReminderChannel } from '../../../notifications/modules/notification/attributes/reminder-channel'
 +import { CardNotFound } from './errors/card-not-found'
 +import { addDays, startOfDay } from 'date-fns'
 @@ -197 +200 @@ export class Card_Module extends Module {
@@ -146,7 +146,7 @@ diff --git a/backend/contexts/notifications/modules/notification/notification.re
 +  async delete(notification: Notification): Promise<void> {
 +    await this.store.sql('DELETE FROM notification WHERE id = $1', [notification.id])
 +  }
-diff --git a/backend/contexts/notifications/modules/notification/value-objects/reminder-channel.ts b/backend/contexts/notifications/modules/notification/value-objects/reminder-channel.ts
+diff --git a/backend/contexts/notifications/modules/notification/attributes/reminder-channel.ts b/backend/contexts/notifications/modules/notification/attributes/reminder-channel.ts
 @@ -0 +1 @@
 +export class ReminderChannel {
 +  private constructor(readonly value: 'email' | 'push' | 'none') {}

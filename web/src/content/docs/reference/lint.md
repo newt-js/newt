@@ -73,7 +73,7 @@ flowchart TD
   chat["chat context"] -->|"only if chat.context.ts imports tasks: tasks.context.ts and the index.ts of the modules it publishes"| tasks["tasks context"]
   task["task module"] -->|"any file"| own["task's own files"]
   task -->|"only its index.ts, by its folder: '../project'"| project["project module"]
-  schema["task.schema.ts"] -->|"only"| deps["zod, @newt-js/core, value-objects/, import type from another module's folder"]
+  schema["task.schema.ts"] -->|"only"| deps["zod, @newt-js/core, attributes/, import type from another module's folder"]
 ```
 
 Each rule is described in the sections that follow.
@@ -84,7 +84,7 @@ Each rule is described in the sections that follow.
 
 A module has only its own files, named after it.
 
-Allowed in `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (what it offers the others), any `*.test.ts`, and the folders `events/`, `errors/`, `value-objects/`, `services/`, `workers/` (what it runs on events of other modules: `task.<use-case>.on.<module>.<event>.ts`, or `task.<use-case>.on.<context>.<module>.<event>.ts` for an event of another context), `tasks/` (what it runs at its times: `task.<use-case>.ts`) and `clients/` (what it talks to outside through: `<client>/<client>-client.ts`, and its adapters in `adapters/<adapter>/`). An event's file starts with the module's name. The class a worker's or a task's file exports is named after it.
+Allowed in `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (what it offers the others), any `*.test.ts`, and the folders `events/`, `errors/`, `attributes/`, `services/`, `workers/` (what it runs on events of other modules: `task.<use-case>.on.<module>.<event>.ts`, or `task.<use-case>.on.<context>.<module>.<event>.ts` for an event of another context), `tasks/` (what it runs at its times: `task.<use-case>.ts`) and `clients/` (what it talks to outside through: `<client>/<client>-client.ts`, and its adapters in `adapters/<adapter>/`). An event's file starts with the module's name. The class a worker's or a task's file exports is named after it.
 
 ```txt
 modules/task/helpers.ts                                  wrong: not a file a module has
@@ -139,7 +139,7 @@ import type { Project_Module } from '../project'                   // right
 import { ProjectNotFound }    from '../project'                    // right
 ```
 
-An id a module keeps of another module's entity, such as a task's `projectId`, is a value object of its own: `value-objects/project-id.ts`, with `class ProjectId extends Uuid`. It is not `project`'s class, so the module hands `project` its value: `projectId.value`.
+An id a module keeps of another module's entity, such as a task's `projectId`, is a value object of its own: `attributes/project-id.ts`, with `class ProjectId extends Uuid`. It is not `project`'s class, so the module hands `project` its value: `projectId.value`.
 
 The modules of a context never use each other in a cycle: in a `<module>.deps.ts`, an import of a module that already uses this one, directly or through others, is reported.
 
@@ -219,15 +219,15 @@ Why: a context decides what the others may use of it, and keeps the rest free to
 
 ### newt/schema-imports
 
-A module's `<module>.schema.ts` imports only `zod`, `@newt-js/core` (its root, not an adapter's entry), the module's own `value-objects/` and other modules' DTO types (`import type` from the module's folder, its `index.ts`).
+A module's `<module>.schema.ts` imports only `zod`, `@newt-js/core` (its root, not an adapter's entry), the module's own `attributes/` and other modules' DTO types (`import type` from the module's folder, its `index.ts`).
 
 ```ts
 // modules/task/task.schema.ts
 import { Task }            from './task'                      // wrong
 import { ProjectDTO }      from '../project'                  // wrong: types only
 import type { ProjectDTO } from '../project'                  // right
-import { Priority }        from './value-objects/priority'    // right
-import { ProjectId }       from './value-objects/project-id'  // right: task's own
+import { Priority }        from './attributes/priority'    // right
+import { ProjectId }       from './attributes/project-id'  // right: task's own
 ```
 
 What of another module may be imported at all is `newt/module-imports`'s to say, so a file of it other than its `index.ts` is reported there.

@@ -46,7 +46,7 @@ src/contexts/tasks/modules/task/
   events/              its events, one file each
   workers/             what it does when an event of another module happens
   tasks/               what it does at fixed times
-  errors/  value-objects/  services/
+  errors/  attributes/  services/
 ```
 
 The lint holds this shape: a module has only these files and folders (plus its tests, an optional `task-options.ts` and a `clients/` folder), and one entity. A second entity is a module of its own. See [Project structure](/start/project-structure/) for every file.

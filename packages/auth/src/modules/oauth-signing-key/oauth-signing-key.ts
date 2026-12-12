@@ -2,12 +2,12 @@ import { Entity }                      from '@newt-js/core'
 import type { EntityInput }            from '@newt-js/core'
 import type { z }                      from 'zod'
 // --------------------------------------------------------
+import type { OauthSigningKeyId }      from './attributes/oauth-signing-key-id'
 import { OauthSigningKey_Created }     from './events/oauth-signing-key-created'
 import type { OauthSigningKeyFields }  from './oauth-signing-key.schema'
 import { OauthSigningKeyPublicSchema } from './oauth-signing-key.schema'
 import { OauthSigningKeySchema }       from './oauth-signing-key.schema'
 import type { PublicJwk }              from './oauth-signing-key.schema'
-import type { OauthSigningKeyId }      from './value-objects/oauth-signing-key-id'
 
 export class OauthSigningKey extends Entity<typeof OauthSigningKeySchema, typeof OauthSigningKeyPublicSchema> {
 

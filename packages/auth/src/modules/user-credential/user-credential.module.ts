@@ -8,6 +8,9 @@ import type { ContextBase }                            from '@newt-js/core/appli
 import type { HttpRouter }                             from '@newt-js/core/http'
 // --------------------------------------------------------
 import { InvalidUserEmailLink }                        from '../user-email-link'
+import { UserCredentialKind }                          from './attributes/user-credential-kind'
+import { UserEmailLinkId }                             from './attributes/user-email-link-id'
+import { UserId }                                      from './attributes/user-id'
 import { InvalidReturnTo }                             from './errors/invalid-return-to'
 import { SetupClosed }                                 from './errors/setup-closed'
 import { UnknownClient }                               from './errors/unknown-client'
@@ -35,9 +38,6 @@ import { UserCredentialPasswordSchema }                from './user-credential.s
 import type { UserCredentialSetupDTO }                 from './user-credential.schema'
 import type { UserCredentialVerifyDTO }                from './user-credential.schema'
 import { UserCredentialVerifySchema }                  from './user-credential.schema'
-import { UserCredentialKind }                          from './value-objects/user-credential-kind'
-import { UserEmailLinkId }                             from './value-objects/user-email-link-id'
-import { UserId }                                      from './value-objects/user-id'
 import { UserCredential_Delete_On_User_AccessRevoked } from './workers/user-credential.delete.on.user.access-revoked'
 
 /** A hash no password matches: checked when there is no credential, as slow. */

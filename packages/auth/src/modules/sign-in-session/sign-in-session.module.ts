@@ -6,6 +6,7 @@ import type { HttpRouter }                               from '@newt-js/core/htt
 // --------------------------------------------------------
 import { ApplicationNotFound }                           from '../application'
 import { SignInAttemptExpired }                          from '../sign-in-attempt'
+import { SignInStep }                                    from './attributes/sign-in-step'
 import { SignInNotCompleted }                            from './errors/sign-in-not-completed'
 import { SignInSession_Created }                         from './events/sign-in-session-created'
 import { SignInSession_Updated }                         from './events/sign-in-session-updated'
@@ -28,7 +29,6 @@ import type { SignInSessionOpenDTO }                     from './sign-in-session
 import { SignInSessionOpenSchema }                       from './sign-in-session.schema'
 import type { SignInSessionOpenedDTO }                   from './sign-in-session.schema'
 import { SignInSessionTokenSchema }                      from './sign-in-session.schema'
-import { SignInStep }                                    from './value-objects/sign-in-step'
 import { SignInSession_EndOf_On_UserCredential_Updated } from './workers/sign-in-session.end-of.on.user-credential.updated'
 import { SignInSession_EndOf_On_User_AccessRevoked }     from './workers/sign-in-session.end-of.on.user.access-revoked'
 

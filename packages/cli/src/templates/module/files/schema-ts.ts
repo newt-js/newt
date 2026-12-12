@@ -7,7 +7,7 @@ const typeLine = (name: string, type: string) => fitting(`export type ${name} = 
 export function schemaTs({ folder, type }: ModuleNames): string {
   return `import { defineFilter, type DTO } from '@newt-js/core'
 import { z } from 'zod'
-import { ${type}Id } from './value-objects/${folder}-id'
+import { ${type}Id } from './attributes/${folder}-id'
 
 export const ${type}Schema = z.object({
   id: ${type}Id.schema(),

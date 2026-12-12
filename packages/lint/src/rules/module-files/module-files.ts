@@ -8,7 +8,7 @@ import { rootOf }      from '../../paths/paths'
 const FOLDERS: Record<string, string> = {
   'events': 'its events, one file each: `<module>-<event>.ts`',
   'errors': 'its errors, one file each',
-  'value-objects': 'its value objects, one file each',
+  attributes: 'its value objects, one file each',
   'services': 'the logic its use cases share, one file each',
   'workers': 'what it runs on events of other modules, one class each: `<module>.<use-case>.on.[<context>.]<module>.<event>.ts`',
   'tasks': 'what it runs at its times, one class each: `<module>.<use-case>.ts`',

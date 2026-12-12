@@ -28,7 +28,7 @@ export const schemaImports: TSESLint.RuleModule<'package' | 'file' | 'type'> = {
     docs: { description: "A module's schema imports only zod, @newt-js/core, its value objects and other modules' DTO types." },
     messages: {
       package: "'{{path}}' is not part of a contract: {{file}} imports only 'zod' and '@newt-js/core' (its root, not an adapter's entry). Move what needs it out of the schema.",
-      file: "'{{path}}' is not part of a contract: {{file}} imports only the module's value objects (value-objects/) and other modules' DTO types (import type from the module's folder, its index.ts). The DTO says what the data is; how the module works stays out of it.",
+      file: "'{{path}}' is not part of a contract: {{file}} imports only the module's value objects (attributes/) and other modules' DTO types (import type from the module's folder, its index.ts). The DTO says what the data is; how the module works stays out of it.",
       type: "'{{path}}' is another module: {{file}} takes only its DTO types, `import type`.",
     },
     schema: [],
@@ -45,7 +45,7 @@ export const schemaImports: TSESLint.RuleModule<'package' | 'file' | 'type'> = {
       }
       const imported = modulePlace(path, root)
       const own = imported !== null && sameModule(imported, place)
-      const contract = imported && (own ? imported.inside.startsWith('value-objects/') : isModuleEntry(imported.inside))
+      const contract = imported && (own ? imported.inside.startsWith('attributes/') : isModuleEntry(imported.inside))
       if (!contract) {
         context.report({ node, messageId: 'file', data: { path: specifier, file: place.inside } })
         return

@@ -23,7 +23,7 @@ tester.run('module-entity', asRule(moduleEntity), {
     { code: `${ENTITY}export class PriceChange extends Entity<S> {}\nexport class Line extends Entity<L> {}`, filename: `${MODULE}/price-change.ts`, errors: [{ messageId: 'second', data: { name: 'Line', module: 'price-change' } }] },
     { code: `${ENTITY}export class Line extends Entity<L> {}`, filename: `${MODULE}/services/line.ts`, errors: [{ messageId: 'elsewhere', data: { name: 'Line', module: 'price-change' } }] },
     { code: "import { Entity as Root } from '@newt-js/core'\nexport class Line extends Root<L> {}", filename: `${MODULE}/price-change.repository.ts`, errors: [{ messageId: 'elsewhere' }] },
-    { code: "import * as core from '@newt-js/core'\nexport const Line = class extends core.Entity<L> {}", filename: `${MODULE}/value-objects/line.ts`, errors: [{ messageId: 'elsewhere', data: { name: 'an anonymous class', module: 'price-change' } }] },
+    { code: "import * as core from '@newt-js/core'\nexport const Line = class extends core.Entity<L> {}", filename: `${MODULE}/attributes/line.ts`, errors: [{ messageId: 'elsewhere', data: { name: 'an anonymous class', module: 'price-change' } }] },
   ],
 })
 

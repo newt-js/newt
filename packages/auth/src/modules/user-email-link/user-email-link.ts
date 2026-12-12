@@ -4,13 +4,13 @@ import type { Resolved }                from '@newt-js/core'
 import type { z }                       from 'zod'
 // --------------------------------------------------------
 import type { UserDTO }                 from '../user'
+import type { UserEmailLinkPurpose }    from './attributes/user-email-link-purpose'
 import { UserEmailLink_Created }        from './events/user-email-link-created'
 import { UserEmailLink_Updated }        from './events/user-email-link-updated'
 import type { UserEmailLinkFields }     from './user-email-link.schema'
 import { UserEmailLinkPublicSchema }    from './user-email-link.schema'
 import type { UserEmailLinkReferences } from './user-email-link.schema'
 import { UserEmailLinkSchema }          from './user-email-link.schema'
-import type { UserEmailLinkPurpose }    from './value-objects/user-email-link-purpose'
 
 const HOUR_MS = 60 * 60 * 1000
 

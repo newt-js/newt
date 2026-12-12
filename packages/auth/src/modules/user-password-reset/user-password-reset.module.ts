@@ -4,6 +4,7 @@ import { UseCase }                         from '@newt-js/core'
 import type { ContextBase }                from '@newt-js/core/application'
 import type { HttpRouter }                 from '@newt-js/core/http'
 // --------------------------------------------------------
+import { UserPasswordResetId }             from './attributes/user-password-reset-id'
 import { UserPasswordResetNotFound }       from './errors/user-password-reset-not-found'
 import { UserPasswordReset_Created }       from './events/user-password-reset-created'
 import { UserPasswordReset }               from './user-password-reset'
@@ -13,7 +14,6 @@ import { registerUserPasswordResetRoutes } from './user-password-reset.routes'
 import type { UserPasswordResetCreateDTO } from './user-password-reset.schema'
 import { UserPasswordResetCreateSchema }   from './user-password-reset.schema'
 import type { UserPasswordResetDTO }       from './user-password-reset.schema'
-import { UserPasswordResetId }             from './value-objects/user-password-reset-id'
 
 /** Lost passwords. A reset is only kept, so that it takes and answers the same whether its email is known or not: `userEmailLink` writes to its user. */
 export class UserPasswordReset_Module extends Module {

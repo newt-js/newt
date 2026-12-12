@@ -12,7 +12,7 @@ tester.run('entity-method-params', asRule(entityMethodParams), {
     { code: entityClass('static place(input: {\n  total: number,\n  customer: CustomerDTO,\n}) {}\ncancel(input: { reason: string }) {}\nrename(reason: string, at: Date) {}\nprivate apply(dto: OrderDTO) {}'), filename: ENTITY },
     // Not the entity's file: a module, a value object.
     { code: entityClass('static place(input: OrderDTO) {}'), filename: `${ORDER}/order.module.ts` },
-    { code: entityClass('static place(input: OrderDTO) {}'), filename: `${ORDER}/value-objects/order-total.ts` },
+    { code: entityClass('static place(input: OrderDTO) {}'), filename: `${ORDER}/attributes/order-total.ts` },
   ],
   invalid: [
     { code: entityClass('static place(input: OrderPlaceDTO) {}'), filename: ENTITY, errors: [{ messageId: 'dto', data: { method: 'place', entity: 'Order', name: 'OrderPlaceDTO' } }] },

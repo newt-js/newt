@@ -4,11 +4,11 @@ import { z }                   from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
 import type { UserDTO }        from '../user'
-import { ApplicationId }       from './value-objects/application-id'
-import { SignInAttemptId }     from './value-objects/sign-in-attempt-id'
-import { SignInSessionId }     from './value-objects/sign-in-session-id'
-import { SignInStep }          from './value-objects/sign-in-step'
-import { UserId }              from './value-objects/user-id'
+import { ApplicationId }       from './attributes/application-id'
+import { SignInAttemptId }     from './attributes/sign-in-attempt-id'
+import { SignInSessionId }     from './attributes/sign-in-session-id'
+import { SignInStep }          from './attributes/sign-in-step'
+import { UserId }              from './attributes/user-id'
 
 /** Who signed in to an application, and how. Its token is only ever kept hashed. */
 export const SignInSessionSchema = z.object({

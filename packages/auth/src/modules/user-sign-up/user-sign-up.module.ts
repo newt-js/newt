@@ -5,6 +5,7 @@ import type { ContextBase }          from '@newt-js/core/application'
 import type { HttpRouter }           from '@newt-js/core/http'
 // --------------------------------------------------------
 import type { ApplicationDTO }       from '../application'
+import { UserSignUpId }              from './attributes/user-sign-up-id'
 import { SignUpClosed }              from './errors/sign-up-closed'
 import { UserSignUpNotFound }        from './errors/user-sign-up-not-found'
 import { UserSignUp_Created }        from './events/user-sign-up-created'
@@ -15,7 +16,6 @@ import { registerUserSignUpRoutes }  from './user-sign-up.routes'
 import type { UserSignUpDTO }        from './user-sign-up.schema'
 import type { UserSignUpRequestDTO } from './user-sign-up.schema'
 import { UserSignUpRequestSchema }   from './user-sign-up.schema'
-import { UserSignUpId }              from './value-objects/user-sign-up-id'
 
 type SignUpOf = { application: ApplicationDTO, email: string }
 

@@ -11,7 +11,7 @@ Una función que recibe un `TaskId` no puede recibir por error el id de un proye
 
 ## Un value object
 
-```ts title="src/contexts/tasks/modules/task/value-objects/priority.ts"
+```ts title="src/contexts/tasks/modules/task/attributes/priority.ts"
 import { Text }            from '@newt-js/core'
 import { z }               from 'zod'
 // --------------------------------------------------------
@@ -62,7 +62,7 @@ Un value object es todo lo que es su padre. Extiende el más cercano a lo que gu
 | `Day` | Un día, `2026-12-31`. | `today()`, `isBefore()`, `isAfter()`, `addDays()`, `toDate()` |
 | `Instant` | Un instante en ISO 8601, en UTC. | `now()`, `isBefore()`, `isAfter()`, `toDate()` |
 
-```ts title="src/contexts/tasks/modules/task/value-objects/due-date.ts"
+```ts title="src/contexts/tasks/modules/task/attributes/due-date.ts"
 import { Day } from '@newt-js/core'
 
 export class DueDate extends Day {
@@ -128,7 +128,7 @@ Haz que el error sea un `ValidationError` (`newt add value-object` lo hace). As�
 
 Cada módulo tiene su propia clase de id:
 
-```ts title="src/contexts/tasks/modules/task/value-objects/task-id.ts"
+```ts title="src/contexts/tasks/modules/task/attributes/task-id.ts"
 import { Uuid } from '@newt-js/core'
 
 export class TaskId extends Uuid {
@@ -152,7 +152,7 @@ router.post('/tasks/:id/complete-task', async request => {
 El `find({ id: taskId })` de un repositorio acepta el value object tal cual.
 
 :::note
-Un módulo que guarda el id de otro módulo, como el `projectId` de una tarea, declara una clase propia para él, `value-objects/project-id.ts` con `class ProjectId extends Uuid`. La regla del lint `module-imports` solo le deja importar del otro módulo lo que ofrece su `index.ts`, y eso nunca incluye sus value objects ni sus schemas. No es la clase de `project`, así que a `project` le pasa su valor: `this.deps.project.get(projectId.value)`.
+Un módulo que guarda el id de otro módulo, como el `projectId` de una tarea, declara una clase propia para él, `attributes/project-id.ts` con `class ProjectId extends Uuid`. La regla del lint `module-imports` solo le deja importar del otro módulo lo que ofrece su `index.ts`, y eso nunca incluye sus value objects ni sus schemas. No es la clase de `project`, así que a `project` le pasa su valor: `this.deps.project.get(projectId.value)`.
 :::
 
 ## Value objects incluidos
@@ -188,4 +188,4 @@ Guarda `token.hash()`, nunca el token. Si no, quien lea tu base de datos podría
 newt add value-object tasks/task priority
 ```
 
-Escribe `value-objects/priority.ts`, su error `errors/invalid-priority.ts` (un `ValidationError` con el código `task.invalid_priority`) y un test. Edita sus `rules` para decir qué es una prioridad, y añade su lógica como métodos. Ver [`newt add value-object`](/es/reference/cli/add-value-object/).
+Escribe `attributes/priority.ts`, su error `errors/invalid-priority.ts` (un `ValidationError` con el código `task.invalid_priority`) y un test. Edita sus `rules` para decir qué es una prioridad, y añade su lógica como métodos. Ver [`newt add value-object`](/es/reference/cli/add-value-object/).

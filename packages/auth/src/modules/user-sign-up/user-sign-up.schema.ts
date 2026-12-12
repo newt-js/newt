@@ -3,8 +3,8 @@ import type { Resolved }       from '@newt-js/core'
 import { z }                   from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
-import { ApplicationId }       from './value-objects/application-id'
-import { UserSignUpId }        from './value-objects/user-sign-up-id'
+import { ApplicationId }       from './attributes/application-id'
+import { UserSignUpId }        from './attributes/user-sign-up-id'
 
 /** Someone who asked to sign up to an application, whether its email was already there or not. */
 export const UserSignUpSchema = z.object({

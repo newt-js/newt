@@ -3,8 +3,8 @@ import type { Resolved }       from '@newt-js/core'
 import { z }                   from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
-import { ApplicationId }       from './value-objects/application-id'
-import { UserPasswordResetId } from './value-objects/user-password-reset-id'
+import { ApplicationId }       from './attributes/application-id'
+import { UserPasswordResetId } from './attributes/user-password-reset-id'
 
 /** Someone who asked to choose a new password in an application, whether it has a user with that email or not. */
 export const UserPasswordResetSchema = z.object({

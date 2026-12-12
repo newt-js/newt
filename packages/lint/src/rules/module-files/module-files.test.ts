@@ -15,7 +15,7 @@ const CARD = join(mkdtempSync(join(tmpdir(), 'newt-lint-files-')), 'src/contexts
 mkdirSync(CARD, { recursive: true })
 for (const file of ['card-counter.ts', 'card-counter.repository.ts', 'card-orphan.ts']) writeFileSync(join(CARD, file), '')
 
-const FILES = ['price-change.module.ts', 'price-change.ts', 'price-change.schema.ts', 'price-change.repository.ts', 'price-change.routes.ts', 'price-change.deps.ts', 'price-change-options.ts', 'price-change.test.ts', 'events/price-change-recorded.ts', 'errors/price-not-found.ts', 'value-objects/price-change-id.ts', 'services/price-rounding.ts', 'clients/rates/rates-client.ts', 'clients/rates/adapters/ecb/ecb-rates-client.ts']
+const FILES = ['price-change.module.ts', 'price-change.ts', 'price-change.schema.ts', 'price-change.repository.ts', 'price-change.routes.ts', 'price-change.deps.ts', 'price-change-options.ts', 'price-change.test.ts', 'events/price-change-recorded.ts', 'errors/price-not-found.ts', 'attributes/price-change-id.ts', 'services/price-rounding.ts', 'clients/rates/rates-client.ts', 'clients/rates/adapters/ecb/ecb-rates-client.ts']
 
 tester.run('module-files', asRule(moduleFiles), {
   valid: [
@@ -26,7 +26,7 @@ tester.run('module-files', asRule(moduleFiles), {
     { code: 'export class PriceChange_PurgeOld_Task extends Task {}', filename: `${MODULE}/tasks/price-change.purge-old.ts` },
     { code: '', filename: '/repo/src/contexts/ws/ws.context.ts' },
     // Any module is made of the same files.
-    ...['template.module.ts', 'template.ts', 'events/template-created.ts', 'value-objects/template-id.ts'].map(file => ({ code: '', filename: `${TEMPLATE}/${file}` })),
+    ...['template.module.ts', 'template.ts', 'events/template-created.ts', 'attributes/template-id.ts'].map(file => ({ code: '', filename: `${TEMPLATE}/${file}` })),
   ],
   invalid: [
     { code: '', filename: `${MODULE}/helpers.ts`, errors: [{ messageId: 'file' }] },
