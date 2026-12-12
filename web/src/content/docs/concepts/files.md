@@ -20,20 +20,16 @@ Most files are private: task attachments, documents. Public storage fits files m
 
 ## How a context gets its storage
 
-The context opens its storage in its `open`, with `openData`, and passes it to `ContextBase` as `storage`. This is what `newt init` generates for local files:
+The context opens its storage in its `open`, with `ContextBase.open`, which keeps it as the base's `storage`. This is what `newt init` generates for local files:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
-  place,
-})
-const base = new ContextBase({
+const base = await ContextBase.open({
   name: 'tasks',
   platform,
-  database,
-  storage,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
 })
 ```
 
@@ -62,7 +58,6 @@ export class Task_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: Task_Repository,
-    router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
     super('task', base, deps)

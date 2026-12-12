@@ -41,8 +41,8 @@ beforeEach(async () => {
   })
   const cluster = new MemoryCluster()
   context = testContext({ name: 'auth', cluster, database })
-  router = new HttpRouter({ prefix: '/auth/api', database })
-  composed = Auth_Context.initialize(context.base, router)
+  router = context.base.router
+  composed = Auth_Context.initialize(context.base)
   signInSessions = composed['signInSession']
   router.authenticateWith(authenticate(signInSessions))
   const admin = await composed['user'].createFirstAdmin(ADMIN)

@@ -8,14 +8,12 @@ type Initialized = { statement: ts.VariableStatement, name: string, uses: string
 /** A module's initialize, `Order_Module.initialize`, or the open of a context, `Auth_Context.open`. */
 const builds = (callee: string) => callee.endsWith('_Module.initialize') || callee.endsWith('_Context.open')
 
-/** What a property hands over: a module by its name, `user`, or a context opened before, `auth.context`. */
+/** What a property hands over: a module, `user`, or a context opened before, `auth`, by its name. */
 function handed(property: ts.ObjectLiteralElementLike): string[] {
   if (ts.isShorthandPropertyAssignment(property)) return [property.name.text]
   if (!ts.isPropertyAssignment(property)) return []
   const value = property.initializer
-  if (ts.isIdentifier(value)) return [value.text]
-  const opened = ts.isPropertyAccessExpression(value) && value.name.text === 'context' && ts.isIdentifier(value.expression)
-  return opened ? [value.expression.text] : []
+  return ts.isIdentifier(value) ? [value.text] : []
 }
 
 function initializedIn(source: ts.SourceFile): Initialized[] {
@@ -26,7 +24,7 @@ function initializedIn(source: ts.SourceFile): Initialized[] {
       const initializer = declaration?.initializer
       const call = initializer && ts.isAwaitExpression(initializer) ? initializer.expression : initializer
       if (declaration && ts.isIdentifier(declaration.name) && call && ts.isCallExpression(call) && builds(call.expression.getText(source))) {
-        const deps = call.arguments[2]
+        const deps = call.arguments[call.expression.getText(source).endsWith('_Module.initialize') ? 1 : 2]
         const uses = deps && ts.isObjectLiteralExpression(deps) ? deps.properties.flatMap(handed) : []
         found.push({ statement: node, name: declaration.name.text, uses })
       }

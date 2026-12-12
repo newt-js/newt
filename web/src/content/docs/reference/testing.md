@@ -29,10 +29,10 @@ beforeEach(async () => {
     cluster: new MemoryCluster(),
     database,
   })
-  router = new HttpRouter({ prefix: '/tasks/api', database })
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  composed = Tasks_Context.initialize(context.base, router)
+  composed = Tasks_Context.initialize(context.base)
   tasks = composed['task']
 })
 
@@ -56,6 +56,8 @@ afterEach(() => context.close())
 | `guardRule` | `GuardRule` | `'error'` | Same as in ContextBase. |
 | `conflictRetries` | `Partial<ConflictRetries>` | ContextBase's | Same as in ContextBase. |
 | `storage` | `StorageOptions` | none | File storage, for example `{ private: new MemoryStorage() }` (from `@newt-js/core/files/memory`). |
+| `site` | `Site` | `{ app: '/<name>', api: '/<name>/api' }` | Where it answers. Its router, `context.base.router`, is at `site.api`, with the test's database and clock: `/tasks/api` for `name: 'tasks'`, as in production. |
+| `routes` | `RouteOptions` | none | The options of all its routes, such as `{ public: true }`. |
 
 You cannot pass `platform`, `clock` or `email`: `testContext` makes its own.
 
@@ -67,7 +69,7 @@ Jobs never run by themselves in a test context. After a use case that publishes 
 
 | Member | Type | What it is |
 |---|---|---|
-| `base` | `ContextBase` | The context's base: pass it to your context (`Tasks_Context.initialize(context.base, router)`). |
+| `base` | `ContextBase` | The context's base: pass it to your context (`Tasks_Context.initialize(context.base)`). |
 | `clock` | `TestClock` | The clock of `base`. Time stands still until you move it. |
 | `logs` | `CapturedLines` | What was logged in this context, kept for the test instead of printed. |
 | `email` | `MemoryEmail` | What sends its emails: none goes out, and `sent` has them all. |

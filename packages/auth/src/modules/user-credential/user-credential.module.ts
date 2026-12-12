@@ -5,7 +5,6 @@ import { Module }                                      from '@newt-js/core'
 import type { Step }                                   from '@newt-js/core'
 import { UseCase }                                     from '@newt-js/core'
 import type { ContextBase }                            from '@newt-js/core/application'
-import type { HttpRouter }                             from '@newt-js/core/http'
 // --------------------------------------------------------
 import { InvalidUserEmailLink }                        from '../user-email-link'
 import { UserCredentialKind }                          from './attributes/user-credential-kind'
@@ -45,11 +44,10 @@ export class UserCredential_Module extends Module {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     deps: UserCredential_Deps,
   ): UserCredential_Module {
     const repository = new UserCredential_Repository(base, deps)
-    const module = new UserCredential_Module(base, repository, router, deps)
+    const module = new UserCredential_Module(base, repository, deps)
     return module
   }
 
@@ -63,15 +61,17 @@ export class UserCredential_Module extends Module {
   }
 
   readonly routes
+  /** Where auth's routes are: a link back to its authorize route starts there. */
+  private readonly prefix: string
 
   private constructor(
     base: ContextBase,
     private readonly repository: UserCredential_Repository,
-    private readonly router: HttpRouter,
     private readonly deps: UserCredential_Deps,
   ) {
     super('userCredential', base, deps)
-    this.routes = registerUserCredentialRoutes(router, this, deps, base.rateLimits)
+    this.prefix = base.router.prefix
+    this.routes = registerUserCredentialRoutes(base.router, this, deps, base.rateLimits)
   }
 
   /** Sets the user's password, or changes the one it has. */
@@ -176,7 +176,7 @@ export class UserCredential_Module extends Module {
     if (client?.application.id !== application.id) {
       throw new UnknownClient()
     }
-    if (!returnTo.startsWith(`${url}${this.router.prefix}/oauth-authorizations/authorize?`)) {
+    if (!returnTo.startsWith(`${url}${this.prefix}/oauth-authorizations/authorize?`)) {
       throw new InvalidReturnTo()
     }
     const [user] = await this.deps.user.find({ applicationId: application.id, email })

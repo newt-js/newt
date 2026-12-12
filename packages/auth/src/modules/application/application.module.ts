@@ -5,7 +5,6 @@ import type { PageRequest }                from '@newt-js/core'
 import { UseCase }                         from '@newt-js/core'
 import { mapPage }                         from '@newt-js/core'
 import type { ContextBase }                from '@newt-js/core/application'
-import type { HttpRouter }                 from '@newt-js/core/http'
 // --------------------------------------------------------
 import { Application }                     from './application'
 import { ApplicationCreateInput }          from './application.contract'
@@ -37,11 +36,10 @@ export class Application_Module extends Module {
   /** `app`: where auth's app is at each application's address (its site's `app`), which its pages' links start with. */
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     { app = '/' }: { app?: string } = {},
   ): Application_Module {
     const repository = new Application_Repository(base)
-    const module = new Application_Module(base, repository, router, app)
+    const module = new Application_Module(base, repository, app)
     return module
   }
 
@@ -57,11 +55,10 @@ export class Application_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: Application_Repository,
-    router: HttpRouter,
     private readonly app: string,
   ) {
     super('application', base)
-    this.routes = registerApplicationRoutes(router, this)
+    this.routes = registerApplicationRoutes(base.router, this)
   }
 
   @UseCase()

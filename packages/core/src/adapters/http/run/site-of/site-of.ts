@@ -1,5 +1,5 @@
 import { envNameOf } from '../../../../application/data/env/env'
-import type { Site } from '../site'
+import type { Site } from '../../../../application/http/site/site'
 
 /** A path as a prefix: it starts with /, and '/' is ''. */
 function prefixOf(name: string, path: string): string {

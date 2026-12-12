@@ -27,7 +27,7 @@ export function moduleTestTs(names: ModuleNames, context: ContextNames, database
 ${opened.imports}
 import { testContext, type TestContext } from '@newt-js/core/application/testing'
 import { MemoryCluster } from '@newt-js/core/cluster/memory'
-import { HttpRouter } from '@newt-js/core/http'
+import type { HttpRouter } from '@newt-js/core/http'
 import { ${context.type}_Context } from '../../${context.folder}.context'
 import type { ${type}_Module } from './${folder}.module'
 ${opened.migrations ? "\nconst MIGRATIONS = join(import.meta.dir, '../../migrations')" : ''}
@@ -43,10 +43,10 @@ beforeEach(async () => {
   ${opened.drop ? `const { database, drop } = ${opened.open}\n  dropDatabase = drop` : `const database = ${opened.open}`}
   const cluster = new MemoryCluster()
   context = testContext({ name: '${context.folder}', cluster, database })
-  router = new HttpRouter({ prefix: '/${context.folder}/api', database })
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  composed = ${context.type}_Context.initialize(context.base, router)
+  composed = ${context.type}_Context.initialize(context.base)
   ${plural} = composed['${names.module}']
 })
 

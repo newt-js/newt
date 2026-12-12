@@ -14,7 +14,7 @@ sidebar:
 | `@newt-js/core` | The domain: entities, value objects, use cases, repositories, filters, pages, events, errors, actor, scope, clock, files, emails, modules, flows, agents, observability. |
 | `@newt-js/core/application` | What runs the domain: contexts, where they keep their data, database and outbox interfaces, platform, logs, worker, schedules, rate limits, agent modules, the description of an app. |
 | `@newt-js/core/application/testing` | Test helpers. See [Testing API](/reference/testing/). |
-| `@newt-js/core/http` | The router, the server, and how a context opens its data and runs. See [HTTP API](/reference/http/). |
+| `@newt-js/core/http` | The router, the server, and how contexts run. See [HTTP API](/reference/http/). |
 | `@newt-js/core/database/sqlite` · `/postgres` · `/mysql` · `/memory` | Databases. See [Adapters](#adapters). |
 | `@newt-js/core/files/local` · `/s3` · `/memory` | File storage. |
 | `@newt-js/core/email/smtp` · `/memory` | Sending [emails](/concepts/email/). |
@@ -727,8 +727,44 @@ What every module of a context shares.
 | `conflictRetries` | `{ times: 3, duplicates: 1, backoffMs: 10 }` | |
 | `storage` | — | `StorageOptions`. |
 | `email` | — | `EmailSender`: what sends its [emails](/concepts/email/). Without one, sending throws. |
+| `site` | `{ app: '/<name>', api: '/<name>/api' }`, at any host | `Site`: where it answers. Its router is at `site.api`, at `site.host`. See [Sites](/reference/http/#sites). |
+| `app` | — | Its app, built elsewhere: the folder it was built into, or the address of its dev server. See [Serving an app](/guides/app/). |
+| `routes` | — | `RouteOptions`: the options of all its routes (`cors`, `public`…). See [route options](/reference/http/#route-options). |
 
-Members: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `close()`.
+Members: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `site`, `app`, `router`, `close()`.
+
+`router` is its `HttpRouter`: the base makes it at its site's API path and host, with its `routes` options, its database (which keeps the answers of idempotent routes) and its clock. Its modules register their routes on it, and its context gives it its guards.
+
+#### `ContextBase.open`
+
+`static async open(options: ContextBaseOpenOptions): Promise<ContextBase>` opens a context's data where `place` says, its database (running its migrations), its files and, if asked, what sends its emails, and makes its base with them. Its router serves the files when they are kept on disk. If its files or email cannot open, it closes the database it opened and throws. A context's `open` calls it:
+
+```ts title="src/contexts/work/work.context.ts"
+const site = siteOf('work')
+const base = await ContextBase.open({
+  name: 'work',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+  email: smtpEmail(), // only if it sends emails
+})
+base.router.authenticateWith(authenticate)
+const context = Work_Context.initialize(base)
+return context
+```
+
+`ContextBaseOpenOptions` is every `ContextBaseOptions` but `database`, `storage` and `email` (so `clock`, `worker`, `writeRule`, `guardRule`, `conflictRetries`, `site`, `app` and `routes` too), plus:
+
+| Option | Type | Meaning |
+|---|---|---|
+| `database` | `{ adapter: DatabaseAdapter, migrations: string }` | Its engine (`sqlite()`, `postgres()`…) and the folder of its migrations. |
+| `files` | `FilesAdapter` | Where its files go (`localFiles()`, `s3Files()`…). |
+| `email` | `EmailAdapter \| undefined` | What sends its emails (`smtpEmail()`), if it sends any. |
+| `place` | `DataPlace` | `'configured'`, where `.env` says, or `'memory'`, lost on stop, as tests want. |
+
+Tests make theirs with `new ContextBase`, through [`testContext`](/reference/testing/).
 
 ### `BoundedContext<B = ContextBase>`
 
@@ -751,7 +787,7 @@ The context's `EventBus`. `publish(event)` puts a job in the outbox for each han
 
 ## Where a context keeps its data
 
-From `@newt-js/core/application`. A context's `open` hands its adapters to `openData` (from `@newt-js/core/http`), which opens them.
+From `@newt-js/core/application`. A context's `open` hands its adapters to [`ContextBase.open`](#contextbaseopen), which opens them.
 
 | Export | Signature | Meaning |
 |---|---|---|
@@ -761,11 +797,13 @@ From `@newt-js/core/application`. A context's `open` hands its adapters to `open
 | `EmailAdapter` | `{ open(context, { place }) }` | How it opens what sends its emails: `smtpEmail()`, `memoryEmail()`. |
 
 ```ts title="src/contexts/work/work.context.ts"
-const { database, storage } = await openData('work', {
+const base = await ContextBase.open({
+  name: 'work',
+  platform,
+  place,
+  site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
   files: localFiles(),
-  router,
-  place,
 })
 ```
 
@@ -918,7 +956,7 @@ Each adapter has its own entry point, so an app only loads what it uses.
 
 ### Databases
 
-| Import from | Adapter (for `openData`) | Class | Open with |
+| Import from | Adapter (for `ContextBase.open`) | Class | Open with |
 |---|---|---|---|
 | `@newt-js/core/database/sqlite` | `sqlite()`: the file in `<CONTEXT>_DATABASE`, else `data/databases/<context>/<context>.sqlite` | `SqliteDatabase` | `await SqliteDatabase.open({ path, migrations?, waitTimeoutMs? })` |
 | `@newt-js/core/database/postgres` | `postgres()`: the server in `<CONTEXT>_DATABASE_URL` | `PostgresDatabase` | `await PostgresDatabase.open({ url, migrations?, connections?, waitTimeoutMs? })` |
@@ -941,7 +979,7 @@ The memory entry point also exports `MemoryOutbox`, `MemoryRecords`, `MemoryTran
 
 ### Files
 
-| Import from | Adapter (for `openData`) | Classes | Open with |
+| Import from | Adapter (for `ContextBase.open`) | Classes | Open with |
 |---|---|---|---|
 | `@newt-js/core/files/local` | `localFiles()`: the folder in `<CONTEXT>_FILES`, else `data/files/<context>`, signed with `FILES_SECRET` | `LocalStorage`, `LocalPublicStorage` | `await LocalStorage.open({ folder, baseUrl, secret, clock? })` |
 | `@newt-js/core/files/s3` | `s3Files()`: the bucket in `<CONTEXT>_S3_BUCKET`, with `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` (default `us-east-1`) and `S3_ENDPOINT` | `S3Storage`, `S3PublicStorage` | `await S3Storage.open({ bucket, accessKeyId, secretAccessKey, sessionToken?, region?, endpoint?, virtualHostedStyle? })` |

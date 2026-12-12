@@ -20,19 +20,14 @@ Give the context `smtpEmail()`, next to its database and its files:
 ```ts title="src/contexts/tasks/tasks.context.ts"
 import { smtpEmail } from '@newt-js/core/email/smtp'
 
-const { database, storage, email } = await openData('tasks', {
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
   files: localFiles(),
   email: smtpEmail(),
-  router,
-  place,
-})
-const base = new ContextBase({
-  name: 'tasks',
-  platform,
-  database,
-  storage,
-  email,
 })
 ```
 

@@ -1,6 +1,5 @@
 import type { ServedSite }   from '../../serve/served-contexts'
 import type { ContextToRun } from '../run-contexts-options'
-import { siteOfRun }         from '../site-of-run/site-of-run'
 
 /**
  * Where serve answers each context. Two that answer at one path of one host stop it before anything starts; one under
@@ -8,11 +7,10 @@ import { siteOfRun }         from '../site-of-run/site-of-run'
  */
 export function sitesOf(contexts: ContextToRun[]): ServedSite[] {
   const taken = new Map<string, string>()
-  return contexts.map(each => {
-    const { context, router, app } = each
-    const site = siteOfRun(each)
+  return contexts.map(context => {
+    const { site, router, app } = context.base
     const hosts = site.host ? (site.subdomains ? [site.host, `*.${site.host}`] : [site.host]) : []
-    const paths = [...router ? [site.api] : [], ...app ? [site.app] : []]
+    const paths = [site.api, ...app ? [site.app] : []]
     for (const host of hosts.length > 0 ? hosts : ['']) {
       for (const path of paths) {
         const where = `${host}${path || '/'}`
@@ -21,6 +19,6 @@ export function sitesOf(contexts: ContextToRun[]): ServedSite[] {
         taken.set(where, context.name)
       }
     }
-    return { name: context.name, hosts, app: site.app, api: site.api, ...router ? { router } : {}, ...app ? { frontend: app } : {} }
+    return { name: context.name, hosts, app: site.app, api: site.api, router, ...app ? { frontend: app } : {} }
   })
 }

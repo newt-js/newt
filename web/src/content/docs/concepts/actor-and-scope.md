@@ -30,9 +30,16 @@ export const authenticate: Authenticator = async () => null
 ```
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const site = tasksSite()
-const router = new HttpRouter({ prefix: site.api, host: site.host })
-router.authenticateWith(authenticate)
+const site = siteOf('tasks')
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+})
+base.router.authenticateWith(authenticate)
 ```
 
 An `Authenticator` takes the request and returns `{ userId }`, or `null` when nobody is signed in. As generated, it returns `null`, so every private route answers `401`. Read a session cookie or a bearer token there; [Authentication](/guides/authentication/) shows how.
@@ -168,7 +175,7 @@ deps.team.routes.one.get('/tasks', async request =>
 Who may enter the team is said once, with a guard in the context's `initialize`, after its modules. It runs before the middleware, and throws to refuse:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-router.guard('/teams/:teamId', async request => {
+base.router.guard('/teams/:teamId', async request => {
   await member.current(request.params.teamId)
 })
 ```

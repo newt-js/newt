@@ -252,14 +252,13 @@ The module gives it them in `initialize`, where it has its dependencies:
 ```ts title="order.module.ts"
 static initialize(
   base: ContextBase,
-  router: HttpRouter,
   deps: Order_Deps,
 ): Order_Module {
   const repository = new Order_Repository(base, {
     customerId: ids => deps.customer.find({ field: 'id', op: 'in', value: ids }),
     lines: { productId: ids => deps.product.find({ field: 'id', op: 'in', value: ids }) },
   })
-  const module = new Order_Module(base, repository, router, deps)
+  const module = new Order_Module(base, repository, deps)
   // ...
 }
 ```

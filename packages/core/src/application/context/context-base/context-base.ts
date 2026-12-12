@@ -1,24 +1,38 @@
-import type { Clock }              from '../../../domain/clock/clock'
-import { systemClock }             from '../../../domain/clock/system-clock/system-clock'
-import type { EmailSender }        from '../../../domain/email/email-sender'
-import type { ContextStorage }     from '../../../domain/file-storage/files/context-storage'
-import type { RepositoryDeps }     from '../../../domain/repository/repository-deps'
-import type { Transactions }       from '../../../domain/repository/transactions/transactions'
-import { UseCaseRunner }           from '../../../domain/use-case/use-case-runner/use-case-runner'
-import type { Database }           from '../../database/database'
-import { DatabaseFlows }           from '../../database/flows/database-flows/database-flows'
-import { DatabaseInbox }           from '../../database/inbox/database-inbox/database-inbox'
-import { log }                     from '../../platform/log/log'
-import { observedBy }              from '../../platform/observed-by/observed-by'
-import { Platform }                from '../../platform/platform/platform'
-import { RateLimits }              from '../../runtime/rate-limits/rate-limits/rate-limits'
-import { Schedules }               from '../../runtime/schedules/schedules/schedules'
-import { Worker }                  from '../../runtime/worker/worker/worker'
-import { ContextBus }              from '../context-bus/context-bus'
-import { contextEmail }            from '../context-email/context-email'
-import { contextStorage }          from '../context-storage/context-storage'
-import { jobsChannel }             from '../jobs-channel/jobs-channel'
-import type { ContextBaseOptions } from './context-base-options'
+import type { Clock }                  from '../../../domain/clock/clock'
+import { systemClock }                 from '../../../domain/clock/system-clock/system-clock'
+import type { EmailSender }            from '../../../domain/email/email-sender'
+import type { ContextStorage }         from '../../../domain/file-storage/files/context-storage'
+import type { RepositoryDeps }         from '../../../domain/repository/repository-deps'
+import type { Transactions }           from '../../../domain/repository/transactions/transactions'
+import { UseCaseRunner }               from '../../../domain/use-case/use-case-runner/use-case-runner'
+import type { Database }               from '../../database/database'
+import { DatabaseFlows }               from '../../database/flows/database-flows/database-flows'
+import { DatabaseInbox }               from '../../database/inbox/database-inbox/database-inbox'
+import { HttpRouter }                  from '../../http/router/http-router/http-router'
+import type { Site }                   from '../../http/site/site'
+import { log }                         from '../../platform/log/log'
+import { observedBy }                  from '../../platform/observed-by/observed-by'
+import { Platform }                    from '../../platform/platform/platform'
+import { RateLimits }                  from '../../runtime/rate-limits/rate-limits/rate-limits'
+import { Schedules }                   from '../../runtime/schedules/schedules/schedules'
+import { Worker }                      from '../../runtime/worker/worker/worker'
+import { ContextBus }                  from '../context-bus/context-bus'
+import { contextEmail }                from '../context-email/context-email'
+import { contextStorage }              from '../context-storage/context-storage'
+import { jobsChannel }                 from '../jobs-channel/jobs-channel'
+import type { ContextBaseOpenOptions } from './context-base-options'
+import type { ContextBaseOptions }     from './context-base-options'
+
+/** Where a context answers: the site it is given, or /<name> and /<name>/api at any host. */
+function siteOf({ name, site }: Pick<ContextBaseOptions, 'name' | 'site'>): Site {
+  return site ?? { app: `/${name}`, api: `/${name}/api` }
+}
+
+/** A context's router, at its site's API: it keeps the answers of its idempotent routes in its database. */
+function routerOf(options: Pick<ContextBaseOptions, 'name' | 'site' | 'routes' | 'clock'>, database: Database): HttpRouter {
+  const { api, host } = siteOf(options)
+  return new HttpRouter({ ...options.routes, prefix: api, ...host ? { host } : {}, database, clock: options.clock ?? systemClock })
+}
 
 export class ContextBase implements RepositoryDeps {
 
@@ -34,9 +48,16 @@ export class ContextBase implements RepositoryDeps {
   readonly rateLimits: RateLimits
   readonly storage: ContextStorage
   readonly email: EmailSender
+  /** Where it answers: its app under one path, its API under another, at a host of its own or at any. */
+  readonly site: Site
+  /** Its app, built elsewhere: the folder it was built into, or the address of its dev server; none if it has none. */
+  readonly app: string | undefined
+  /** Its routes, at its site's API: its modules register theirs on it. It keeps the answers of its idempotent routes in its database. */
+  readonly router: HttpRouter
   private readonly unwatch: () => void
 
-  constructor(options: ContextBaseOptions) {
+  /** Its router is made from its options unless it is given one: `open` gives the one its files serve from. */
+  constructor(options: ContextBaseOptions, router?: HttpRouter) {
     if (options.name.includes(':')) {
       throw new Error(`A context's name has no ':', ${options.name}: its rate limits' keys begin with it and a ':', so another context's could be the same`)
     }
@@ -64,6 +85,26 @@ export class ContextBase implements RepositoryDeps {
     this.storage = contextStorage(options.storage, options.name)
     this.email = contextEmail(options.email, options.name)
     this.rateLimits = new RateLimits(this.platform.cluster, options.name, clock)
+    this.site = siteOf(options)
+    this.app = options.app
+    this.router = router ?? routerOf(options, options.database)
+  }
+
+  /**
+   * A context's base with its data opened, its database, its files and what sends its emails, where `place` says, and
+   * its router, which serves its files when they are kept on disk. Its files or its email cannot open, so the context
+   * does not start: the database it opened is closed.
+   */
+  static async open({ database, files, email, place, ...options }: ContextBaseOpenOptions): Promise<ContextBase> {
+    const opened = await database.adapter.open(options.name, database.migrations, place)
+    const router = routerOf(options, opened)
+    try {
+      const storage = await files.open(options.name, { router, place })
+      return new ContextBase({ ...options, database: opened, storage, email: await email?.open(options.name, { place }) }, router)
+    } catch (error) {
+      await opened.close()
+      throw error
+    }
   }
 
   /** New jobs: the worker here takes them, and the instances are told. */

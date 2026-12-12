@@ -52,7 +52,7 @@ async function moduleOfItsContext(found: FoundModule, other: string, cwd: string
   const contextFile = join(contextFolder, `${context.folder}.context.ts`)
   const changes: FileChange[] = [
     ...moduleChanges(found, { key: used.module, type: `${used.type}_Module`, from: `../${used.folder}` }),
-    { action: 'add-object-property', path: contextFile, call: `${module.type}_Module.initialize`, argument: 2, key: used.module, value: used.module, imports: [], createArgument: true },
+    { action: 'add-object-property', path: contextFile, call: `${module.type}_Module.initialize`, argument: 1, key: used.module, value: used.module, imports: [], createArgument: true },
     { action: 'order-modules', path: contextFile },
   ]
   const under = `when ${module.plural} live under a ${used.words}, hang ${module.folder}'s routes from deps.${used.module}.routes.one in ${module.folder}.routes.ts, keeping router in its head; `
@@ -118,9 +118,9 @@ async function anotherContext(found: FoundModule, given: string, cwd: string) {
     { action: 'replace-line', path: contextFile, line: contextInitializeHead(context, false), with: contextInitializeHead(context, true), imports: [] },
     { action: 'replace-line', path: contextFile, line: contextOpenHead(context, false), with: contextOpenHead(context, true), imports: [] },
     { action: 'replace-line', path: contextFile, line: contextInitializeCall(context, false), with: contextInitializeCall(context, true), imports: [] },
-    { action: 'add-object-property', path: contextFile, call: `${module.type}_Module.initialize`, argument: 2, key: other.camel, value: `uses.${other.camel}`, imports: [], createArgument: true },
+    { action: 'add-object-property', path: contextFile, call: `${module.type}_Module.initialize`, argument: 1, key: other.camel, value: `uses.${other.camel}`, imports: [], createArgument: true },
     // contexts.ts opens the other first, and hands it over.
-    { action: 'add-object-property', path: contextsFile, call: `${context.type}_Context.open`, argument: 2, key: other.camel, value: `${other.camel}.context`, imports: [], createArgument: true },
+    { action: 'add-object-property', path: contextsFile, call: `${context.type}_Context.open`, argument: 2, key: other.camel, value: other.camel, imports: [], createArgument: true },
     { action: 'order-modules', path: contextsFile },
   ]
   // The tests of this context, and of every context opened with it, open what it is opened with now.

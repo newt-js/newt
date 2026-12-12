@@ -50,14 +50,16 @@ TASKS_DATABASE_URL=postgres://postgres:postgres@localhost:5432/newthub__tasks
 - El nombre de base de datos que propone es `<backend>__<context>`: el nombre del paquete del backend y la carpeta del contexto, con todo lo que no sea letra o número cambiado por `_`. Dos backends en un mismo servidor nunca comparten base de datos.
 - La variable es obligatoria. Sin ella el backend no arranca: `TASKS_DATABASE_URL is not set: see .env.example`.
 
-`postgres()`, el adaptador que el contexto da a `openData` en su `<context>.context.ts`, abre cada una:
+`postgres()`, el adaptador que el contexto da a `ContextBase.open` en su `<context>.context.ts`, abre cada una:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
   database: { adapter: postgres(), migrations: MIGRATIONS_FOLDER },
   files: localFiles(),
-  router,
-  place,
 })
 ```
 

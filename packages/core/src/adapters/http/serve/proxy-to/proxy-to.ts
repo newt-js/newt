@@ -1,4 +1,4 @@
-import { requestHost } from '../../request/request-host/request-host'
+import { requestHost } from '../../../../application/http/request/request-host/request-host'
 
 const HOP_BY_HOP = ['connection', 'keep-alive', 'proxy-connection', 'transfer-encoding', 'upgrade', 'te', 'trailer', 'host']
 

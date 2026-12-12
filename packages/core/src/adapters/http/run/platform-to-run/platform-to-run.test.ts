@@ -13,7 +13,7 @@ const platform = new Platform({ cluster: new MemoryCluster() })
 
 function contextOn(of: Platform): ContextToRun {
   const base = new ContextBase({ name: 'shop', platform: of, database: new MemoryDatabase() })
-  return { context: { name: 'shop', base, start: () => {}, stopWorker: async () => {}, close: async () => {} } }
+  return { name: 'shop', base, start: () => {}, stopWorker: async () => {}, close: async () => {} }
 }
 
 describe('platformToRun', () => {

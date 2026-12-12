@@ -2,7 +2,6 @@ import { DomainEventEmitter }             from '@newt-js/core'
 import { Module }                         from '@newt-js/core'
 import { UseCase }                        from '@newt-js/core'
 import type { ContextBase }               from '@newt-js/core/application'
-import type { HttpRouter }                from '@newt-js/core/http'
 import type { JWTPayload }                from 'jose'
 import { SignJWT }                        from 'jose'
 import { compactVerify }                  from 'jose'
@@ -34,9 +33,9 @@ class KeyAlreadyMade extends Error {}
 /** The keys that sign auth's tokens. Only this module ever reads a private key. */
 export class OauthSigningKey_Module extends Module {
 
-  static initialize(base: ContextBase, router: HttpRouter): OauthSigningKey_Module {
+  static initialize(base: ContextBase): OauthSigningKey_Module {
     const repository = new OauthSigningKey_Repository(base)
-    const module = new OauthSigningKey_Module(base, repository, router)
+    const module = new OauthSigningKey_Module(base, repository)
     return module
   }
 
@@ -49,10 +48,9 @@ export class OauthSigningKey_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: OauthSigningKey_Repository,
-    router: HttpRouter,
   ) {
     super('oauthSigningKey', base)
-    this.routes = registerOauthSigningKeyRoutes(router, this)
+    this.routes = registerOauthSigningKeyRoutes(base.router, this)
   }
 
   /** Makes the first key if there is none. Run when auth starts: signing a token never writes. */

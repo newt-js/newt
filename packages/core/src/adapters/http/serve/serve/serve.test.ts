@@ -9,10 +9,10 @@ import { rm }                from 'node:fs/promises'
 import { tmpdir }            from 'node:os'
 import { join }              from 'node:path'
 // --------------------------------------------------------
+import { clientIp }          from '../../../../application/http/request/client-ip/client-ip'
+import { HttpRouter }        from '../../../../application/http/router/http-router/http-router'
+import { MAX_BODY_BYTES }    from '../../../../application/http/router/max-body-bytes/max-body-bytes'
 import { captureLines }      from '../../../../application/platform/capture-lines/capture-lines'
-import { clientIp }          from '../../request/client-ip/client-ip'
-import { HttpRouter }        from '../../router/http-router/http-router'
-import { MAX_BODY_BYTES }    from '../../router/max-body-bytes/max-body-bytes'
 import type { ServeOptions } from '../serve-options'
 import { serve }             from './serve'
 

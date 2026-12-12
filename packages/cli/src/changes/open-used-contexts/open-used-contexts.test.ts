@@ -14,7 +14,7 @@ let features: Backoffice_Context
 beforeEach(async () => {
   context = testContext({ name: 'backoffice' })
   router.authenticateWith(async () => null)
-  features = Backoffice_Context.initialize(context.base, router)
+  features = Backoffice_Context.initialize(context.base)
   accounts = features.accounts.account
 })
 
@@ -43,12 +43,12 @@ beforeEach(async () => {
   const platform = new Platform()
   const auth = await Auth_Context.open(platform, 'memory')
   const panel = await Panel_Context.open(platform, 'memory', {
-    auth: auth.context,
+    auth,
   })
   used = [auth, panel]
-  features = Backoffice_Context.initialize(context.base, router, {
-    auth: auth.context,
-    panel: panel.context,
+  features = Backoffice_Context.initialize(context.base, {
+    auth,
+    panel,
   })
   accounts = features.accounts.account
 })
@@ -56,7 +56,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await context.close()
   for (const each of used.toReversed()) {
-    await each.context.close()
+    await each.close()
   }
 })
 `

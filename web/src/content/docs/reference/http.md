@@ -10,7 +10,6 @@ sidebar:
 ```ts
 import { HttpRouter }      from '@newt-js/core/http'
 import { bodyOf }          from '@newt-js/core/http'
-import { openData }        from '@newt-js/core/http'
 import { pageRequestFrom } from '@newt-js/core/http'
 import { runContexts }     from '@newt-js/core/http'
 import { siteOf }          from '@newt-js/core/http'
@@ -18,12 +17,19 @@ import { siteOf }          from '@newt-js/core/http'
 
 ## HttpRouter
 
-The routes of one context. Each context gets its own router.
+The routes of one context. Each context gets its own router: its [`ContextBase`](/reference/core/#contextbase) makes it at its site's API path and host, with the `routes` options it is given, its database and its clock, and keeps it as `base.router`.
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const site = tasksSite()
-const router = new HttpRouter({ prefix: site.api, host: site.host })
-router.authenticateWith(authenticate)
+const site = siteOf('tasks')
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+})
+base.router.authenticateWith(authenticate)
 ```
 
 ### Constructor options
@@ -34,7 +40,7 @@ router.authenticateWith(authenticate)
 |---|---|---|---|
 | `prefix` | `string` | `'/api'` | Put before every path. A context's router takes its site's API path, `/<context>/api` unless the site says otherwise. `''` for none. |
 | `host` | `string` | none | The context's own host, when it answers at one: `publicUrl()` is there, not at `PUBLIC_URL`. |
-| `database` | `Pick<Database, 'records'>` | none | Keeps the answers of idempotent routes (table `newt_idempotency_key`). Required if any route is idempotent; it may also come later, through `keepAnswersIn`, as [`openData`](#opendata) does. |
+| `database` | `Pick<Database, 'records'>` | none | Keeps the answers of idempotent routes (table `newt_idempotency_key`). Required if any route is idempotent. A context's base gives its router its own database. |
 | `clock` | `Clock` | system clock | The time idempotency keys expire by. |
 
 ### Methods
@@ -46,7 +52,6 @@ router.authenticateWith(authenticate)
 | `publicUrl` | `() => string` | Where its routes answer from outside, prefix included: at its `host`, with `PUBLIC_URL`'s scheme, or else at `PUBLIC_URL`. Read on each call. |
 | `authenticateWith` | `(authenticator: Authenticator) => void` | Sets who signs requests in. Without it, every private route answers 401. |
 | `guard` | `(path, guard: RouteGuard<Path>) => void` | Says who may go on at a path and under it: `guard` throws to refuse. Throws if no route is there, or if the path has a `*`. Given in the context's `initialize`, after its modules registered their routes. See [Guards](/concepts/http/#guards). |
-| `keepAnswersIn` | `(database: Pick<Database, 'records'>) => void` | The database that keeps the answers of idempotent routes, when it opens after the router. |
 | `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registers a route. Throws if the same method and path are registered twice. |
 | `group` | `(prefix, options?: GroupOptions<Prefix>) => HttpGroup<Prefix>` | Routes under a common path that share a middleware and options. |
 | `answer` | `(request: Request) => Promise<Response> \| null` | Answers a request. `null` when no route matches and the path is outside the prefix. |
@@ -220,7 +225,7 @@ With `idempotency` on a `POST` route, a client can send an `Idempotency-Key` hea
 | Same key, first still running | 409 `idempotency_key_in_use`. |
 
 :::caution
-Registering an idempotent route throws when the router has no `database`, or when the route is `public`. Give the router its `database` (in `new HttpRouter`, or with `keepAnswersIn`, as `openData` does) before registering the route.
+Registering an idempotent route throws when the router has no `database`, or when the route is `public`. A context's router has its database already: its `ContextBase` gives it. A router made by hand needs `database` in `new HttpRouter`.
 :::
 
 ## Requests
@@ -355,14 +360,13 @@ return runContexts(contexts, {
 })
 ```
 
-`ContextToRun` is what each context's `open` returns:
+`ContextToRun` is `Pick<BoundedContext, 'name' | 'base' | 'start' | 'stopWorker' | 'close'>`: the context each `open` returns. `runContexts` reads from its [`ContextBase`](/reference/core/#contextbase) what it serves:
 
-| Field | Type | Meaning |
-|---|---|---|
-| `context` | `Pick<BoundedContext, 'name' \| 'base' \| 'start' \| 'stopWorker' \| 'close'>` | The context. |
-| `router` | `HttpRouter \| undefined` | Its routes, served by the shared server (`options.serve`). Its prefix must be its site's API path, or `runContexts` throws before anything starts. |
-| `app` | `string \| undefined` | Its app, built elsewhere, served at its site's app path: the folder it was built into, or the address of its dev server. Its pages get `<meta name="newt:app">` and `<meta name="newt:api">` with those paths, so the frontend never guesses them. |
-| `site` | `Site \| undefined` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one, `/<context>` and `/<context>/api` at any host. Two contexts at one path of one host throw. |
+| From the base | Meaning |
+|---|---|
+| `base.router` | Its routes, served by the shared server (`options.serve`), at its site's API path. |
+| `base.app` | Its app, built elsewhere, served at its site's app path: the folder it was built into, or the address of its dev server. Its pages get `<meta name="newt:app">` and `<meta name="newt:api">` with those paths, so the frontend never guesses them. |
+| `base.site` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one given, `/<context>` and `/<context>/api` at any host. Two contexts at one path of one host throw. |
 
 `RunContextsOptions`:
 
@@ -378,17 +382,16 @@ return runContexts(contexts, {
 | Member | Type | Meaning |
 |---|---|---|
 | `server` | `Bun.Server` | The shared server, when `serve` was given. |
-| `context` | `(name: string) => ContextToRun['context']` | One of its contexts, by its name. Throws when there is none. |
+| `context` | `(name: string) => ContextToRun` | One of its contexts, by its name. Throws when there is none. |
 | `stop` | `() => Promise<void>` | Stops the server, then the workers, then closes the contexts (last one first). Throws an `AggregateError` if a step failed; the others still run. |
 
 ### Sites
 
-Where a context answers. Each context's `<context>.site.ts` gives its own:
+Where a context answers. Each context gives its own to `ContextBase.open`, in the `open` of its `<context>.context.ts`:
 
-```ts title="src/contexts/tasks/tasks.site.ts"
-export function tasksSite(): Site {
-  return siteOf('tasks')
-}
+```ts title="src/contexts/tasks/tasks.context.ts"
+const site = siteOf('tasks')
+const base = await ContextBase.open({ name: 'tasks', platform, place, site, /* ... */ })
 ```
 
 ```ts
@@ -407,30 +410,9 @@ type Site = {
 | `app` | The path of its app, `''` for the root. |
 | `api` | The path of its API, its router's prefix. |
 
+Without a `site`, a context's base takes `{ app: '/<context>', api: '/<context>/api' }`, at any host.
+
 `siteOf(context: string, given?: Partial<Site>): Site` takes what `given` says, then `.env`'s `<CONTEXT>_HOST`, `<CONTEXT>_APP` and `<CONTEXT>_API` (the name upper-case, `-` as `_`), and else `/<context>` and `/<context>/api`. At a host of its own, its app is at the root unless it says. A path starts with `/`, or it throws; `'/'` is `''`. To move them: `siteOf('tasks', { app: '/', api: '/api' })`.
-
-### openData
-
-`openData(context: string, options: DataOptions): Promise<OpenedData>` opens a context's data where `place` says: its database (running its migrations), its files and, if asked, what sends its emails. Its router keeps the answers of idempotent routes in that database (`keepAnswersIn`), and serves the files when they are kept on disk. If its files or email cannot open, the database is closed and it throws.
-
-```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
-  place,
-})
-```
-
-| `DataOptions` | Type | Meaning |
-|---|---|---|
-| `database` | `{ adapter: DatabaseAdapter, migrations: string }` | Its engine (`sqlite()`, `postgres()`…) and the folder of its migrations. |
-| `files` | `FilesAdapter` | Where its files go (`localFiles()`, `s3Files()`…). |
-| `email` | `EmailAdapter \| undefined` | What sends its emails (`smtpEmail()`), if it sends any. |
-| `router` | `HttpRouter` | The context's router. |
-| `place` | `DataPlace` | `'configured'`, where `.env` says, or `'memory'`, lost on stop, as tests want. |
-
-`OpenedData` is `{ database: Database, storage: StorageOptions, email: EmailSender | undefined }`: what `new ContextBase` takes.
 
 ### Serve options
 
@@ -444,7 +426,7 @@ const { database, storage } = await openData('tasks', {
 | `frontend` | `string \| FrontendMount[]` | none | A built folder or a dev server's address, or several frontends by path. |
 | `proxy` | `Record<string, string>` | none | Path → URL to forward to (for example a dev server). |
 | `development` | `boolean` | `false` | Bun's development mode (detailed errors). |
-| `health` | `boolean` | on in `runContexts`, off in `serve` | Serves `GET /health-check` for the whole backend, and `GET /<context>/health-check` for each context that serves routes. Public. Answers `{"status":"ok"}`, or 503 `{"status":"stopping"}` while stopping. |
+| `health` | `boolean` | on in `runContexts`, off in `serve` | Serves `GET /health-check` for the whole backend, and `GET /<context>/health-check` for each context. Public. Answers `{"status":"ok"}`, or 503 `{"status":"stopping"}` while stopping. |
 | `drainMs` | `number` | `0` | On stop, keep answering this long first (health already says `stopping`). |
 | `trustProxy` | `number` | `0` | How many proxies in front to trust for `X-Forwarded-For` and `X-Forwarded-Host`. |
 | `securityHeaders` | `Record<string, string \| null> \| false` | `SECURITY_HEADERS` | Headers added to every response that lacks them. `null` drops one; `false` drops all. |
@@ -511,4 +493,4 @@ HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-
 | `SECURITY_HEADERS`, `CONTENT_SECURITY_POLICY` | constants | The defaults of [Serve options](#serve-options) and [Frontends](#frontends). |
 | `KeptAnswer` | type | A row of `newt_idempotency_key`. |
 
-The package also exports the types of each section: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `DataOptions`, `OpenedData`, `Unchecked`.
+The package also exports the types of each section: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `Unchecked`.

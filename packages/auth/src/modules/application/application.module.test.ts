@@ -33,10 +33,10 @@ beforeEach(async () => {
   })
   const cluster = new MemoryCluster()
   context = testContext({ name: 'auth', cluster, database })
-  router = new HttpRouter({ prefix: '/auth/api', database })
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  composed = Auth_Context.initialize(context.base, router)
+  composed = Auth_Context.initialize(context.base)
   applications = composed['application']
 })
 

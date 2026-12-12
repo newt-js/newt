@@ -25,9 +25,9 @@ export type ModuleTemplateOptions = { backend: string, context: ContextNames, na
 /** The line of <ctx>.context.ts that initializes a module. */
 function initializedLine({ module, type }: ModuleNames): string {
   return fitting(
-    `    const ${module} = ${type}_Module.initialize(base, router)`,
-    `    const ${module} =\n      ${type}_Module.initialize(base, router)`,
-    fittedCall('    ', `const ${module} = ${type}_Module.initialize`, ['base', 'router']),
+    `    const ${module} = ${type}_Module.initialize(base)`,
+    `    const ${module} =\n      ${type}_Module.initialize(base)`,
+    fittedCall('    ', `const ${module} = ${type}_Module.initialize`, ['base']),
   )
 }
 

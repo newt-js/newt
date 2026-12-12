@@ -84,7 +84,6 @@ bunx newt add context tasks
 
 ```txt
   created  src/contexts/tasks/tasks.context.ts
-  created  src/contexts/tasks/tasks.site.ts
   created  src/contexts/tasks/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env

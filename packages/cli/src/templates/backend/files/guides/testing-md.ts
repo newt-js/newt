@@ -47,10 +47,10 @@ as functions:
 beforeEach(async () => {
 ${parts.testDatabaseOpen}
   context = testContext({ name: 'work', cluster: new MemoryCluster(), database })
-  router = new HttpRouter({ prefix: '/work/api', database })
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  const composed = Work_Context.initialize(context.base, router)
+  const composed = Work_Context.initialize(context.base)
   notes = composed['note']
   workspaces = composed['workspace']
 })

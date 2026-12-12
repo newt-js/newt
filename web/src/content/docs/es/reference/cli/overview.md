@@ -82,7 +82,6 @@ Un comando lista cada fichero que tocó, y luego sus avisos y sus siguientes pas
 
 ```text
   created  src/contexts/chat/chat.context.ts
-  created  src/contexts/chat/chat.site.ts
   created  src/contexts/chat/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env

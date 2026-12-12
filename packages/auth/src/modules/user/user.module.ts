@@ -6,7 +6,6 @@ import { UseCase }                           from '@newt-js/core'
 import { currentActor }                      from '@newt-js/core'
 import { mapPage }                           from '@newt-js/core'
 import type { ContextBase }                  from '@newt-js/core/application'
-import type { HttpRouter }                   from '@newt-js/core/http'
 // --------------------------------------------------------
 import { ApplicationId }                     from './attributes/application-id'
 import { UserId }                            from './attributes/user-id'
@@ -39,11 +38,10 @@ export class User_Module extends Module {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     deps: User_Deps,
   ): User_Module {
     const repository = new User_Repository(base, deps)
-    const module = new User_Module(base, repository, router, deps)
+    const module = new User_Module(base, repository, deps)
     return module
   }
 
@@ -62,11 +60,10 @@ export class User_Module extends Module {
   private constructor(
     private readonly base: ContextBase,
     private readonly repository: User_Repository,
-    router: HttpRouter,
     private readonly deps: User_Deps,
   ) {
     super('user', base, deps)
-    this.routes = registerUserRoutes(router, this, deps, base.rateLimits)
+    this.routes = registerUserRoutes(base.router, this, deps, base.rateLimits)
   }
 
   /**

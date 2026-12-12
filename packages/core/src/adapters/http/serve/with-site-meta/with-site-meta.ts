@@ -1,5 +1,5 @@
-import { clientIps }       from '../../request/client-ip/client-ips'
-import { requestHosts }    from '../../request/request-host/request-hosts'
+import { clientIps }       from '../../../../application/http/request/client-ip/client-ips'
+import { requestHosts }    from '../../../../application/http/request/request-host/request-hosts'
 import type { Handler }    from '../handler'
 import type { ServedSite } from '../served-contexts'
 

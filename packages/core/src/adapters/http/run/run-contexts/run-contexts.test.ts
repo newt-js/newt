@@ -9,11 +9,11 @@ import { join }               from 'node:path'
 // --------------------------------------------------------
 import { MemoryCluster }      from '../../../../application/cluster/memory-cluster/memory-cluster'
 import { ContextBase }        from '../../../../application/context/context-base/context-base'
+import type { Site }          from '../../../../application/http/site/site'
 import type { CapturedLines } from '../../../../application/platform/capture-lines/capture-lines'
 import { captureLines }       from '../../../../application/platform/capture-lines/capture-lines'
 import { Platform }           from '../../../../application/platform/platform/platform'
 import { MemoryDatabase }     from '../../../database/memory/memory-database/memory-database'
-import { HttpRouter }         from '../../router/http-router/http-router'
 import type { ContextToRun }  from '../run-contexts-options'
 import { runContexts }        from './run-contexts'
 
@@ -31,10 +31,13 @@ afterEach(() => {
   captured = []
 })
 
-function context(name: string, log: string[], of = platform): ContextToRun['context'] {
+/** A context, at its site if it has one, its router answering `answer` at `path` when it is given one. */
+function context(name: string, log: string[], { of = platform, site, app, path }: { of?: Platform, site?: Site, app?: string, path?: string } = {}): ContextToRun {
+  const base = new ContextBase({ name, platform: of, database: new MemoryDatabase(), site, app })
+  if (path) base.router.get(path, () => Response.json(name), { public: true })
   return {
     name,
-    base: new ContextBase({ name, platform: of, database: new MemoryDatabase() }),
+    base,
     start: () => void log.push(`${name} started`),
     stopWorker: async () => {
       await Bun.sleep(5)
@@ -44,16 +47,10 @@ function context(name: string, log: string[], of = platform): ContextToRun['cont
   }
 }
 
-function routerOf(answer: string, path = '/who', prefix = `/${answer}/api`): HttpRouter {
-  const router = new HttpRouter({ prefix })
-  router.get(path, () => Response.json(answer), { public: true })
-  return router
-}
-
 describe('runContexts', () => {
   test('gives one of its contexts by its name', async () => {
     const shop = context('shop', [])
-    const app = runContexts([{ context: context('auth', []) }, { context: shop }], { signals: false })
+    const app = runContexts([context('auth', []), shop], { signals: false })
 
     expect(app.context('shop')).toBe(shop)
     expect(() => app.context('nope')).toThrow('No context named nope is running')
@@ -63,9 +60,9 @@ describe('runContexts', () => {
   test('serves every context\'s router on one server, with its health by default, starts them all, and stops them the last one first', async () => {
     const log: string[] = []
     const app = runContexts([
-      { context: context('auth', log), router: routerOf('auth') },
-      { context: context('shop', log), router: routerOf('shop') },
-      { context: context('reports', log) },
+      context('auth', log, { path: '/who' }),
+      context('shop', log, { path: '/who' }),
+      context('reports', log),
     ], { signals: false, serve: { port: 0 } })
 
     expect(await (await fetch(new URL('/shop/api/who', app.server!.url))).json()).toBe('shop')
@@ -80,7 +77,7 @@ describe('runContexts', () => {
   })
 
   test('with health: false, it answers no health', async () => {
-    const app = runContexts([{ context: context('auth', []), router: routerOf('auth') }], { signals: false, serve: { port: 0, health: false } })
+    const app = runContexts([context('auth', [], { path: '/who' })], { signals: false, serve: { port: 0, health: false } })
 
     expect((await fetch(new URL('/health-check', app.server!.url))).status).toBe(404)
     expect((await fetch(new URL('/auth/health-check', app.server!.url))).status).toBe(404)
@@ -89,7 +86,7 @@ describe('runContexts', () => {
 
   test('a step that fails keeps none after it from running: every context closes, and then the stop throws', async () => {
     const log: string[] = []
-    const broken = (name: string): ContextToRun['context'] => ({
+    const broken = (name: string): ContextToRun => ({
       ...context(name, log),
       stopWorker: async () => {
         throw new Error(`${name}'s worker would not stop`)
@@ -101,7 +98,7 @@ describe('runContexts', () => {
     const theirs = captureLines(platform)
     const unscoped = captureLines()
     captured.push(theirs, unscoped)
-    const app = runContexts([context('auth', log), broken('shop'), context('reports', log)].map(each => ({ context: each })), { signals: false })
+    const app = runContexts([context('auth', log), broken('shop'), context('reports', log)], { signals: false })
 
     const failed = await app.stop().catch((error: unknown) => error)
 
@@ -115,8 +112,8 @@ describe('runContexts', () => {
     const log: string[] = []
 
     expect(() => runContexts([
-      { context: context('auth', log), router: routerOf('auth') },
-      { context: context('shop', log, new Platform({ cluster: new MemoryCluster() })) },
+      context('auth', log, { path: '/who' }),
+      context('shop', log, { of: new Platform({ cluster: new MemoryCluster() }) }),
     ], { signals: false })).toThrow('The contexts auth, shop are not of one platform')
     expect(log).toEqual([])
   })
@@ -128,7 +125,7 @@ describe('runContexts', () => {
       import { MemoryCluster } from '${join(import.meta.dir, '../../../../application/cluster/memory-cluster/memory-cluster')}'
       const base = { platform: new Platform({ cluster: new MemoryCluster() }) }
       const context = name => ({ name, base, start: () => console.log(name, 'started'), stopWorker: async () => {}, close: async () => console.log(name, 'stopped') })
-      runContexts([{ context: context('auth') }, { context: context('shop') }])
+      runContexts([context('auth'), context('shop')])
       process.kill(process.pid, 'SIGTERM')
       setTimeout(() => console.log('still running'), 2000)
     `
@@ -148,7 +145,7 @@ describe('runContexts', () => {
         console.log(name, 'closing')
         if (name === 'shop') throw new Error('shop would not close')
       } })
-      runContexts([{ context: context('auth') }, { context: context('shop') }])
+      runContexts([context('auth'), context('shop')])
       process.kill(process.pid, 'SIGTERM')
       setTimeout(() => console.log('still running'), 2000)
     `
@@ -163,9 +160,9 @@ describe('runContexts, one server for every context', () => {
   test('serves each context\'s routes side by side on one port, with its health and each context\'s, and stops it', async () => {
     const log: string[] = []
     const app = runContexts([
-      { context: context('auth', log), router: routerOf('auth', '/session') },
-      { context: context('boards', log), router: routerOf('boards', '/boards') },
-      { context: context('quiet', log) },
+      context('auth', log, { path: '/session' }),
+      context('boards', log, { path: '/boards' }),
+      context('quiet', log),
     ], { signals: false, serve: { port: 0, health: true } })
     const at = (path: string) => fetch(new URL(path, app.server!.url))
 
@@ -174,7 +171,7 @@ describe('runContexts, one server for every context', () => {
     expect((await at('/health-check')).status).toBe(200)
     expect((await at('/auth/health-check')).status).toBe(200)
     expect((await at('/boards/health-check')).status).toBe(200)
-    expect((await at('/quiet/health-check')).status).toBe(404)
+    expect((await at('/quiet/health-check')).status).toBe(200)
     expect((await at('/auth/api/nothing')).status).toBe(404)
 
     await app.stop()
@@ -188,8 +185,8 @@ describe('runContexts, one server for every context', () => {
     await Bun.write(join(built, 'index.html'), '<p>the boards app</p>')
     const notes = BUILT
     const app = runContexts([
-      { context: context('notes', log), router: routerOf('notes', '/folders', '/notes/api'), app: notes },
-      { context: context('boards', log), router: routerOf('boards', '/boards', '/boards/api'), app: built },
+      context('notes', log, { path: '/folders', app: notes }),
+      context('boards', log, { path: '/boards', app: built }),
     ], { signals: false, serve: { port: 0, health: true } })
     const at = (path: string) => fetch(new URL(path, app.server!.url))
 
@@ -214,7 +211,7 @@ describe('runContexts, one server for every context', () => {
     const log: string[] = []
     const notes = BUILT
     const app = runContexts([
-      { context: context('notes', log), router: routerOf('notes', '/folders', '/notes/api'), app: notes },
+      context('notes', log, { path: '/folders', app: notes }),
     ], { signals: false, serve: { port: 0 } })
     const at = (path: string) => fetch(new URL(path, app.server!.url))
 
@@ -229,9 +226,9 @@ describe('runContexts, one server for every context', () => {
     const log: string[] = []
     const notes = BUILT
     const app = runContexts([
-      { context: context('notes', log), router: routerOf('notes', '/folders', '/api'), app: notes, site: { host: 'notes.test', app: '', api: '/api' } },
-      { context: context('auth', log), router: routerOf('auth', '/session', '/api'), site: { host: 'auth.test', app: '', api: '/api' } },
-      { context: context('boards', log), router: routerOf('boards', '/boards', '/boards/api') },
+      context('notes', log, { path: '/folders', app: notes, site: { host: 'notes.test', app: '', api: '/api' } }),
+      context('auth', log, { path: '/session', site: { host: 'auth.test', app: '', api: '/api' } }),
+      context('boards', log, { path: '/boards' }),
     ], { signals: false, serve: { port: 0, health: true, trustProxy: 1 } })
     const at = (path: string, host?: string, forwarded?: string) => fetch(new URL(path, app.server!.url), {
       headers: { ...host ? { host } : {}, ...forwarded ? { 'x-forwarded-host': forwarded } : {} },
@@ -258,8 +255,8 @@ describe('runContexts, one server for every context', () => {
     const log: string[] = []
     const panel = BUILT
     const app = runContexts([
-      { context: context('panel', log), router: routerOf('panel', '/who', '/api'), app: panel, site: { app: '', api: '/api' } },
-      { context: context('auth', log), router: routerOf('auth', '/who', '/auth'), site: { app: '/auth', api: '/auth' } },
+      context('panel', log, { path: '/who', app: panel, site: { app: '', api: '/api' } }),
+      context('auth', log, { path: '/who', site: { app: '/auth', api: '/auth' } }),
     ], { signals: false, serve: { port: 0, health: true } })
     const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
 
@@ -283,8 +280,8 @@ describe('runContexts, one server for every context', () => {
       ? new Response('ready', { headers: { 'content-type': 'text/javascript' } })
       : new Response('<html><head></head><body>the dev server</body></html>', { headers: { 'content-type': 'text/html' } }) })
     const app = runContexts([
-      { context: context('panel', log), router: routerOf('panel', '/who', '/api'), app: dev.url.href, site: { app: '', api: '/api' } },
-      { context: context('auth', log), router: routerOf('auth', '/who', '/auth'), site: { app: '/auth', api: '/auth' } },
+      context('panel', log, { path: '/who', app: dev.url.href, site: { app: '', api: '/api' } }),
+      context('auth', log, { path: '/who', site: { app: '/auth', api: '/auth' } }),
     ], { signals: false, serve: { port: 0 } })
     const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { 'accept': 'text/html', 'accept-encoding': 'gzip' } })
 
@@ -302,7 +299,7 @@ describe('runContexts, one server for every context', () => {
     const log: string[] = []
     const notes = BUILT
     const app = runContexts([
-      { context: context('notes', log), router: routerOf('notes', '/folders', '/api'), app: notes, site: { app: '', api: '/api' } },
+      context('notes', log, { path: '/folders', app: notes, site: { app: '', api: '/api' } }),
     ], { signals: false, serve: { port: 0 } })
     const at = (path: string, accept = 'text/html') => fetch(new URL(path, app.server!.url), { headers: { accept, 'accept-encoding': 'gzip' } })
 
@@ -320,7 +317,7 @@ describe('runContexts, one server for every context', () => {
     await Bun.write(join(built, 'index.html'), '<p>the boards app</p>')
     await Bun.write(join(built, 'assets', 'app.js'), 'console.log("boards")')
     const app = runContexts([
-      { context: context('boards', log), router: routerOf('boards', '/boards', '/api'), app: built, site: { host: 'boards.test', app: '', api: '/api' } },
+      context('boards', log, { path: '/boards', app: built, site: { host: 'boards.test', app: '', api: '/api' } }),
     ], { signals: false, serve: { port: 0 } })
     const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { host: 'boards.test' } })
 
@@ -335,7 +332,7 @@ describe('runContexts, one server for every context', () => {
   test('a context with subdomains answers at each of them as at its host, and only one level down', async () => {
     const log: string[] = []
     const app = runContexts([
-      { context: context('auth', log), router: routerOf('auth', '/session', '/api'), site: { host: 'auth.test', subdomains: true, app: '', api: '/api' } },
+      context('auth', log, { path: '/session', site: { host: 'auth.test', subdomains: true, app: '', api: '/api' } }),
     ], { signals: false, serve: { port: 0 } })
     const at = (path: string, host: string) => fetch(new URL(path, app.server!.url), { headers: { host } })
 
@@ -351,8 +348,8 @@ describe('runContexts, one server for every context', () => {
     const log: string[] = []
 
     expect(() => runContexts([
-      { context: context('auth', log), router: routerOf('auth', '/session', '/api'), site: { host: 'midominio.com', app: '', api: '/api' } },
-      { context: context('boards', log), router: routerOf('boards', '/boards', '/api'), site: { host: 'midominio.com', app: '/boards', api: '/api' } },
+      context('auth', log, { path: '/session', site: { host: 'midominio.com', app: '', api: '/api' } }),
+      context('boards', log, { path: '/boards', site: { host: 'midominio.com', app: '/boards', api: '/api' } }),
     ], { signals: false, serve: { port: 0 } })).toThrow('auth and boards both answer at midominio.com/api')
     expect(log).toEqual([])
   })
@@ -362,14 +359,5 @@ describe('runContexts, one server for every context', () => {
 
     expect((await fetch(new URL('/health-check', app.server!.url))).status).toBe(200)
     await app.stop()
-  })
-
-  test('a router that is not where its site has its API stops it before anything starts', () => {
-    const log: string[] = []
-
-    expect(() => runContexts([
-      { context: context('sales', log), router: routerOf('sales', '/orders', '/api') },
-    ], { signals: false, serve: { port: 0 } })).toThrow('sales\'s router is at /api: its site has its API at /sales/api')
-    expect(log).toEqual([])
   })
 })

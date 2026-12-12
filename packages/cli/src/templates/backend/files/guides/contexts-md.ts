@@ -71,12 +71,12 @@ gives \`start\`, \`finish\`, \`verifyLogout\` and \`signOutUrl\`. The context ke
 
 - The client is the session module's, in \`clients/auth/auth-client.ts\` (\`type AuthClient = OidcClient\`), with an
   adapter that reads \`<CONTEXT>_AUTH_ISSUER\`, \`_CLIENT_ID\` and \`_CLIENT_SECRET\` on first use, and one in memory for
-  its tests. The context takes it as a port: \`initialize(base, router, ports: Partial<<Context>_Ports> = {})\`.
+  its tests. The context takes it as a port: \`initialize(base, ports: Partial<<Context>_Ports> = {})\`.
 - Its routes: \`GET /user-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
   \`GET /user-sessions/callback\` (public: \`userSession.finish\`, then \`user.signIn\`, then \`userSession.open\`,
   each saving only its module, and then the cookie), \`GET\` and \`DELETE /user-sessions/current\`, and
   \`POST /user-sessions/backchannel-logout\` (public, \`crossOrigin\`: auth posts who signs out).
-- The context authenticates by its own cookie, in its \`open\`: \`router.authenticateWith\` reads it and asks
+- The context authenticates by its own cookie, in its \`open\`: \`base.router.authenticateWith\` reads it and asks
   \`userSession.actorOf(token)\`, in place of \`src/auth.ts\`.
 
 ## Files
@@ -103,8 +103,8 @@ this.attachments = base.storage.private.in('note')
 ## Email
 
 \`this.base.email.send({ to, subject, text, html? })\`. During \`bun run dev\` without \`SMTP_URL\`, emails are written to
-the console. To send them, give the context \`email: smtpEmail()\` from \`@newt-js/core/email/smtp\` in \`openData\`, pass
-\`email\` to its \`ContextBase\`, \`bun add nodemailer\`, and set \`SMTP_URL\` and \`EMAIL_FROM\` in \`.env\`.
+the console. To send them, give the context \`email: smtpEmail()\` from \`@newt-js/core/email/smtp\` in its \`ContextBase.open\`,
+\`bun add nodemailer\`, and set \`SMTP_URL\` and \`EMAIL_FROM\` in \`.env\`.
 
 ## .env
 

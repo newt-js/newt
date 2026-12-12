@@ -41,7 +41,6 @@ newthub/
         ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
-            ├── tasks.site.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
@@ -87,7 +86,6 @@ Each file opens the next one, from `index.ts` down to the modules:
 flowchart TD
   index[index.ts] --> contexts[contexts.ts]
   contexts --> ctx[tasks.context.ts]
-  ctx --> site[tasks.site.ts]
   ctx --> auth[auth.ts]
   ctx --> task[task.module.ts]
   task --> routes[task.routes.ts]
@@ -96,7 +94,7 @@ flowchart TD
 
 - `index.ts` has `startBackend`: it opens every context with `openContexts` and serves them with `runContexts`. Run as a program, it starts it on `PORT`.
 - `contexts/contexts.ts` opens each context, one line per context.
-- `tasks.context.ts` reads where it answers (`tasks.site.ts`), creates the router with `authenticate` (`auth.ts`), opens the database and the files in `open`, and creates the modules in `initialize`, handing each the ones it uses. A module registers its routes and its workers when it is created.
+- `tasks.context.ts` says where it answers (`siteOf('tasks')`), opens the database, the files and the router in `open` with `ContextBase.open`, gives the router `authenticate` (`auth.ts`), creates the modules in `initialize`, handing each the ones it uses, and returns the context. A module registers its routes and its workers when it is created.
 
 ## Root files
 
@@ -155,8 +153,7 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 
 | Path | What it is for |
 |---|---|
-| `<context>.context.ts` | opens the context: database, router, storage in `open`, modules in `initialize` |
-| `<context>.site.ts` | where the context answers: its app, its API, its host |
+| `<context>.context.ts` | opens the context: where it answers, database, router, storage in `open`, modules in `initialize` |
 | `migrations/` | SQL files that create and change the tables |
 | `modules/` | one folder per module |
 | `scopes/` | the context's [scopes](/concepts/actor-and-scope/#scope), such as the current workspace; no command writes it |

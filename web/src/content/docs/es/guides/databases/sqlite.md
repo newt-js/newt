@@ -33,14 +33,16 @@ La variable es el nombre de la carpeta del contexto en mayúsculas, con `-` camb
 TASKS_DATABASE=data/databases/tasks/tasks.sqlite
 ```
 
-`sqlite()`, el adaptador que el contexto da a `openData` en su `<context>.context.ts`, la lee, y usa `data/databases/<context>/<context>.sqlite` si no está definida:
+`sqlite()`, el adaptador que el contexto da a `ContextBase.open` en su `<context>.context.ts`, la lee, y usa `data/databases/<context>/<context>.sqlite` si no está definida:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
   files: localFiles(),
-  router,
-  place,
 })
 ```
 

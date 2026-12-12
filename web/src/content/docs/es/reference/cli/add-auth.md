@@ -29,7 +29,6 @@ newt add auth
 
 ```text
   created  src/contexts/auth/auth.context.ts
-  created  src/contexts/auth/auth.site.ts
   updated  package.json
   updated  .env
   updated  .env.example
@@ -44,24 +43,27 @@ Next steps:
 ```ts title="src/contexts/auth/auth.context.ts"
 import { Auth_Context as Newt_Auth_Context } from '@newt-js/auth'
 // …
-import { authSite }                            from './auth.site'
 
-export type Auth_Context = Newt_Auth_Context
+export class Auth_Context extends Newt_Auth_Context {
 
-export const Auth_Context = {
-
-  open(
+  static override open(
     platform: Platform,
     place: DataPlace,
-  ): Promise<ContextToRun & { context: Auth_Context }> {
-    return Newt_Auth_Context.open(platform, place, authSite())
-  },
+  ): Promise<Auth_Context> {
+    const site = {
+      host: new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname,
+      subdomains: true,
+      app: '',
+      api: '/auth/api',
+    }
+    return super.open(platform, place, site)
+  }
 
 }
 ```
 
-- `auth.context.ts` exporta `Auth_Context` dos veces. Como valor, abre el contexto del paquete donde dice `auth.site.ts`, con el mismo `open(platform, place)` que cualquier contexto. Como tipo, es el contexto del paquete, que [`newt add deps <context>/<module> auth`](/es/reference/cli/add-deps/) le da a un módulo.
-- `auth.site.ts` pone la API de auth en `/auth/api`, en el host de `PUBLIC_URL` y en un subdominio suyo por cada aplicación: una aplicación `staff` tiene el emisor `http://staff.localhost:3000/auth/api`.
+- `auth.context.ts` exporta `Auth_Context`, que extiende el contexto del paquete. Su `open(platform, place)`, el mismo que el de cualquier contexto, dice dónde responde auth y abre el del paquete, `open(platform, place, site, app?)`, que devuelve el contexto. Es lo que [`newt add deps <context>/<module> auth`](/es/reference/cli/add-deps/) le da a un módulo.
+- Su sitio pone la API de auth en `/auth/api`, en el host de `PUBLIC_URL` y en un subdominio suyo por cada aplicación: una aplicación `staff` tiene el emisor `http://staff.localhost:3000/auth/api`.
 - `package.json` recibe `@newt-js/auth`, en la versión de la línea de comandos.
 - `src/contexts/contexts.ts` recibe la línea que lo abre.
 - `.env` y `.env.example` reciben sus variables:
@@ -79,15 +81,17 @@ Los valores que ya estén en `.env` se mantienen. Si lo ejecutas otra vez, no ca
 
 Un host que declara un contexto es solo de ese contexto: una petición a él nunca llega a un contexto que no da host. auth declara el host de `PUBLIC_URL`, así que los demás contextos responden también ahí, en sus propias rutas:
 
-```ts title="src/contexts/staff/staff.site.ts"
-export function staffSite(): Site {
-  const host = new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname
-  return siteOf('staff', { host, app: '/staff', api: '/staff/api' })
-}
+```ts title="src/contexts/staff/staff.context.ts"
+    const site = {
+      host: new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname,
+      app: '/staff',
+      api: '/staff/api',
+    }
+    const base = await ContextBase.open({ name: 'staff', platform, place, site, /* ... */ })
 ```
 
 - `newt add context` los escribe así una vez que auth está.
-- Por cada contexto que ya estaba, sin host, `newt add auth` lo dice en sus siguientes pasos: dale ese host en su `<context>.site.ts`.
+- Por cada contexto que ya estaba, sin host, `newt add auth` lo dice en sus siguientes pasos: dale ese host en el `open` de su `<context>.context.ts`.
 
 ## Iniciar sesión a través de él
 

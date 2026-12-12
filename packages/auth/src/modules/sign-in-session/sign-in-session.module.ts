@@ -2,7 +2,6 @@ import { DomainEventEmitter }                            from '@newt-js/core'
 import { Module }                                        from '@newt-js/core'
 import { UseCase }                                       from '@newt-js/core'
 import type { ContextBase }                              from '@newt-js/core/application'
-import type { HttpRouter }                               from '@newt-js/core/http'
 // --------------------------------------------------------
 import { ApplicationNotFound }                           from '../application'
 import { SignInAttemptExpired }                          from '../sign-in-attempt'
@@ -38,9 +37,9 @@ function hashOf(token: string): string {
 /** The sessions of those who signed in: opened by a completed attempt, read back by its cookie. */
 export class SignInSession_Module extends Module {
 
-  static initialize(base: ContextBase, router: HttpRouter, deps: SignInSession_Deps): SignInSession_Module {
+  static initialize(base: ContextBase, deps: SignInSession_Deps): SignInSession_Module {
     const repository = new SignInSession_Repository(base, deps)
-    const module = new SignInSession_Module(base, repository, router, deps)
+    const module = new SignInSession_Module(base, repository, deps)
     return module
   }
 
@@ -57,11 +56,10 @@ export class SignInSession_Module extends Module {
   private constructor(
     private readonly base: ContextBase,
     private readonly repository: SignInSession_Repository,
-    router: HttpRouter,
     private readonly deps: SignInSession_Deps,
   ) {
     super('signInSession', base, deps)
-    this.routes = registerSignInSessionRoutes(router, this, base.rateLimits)
+    this.routes = registerSignInSessionRoutes(base.router, this, base.rateLimits)
   }
 
   /** Opens the session of a completed attempt, once: the token it gives back is never seen again. */

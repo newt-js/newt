@@ -37,16 +37,18 @@ Use `--db mysql` for MySQL. You copy files from this project in the next steps, 
 
 ## 2. Change the context's adapter
 
-In each context's `<context>.context.ts`, replace the `sqlite` import with the new database's, and give `openData` its adapter. From SQLite to Postgres:
+In each context's `<context>.context.ts`, replace the `sqlite` import with the new database's, and give `ContextBase.open` its adapter. From SQLite to Postgres:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 import { postgres } from '@newt-js/core/database/postgres'
 
-const { database, storage } = await openData('tasks', {
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
   database: { adapter: postgres(), migrations: MIGRATIONS_FOLDER },
   files: localFiles(),
-  router,
-  place,
 })
 ```
 

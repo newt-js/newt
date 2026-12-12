@@ -15,7 +15,7 @@ const IMPORTS = [
 
 const USED = 'let used: ContextToRun[]'
 
-const CLOSE_USED = 'for (const each of used.toReversed()) {\n    await each.context.close()\n  }'
+const CLOSE_USED = 'for (const each of used.toReversed()) {\n    await each.close()\n  }'
 
 /** A call on one line, `head(a, b, {`, with the object's properties on lines of their own; or, past 80 characters, each argument on its own. */
 function callLines(indent: string, head: string, args: string[], properties: string[]): string[] {
@@ -30,7 +30,7 @@ function callLines(indent: string, head: string, args: string[], properties: str
 function openingLines(indent: string, opened: UsedContext[]): string[] {
   return [
     `${indent}const platform = new Platform()`,
-    ...opened.flatMap(each => callLines(indent, `const ${each.camel} = await ${each.type}_Context.open`, ['platform', "'memory'"], each.uses.map(used => `${used}: ${used}.context`))),
+    ...opened.flatMap(each => callLines(indent, `const ${each.camel} = await ${each.type}_Context.open`, ['platform', "'memory'"], each.uses)),
     `${indent}used = [${opened.map(each => each.camel).join(', ')}]`,
   ]
 }
@@ -94,10 +94,10 @@ export async function openUsedContexts(change: OpenUsedContextsChange, files: Vi
   const call = callOf(initialize, `${context}_Context.initialize`)!
   const indent = /[ \t]*$/.exec(text.slice(0, initialize.getStart(source)))![0]
   const assigned = initialize.getText(source).slice(0, call.getStart(source) - initialize.getStart(source))
-  const args = call.arguments.slice(0, 2).map(each => each.getText(source))
+  const args = call.arguments.slice(0, 1).map(each => each.getText(source))
   const lines = [
     ...openingLines(indent, opened),
-    ...callLines(indent, `${assigned}${context}_Context.initialize`, args, uses.map(used => `${used}: ${used}.context`)),
+    ...callLines(indent, `${assigned}${context}_Context.initialize`, args, uses),
   ]
   const start = between[0]?.getStart(source) ?? initialize.getStart(source)
   let edited = `${text.slice(0, start - indent.length)}${lines.join('\n')}${text.slice(initialize.getEnd())}`

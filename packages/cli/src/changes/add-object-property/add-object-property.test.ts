@@ -33,9 +33,9 @@ describe('addObjectProperty', () => {
   })
 
   test('a new argument goes after the last one, before a last comma, on lines of its own', async () => {
-    const change = { ...CHANGE, call: 'M.initialize', argument: 2, key: 'supplier', value: 'supplier', imports: [], createArgument: true }
-    expect(await edited('M.initialize(base, router)\n', change)).toBe('M.initialize(base, router, {\n  supplier,\n})\n')
-    expect(await edited('M.initialize(\n  base,\n  router,\n)\n', change)).toBe('M.initialize(\n  base,\n  router, {\n    supplier,\n  },\n)\n')
+    const change = { ...CHANGE, call: 'M.initialize', argument: 1, key: 'supplier', value: 'supplier', imports: [], createArgument: true }
+    expect(await edited('M.initialize(base)\n', change)).toBe('M.initialize(base, {\n  supplier,\n})\n')
+    expect(await edited('M.initialize(\n  base,\n)\n', change)).toBe('M.initialize(\n  base, {\n    supplier,\n  },\n)\n')
   })
 
   test('a key it has already is left alone', async () => {

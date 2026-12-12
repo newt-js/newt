@@ -41,7 +41,6 @@ newthub/
         ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
-            ├── tasks.site.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
@@ -87,7 +86,6 @@ Cada fichero abre el siguiente, desde `index.ts` hasta los módulos:
 flowchart TD
   index[index.ts] --> contexts[contexts.ts]
   contexts --> ctx[tasks.context.ts]
-  ctx --> site[tasks.site.ts]
   ctx --> auth[auth.ts]
   ctx --> task[task.module.ts]
   task --> routes[task.routes.ts]
@@ -96,7 +94,7 @@ flowchart TD
 
 - `index.ts` tiene `startBackend`: abre todos los contextos con `openContexts` y los sirve con `runContexts`. Ejecutado como programa, lo arranca en `PORT`.
 - `contexts/contexts.ts` abre cada contexto, una línea por contexto.
-- `tasks.context.ts` lee dónde responde (`tasks.site.ts`), crea el router con `authenticate` (`auth.ts`), abre la base de datos y los ficheros en `open`, y crea los módulos en `initialize`, dando a cada uno los que usa. Un módulo registra sus rutas y sus workers al crearse.
+- `tasks.context.ts` dice dónde responde (`siteOf('tasks')`), abre la base de datos, los ficheros y el router en `open` con `ContextBase.open`, le da al router `authenticate` (`auth.ts`), crea los módulos en `initialize`, dando a cada uno los que usa, y devuelve el contexto. Un módulo registra sus rutas y sus workers al crearse.
 
 ## Ficheros de la raíz
 
@@ -155,8 +153,7 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 
 | Ruta | Para qué sirve |
 |---|---|
-| `<contexto>.context.ts` | abre el contexto: base de datos, router y ficheros en `open`, módulos en `initialize` |
-| `<contexto>.site.ts` | dónde responde el contexto: su app, su API, su host |
+| `<contexto>.context.ts` | abre el contexto: dónde responde, base de datos, router y ficheros en `open`, módulos en `initialize` |
 | `migrations/` | ficheros SQL que crean y cambian las tablas |
 | `modules/` | una carpeta por módulo |
 | `scopes/` | los [scopes](/es/concepts/actor-and-scope/#scope) del contexto, como el espacio de trabajo actual; ningún comando la escribe |

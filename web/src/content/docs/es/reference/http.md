@@ -10,7 +10,6 @@ sidebar:
 ```ts
 import { HttpRouter }      from '@newt-js/core/http'
 import { bodyOf }          from '@newt-js/core/http'
-import { openData }        from '@newt-js/core/http'
 import { pageRequestFrom } from '@newt-js/core/http'
 import { runContexts }     from '@newt-js/core/http'
 import { siteOf }          from '@newt-js/core/http'
@@ -18,12 +17,19 @@ import { siteOf }          from '@newt-js/core/http'
 
 ## HttpRouter
 
-Las rutas de un contexto. Cada contexto tiene su propio router.
+Las rutas de un contexto. Cada contexto tiene su propio router: lo hace su [`ContextBase`](/es/reference/core/#contextbase) en el camino de API y el host de su sitio, con las opciones `routes` que recibe, su base de datos y su reloj, y lo guarda en `base.router`.
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const site = tasksSite()
-const router = new HttpRouter({ prefix: site.api, host: site.host })
-router.authenticateWith(authenticate)
+const site = siteOf('tasks')
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+})
+base.router.authenticateWith(authenticate)
 ```
 
 ### Opciones del constructor
@@ -34,7 +40,7 @@ router.authenticateWith(authenticate)
 |---|---|---|---|
 | `prefix` | `string` | `'/api'` | Va delante de cada ruta. El router de un contexto lleva el camino de API de su sitio, `/<contexto>/api` salvo que el sitio diga otro. `''` para ninguno. |
 | `host` | `string` | ninguno | El host propio del contexto, si responde en uno: `publicUrl()` está ahí, no en `PUBLIC_URL`. |
-| `database` | `Pick<Database, 'records'>` | ninguna | Guarda las respuestas de las rutas idempotentes (tabla `newt_idempotency_key`). Obligatoria si alguna ruta es idempotente; también puede llegar después, con `keepAnswersIn`, como hace [`openData`](#opendata). |
+| `database` | `Pick<Database, 'records'>` | ninguna | Guarda las respuestas de las rutas idempotentes (tabla `newt_idempotency_key`). Obligatoria si alguna ruta es idempotente. La base de un contexto le da a su router su propia base de datos. |
 | `clock` | `Clock` | reloj del sistema | La hora con la que caducan las claves de idempotencia. |
 
 ### Métodos
@@ -46,7 +52,6 @@ router.authenticateWith(authenticate)
 | `publicUrl` | `() => string` | Dónde responden sus rutas desde fuera, prefijo incluido: en su `host`, con el esquema de `PUBLIC_URL`, o si no en `PUBLIC_URL`. Se lee en cada llamada. |
 | `authenticateWith` | `(authenticator: Authenticator) => void` | Indica quién identifica las peticiones. Sin él, toda ruta privada responde 401. |
 | `guard` | `(path, guard: RouteGuard<Path>) => void` | Indica quién puede seguir en un camino y en lo que cuelga de él: `guard` lanza un error para rechazar. Lanza un error si no hay ninguna ruta ahí, o si el camino lleva `*`. Se da en el `initialize` del contexto, después de que sus módulos registren sus rutas. Consulta [Guards](/es/concepts/http/#guards). |
-| `keepAnswersIn` | `(database: Pick<Database, 'records'>) => void` | La base de datos que guarda las respuestas de las rutas idempotentes, si se abre después del router. |
 | `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registra una ruta. Lanza un error si el mismo método y ruta se registran dos veces. |
 | `group` | `(prefix, options?: GroupOptions<Prefix>) => HttpGroup<Prefix>` | Rutas bajo un mismo camino que comparten middleware y opciones. |
 | `answer` | `(request: Request) => Promise<Response> \| null` | Responde a una petición. `null` si ninguna ruta coincide y el camino está fuera del prefijo. |
@@ -220,7 +225,7 @@ Con `idempotency` en una ruta `POST`, el cliente puede enviar la cabecera `Idemp
 | Misma clave, la primera aún en curso | 409 `idempotency_key_in_use`. |
 
 :::caution
-Registrar una ruta idempotente lanza un error si el router no tiene `database` o si la ruta es `public`. Dale al router su `database` (en `new HttpRouter`, o con `keepAnswersIn`, como hace `openData`) antes de registrar la ruta.
+Registrar una ruta idempotente lanza un error si el router no tiene `database` o si la ruta es `public`. El router de un contexto ya tiene su base de datos: se la da su `ContextBase`. Un router hecho a mano necesita `database` en `new HttpRouter`.
 :::
 
 ## Peticiones
@@ -355,14 +360,13 @@ return runContexts(contexts, {
 })
 ```
 
-`ContextToRun` es lo que devuelve el `open` de cada contexto:
+`ContextToRun` es `Pick<BoundedContext, 'name' | 'base' | 'start' | 'stopWorker' | 'close'>`: el contexto que devuelve cada `open`. `runContexts` lee de su [`ContextBase`](/es/reference/core/#contextbase) lo que sirve:
 
-| Campo | Tipo | Qué es |
-|---|---|---|
-| `context` | `Pick<BoundedContext, 'name' \| 'base' \| 'start' \| 'stopWorker' \| 'close'>` | El contexto. |
-| `router` | `HttpRouter \| undefined` | Sus rutas, servidas por el servidor compartido (`options.serve`). Su prefijo tiene que ser el camino de API de su sitio, o `runContexts` lanza un error antes de arrancar nada. |
-| `app` | `string \| undefined` | Su app, construida aparte, servida en el camino de app de su sitio: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. Sus páginas reciben `<meta name="newt:app">` y `<meta name="newt:api">` con esos caminos, para que el frontend nunca los adivine. |
-| `site` | `Site \| undefined` | Dónde responde: su host, su camino de app y su camino de API (mira [Sitios](#sitios)). Sin él, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos contextos en el mismo camino de un host lanzan un error. |
+| De la base | Qué es |
+|---|---|
+| `base.router` | Sus rutas, servidas por el servidor compartido (`options.serve`), en el camino de API de su sitio. |
+| `base.app` | Su app, construida aparte, servida en el camino de app de su sitio: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. Sus páginas reciben `<meta name="newt:app">` y `<meta name="newt:api">` con esos caminos, para que el frontend nunca los adivine. |
+| `base.site` | Dónde responde: su host, su camino de app y su camino de API (mira [Sitios](#sitios)). Si no se le da, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos contextos en el mismo camino de un host lanzan un error. |
 
 `RunContextsOptions`:
 
@@ -378,17 +382,16 @@ return runContexts(contexts, {
 | Miembro | Tipo | Qué es |
 |---|---|---|
 | `server` | `Bun.Server` | El servidor compartido, si se dio `serve`. |
-| `context` | `(name: string) => ContextToRun['context']` | Uno de sus contextos, por su nombre. Lanza un error si no está. |
+| `context` | `(name: string) => ContextToRun` | Uno de sus contextos, por su nombre. Lanza un error si no está. |
 | `stop` | `() => Promise<void>` | Para el servidor, luego los workers, y cierra los contextos (el último primero). Lanza un `AggregateError` si falló algún paso; los demás se ejecutan igual. |
 
 ### Sitios
 
-Dónde responde un contexto. El `<contexto>.site.ts` de cada contexto da el suyo:
+Dónde responde un contexto. Cada contexto le da el suyo a `ContextBase.open`, en el `open` de su `<contexto>.context.ts`:
 
-```ts title="src/contexts/tasks/tasks.site.ts"
-export function tasksSite(): Site {
-  return siteOf('tasks')
-}
+```ts title="src/contexts/tasks/tasks.context.ts"
+const site = siteOf('tasks')
+const base = await ContextBase.open({ name: 'tasks', platform, place, site, /* ... */ })
 ```
 
 ```ts
@@ -407,30 +410,9 @@ type Site = {
 | `app` | El camino de su app, `''` para la raíz. |
 | `api` | El camino de su API, el prefijo de su router. |
 
+Sin `site`, la base de un contexto toma `{ app: '/<contexto>', api: '/<contexto>/api' }`, en cualquier host.
+
 `siteOf(context: string, given?: Partial<Site>): Site` toma lo que diga `given`, luego `<CONTEXTO>_HOST`, `<CONTEXTO>_APP` y `<CONTEXTO>_API` del `.env` (el nombre en mayúsculas, `-` como `_`), y si no `/<contexto>` y `/<contexto>/api`. En un host propio, su app está en la raíz salvo que diga otra cosa. Un camino empieza por `/`, o lanza un error; `'/'` es `''`. Para moverlos: `siteOf('tasks', { app: '/', api: '/api' })`.
-
-### openData
-
-`openData(context: string, options: DataOptions): Promise<OpenedData>` abre los datos de un contexto donde diga `place`: su base de datos (aplicando sus migraciones), sus ficheros y, si se pide, lo que envía sus emails. Su router guarda en esa base de datos las respuestas de las rutas idempotentes (`keepAnswersIn`), y sirve los ficheros cuando se guardan en disco. Si sus ficheros o su email no se pueden abrir, cierra la base de datos y lanza un error.
-
-```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
-  place,
-})
-```
-
-| `DataOptions` | Tipo | Qué es |
-|---|---|---|
-| `database` | `{ adapter: DatabaseAdapter, migrations: string }` | Su motor (`sqlite()`, `postgres()`…) y la carpeta de sus migraciones. |
-| `files` | `FilesAdapter` | Dónde van sus ficheros (`localFiles()`, `s3Files()`…). |
-| `email` | `EmailAdapter \| undefined` | Lo que envía sus emails (`smtpEmail()`), si envía alguno. |
-| `router` | `HttpRouter` | El router del contexto. |
-| `place` | `DataPlace` | `'configured'`, donde diga el `.env`, o `'memory'`, que se pierde al parar, como quieren los tests. |
-
-`OpenedData` es `{ database: Database, storage: StorageOptions, email: EmailSender | undefined }`: lo que recibe `new ContextBase`.
 
 ### Opciones de serve
 
@@ -444,7 +426,7 @@ const { database, storage } = await openData('tasks', {
 | `frontend` | `string \| FrontendMount[]` | ninguno | Una carpeta compilada o la dirección de un servidor de desarrollo, o varios frontends por camino. |
 | `proxy` | `Record<string, string>` | ninguno | Camino → URL a la que reenviar (por ejemplo, un servidor de desarrollo). |
 | `development` | `boolean` | `false` | Modo desarrollo de Bun (errores detallados). |
-| `health` | `boolean` | encendido en `runContexts`, apagado en `serve` | Sirve `GET /health-check` para todo el backend, y `GET /<contexto>/health-check` para cada contexto que sirve rutas. Público. Responde `{"status":"ok"}`, o 503 `{"status":"stopping"}` mientras se para. |
+| `health` | `boolean` | encendido en `runContexts`, apagado en `serve` | Sirve `GET /health-check` para todo el backend, y `GET /<contexto>/health-check` para cada contexto. Público. Responde `{"status":"ok"}`, o 503 `{"status":"stopping"}` mientras se para. |
 | `drainMs` | `number` | `0` | Al parar, sigue respondiendo este tiempo antes (health ya dice `stopping`). |
 | `trustProxy` | `number` | `0` | Cuántos proxies delante son de confianza para `X-Forwarded-For` y `X-Forwarded-Host`. |
 | `securityHeaders` | `Record<string, string \| null> \| false` | `SECURITY_HEADERS` | Cabeceras añadidas a cada respuesta que no las tenga. `null` quita una; `false` las quita todas. |
@@ -511,4 +493,4 @@ Las páginas HTML de una carpeta compilada llevan `x-frame-options: DENY` y una 
 | `SECURITY_HEADERS`, `CONTENT_SECURITY_POLICY` | constantes | Los valores por defecto de [Opciones de serve](#opciones-de-serve) y [Frontends](#frontends). |
 | `KeptAnswer` | tipo | Una fila de `newt_idempotency_key`. |
 
-El paquete exporta también los tipos de cada sección: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `DataOptions`, `OpenedData`, `Unchecked`.
+El paquete exporta también los tipos de cada sección: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `Unchecked`.

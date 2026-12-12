@@ -1,5 +1,5 @@
+import { HttpRouter }                 from '../../../application/http/router/http-router/http-router'
 import type { ContentSecurityPolicy } from '../frontend/content-security-policy'
-import { HttpRouter }                 from '../router/http-router/http-router'
 import type { Hsts }                  from './security-headers'
 import type { SecurityHeaders }       from './security-headers'
 

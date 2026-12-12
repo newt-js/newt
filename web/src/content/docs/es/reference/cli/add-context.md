@@ -44,7 +44,6 @@ newt add context chat
 
 ```text
   created  src/contexts/chat/chat.context.ts
-  created  src/contexts/chat/chat.site.ts
   created  src/contexts/chat/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env
@@ -55,8 +54,28 @@ Next steps:
   bun run dev
 ```
 
-- `<contexto>.context.ts` abre la base de datos y los ficheros del contexto, le da a su router el `authenticate` de `src/auth.ts`, y construye sus módulos en `initialize`.
-- `<contexto>.site.ts` dice dónde responde el contexto: su API en `/<contexto>/api` y su app en `/<contexto>`, o en `<CONTEXTO>_HOST` si `.env` lo da. Si el backend ya tiene [el auth de newt](/es/reference/cli/add-auth/), en el host de `PUBLIC_URL`, como auth.
+```ts title="src/contexts/chat/chat.context.ts"
+  static async open(
+    platform: Platform,
+    place: DataPlace,
+  ): Promise<Chat_Context> {
+    // Its app at /chat and its API at /chat/api, unless .env says otherwise.
+    const site = siteOf('chat')
+    const base = await ContextBase.open({
+      name: 'chat',
+      platform,
+      place,
+      site,
+      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+      files: localFiles(),
+    })
+    base.router.authenticateWith(authenticate)
+    const context = Chat_Context.initialize(base)
+    return context
+  }
+```
+
+- `<contexto>.context.ts` dice en `open` dónde responde el contexto, `siteOf('<contexto>')`: su API en `/<contexto>/api` y su app en `/<contexto>`, o en `<CONTEXTO>_HOST` si `.env` lo da. Si el backend ya tiene [el auth de newt](/es/reference/cli/add-auth/), en el host de `PUBLIC_URL`, como auth. Abre la base de datos, los ficheros y el router del contexto con `ContextBase.open`, le da a su router el `authenticate` de `src/auth.ts`, construye sus módulos en `initialize` y devuelve el contexto.
 - `migrations/.gitkeep` mantiene la carpeta vacía hasta que el primer módulo escribe sus migraciones.
 - `src/contexts/contexts.ts` recibe la línea que abre el contexto.
 - `src/auth.ts` solo se escribe si falta.

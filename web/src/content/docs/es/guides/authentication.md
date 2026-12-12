@@ -38,8 +38,15 @@ El que se genera devuelve `null`, así que todas las rutas privadas responden 40
 Cada contexto se lo da a su router, en su `<contexto>.context.ts`:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({ prefix: site.api, host: site.host })
-router.authenticateWith(authenticate)
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
+})
+base.router.authenticateWith(authenticate)
 ```
 
 Todos los contextos importan el mismo `authenticate`, así que una función cubre todo el backend. Un contexto puede llamar a `authenticateWith` con otra.
@@ -80,13 +87,13 @@ router.post('/sign-in', signIn, { public: true })
 |---|---|
 | `router.get(path, route, { public: true })` | una ruta |
 | `router.group(prefix, { public: true })` | todas las rutas del grupo |
-| `new HttpRouter({ public: true })` | todas las rutas del router |
+| `ContextBase.open({ routes: { public: true }, ... })` | todas las rutas del router |
 
 - Una ruta pública no tiene actor. `currentActor()` lanza un error ahí; `findCurrentActor()` devuelve `undefined`.
 - Una ruta pública no puede ser idempotente: el router lanza un error si registras una con `idempotency`.
 
 :::note
-Las rutas que sirven los ficheros locales de un contexto, que `openData` añade a su router, son públicas. Sus URLs van firmadas con `FILES_SECRET`, y eso es lo que las deja pasar. Consulta [ficheros](/es/concepts/files/).
+Las rutas que sirven los ficheros locales de un contexto, que `ContextBase.open` añade a su router, son públicas. Sus URLs van firmadas con `FILES_SECRET`, y eso es lo que las deja pasar. Consulta [ficheros](/es/concepts/files/).
 :::
 
 ### Quién puede seguir
@@ -232,7 +239,7 @@ router.get('/user-sessions/callback', async request => {
 Y el router del contexto lee su propia cookie, en lugar de `src/auth.ts`:
 
 ```ts
-router.authenticateWith(async request => {
+base.router.authenticateWith(async request => {
   const token = readSessionCookie(request, SESSION_COOKIE, { secure: SECURE })
   return token ? context.userSession.actorOf(token) : null
 })
@@ -273,7 +280,8 @@ Consulta [actor y scope](/es/concepts/actor-and-scope/).
 Los tests de módulo generados dan al router su propio autenticador, que apagan para comprobar el 401:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
-router = new HttpRouter({ prefix: '/tasks/api', database })
+context = testContext({ name: 'tasks', cluster, database })
+router = context.base.router
 signedIn = true
 router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
 ```

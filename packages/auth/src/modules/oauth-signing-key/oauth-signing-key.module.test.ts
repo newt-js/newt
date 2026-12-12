@@ -30,9 +30,9 @@ beforeEach(async () => {
   Bun.env.AUTH_SIGNING_KEYS_SECRET = Buffer.alloc(32, 7).toString('base64url')
   const database = await SqliteDatabase.open({ path: ':memory:', migrations: MIGRATIONS })
   context = testContext({ name: 'auth', cluster: new MemoryCluster(), database })
-  router = new HttpRouter({ prefix: '/auth/api', database })
+  router = context.base.router
   router.authenticateWith(async () => null)
-  oauthSigningKeys = Auth_Context.initialize(context.base, router)['oauthSigningKey']
+  oauthSigningKeys = Auth_Context.initialize(context.base)['oauthSigningKey']
 })
 
 afterEach(() => context.close())

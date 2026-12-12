@@ -1,4 +1,4 @@
-import { HttpRouter } from '../router/http-router/http-router'
+import { HttpRouter } from '../../../application/http/router/http-router/http-router'
 
 /** Where serve answers one of runContexts's contexts. */
 export type ServedSite = {

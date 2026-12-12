@@ -6,10 +6,7 @@ import { sqlite }                    from '@newt-js/core/database/sqlite'
 import { smtpEmail }                 from '@newt-js/core/email/smtp'
 import { localFiles }                from '@newt-js/core/files/local'
 import type { Authenticator }        from '@newt-js/core/http'
-import type { ContextToRun }         from '@newt-js/core/http'
-import { HttpRouter }                from '@newt-js/core/http'
 import type { Site }                 from '@newt-js/core/http'
-import { openData }                  from '@newt-js/core/http'
 import { join }                      from 'node:path'
 // --------------------------------------------------------
 import { authenticate }              from './authenticate'
@@ -38,48 +35,47 @@ export class Auth_Context extends BoundedContext {
   /** `app`: where its site serves the app with its screens, which the links it sends (login, access) go to. */
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     { app = '/' }: { app?: string } = {},
   ): Auth_Context {
-    const application = Application_Module.initialize(base, router, { app })
-    const userSignUp = UserSignUp_Module.initialize(base, router, {
+    const application = Application_Module.initialize(base, { app })
+    const userSignUp = UserSignUp_Module.initialize(base, {
       application,
     })
-    const userPasswordReset = UserPasswordReset_Module.initialize(base, router, {
+    const userPasswordReset = UserPasswordReset_Module.initialize(base, {
       application,
     })
-    const user = User_Module.initialize(base, router, {
+    const user = User_Module.initialize(base, {
       application,
       userSignUp,
     })
-    const userEmailLink = UserEmailLink_Module.initialize(base, router, {
+    const userEmailLink = UserEmailLink_Module.initialize(base, {
       application,
       user,
       userPasswordReset,
       userSignUp,
     })
-    const applicationClient = ApplicationClient_Module.initialize(base, router, {
+    const applicationClient = ApplicationClient_Module.initialize(base, {
       application,
     })
-    const userCredential = UserCredential_Module.initialize(base, router, {
+    const userCredential = UserCredential_Module.initialize(base, {
       application,
       applicationClient,
       user,
       userEmailLink,
     })
-    const signInAttempt = SignInAttempt_Module.initialize(base, router, {
+    const signInAttempt = SignInAttempt_Module.initialize(base, {
       application,
       user,
       userCredential,
     })
-    const signInSession = SignInSession_Module.initialize(base, router, {
+    const signInSession = SignInSession_Module.initialize(base, {
       signInAttempt,
       application,
       user,
       userCredential,
     })
-    const oauthSigningKey = OauthSigningKey_Module.initialize(base, router)
-    const oauthAuthorization = OauthAuthorization_Module.initialize(base, router, {
+    const oauthSigningKey = OauthSigningKey_Module.initialize(base)
+    const oauthAuthorization = OauthAuthorization_Module.initialize(base, {
       application,
       applicationClient,
       oauthSigningKey,
@@ -147,28 +143,23 @@ export class Auth_Context extends BoundedContext {
     platform: Platform,
     place: DataPlace,
     site: Site,
-  ): Promise<ContextToRun & { context: Auth_Context }> {
-    const router = new HttpRouter({ prefix: site.api, host: site.host })
-    const { database, storage, email } = await openData('auth', {
+    app?: string,
+  ): Promise<Auth_Context> {
+    const base = await ContextBase.open({
+      name: 'auth',
+      platform,
+      place,
+      site,
+      app,
       database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
       files: localFiles(),
       email: smtpEmail(),
-      router,
-      place,
     })
-    const base = new ContextBase({
-      name: 'auth',
-      platform,
-      database,
-      storage,
-      email,
-    })
-    const context = this.initialize(base, router, { app: site.app })
+    const context = this.initialize(base, { app: site.app })
     // Tokens are signed by a key made here, once: signing one never writes.
     await context.oauthSigningKey.ensureActiveKey()
-    router.authenticateWith(authenticate(context.signInSession))
-    // Its screens are in the apps that mount them, from @newt-js/auth/app: it serves none of its own.
-    return { context, router, site }
+    base.router.authenticateWith(authenticate(context.signInSession))
+    return context
   }
 
   /** Who is calling a context that uses auth in its process: the user of the session of auth's own application in its cookie. */

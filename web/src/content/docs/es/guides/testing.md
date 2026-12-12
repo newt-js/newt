@@ -53,7 +53,7 @@ import type { TestContext } from '@newt-js/core/application/testing'
 import { testContext }      from '@newt-js/core/application/testing'
 import { MemoryCluster }    from '@newt-js/core/cluster/memory'
 import { SqliteDatabase }   from '@newt-js/core/database/sqlite'
-import { HttpRouter }       from '@newt-js/core/http'
+import type { HttpRouter }  from '@newt-js/core/http'
 import { afterEach }        from 'bun:test'
 import { beforeEach }       from 'bun:test'
 import { expect }           from 'bun:test'
@@ -79,10 +79,10 @@ beforeEach(async () => {
   })
   const cluster = new MemoryCluster()
   context = testContext({ name: 'tasks', cluster, database })
-  router = new HttpRouter({ prefix: '/tasks/api', database })
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  composed = Tasks_Context.initialize(context.base, router)
+  composed = Tasks_Context.initialize(context.base)
   tasks = composed['task']
 })
 
@@ -102,7 +102,7 @@ Esto es lo que construye `beforeEach` para cada test:
 flowchart TD
   migrations[migrations/] --> db[(SQLite en memoria)]
   db --> ctx[testContext]
-  db --> router[HttpRouter]
+  ctx -->|context.base.router| router[HttpRouter]
   signedIn[autenticador del test] --> router
   ctx -->|context.base| modules[Tasks_Context.initialize]
   router --> modules
@@ -114,8 +114,8 @@ flowchart TD
 Paso a paso:
 
 1. `SqliteDatabase.open({ path: ':memory:', migrations })` abre una base de datos SQLite nueva y vacía para cada test y ejecuta en ella las migraciones del contexto. Así también se prueba tu SQL.
-2. `testContext(...)` construye el contexto alrededor de esa base de datos, con un [reloj de test](#mover-el-reloj) y un worker que solo ejecuta jobs cuando se lo pides.
-3. `new HttpRouter({ prefix: '/tasks/api', database })` y `Tasks_Context.initialize(context.base, router)` construyen los módulos del contexto y registran sus rutas, igual que el backend real. `composed['task']` llega al módulo que el contexto guarda en un campo privado.
+2. `testContext(...)` construye el contexto alrededor de esa base de datos, con un [reloj de test](#mover-el-reloj), un worker que solo ejecuta jobs cuando se lo pides y su router en `/tasks/api`.
+3. `Tasks_Context.initialize(context.base)` construye los módulos del contexto y registra sus rutas, igual que el backend real. `composed['task']` llega al módulo que el contexto guarda en un campo privado.
 4. `context.close()` cierra la base de datos después de cada test.
 
 :::note

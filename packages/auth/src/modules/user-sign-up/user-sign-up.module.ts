@@ -2,7 +2,6 @@ import { DomainEventEmitter }       from '@newt-js/core'
 import { Module }                   from '@newt-js/core'
 import { UseCase }                  from '@newt-js/core'
 import type { ContextBase }         from '@newt-js/core/application'
-import type { HttpRouter }          from '@newt-js/core/http'
 // --------------------------------------------------------
 import type { ApplicationDTO }      from '../application'
 import { UserSignUpId }             from './attributes/user-sign-up-id'
@@ -26,11 +25,10 @@ export class UserSignUp_Module extends Module {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     deps: UserSignUp_Deps,
   ): UserSignUp_Module {
     const repository = new UserSignUp_Repository(base, deps)
-    const module = new UserSignUp_Module(base, repository, router, deps)
+    const module = new UserSignUp_Module(base, repository, deps)
     return module
   }
 
@@ -44,13 +42,12 @@ export class UserSignUp_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: UserSignUp_Repository,
-    router: HttpRouter,
     private readonly deps: UserSignUp_Deps,
   ) {
     super('userSignUp', base, deps)
     // Each one sends an email: whoever asks, no one gets more than a few.
     this.ofAnEmail = base.rateLimits.define('userSignUp.ofAnEmail', { limit: 3, windowMs: 15 * 60_000 })
-    this.routes = registerUserSignUpRoutes(router, this, base.rateLimits)
+    this.routes = registerUserSignUpRoutes(base.router, this, base.rateLimits)
   }
 
   /** Someone asks to sign up to the application of a host, if it is open. */

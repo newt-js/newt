@@ -6,9 +6,9 @@ export function platformToRun(contexts: ContextToRun[], withoutContexts: Platfor
   if (contexts.length === 0 && withoutContexts) {
     return withoutContexts
   }
-  const platform = platformOf(contexts.map(({ context }) => context))
+  const platform = platformOf(contexts)
   if (withoutContexts && withoutContexts !== platform) {
-    throw new Error(`platformWithoutContexts is not the platform of ${contexts.map(({ context }) => context.name).join(', ')}: give them the same, or none`)
+    throw new Error(`platformWithoutContexts is not the platform of ${contexts.map(context => context.name).join(', ')}: give them the same, or none`)
   }
   return platform
 }

@@ -20,20 +20,16 @@ Casi todos los ficheros son privados: adjuntos de tareas, documentos. El almacen
 
 ## Cómo recibe un contexto su almacenamiento
 
-El contexto abre su almacenamiento en su `open`, con `openData`, y se lo pasa a `ContextBase` como `storage`. Esto es lo que genera `newt init` para ficheros locales:
+El contexto abre su almacenamiento en su `open`, con `ContextBase.open`, que lo guarda como el `storage` de la base. Esto es lo que genera `newt init` para ficheros locales:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
-  place,
-})
-const base = new ContextBase({
+const base = await ContextBase.open({
   name: 'tasks',
   platform,
-  database,
-  storage,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  files: localFiles(),
 })
 ```
 
@@ -62,7 +58,6 @@ export class Task_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: Task_Repository,
-    router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
     super('task', base, deps)

@@ -21,17 +21,19 @@ flowchart TD
   CD --> CT["tus tablas + tablas newt_"]
 ```
 
-Cada contexto abre su base de datos en su `open`, con `openData` y el adaptador de la base de datos con la que se creó el backend. Con SQLite, la opción por defecto:
+Cada contexto abre su base de datos en su `open`, con `ContextBase.open` y el adaptador de la base de datos con la que se creó el backend. Con SQLite, la opción por defecto:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
 // dentro de Tasks_Context.open()
-const { database, storage } = await openData('tasks', {
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
   files: localFiles(),
-  router,
-  place,
 })
 ```
 

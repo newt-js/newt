@@ -2,7 +2,6 @@ import { DomainEventEmitter }             from '@newt-js/core'
 import { Module }                         from '@newt-js/core'
 import { UseCase }                        from '@newt-js/core'
 import type { ContextBase }               from '@newt-js/core/application'
-import type { HttpRouter }                from '@newt-js/core/http'
 // --------------------------------------------------------
 import { SignInAttemptId }                from './attributes/sign-in-attempt-id'
 import { SignInStep }                     from './attributes/sign-in-step'
@@ -35,9 +34,9 @@ const USER_LOCK_WINDOW_MS = 15 * 60 * 1000
 /** Signing in step by step. It never tells whether an email exists: both ways answer the same. */
 export class SignInAttempt_Module extends Module {
 
-  static initialize(base: ContextBase, router: HttpRouter, deps: SignInAttempt_Deps): SignInAttempt_Module {
+  static initialize(base: ContextBase, deps: SignInAttempt_Deps): SignInAttempt_Module {
     const repository = new SignInAttempt_Repository(base, deps)
-    return new SignInAttempt_Module(base, repository, router, deps)
+    return new SignInAttempt_Module(base, repository, deps)
   }
 
   readonly events = {
@@ -50,11 +49,10 @@ export class SignInAttempt_Module extends Module {
   private constructor(
     private readonly base: ContextBase,
     private readonly repository: SignInAttempt_Repository,
-    router: HttpRouter,
     private readonly deps: SignInAttempt_Deps,
   ) {
     super('signInAttempt', base, deps)
-    this.routes = registerSignInAttemptRoutes(router, this, base.rateLimits)
+    this.routes = registerSignInAttemptRoutes(base.router, this, base.rateLimits)
   }
 
   @UseCase()

@@ -46,7 +46,7 @@ describe('newt add auth', () => {
     expect((await run(ADD_DEPS, ['sales/order', 'auth'], backend)).code).toBe(0)
 
     expect(await read(backend, 'src/contexts/sales/modules/order/order.deps.ts')).toContain("import type { Auth_Context } from '../../../auth/auth.context'")
-    expect(await read(backend, 'src/contexts/contexts.ts')).toContain('  const auth = await Auth_Context.open(platform, place)\n  const sales = await Sales_Context.open(platform, place, {\n    auth: auth.context,\n  })')
+    expect(await read(backend, 'src/contexts/contexts.ts')).toContain('  const auth = await Auth_Context.open(platform, place)\n  const sales = await Sales_Context.open(platform, place, {\n    auth,\n  })')
     expect(await checkGenerated(backend)).toEqual([])
   }, 60_000)
 

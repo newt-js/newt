@@ -1,4 +1,4 @@
-import { requestHost }     from '../../request/request-host/request-host'
+import { requestHost }     from '../../../../application/http/request/request-host/request-host'
 import type { ServedSite } from '../served-contexts'
 
 /** The sites a request is for: those at its host, with its port and without, or one level under; else those at none. */

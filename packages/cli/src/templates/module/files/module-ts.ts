@@ -8,7 +8,6 @@ export function moduleTs(names: ModuleNames): string {
   const lines = moduleLines(names, false)
   return `import { DomainEventEmitter, mapPage, Module, UseCase, type Page, type PageRequest } from '@newt-js/core'
 import type { ContextBase } from '@newt-js/core/application'
-import type { HttpRouter } from '@newt-js/core/http'
 import { ${type}NotFound } from './errors/${folder}-not-found'
 import { ${type}_Created } from './events/${folder}-created'
 import { ${type} } from './${folder}'

@@ -36,7 +36,7 @@ function fieldIn(source: ts.SourceFile, field: string): ts.ObjectLiteralExpressi
 }
 
 /**
- * Adds a property to an object, with its imports: to the one a call is given (`M.initialize(base, router, { … })`), or
+ * Adds a property to an object, with its imports: to the one a call is given (`M.initialize(base, { … })`), or
  * to the one a field starts as (`readonly events = { … }`). A key it has already is left alone.
  */
 export async function addObjectProperty(change: AddObjectPropertyChange, files: VirtualFiles): Promise<ChangeOutcome> {

@@ -3,7 +3,6 @@ import { Module }                                                  from '@newt-j
 import { StaleVersion }                                            from '@newt-js/core'
 import { UseCase }                                                 from '@newt-js/core'
 import type { ContextBase }                                        from '@newt-js/core/application'
-import type { HttpRouter }                                         from '@newt-js/core/http'
 // --------------------------------------------------------
 import type { ApplicationClientDTO }                               from '../application-client'
 import type { UserDTO }                                            from '../user'
@@ -109,9 +108,9 @@ function withQuery(address: string, params: Record<string, string>): string {
 /** OpenID Connect for each application: code + PKCE only, as OAuth 2.1 asks. */
 export class OauthAuthorization_Module extends Module {
 
-  static initialize(base: ContextBase, router: HttpRouter, deps: OauthAuthorization_Deps): OauthAuthorization_Module {
+  static initialize(base: ContextBase, deps: OauthAuthorization_Deps): OauthAuthorization_Module {
     const repository = new OauthAuthorization_Repository(base, deps)
-    const module = new OauthAuthorization_Module(base, repository, router, deps)
+    const module = new OauthAuthorization_Module(base, repository, deps)
     return module
   }
 
@@ -130,12 +129,11 @@ export class OauthAuthorization_Module extends Module {
   private constructor(
     private readonly base: ContextBase,
     private readonly repository: OauthAuthorization_Repository,
-    router: HttpRouter,
     private readonly deps: OauthAuthorization_Deps,
   ) {
     super('oauthAuthorization', base, deps)
-    this.prefix = router.prefix
-    this.routes = registerOauthAuthorizationRoutes(router, this, { rateLimits: base.rateLimits, signInSessions: deps.signInSession })
+    this.prefix = base.router.prefix
+    this.routes = registerOauthAuthorizationRoutes(base.router, this, { rateLimits: base.rateLimits, signInSessions: deps.signInSession })
   }
 
   /** The OpenID configuration of the application at a host: each one has its own issuer. */

@@ -54,10 +54,9 @@ The context's `initialize`, in `tasks.context.ts`, builds `project` first and ha
 ```ts title="src/contexts/tasks/tasks.context.ts"
 static initialize(
   base: ContextBase,
-  router: HttpRouter,
 ): Tasks_Context {
-  const project = Project_Module.initialize(base, router)
-  const task = Task_Module.initialize(base, router, {
+  const project = Project_Module.initialize(base)
+  const task = Task_Module.initialize(base, {
     project,
   })
   return new Tasks_Context(base, { project, task })
@@ -70,7 +69,6 @@ The module keeps them and passes them to `Module`'s constructor:
 private constructor(
   base: ContextBase,
   private readonly repository: Task_Repository,
-  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
   super('task', base, deps)
@@ -184,7 +182,7 @@ The [`route-parent`](/reference/lint/#newtroute-parent) rule checks that no modu
 Say only the members of a folder may see what is inside it, and the members are a module, `folderMember`, that uses `folder`. `folder` cannot ask it, and no child should check for all the others. Who may enter is the context's to say, with a [guard](/concepts/http/#guards):
 
 ```ts title="src/contexts/notes/notes.context.ts"
-router.guard('/folders/:folderId', async request => {
+base.router.guard('/folders/:folderId', async request => {
   await folderMember.current(request.params.folderId)
 })
 ```

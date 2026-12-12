@@ -3,7 +3,6 @@ import { platformScope }           from '../../../../application/platform/platfo
 import { ABORTED_GRACE_MS }        from '../../../../application/runtime/worker/worker/worker'
 import { serveContexts }           from '../../serve/serve-contexts/serve-contexts'
 import { platformToRun }           from '../platform-to-run/platform-to-run'
-import { routersOf }               from '../routers-of/routers-of'
 import type { ContextToRun }       from '../run-contexts-options'
 import type { RunContextsOptions } from '../run-contexts-options'
 import type { RunningContexts }    from '../run-contexts-options'
@@ -18,10 +17,9 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
   const platform = platformToRun(contexts, options.platformWithoutContexts)
   let server: Bun.Server<undefined> | undefined
   if (options.serve) {
-    routersOf(contexts)
     server = serveContexts({ ...options.serve, health: options.serve.health ?? true }, { sites: sitesOf(contexts) })
   }
-  for (const { context } of contexts) {
+  for (const context of contexts) {
     context.start()
   }
 
@@ -38,9 +36,9 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
   const running: RunningContexts = {
     ...(server ? { server } : {}),
     context: name => {
-      const found = contexts.find(({ context }) => context.name === name)
+      const found = contexts.find(context => context.name === name)
       if (!found) throw new Error(`No context named ${name} is running`)
-      return found.context
+      return found
     },
     stop: () => stopped ??= platformScope.run(platform, async () => {
       if (options.signals !== false) {
@@ -60,8 +58,8 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
       if (server) {
         await step('stopping the server', () => stopServer(server, (options.serve?.drainMs ?? 0) + stopTimeoutMs))
       }
-      await Promise.all(contexts.map(({ context }) => step(`stopping ${context.name}'s worker`, () => context.stopWorker(stopTimeoutMs))))
-      for (const { context } of contexts.toReversed()) {
+      await Promise.all(contexts.map(context => step(`stopping ${context.name}'s worker`, () => context.stopWorker(stopTimeoutMs))))
+      for (const context of contexts.toReversed()) {
         await step(`closing ${context.name}`, () => context.close())
       }
       if (failures.length > 0) {

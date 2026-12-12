@@ -108,11 +108,10 @@ readonly routes
 private constructor(
   base: ContextBase,
   private readonly repository: Task_Repository,
-  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
   super('task', base, deps)
-  this.routes = registerTaskRoutes(router, this, deps)
+  this.routes = registerTaskRoutes(base.router, this, deps)
 }
 ```
 

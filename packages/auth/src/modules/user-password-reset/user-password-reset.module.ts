@@ -2,7 +2,6 @@ import { DomainEventEmitter }              from '@newt-js/core'
 import { Module }                          from '@newt-js/core'
 import { UseCase }                         from '@newt-js/core'
 import type { ContextBase }                from '@newt-js/core/application'
-import type { HttpRouter }                 from '@newt-js/core/http'
 // --------------------------------------------------------
 import { UserPasswordResetId }             from './attributes/user-password-reset-id'
 import { UserPasswordResetNotFound }       from './errors/user-password-reset-not-found'
@@ -19,11 +18,10 @@ export class UserPasswordReset_Module extends Module {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     deps: UserPasswordReset_Deps,
   ): UserPasswordReset_Module {
     const repository = new UserPasswordReset_Repository(base, deps)
-    const module = new UserPasswordReset_Module(base, repository, router, deps)
+    const module = new UserPasswordReset_Module(base, repository, deps)
     return module
   }
 
@@ -37,13 +35,12 @@ export class UserPasswordReset_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: UserPasswordReset_Repository,
-    router: HttpRouter,
     private readonly deps: UserPasswordReset_Deps,
   ) {
     super('userPasswordReset', base, deps)
     // Each one sends an email: whoever asks, no one gets more than a few.
     this.ofAnEmail = base.rateLimits.define('userPasswordReset.ofAnEmail', { limit: 3, windowMs: 15 * 60_000 })
-    this.routes = registerUserPasswordResetRoutes(router, this, base.rateLimits)
+    this.routes = registerUserPasswordResetRoutes(base.router, this, base.rateLimits)
   }
 
   /** Someone asks to choose a new password in the application of a host. */

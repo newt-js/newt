@@ -2,7 +2,7 @@ import { describe }   from 'bun:test'
 import { expect }     from 'bun:test'
 import { test }       from 'bun:test'
 // --------------------------------------------------------
-import { HttpRouter } from '../../router/http-router/http-router'
+import { HttpRouter } from '../../../../application/http/router/http-router/http-router'
 import { answerOf }   from './answer-of'
 
 function routerAt(prefix: string, path: string, says: string): HttpRouter {

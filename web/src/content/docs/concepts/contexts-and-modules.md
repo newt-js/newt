@@ -78,11 +78,9 @@ This is what runs when the backend opens the `tasks` context:
 ```mermaid
 flowchart TD
   A["src/contexts/contexts.ts"] --> B["Tasks_Context.open"]
-  B --> D["HttpRouter"]
-  B --> C["openData"]
-  C --> E["ContextBase"]
+  B --> C["ContextBase.open"]
+  C --> E["ContextBase, with its HttpRouter"]
   E --> F["Tasks_Context.initialize"]
-  D --> F
   F --> G["Project_Module.initialize"]
   F --> H["Task_Module.initialize"]
   G -->|"given as { project }"| H
@@ -101,7 +99,7 @@ export async function openContexts(
 }
 ```
 
-Each context opens its data in `open` (its router, its database and its files) and builds its modules in `initialize`. A module that uses another gets it there, so the one it uses is built first:
+Each context opens its data in `open` with `ContextBase.open` (its database, its files and its router) and builds its modules in `initialize`. A module that uses another gets it there, so the one it uses is built first:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
@@ -110,10 +108,9 @@ export class Tasks_Context extends BoundedContext {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
   ): Tasks_Context {
-    const project = Project_Module.initialize(base, router)
-    const task = Task_Module.initialize(base, router, {
+    const project = Project_Module.initialize(base)
+    const task = Task_Module.initialize(base, {
       project,
     })
     return new Tasks_Context(base, { project, task })
@@ -137,30 +134,25 @@ export class Tasks_Context extends BoundedContext {
   static async open(
     platform: Platform,
     place: DataPlace,
-  ): Promise<ContextToRun & { context: Tasks_Context }> {
-    const site = tasksSite()
-    const router = new HttpRouter({ prefix: site.api, host: site.host })
-    router.authenticateWith(authenticate)
-    const { database, storage } = await openData('tasks', {
-      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-      files: localFiles(),
-      router,
-      place,
-    })
-    const base = new ContextBase({
+  ): Promise<Tasks_Context> {
+    const site = siteOf('tasks')
+    const base = await ContextBase.open({
       name: 'tasks',
       platform,
-      database,
-      storage,
+      place,
+      site,
+      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+      files: localFiles(),
     })
-    const context = Tasks_Context.initialize(base, router)
-    return { context, router, site }
+    base.router.authenticateWith(authenticate)
+    const context = Tasks_Context.initialize(base)
+    return context
   }
 
 }
 ```
 
-`tasksSite()`, in `tasks.site.ts`, says where the context answers: its API at `/tasks/api`. Tests call `initialize` with a database of their own.
+`siteOf('tasks')` says where the context answers: its app at `/tasks` and its API at `/tasks/api`, unless `.env` moves them. `open` returns the context itself: `runContexts` reads its router, its site and its app from its base. Tests call `initialize` with a base of their own, from `testContext`.
 
 Each module's `initialize` makes its repository and the module, which registers its routes and keeps their groups in `routes`. Its workers and tasks are fields of the module, which the context runs when it opens:
 
@@ -169,11 +161,10 @@ export class Task_Module extends Module {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     deps: Task_Deps,
   ): Task_Module {
     const repository = new Task_Repository(base)
-    const module = new Task_Module(base, repository, router, deps)
+    const module = new Task_Module(base, repository, deps)
     return module
   }
 
@@ -188,11 +179,10 @@ export class Task_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: Task_Repository,
-    router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
     super('task', base, deps)
-    this.routes = registerTaskRoutes(router, this, deps)
+    this.routes = registerTaskRoutes(base.router, this, deps)
   }
 
 }
@@ -276,4 +266,4 @@ newt add context tasks
 newt add module tasks/task
 ```
 
-`newt add context` writes the context's folder, its `.context.ts`, its `.site.ts`, its migrations folder, its lines in `.env` and `.env.example`, and opens it in `src/contexts/contexts.ts`. `newt add module` writes a module with its entity, its use cases, its routes, its table and its test. See [`newt add context`](/reference/cli/add-context/) and [`newt add module`](/reference/cli/add-module/).
+`newt add context` writes the context's folder, its `.context.ts`, its migrations folder, its lines in `.env` and `.env.example`, and opens it in `src/contexts/contexts.ts`. `newt add module` writes a module with its entity, its use cases, its routes, its table and its test. See [`newt add context`](/reference/cli/add-context/) and [`newt add module`](/reference/cli/add-module/).

@@ -9,9 +9,9 @@ newt es un backend: no escribe ningún frontend. La app de un contexto la haces 
 
 La app es o la carpeta donde se construyó o, mientras desarrollas, la dirección de su servidor de desarrollo.
 
-## Dásela a run
+## Dásela al contexto
 
-El contexto le da su app a run, junto a su router:
+El contexto le da su app a su base, como `app` en `ContextBase.open`, junto a su sitio. `runContexts` la lee de ahí, `base.app`, y la sirve:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 import { join } from 'node:path'
@@ -19,11 +19,19 @@ import { join } from 'node:path'
   static async open(
     platform: Platform,
     place: DataPlace,
-  ): Promise<ContextToRun & { context: Tasks_Context }> {
+  ): Promise<Tasks_Context> {
+    const site = siteOf('tasks')
+    const base = await ContextBase.open({
+      name: 'tasks',
+      platform,
+      place,
+      site,
+      app: Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist'),
+      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+      files: localFiles(),
+    })
     // …
-    const context = Tasks_Context.initialize(base, router)
-    const app = Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist')
-    return { context, router, site, app }
+    return context
   }
 ```
 

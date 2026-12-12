@@ -6,7 +6,6 @@
 export const AUTH_CONTEXT_TS = `import { Auth_Context as Newt_Auth_Context } from '@newt-js/auth'
 import type { DataPlace } from '@newt-js/core/application'
 import type { Platform } from '@newt-js/core/application'
-import type { ContextToRun } from '@newt-js/core/http'
 
 /**
  * auth, where everyone signs in: newt's, in \`@newt-js/auth\`, with its modules and migrations. Here it is only opened
@@ -17,7 +16,7 @@ export class Auth_Context extends Newt_Auth_Context {
   static override open(
     platform: Platform,
     place: DataPlace,
-  ): Promise<ContextToRun & { context: Auth_Context }> {
+  ): Promise<Auth_Context> {
     // Its API at the host of PUBLIC_URL, and at a subdomain of it per application, as part of its issuer
     // (an application staff's is \`http://staff.localhost:3000/auth/api\`).
     const site = {

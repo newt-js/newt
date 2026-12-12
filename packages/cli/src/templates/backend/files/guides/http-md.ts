@@ -53,7 +53,7 @@ Every route is private: without a session it answers 401. A route anyone may cal
 writes also takes a rate limit, defined from the context's base, which the module hands its routes function:
 
 \`\`\`ts
-// note.module.ts: this.routes = registerNoteRoutes(router, this, base.rateLimits)
+// note.module.ts: this.routes = registerNoteRoutes(base.router, this, base.rateLimits)
 const tries = rateLimits.define('note.shares', { limit: 20, windowMs: 60_000 })
 router.post('/shared-notes', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } })
 \`\`\`
@@ -88,9 +88,9 @@ Who may enter a path and everything under it (a workspace, only its members) is 
 
 \`\`\`ts
 // work.context.ts
-const workspace = Workspace_Module.initialize(base, router)
-const member = WorkspaceMember_Module.initialize(base, router, { workspace })
-router.guard('/workspaces/:workspaceId', async request => {
+const workspace = Workspace_Module.initialize(base)
+const member = WorkspaceMember_Module.initialize(base, { workspace })
+base.router.guard('/workspaces/:workspaceId', async request => {
   await member.current(request.params.workspaceId)
 })
 \`\`\`

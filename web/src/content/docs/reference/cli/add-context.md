@@ -44,7 +44,6 @@ newt add context chat
 
 ```text
   created  src/contexts/chat/chat.context.ts
-  created  src/contexts/chat/chat.site.ts
   created  src/contexts/chat/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env
@@ -55,8 +54,29 @@ Next steps:
   bun run dev
 ```
 
-- `<context>.context.ts` opens the context's database and files, gives its router `authenticate` from `src/auth.ts`, and builds its modules in `initialize`.
-- `<context>.site.ts` says where the context answers: its API at `/<context>/api` and its app at `/<context>`, or at `<CONTEXT>_HOST` if `.env` gives one. Once the backend has [newt's auth](/reference/cli/add-auth/), at the host of `PUBLIC_URL`, as auth is.
+
+```ts title="src/contexts/chat/chat.context.ts"
+  static async open(
+    platform: Platform,
+    place: DataPlace,
+  ): Promise<Chat_Context> {
+    // Its app at /chat and its API at /chat/api, unless .env says otherwise.
+    const site = siteOf('chat')
+    const base = await ContextBase.open({
+      name: 'chat',
+      platform,
+      place,
+      site,
+      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+      files: localFiles(),
+    })
+    base.router.authenticateWith(authenticate)
+    const context = Chat_Context.initialize(base)
+    return context
+  }
+```
+
+- `<context>.context.ts` says in `open` where the context answers, `siteOf('<context>')`: its API at `/<context>/api` and its app at `/<context>`, or at `<CONTEXT>_HOST` if `.env` gives one. Once the backend has [newt's auth](/reference/cli/add-auth/), at the host of `PUBLIC_URL`, as auth is. It opens the context's database, files and router with `ContextBase.open`, gives its router `authenticate` from `src/auth.ts`, builds its modules in `initialize`, and returns the context.
 - `migrations/.gitkeep` keeps the empty folder until the first module writes its migrations.
 - `src/contexts/contexts.ts` gets the line that opens the context.
 - `src/auth.ts` is written only if it is missing.

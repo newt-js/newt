@@ -2,7 +2,6 @@ import { DomainEventEmitter }                                        from '@newt
 import { Module }                                                    from '@newt-js/core'
 import { UseCase }                                                   from '@newt-js/core'
 import type { ContextBase }                                          from '@newt-js/core/application'
-import type { HttpRouter }                                           from '@newt-js/core/http'
 // --------------------------------------------------------
 import type { UserDTO }                                              from '../user'
 import { UserHasNoAccess }                                           from '../user'
@@ -44,11 +43,10 @@ export class UserEmailLink_Module extends Module {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     deps: UserEmailLink_Deps,
   ): UserEmailLink_Module {
     const repository = new UserEmailLink_Repository(base, deps)
-    const module = new UserEmailLink_Module(base, repository, router, deps)
+    const module = new UserEmailLink_Module(base, repository, deps)
     return module
   }
 
@@ -67,11 +65,10 @@ export class UserEmailLink_Module extends Module {
   private constructor(
     private readonly base: ContextBase,
     private readonly repository: UserEmailLink_Repository,
-    router: HttpRouter,
     private readonly deps: UserEmailLink_Deps,
   ) {
     super('userEmailLink', base, deps)
-    this.routes = registerUserEmailLinkRoutes(router, this)
+    this.routes = registerUserEmailLinkRoutes(base.router, this)
   }
 
   /** Tells someone given access, by email, with the link to set its password; one from before it was revoked is spent. Run when access is granted. */

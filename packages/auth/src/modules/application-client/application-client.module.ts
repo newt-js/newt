@@ -5,7 +5,6 @@ import type { PageRequest }                     from '@newt-js/core'
 import { UseCase }                              from '@newt-js/core'
 import { mapPage }                              from '@newt-js/core'
 import type { ContextBase }                     from '@newt-js/core/application'
-import type { HttpRouter }                      from '@newt-js/core/http'
 // --------------------------------------------------------
 import { ApplicationClient }                    from './application-client'
 import type { ApplicationClientDTO }            from './application-client.contract'
@@ -34,11 +33,10 @@ export class ApplicationClient_Module extends Module {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     deps: ApplicationClient_Deps,
   ): ApplicationClient_Module {
     const repository = new ApplicationClient_Repository(base, deps)
-    const module = new ApplicationClient_Module(base, repository, router, deps)
+    const module = new ApplicationClient_Module(base, repository, deps)
     return module
   }
 
@@ -53,11 +51,10 @@ export class ApplicationClient_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: ApplicationClient_Repository,
-    router: HttpRouter,
     private readonly deps: ApplicationClient_Deps,
   ) {
     super('applicationClient', base, deps)
-    this.routes = registerApplicationClientRoutes(router, this)
+    this.routes = registerApplicationClientRoutes(base.router, this)
   }
 
   /** A client of an application with a new secret, seen only in what this returns. */

@@ -5,24 +5,24 @@ import type { FilesKind }    from '../../stores/store-files'
 import { STORE_FILES }       from '../../stores/store-files'
 
 /** The line of <ctx>.context.ts that hands the context to run. */
-export const CONTEXT_TO_RUN = 'return { context, router, site }'
+export const CONTEXT_TO_RUN = 'return context'
 
 export type ContextStores = { database: DatabaseKind, files: FilesKind }
 
 /** The head of the initialize of <ctx>.context.ts: without the contexts it is opened with, and with them. */
 export function contextInitializeHead({ type }: ContextNames, withUses: boolean): string {
   const uses = withUses ? `    uses: ${type}_Uses,\n` : ''
-  return `  static initialize(\n    base: ContextBase,\n    router: HttpRouter,\n${uses}  ): ${type}_Context {`
+  return `  static initialize(\n    base: ContextBase,\n${uses}  ): ${type}_Context {`
 }
 
 /** The head of the open of <ctx>.context.ts: without the contexts it is opened with, and with them. */
 export function contextOpenHead({ type }: ContextNames, withUses: boolean): string {
   const uses = withUses ? `    uses: ${type}_Uses,\n` : ''
-  return `  static async open(\n    platform: Platform,\n    place: DataPlace,\n${uses}  ): Promise<ContextToRun & { context: ${type}_Context }> {`
+  return `  static async open(\n    platform: Platform,\n    place: DataPlace,\n${uses}  ): Promise<${type}_Context> {`
 }
 
 /** The line of the open of <ctx>.context.ts that initializes it: without the contexts it is opened with, and with them. */
-export const contextInitializeCall = ({ type }: ContextNames, withUses: boolean) => `    const context = ${type}_Context.initialize(base, router${withUses ? ', uses' : ''})`
+export const contextInitializeCall = ({ type }: ContextNames, withUses: boolean) => `    const context = ${type}_Context.initialize(base${withUses ? ', uses' : ''})`
 
 /** The line of <ctx>.context.ts that opens the type of the contexts it is opened with. */
 export const contextUsesHead = ({ type }: ContextNames) => `export type ${type}_Uses = {`
@@ -55,8 +55,7 @@ export function contextTs(names: ContextNames, stores: ContextStores, besideAuth
 import { BoundedContext, ContextBase, type DataPlace, type Platform } from '@newt-js/core/application'
 import { ${database.adapter} } from '${database.from}'
 import { ${files.adapter} } from '${files.from}'
-import { HttpRouter, openData, ${besideAuth ? '' : 'siteOf, '}type ContextToRun } from '@newt-js/core/http'
-import { authenticate } from '../../auth'
+${besideAuth ? '' : "import { siteOf } from '@newt-js/core/http'\n"}import { authenticate } from '../../auth'
 
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
@@ -74,20 +73,15 @@ ${contextInitializeHead(names, false)}
 
 ${contextOpenHead(names, false)}
 ${siteLines(folder, besideAuth)}
-    const router = new HttpRouter({ prefix: site.api, host: site.host })
-    router.authenticateWith(authenticate)
-    const { database, storage } = await openData('${folder}', {
-      database: { adapter: ${database.adapter}(), migrations: MIGRATIONS_FOLDER },
-      files: ${files.adapter}(),
-      router,
-      place,
-    })
-    const base = new ContextBase({
+    const base = await ContextBase.open({
       name: '${folder}',
       platform,
-      database,
-      storage,
+      place,
+      site,
+      database: { adapter: ${database.adapter}(), migrations: MIGRATIONS_FOLDER },
+      files: ${files.adapter}(),
     })
+    base.router.authenticateWith(authenticate)
 ${contextInitializeCall(names, false)}
     ${CONTEXT_TO_RUN}
   }

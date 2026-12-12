@@ -54,10 +54,9 @@ El `initialize` del contexto, en `tasks.context.ts`, construye primero `project`
 ```ts title="src/contexts/tasks/tasks.context.ts"
 static initialize(
   base: ContextBase,
-  router: HttpRouter,
 ): Tasks_Context {
-  const project = Project_Module.initialize(base, router)
-  const task = Task_Module.initialize(base, router, {
+  const project = Project_Module.initialize(base)
+  const task = Task_Module.initialize(base, {
     project,
   })
   return new Tasks_Context(base, { project, task })
@@ -70,7 +69,6 @@ El módulo las guarda y se las pasa al constructor de `Module`:
 private constructor(
   base: ContextBase,
   private readonly repository: Task_Repository,
-  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
   super('task', base, deps)
@@ -184,7 +182,7 @@ La regla [`route-parent`](/es/reference/lint/#newtroute-parent) comprueba que ni
 Supón que solo los miembros de una carpeta pueden ver lo que hay dentro, y que los miembros son un módulo, `folderMember`, que usa `folder`. `folder` no puede preguntarle, y ningún hijo debería comprobarlo por los demás. Quién puede entrar lo dice el contexto, con un [guard](/es/concepts/http/#guards):
 
 ```ts title="src/contexts/notes/notes.context.ts"
-router.guard('/folders/:folderId', async request => {
+base.router.guard('/folders/:folderId', async request => {
   await folderMember.current(request.params.folderId)
 })
 ```
