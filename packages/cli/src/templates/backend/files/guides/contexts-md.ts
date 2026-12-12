@@ -67,17 +67,17 @@ gives \`start\`, \`finish\`, \`verifyLogout\` and \`signOutUrl\`. The context ke
 | Module | What it keeps |
 |---|---|
 | \`user\` | who signed in, by auth's \`sub\` as its id, with a copy of the email and name; made by \`signIn\`, never by a route |
-| \`sign-in-session\` | its sessions, by a cookie whose token it keeps hashed, with the id_token to sign out of auth |
+| \`user-session\` | its sessions, by a cookie whose token it keeps hashed, with the id_token to sign out of auth |
 
 - The client is the session module's, in \`clients/auth/auth-client.ts\` (\`type AuthClient = OidcClient\`), with an
   adapter that reads \`<CONTEXT>_AUTH_ISSUER\`, \`_CLIENT_ID\` and \`_CLIENT_SECRET\` on first use, and one in memory for
   its tests. The context takes it as a port: \`initialize(base, router, ports: Partial<<Context>_Ports> = {})\`.
-- Its routes: \`GET /sign-in-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
-  \`GET /sign-in-sessions/callback\` (public: \`signInSession.finish\`, then \`user.signIn\`, then \`signInSession.open\`,
-  each saving only its module, and then the cookie), \`GET\` and \`DELETE /sign-in-sessions/current\`, and
-  \`POST /sign-in-sessions/backchannel-logout\` (public, \`crossOrigin\`: auth posts who signs out).
+- Its routes: \`GET /user-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
+  \`GET /user-sessions/callback\` (public: \`userSession.finish\`, then \`user.signIn\`, then \`userSession.open\`,
+  each saving only its module, and then the cookie), \`GET\` and \`DELETE /user-sessions/current\`, and
+  \`POST /user-sessions/backchannel-logout\` (public, \`crossOrigin\`: auth posts who signs out).
 - The context authenticates by its own cookie, in its \`open\`: \`router.authenticateWith\` reads it and asks
-  \`signInSession.actorOf(token)\`, in place of \`src/auth.ts\`.
+  \`userSession.actorOf(token)\`, in place of \`src/auth.ts\`.
 
 ## Files
 

@@ -203,7 +203,7 @@ const auth = oidcClient({
   issuer: Bun.env.STAFF_AUTH_ISSUER!, // http://staff.localhost:3000/auth/api
   clientId: Bun.env.STAFF_AUTH_CLIENT_ID!,
   clientSecret: Bun.env.STAFF_AUTH_CLIENT_SECRET!,
-  redirectUri: 'http://localhost:3000/staff/api/sign-in-sessions/callback',
+  redirectUri: 'http://localhost:3000/staff/api/user-sessions/callback',
 })
 ```
 
@@ -214,16 +214,16 @@ const auth = oidcClient({
 | `verifyLogout({ logoutToken })` | who auth's back-channel logout signs out, and until when; or `null` |
 | `signOutUrl({ idToken })` | where to send the browser to sign out of auth too |
 
-The context keeps what is its own in two modules: `user`, made the first time someone signs in, with auth's `sub` as its id, and `sign-in-session`, its sessions by their own cookie. Its callback runs one use case of each, as each saves only its module:
+The context keeps what is its own in two modules: `user`, made the first time someone signs in, with auth's `sub` as its id, and `user-session`, its sessions by their own cookie. Its callback runs one use case of each, as each saves only its module:
 
 ```ts
-router.get('/sign-in-sessions/callback', async request => {
+router.get('/user-sessions/callback', async request => {
   const query = Object.fromEntries(new URL(request.url).searchParams)
   const pending = readSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
   clearSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
-  const { user, idToken, returnTo } = await signInSessions.finish({ query, pending })
+  const { user, idToken, returnTo } = await userSessions.finish({ query, pending })
   const signedIn = await users.signIn(user)
-  const { session, token } = await signInSessions.open({ userId: signedIn.id, idToken })
+  const { session, token } = await userSessions.open({ userId: signedIn.id, idToken })
   setSessionCookie(request, SESSION_COOKIE, token, { secure: SECURE, maxAgeSeconds: secondsUntil(session.expiresAt) })
   return new Response(null, { status: 302, headers: { location: returnTo } })
 }, { public: true, rateLimit: { limit: callbacks, by: 'ip' } })
@@ -234,12 +234,12 @@ And the context's router reads its own cookie, in place of `src/auth.ts`:
 ```ts
 router.authenticateWith(async request => {
   const token = readSessionCookie(request, SESSION_COOKIE, { secure: SECURE })
-  return token ? context.signInSession.actorOf(token) : null
+  return token ? context.userSession.actorOf(token) : null
 })
 ```
 
 - auth has no screens: each app makes its own.
-- `POST /sign-in-sessions/backchannel-logout`, public and `crossOrigin`, is where auth says who signs out: when their access is taken away, or their password changes.
+- `POST /user-sessions/backchannel-logout`, public and `crossOrigin`, is where auth says who signs out: when their access is taken away, or their password changes.
 - The generated `docs/newt/contexts.md` of the backend tells the rest: where the client goes, its adapters, and each route.
 
 ## The actor in your code
