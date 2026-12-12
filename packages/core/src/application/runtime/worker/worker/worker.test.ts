@@ -17,7 +17,6 @@ import { AlreadyReceived }           from '../../../../domain/use-case/already-r
 import { reactionScope }             from '../../../../domain/use-case/reaction-scope/reaction-scope'
 import { UseCaseRunner }             from '../../../../domain/use-case/use-case-runner/use-case-runner'
 import { workerScope }               from '../../../../domain/use-case/worker-scope/worker-scope'
-import { EventId }                   from '../../../../domain/value-objects/event-id/event-id'
 import { uuidV7 }                    from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import { MemoryCluster }             from '../../../cluster/memory-cluster/memory-cluster'
 import type { Job }                  from '../../../database/outbox/job'
@@ -108,7 +107,7 @@ class WatchedOutbox extends MemoryOutbox {
 
 const QUEUE = 'mailer.sendWelcome_on_user.created'
 
-const created = (id = 'u1'): PublishedEvent => ({ id: uuidV7() as EventId, name: 'user.created', payload: { id }, occurredAt: '', actor: null })
+const created = (id = 'u1'): PublishedEvent => ({ id: uuidV7(), name: 'user.created', payload: { id }, occurredAt: '', actor: null })
 
 async function outboxOf(): Promise<WatchedOutbox> {
   return new WatchedOutbox(new MemoryDatabase())

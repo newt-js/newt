@@ -1,3 +1,4 @@
+import type { DTO }            from '@newt-js/core'
 import type { Resolved }       from '@newt-js/core'
 import { defineFilter }        from '@newt-js/core'
 import { z }                   from 'zod'
@@ -14,9 +15,9 @@ const LONGEST_PASSWORD = 256
 
 /** How a user proves who it is: today, a password. */
 export const UserCredentialSchema = z.object({
-  id: UserCredentialId.schema,
-  userId: UserId.schema,
-  kind: UserCredentialKind.schema,
+  id: UserCredentialId.schema(),
+  userId: UserId.schema(),
+  kind: UserCredentialKind.schema(),
   secretHash: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -29,7 +30,7 @@ export const UserCredentialPublicSchema = UserCredentialSchema.omit({
 
 /** A new password: as it was typed, never trimmed. */
 export const UserCredentialPasswordSchema = z.object({
-  userId: UserId.schema,
+  userId: UserId.schema(),
   password: z.string().min(8).max(LONGEST_PASSWORD),
 })
 
@@ -52,19 +53,19 @@ export const UserCredentialEntranceSchema = z.object({
 
 /** Whose password was set, and from which link. */
 export const UserCredentialSetFromEmailLinkSchema = z.object({
-  userId: UserId.schema,
-  emailLinkId: UserEmailLinkId.schema,
+  userId: UserId.schema(),
+  emailLinkId: UserEmailLinkId.schema(),
 })
 
 /** Whose credentials to delete, and until when they were set. */
 export const UserCredentialDeleteSchema = z.object({
-  userId: UserId.schema,
+  userId: UserId.schema(),
   setUntil: z.string(),
 })
 
 /** A password to check, old rules or not: only its length is bounded. */
 export const UserCredentialVerifySchema = z.object({
-  userId: UserId.schema,
+  userId: UserId.schema(),
   password: z.string().max(LONGEST_PASSWORD),
 })
 
@@ -72,13 +73,13 @@ export const UserCredentialVerifySchema = z.object({
 export type UserCredentialReferences = { userId: UserDTO }
 
 export const UserCredentialFilter = defineFilter({
-  userId: { field: 'userId', value: UserId.schema, ops: ['eq'] },
-  kind: { field: 'kind', value: UserCredentialKind.schema, ops: ['eq'] },
+  userId: { field: 'userId', value: UserId.schema(), ops: ['eq'] },
+  kind: { field: 'kind', value: UserCredentialKind.schema(), ops: ['eq'] },
 }, { sort: ['createdAt'] })
 
 export type UserCredentialFilterDTO = z.input<typeof UserCredentialFilter.schema>
-export type UserCredentialFields = z.infer<typeof UserCredentialSchema>
-export type UserCredentialDTO = Resolved<z.infer<typeof UserCredentialPublicSchema>, UserCredentialReferences>
+export type UserCredentialFields = DTO<typeof UserCredentialSchema>
+export type UserCredentialDTO = Resolved<DTO<typeof UserCredentialPublicSchema>, UserCredentialReferences>
 export type UserCredentialPasswordDTO =
   z.input<typeof UserCredentialPasswordSchema>
 export type UserCredentialFromEmailLinkDTO = z.input<typeof UserCredentialFromEmailLinkSchema>

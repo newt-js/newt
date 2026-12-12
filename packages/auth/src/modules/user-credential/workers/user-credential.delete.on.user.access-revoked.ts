@@ -10,8 +10,8 @@ export class UserCredential_Delete_On_User_AccessRevoked extends Worker<UserCred
     return deps.user.events.accessRevoked
   }
 
-  run(credentials: UserCredential_Module, { id, revokedAt }: User_AccessRevoked['payload']) {
-    return credentials.delete({ userId: id, setUntil: revokedAt })
+  run(credentials: UserCredential_Module, { id, revokedAt }: User_AccessRevoked['data']) {
+    return credentials.delete({ userId: id.value, setUntil: revokedAt })
   }
 
 }

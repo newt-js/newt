@@ -134,14 +134,14 @@ export class UserEmailLink_Module extends Module {
   @UseCase()
   async resendAccess(input: UserEmailLinkResendAccessDTO): Promise<void> {
     const { userId } = UserEmailLinkResendAccessSchema.parse(input)
-    const user = await this.deps.user.get(userId)
+    const user = await this.deps.user.get(userId.value)
     if (user.revokedAt !== null) {
       throw new UserHasNoAccess()
     }
     if (user.emailVerified) {
       throw new AccessAlreadyRedeemed()
     }
-    const earlier = await this.linksOf(userId, UserEmailLinkPurpose.access)
+    const earlier = await this.linksOf(userId.value, UserEmailLinkPurpose.access)
     await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name), earlier })
   }
 
@@ -152,9 +152,9 @@ export class UserEmailLink_Module extends Module {
   @UseCase()
   async issue(input: UserEmailLinkIssueDTO): Promise<UserEmailLinkIssuedDTO> {
     const { userId, returnTo } = UserEmailLinkIssueSchema.parse(input)
-    const user = await this.deps.user.get(userId)
+    const user = await this.deps.user.get(userId.value)
     const now = this.base.clock.now()
-    const earlier = await this.linksOf(userId, UserEmailLinkPurpose.access)
+    const earlier = await this.linksOf(userId.value, UserEmailLinkPurpose.access)
     for (const each of earlier) {
       each.use(now)
     }
@@ -167,7 +167,7 @@ export class UserEmailLink_Module extends Module {
   }
 
   private async linksOf(userId: string, purpose: UserEmailLinkPurpose): Promise<UserEmailLink[]> {
-    return this.repository.find({ userId: UserId.from(userId), purpose, usedAt: null })
+    return this.repository.find({ userId: new UserId(userId), purpose, usedAt: null })
   }
 
   /** A new link, sent by email; `earlier` links of the user are spent with it. Whose access was taken away gets none. */
@@ -212,7 +212,7 @@ export class UserEmailLink_Module extends Module {
   /** Spends a link once what it was for is done. */
   @UseCase()
   async markUsed(id: string): Promise<void> {
-    const [link] = await this.repository.find({ id: UserEmailLinkId.from(id) }, { limit: 1 })
+    const [link] = await this.repository.find({ id: new UserEmailLinkId(id) }, { limit: 1 })
     if (link) {
       link.use(this.base.clock.now())
       await this.repository.persist(link)

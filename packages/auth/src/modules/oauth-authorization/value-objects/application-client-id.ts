@@ -1,5 +1,7 @@
-import type { Uuid }   from '@newt-js/core'
-import { uuidFactory } from '@newt-js/core'
+import { Uuid } from '@newt-js/core'
 
-export const ApplicationClientId = uuidFactory('ApplicationClientId')
-export type ApplicationClientId = Uuid<'ApplicationClientId'>
+export class ApplicationClientId extends Uuid {
+
+  declare private readonly isApplicationClientId: true
+
+}

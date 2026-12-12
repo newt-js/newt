@@ -1,6 +1,7 @@
 import { Entity }                          from '@newt-js/core'
 import type { EntityInput }                from '@newt-js/core'
 import type { Resolved }                   from '@newt-js/core'
+import type { z }                          from 'zod'
 // --------------------------------------------------------
 import type { UserDTO }                    from '../user'
 import { UserCredential_Created }          from './events/user-credential-created'
@@ -33,7 +34,7 @@ type UserCredentialRowDTO = Resolved<UserCredentialFields, UserCredentialReferen
 export class UserCredential extends Entity<typeof UserCredentialSchema, typeof UserCredentialPublicSchema, UserCredentialReferences> {
 
   private constructor(
-    input: EntityInput<UserCredentialRowDTO>,
+    input: EntityInput<Resolved<z.input<typeof UserCredentialSchema>, UserCredentialReferences>>,
     isNew: boolean,
   ) {
     super(UserCredentialSchema, input, isNew, UserCredentialPublicSchema)

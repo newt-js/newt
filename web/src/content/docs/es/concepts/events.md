@@ -31,7 +31,8 @@ Todo evento lleva:
 | Campo | Qué es |
 |---|---|
 | `name` | el nombre que le diste, `task.completed` |
-| `payload` | lo que ha parseado el schema |
+| `payload` | lo que ha parseado el schema, como JSON: cada value object, su valor |
+| `data` | el payload tal como lo deja el schema, con sus value objects: lo que recibe un worker |
 | `occurredAt` | cuándo se creó, como fecha ISO |
 
 ### Nombres
@@ -44,7 +45,7 @@ El payload se guarda como JSON y se vuelve a leer después, así que su schema d
 
 - Solo valores JSON: strings, números, booleanos, `null`, arrays y objetos planos.
 - Sin `.transform()` ni `.default()`.
-- Brands solo sobre strings y números, que es lo que usan los [value objects](/es/concepts/value-objects/).
+- [Value objects](/es/concepts/value-objects/) como su `schema()`: el payload guarda su valor, y un worker recibe otra vez el objeto.
 
 :::tip
 `newt add event` le da al evento el schema de la entidad, así que el payload es la entidad tal como cambió. Un payload más pequeño es un `.pick()` de él, como `TaskSchema.pick({ id: true })`: el caso de uso que reacciona lee el resto de la base de datos.
@@ -138,15 +139,15 @@ export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notifi
     return deps.task.events.completed
   }
 
-  run(notifications: Notification_Module, completed: Task_Completed['payload']) {
-    return notifications.notifyAssignee({ taskId: completed.id })
+  run(notifications: Notification_Module, completed: Task_Completed['data']) {
+    return notifications.notifyAssignee({ taskId: completed.id.value })
   }
 
 }
 ```
 
 - `event(deps)` devuelve el evento con el que se ejecuta, sacado de los `events` de un módulo que recibe.
-- `run(module, payload, meta)` llama exactamente a un caso de uso de su propio módulo, con lo que lleva el evento.
+- `run(module, data, meta)` llama exactamente a un caso de uso de su propio módulo, con lo que lleva el evento. Recibe `Task_Completed['data']`, con sus value objects; el caso de uso de otro módulo recibe su valor, `completed.id.value`.
 - La clase se llama como su fichero: `notification.notify-assignee.on.task.completed.ts` contiene `Notification_NotifyAssignee_On_Task_Completed` (lint `module-files`).
 
 El módulo lo guarda en un campo, con el nombre de la clase sin el prefijo del módulo; su contexto lo pone en marcha al abrirse, con las deps que recibió el módulo:
@@ -177,8 +178,8 @@ Un módulo no se suscribe a sus propios eventos: son para los demás. Lo que su 
 | `signal` | un `AbortSignal`, que se aborta cuando el worker se para |
 
 ```ts
-run(notifications: Notification_Module, completed: Task_Completed['payload'], meta: { actor: string | null }) {
-  return notifications.notifyAssignee({ taskId: completed.id, completedBy: meta.actor })
+run(notifications: Notification_Module, completed: Task_Completed['data'], meta: { actor: string | null }) {
+  return notifications.notifyAssignee({ taskId: completed.id.value, completedBy: meta.actor })
 }
 ```
 
@@ -255,8 +256,8 @@ export class Task_AddFirstTask_On_Project_Created extends Worker<Task_Module, Ta
     return deps.project.events.created
   }
 
-  run(tasks: Task_Module, created: Project_Created['payload']) {
-    return tasks.addFirstTask({ projectId: created.id })
+  run(tasks: Task_Module, created: Project_Created['data']) {
+    return tasks.addFirstTask({ projectId: created.id.value })
   }
 
 }

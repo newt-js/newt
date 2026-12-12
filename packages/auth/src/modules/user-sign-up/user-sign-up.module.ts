@@ -68,7 +68,7 @@ export class UserSignUp_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<UserSignUpDTO> {
-    const [signUp] = await this.repository.find({ id: UserSignUpId.from(id) }, { limit: 1 })
+    const [signUp] = await this.repository.find({ id: new UserSignUpId(id) }, { limit: 1 })
     if (!signUp) {
       throw new UserSignUpNotFound()
     }

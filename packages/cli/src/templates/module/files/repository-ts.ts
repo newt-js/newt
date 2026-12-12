@@ -7,13 +7,12 @@ export function repositoryTs({ folder, type, table }: ModuleNames): string {
     `export class ${type}_Repository\n  extends Repository<${type}, ${type}Row> {`,
     `export class ${type}_Repository extends Repository<\n  ${type},\n  ${type}Row\n> {`,
   )
-  return `import { Repository, type ResolvedRow } from '@newt-js/core'
+  return `import { Repository, type DTO, type ResolvedRow } from '@newt-js/core'
 import type { ContextBase } from '@newt-js/core/application'
-import type { z } from 'zod'
 import { ${type} } from './${folder}'
 import type { ${type}Schema } from './${folder}.schema'
 
-${fitting(`type ${type}Fields = z.infer<typeof ${type}Schema>`, `type ${type}Fields =\n  z.infer<typeof ${type}Schema>`)}
+${fitting(`type ${type}Fields = DTO<typeof ${type}Schema>`, `type ${type}Fields =\n  DTO<typeof ${type}Schema>`)}
 
 ${fitting(`export type ${type}Row = ${type}Fields & { version: number }`, `export type ${type}Row =\n  ${type}Fields & { version: number }`)}
 

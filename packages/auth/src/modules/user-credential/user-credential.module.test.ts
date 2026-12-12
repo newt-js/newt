@@ -22,6 +22,7 @@ import { UnknownClient }              from './errors/unknown-client'
 import { UserCredential }             from './user-credential'
 import type { UserCredential_Module } from './user-credential.module'
 import { UserCredential_Repository }  from './user-credential.repository'
+import { UserCredentialKind }         from './value-objects/user-credential-kind'
 import { UserId }                     from './value-objects/user-id'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
@@ -37,7 +38,7 @@ let credentials: UserCredential_Module
 let applications: Application_Module
 let composed: Auth_Context
 let stored: UserCredential_Repository
-let userId: UserId
+let userId: string
 /** Whether the router's caller has a session: the setup is asked for before anyone has. */
 let signedIn: boolean
 
@@ -76,8 +77,8 @@ type UserRow = {
 async function savedUser(
   applicationId = AUTH,
   email = 'ana@example.com',
-): Promise<UserId> {
-  const id = UserId.from(Bun.randomUUIDv7())
+): Promise<string> {
+  const id = Bun.randomUUIDv7()
   const now = new Date().toISOString()
   await context.base.database.records<UserRow>('user').insert({
     id,
@@ -91,8 +92,8 @@ async function savedUser(
   return id
 }
 
-async function passwordsOf(user: UserId): Promise<UserCredential[]> {
-  return stored.find({ userId: user, kind: 'password' })
+async function passwordsOf(user: string): Promise<UserCredential[]> {
+  return stored.find({ userId: new UserId(user), kind: UserCredentialKind.password })
 }
 
 test('keeps a hash of the password, never the password', async () => {
@@ -274,7 +275,7 @@ test('two tries at once with one link set a single password', async () => {
   const done = await Promise.allSettled(tries)
 
   expect(done.filter(each => each.status === 'fulfilled')).toHaveLength(1)
-  expect(await passwordsOf(UserId.from(abelId))).toHaveLength(1)
+  expect(await passwordsOf(abelId)).toHaveLength(1)
 })
 
 test('a link expires in three days, and a wrong one tells nothing', async () => {

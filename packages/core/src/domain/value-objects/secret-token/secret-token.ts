@@ -1,26 +1,28 @@
 import { createHash }         from 'node:crypto'
 import { z }                  from 'zod'
 // --------------------------------------------------------
-import { defineValueObject }  from '../define-value-object'
+import { Text }               from '../text/text'
 import { InvalidSecretToken } from './invalid-secret-token/invalid-secret-token'
 
-const schema = z.string().regex(/^[A-Za-z0-9_-]{43}$/).brand<'SecretToken'>()
+/** A random secret, as a sign-in token: 43 characters of base64url. Keep its `hash()`, never it. */
+export class SecretToken extends Text {
 
-export function secretTokenFactory() {
-  return defineValueObject(
-    schema,
-    () => new InvalidSecretToken(),
-    {
-      generate(): SecretToken {
-        return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url') as SecretToken
-      },
+  declare private readonly isSecretToken: true
 
-      hash(value: SecretToken): string {
-        return createHash('sha256').update(value).digest('hex')
-      },
-    },
-  )
+  static override readonly rules: z.ZodType<string, string> = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+
+  static override invalid(): InvalidSecretToken {
+    return new InvalidSecretToken()
+  }
+
+  /** A new one, of 32 random bytes. */
+  static generate<C extends new(value: string) => SecretToken>(this: C): InstanceType<C> {
+    return new this(Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')) as InstanceType<C>
+  }
+
+  /** Its SHA-256, in hex: what is kept of it. */
+  hash(): string {
+    return createHash('sha256').update(this.value).digest('hex')
+  }
+
 }
-
-export type SecretToken = string & z.$brand<'SecretToken'>
-export const SecretToken = secretTokenFactory()

@@ -109,10 +109,10 @@ export class
 
   run(
     attachments: Attachment_Module,
-    card: Card_Deleted['payload'],
+    card: Card_Deleted['data'],
   ) {
     return attachments.removeOfCard(
-      card.workspaceId, card.id)
+      card.workspaceId.value, card.id.value)
   }
 }`,
   },

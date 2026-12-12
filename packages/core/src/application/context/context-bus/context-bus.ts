@@ -8,7 +8,6 @@ import type { Json }           from '../../../domain/events/event/json'
 import type { PublishedEvent } from '../../../domain/events/event/published-event'
 import type { Subscription }   from '../../../domain/events/subscription/subscription'
 import { ContextRegistry }     from '../../../domain/registry/context-registry/context-registry'
-import { EventId }             from '../../../domain/value-objects/event-id/event-id'
 import { uuidV7 }              from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import type { Database }       from '../../database/database'
 import { detached }            from '../../platform/detached/detached'
@@ -39,7 +38,7 @@ export class ContextBus implements EventBus {
   async publish(event: EventRecord): Promise<void> {
     const { database, worker } = this.parts
     const told: PublishedEvent = {
-      id: (event.id ?? uuidV7()) as EventId,
+      id: event.id ?? uuidV7(),
       name: event.name,
       payload: event.payload,
       occurredAt: event.occurredAt,

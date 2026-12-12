@@ -1,16 +1,24 @@
-import { z }                 from 'zod'
+import { z }            from 'zod'
 // --------------------------------------------------------
-import { defineValueObject } from '../define-value-object'
-import { InvalidEmail }      from './invalid-email/invalid-email'
+import { Text }         from '../text/text'
+import { InvalidEmail } from './invalid-email/invalid-email'
 
 const MAX_LENGTH = 254
 
-export function emailFactory() {
-  return defineValueObject(
-    z.string().trim().toLowerCase().pipe(z.email().max(MAX_LENGTH)).brand<'Email'>(),
-    value => new InvalidEmail(value),
-  )
-}
+/** An email address, trimmed and in lower case. */
+export class Email extends Text {
 
-export type Email = string & z.$brand<'Email'>
-export const Email = emailFactory()
+  declare private readonly isEmail: true
+
+  static override readonly rules: z.ZodType<string, string> = z.string().trim().toLowerCase().pipe(z.email().max(MAX_LENGTH))
+
+  static override invalid(value: unknown): InvalidEmail {
+    return new InvalidEmail(String(value))
+  }
+
+  /** What comes after its @: `example.com`. */
+  get domain(): string {
+    return this.value.slice(this.value.lastIndexOf('@') + 1)
+  }
+
+}

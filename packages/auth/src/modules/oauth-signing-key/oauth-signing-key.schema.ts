@@ -1,3 +1,4 @@
+import type { DTO }          from '@newt-js/core'
 import { z }                 from 'zod'
 // --------------------------------------------------------
 import { OauthSigningKeyId } from './value-objects/oauth-signing-key-id'
@@ -14,7 +15,7 @@ const PublicJwkSchema = z.object({
 
 /** A key that signs tokens; its id is the `kid` in their header, so keys can rotate. Its private half is kept encrypted. */
 export const OauthSigningKeySchema = z.object({
-  id: OauthSigningKeyId.schema,
+  id: OauthSigningKeyId.schema(),
   publicJwk: PublicJwkSchema,
   privateKeyEncrypted: z.string(),
   retiredAt: z.string().nullable(),
@@ -40,8 +41,8 @@ export const OauthSigningKeyVerifySchema = z.object({
   type: OauthSigningKeySignSchema.shape.type,
 })
 
-export type OauthSigningKeyFields = z.infer<typeof OauthSigningKeySchema>
-export type OauthSigningKeyDTO = z.infer<typeof OauthSigningKeyPublicSchema>
+export type OauthSigningKeyFields = DTO<typeof OauthSigningKeySchema>
+export type OauthSigningKeyDTO = DTO<typeof OauthSigningKeyPublicSchema>
 export type OauthSigningKeySignDTO = z.input<typeof OauthSigningKeySignSchema>
 export type OauthSigningKeyVerifyDTO = z.input<typeof OauthSigningKeyVerifySchema>
 export type PublicJwk = z.infer<typeof PublicJwkSchema>

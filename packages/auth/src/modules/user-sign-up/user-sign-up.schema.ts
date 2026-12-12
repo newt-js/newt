@@ -1,3 +1,4 @@
+import type { DTO }            from '@newt-js/core'
 import type { Resolved }       from '@newt-js/core'
 import { z }                   from 'zod'
 // --------------------------------------------------------
@@ -7,8 +8,8 @@ import { UserSignUpId }        from './value-objects/user-sign-up-id'
 
 /** Someone who asked to sign up to an application, whether its email was already there or not. */
 export const UserSignUpSchema = z.object({
-  id: UserSignUpId.schema,
-  applicationId: ApplicationId.schema,
+  id: UserSignUpId.schema(),
+  applicationId: ApplicationId.schema(),
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   name: z.string().trim().min(1).max(100),
   createdAt: z.string(),
@@ -27,5 +28,5 @@ export const UserSignUpRequestSchema = UserSignUpSchema.pick({
 /** The application someone signs up to, shown whole in its DTO. */
 export type UserSignUpReferences = { applicationId: ApplicationDTO }
 
-export type UserSignUpDTO = Resolved<z.infer<typeof UserSignUpSchema>, UserSignUpReferences>
+export type UserSignUpDTO = Resolved<DTO<typeof UserSignUpSchema>, UserSignUpReferences>
 export type UserSignUpRequestDTO = z.input<typeof UserSignUpRequestSchema>

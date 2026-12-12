@@ -7,7 +7,8 @@ import type { PublishedEvent }   from '../event/published-event'
 import { EVENT_EMITTER_BRAND }   from '../is-event-emitter/is-event-emitter'
 import type { Subscription }     from '../subscription/subscription'
 
-export class DomainEventEmitter<TPayload extends Json> {
+/** The events of one class: it publishes them as JSON, and gives each handler what its schema makes of one. */
+export class DomainEventEmitter<TPayload> {
 
   constructor(
     private readonly bus: EventBus,
@@ -26,9 +27,12 @@ export class DomainEventEmitter<TPayload extends Json> {
     if (subscription.strategy === 'handler' && eventOfQueue(subscription.queue) !== this.name) {
       throw new Error(`A handler's queue is '<module>.<use case>_on_${this.name}': '${subscription.queue}' is not`)
     }
+    const { schema } = this.eventClass
+    const { when } = subscription
     const run = async ({ id, name, payload, occurredAt, actor }: PublishedEvent, signal?: AbortSignal) => {
-      await handler(payload as TSeen, { id, name, occurredAt, actor: actor ?? null, ...(signal ? { signal } : {}) })
+      await handler(schema.parse(payload) as TSeen, { id, name, occurredAt, actor: actor ?? null, ...(signal ? { signal } : {}) })
     }
-    return this.bus.subscribe(this.name, run, subscription as Subscription)
+    const seen = when ? { ...subscription, when: (payload: Json) => when(schema.parse(payload)) } : subscription
+    return this.bus.subscribe(this.name, run, seen as Subscription)
   }
 }

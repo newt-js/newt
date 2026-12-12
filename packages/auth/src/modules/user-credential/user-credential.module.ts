@@ -84,7 +84,7 @@ export class UserCredential_Module extends Module {
   @UseCase()
   async setPassword(input: UserCredentialPasswordDTO): Promise<void> {
     const { userId, password } = UserCredentialPasswordSchema.parse(input)
-    const user = await this.deps.user.get(userId)
+    const user = await this.deps.user.get(userId.value)
     const secretHash = await Bun.password.hash(password)
     const [current] = await this.repository.find(
       { userId, kind: UserCredentialKind.password },
@@ -111,7 +111,7 @@ export class UserCredential_Module extends Module {
     if (!first) {
       return { step: 'admin', signIn }
     }
-    const ofAdmins = { userId: { in: admins.map(each => UserId.from(each.id)) } }
+    const ofAdmins = { userId: { in: admins.map(each => new UserId(each.id)) } }
     const [withPassword] = await this.repository.find(ofAdmins, { limit: 1 })
     return withPassword ? { step: 'done', signIn } : { step: 'password', admin: first, signIn }
   }
@@ -120,14 +120,14 @@ export class UserCredential_Module extends Module {
   @UseCase()
   async setFirstAdminPassword(input: UserCredentialPasswordDTO): Promise<void> {
     const { userId, password } = UserCredentialPasswordSchema.parse(input)
-    const user = await this.deps.user.get(userId)
+    const user = await this.deps.user.get(userId.value)
     if (user.application.slug !== AUTH_SLUG) {
       throw new SetupClosed()
     }
     const admins = await this.deps.user.find({
       applicationId: user.application.id,
     })
-    const ofAdmins = { userId: { in: admins.map(each => UserId.from(each.id)) } }
+    const ofAdmins = { userId: { in: admins.map(each => new UserId(each.id)) } }
     const [withPassword] = await this.repository.find(ofAdmins, { limit: 1 })
     if (withPassword) {
       throw new SetupClosed()
@@ -153,8 +153,8 @@ export class UserCredential_Module extends Module {
     const { token, password, name } = UserCredentialFromEmailLinkSchema.parse(input)
     const link = await this.deps.userEmailLink.redeemable({ token, purposes: ['access', 'reset'] })
     const secretHash = await Bun.password.hash(password)
-    const userId = UserId.from(link.user.id)
-    const emailLinkId = UserEmailLinkId.from(link.id)
+    const userId = new UserId(link.user.id)
+    const emailLinkId = new UserEmailLinkId(link.id)
     const [current] = await this.repository.find({ userId, kind: UserCredentialKind.password }, { limit: 1 })
     if (current && (link.purpose !== 'reset' || current.hasChangedSince(link.createdAt))) {
       throw new InvalidUserEmailLink()
@@ -162,7 +162,7 @@ export class UserCredential_Module extends Module {
     current?.changeSecretFromEmailLink({ secretHash, emailLinkId })
     try {
       await this.repository.persist(current ?? UserCredential.passwordFromEmailLink({ user: link.user, secretHash, emailLinkId }), {
-        defer: [this.flow(this.settleEmailLink, { emailLinkId, userId })],
+        defer: [this.flow(this.settleEmailLink, { emailLinkId: emailLinkId.value, userId: userId.value })],
       })
     } catch (error) {
       throw error instanceof DuplicateValue ? new InvalidUserEmailLink() : error
@@ -186,7 +186,7 @@ export class UserCredential_Module extends Module {
       throw new InvalidReturnTo()
     }
     const [user] = await this.deps.user.find({ applicationId: application.id, email })
-    const [credential] = user ? await this.repository.find({ userId: UserId.from(user.id) }, { limit: 1 }) : []
+    const [credential] = user ? await this.repository.find({ userId: new UserId(user.id) }, { limit: 1 }) : []
     return { application, email, returnTo, needsPassword: credential === undefined }
   }
 

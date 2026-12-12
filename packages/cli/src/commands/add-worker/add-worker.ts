@@ -133,7 +133,7 @@ export const ADD_WORKER = defineCommand({
     const schema = await Bun.file(join(cwd, file('.schema.ts'))).text().catch(() => '')
     const emitterId = `${moduleNames(emitter.module).module}Id`
     const byEmitter = pickedFields(schema, `${module.type}${useCase.type}Schema`).includes(emitterId)
-    const id = `${event.camel}.id`
+    const id = `${event.camel}.id.value`
     const input = !takesInput ? null : useCaseFound.input === 'string' ? id : `{ ${byEmitter ? emitterId : 'id'}: ${id} }`
     const eventClass = `${moduleNames(emitter.module).type}_${event.type}`
     const worker: WorkerOn = { from: emitter.from, parts: emitter.parts, eventClass, eventFrom: emitter.index }
@@ -150,7 +150,7 @@ export const ADD_WORKER = defineCommand({
     ]
     const warnings = exists ? [] : [
       ...tested ? [] : [`newt cannot tell how to make ${event.folder} happen for ${useCase.camel}, so it wrote no test of ${useCase.camel} on it: write one in ${module.folder}.module.test.ts`],
-      ...takesInput && !byEmitter ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in workers/${workerName}.ts, as { ${emitterId}: ${event.camel}.id } when ${module.type}${useCase.type}Schema picks ${emitterId}`] : [],
+      ...takesInput && !byEmitter ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in workers/${workerName}.ts, as { ${emitterId}: ${event.camel}.id.value } when ${module.type}${useCase.type}Schema picks ${emitterId}`] : [],
     ]
     const nextSteps = [`bun test ${folder}`]
     return { changes, warnings, nextSteps }

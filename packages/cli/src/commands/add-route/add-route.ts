@@ -88,7 +88,7 @@ export const ADD_ROUTE = defineCommand({
         anchor: routesHead(module, routes.includes(`${module.type}_Deps`)),
         position: 'after',
         lines: routeLine(module, useCase, shape).split('\n'),
-        imports: shape.takesInput && hasId && !shape.takesId ? [`import { ${module.type}Id } from './value-objects/${module.folder}-id'`] : [],
+        imports: [],
       } satisfies FileChange],
       ...testable ? [{ action: 'append-block' as const, path: file('.module.test.ts'), block: routeTest(module, useCase, shape), imports: ["import { spyOn } from 'bun:test'"] }] : [],
     ]

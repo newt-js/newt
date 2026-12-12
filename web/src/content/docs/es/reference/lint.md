@@ -139,7 +139,7 @@ import type { Project_Module } from '../project'                   // bien
 import { ProjectNotFound }    from '../project'                    // bien
 ```
 
-El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object propio: `value-objects/project-id.ts`, hecho con `uuidFactory('ProjectId')`. `uuidFactory` marca el id con su nombre, así que su tipo es el mismo que el `ProjectId` de `project`, y un `ProjectDTO['id']` encaja en él.
+El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object propio: `value-objects/project-id.ts`, con `class ProjectId extends Uuid`. No es la clase de `project`, así que el módulo le pasa a `project` su valor: `projectId.value`.
 
 Los módulos de un contexto nunca se usan en ciclo: en un `<módulo>.deps.ts`, se señala el import de un módulo que ya usa a este, directamente o a través de otros.
 
@@ -281,7 +281,7 @@ Por qué: todos los módulos leen de las mismas cuatro formas: `find(criteria, s
 
 ### newt/use-case-resolved
 
-Lo que devuelve un caso de uso no tiene ningún id que guarde de otra entidad: en lugar de `projectId` (un id hecho con `uuidFactory`), la entidad que nombra, `project`. Mira dentro de listas, páginas y las entidades resueltas en ellas. Un id del mismo tipo que su entidad (el `parentId` de una tarea) y un `string` a secas (un id de otro sistema) no son referencias. Necesita el programa que construye typescript-eslint.
+Lo que devuelve un caso de uso no tiene ningún id que guarde de otra entidad: en lugar de `projectId` (un id que es un value object, con su valor marcado con su clase), la entidad que nombra, `project`. Mira dentro de listas, páginas y las entidades resueltas en ellas. Un id del mismo tipo que su entidad (el `parentId` de una tarea) y un `string` a secas (un id de otro sistema) no son referencias. Necesita el programa que construye typescript-eslint.
 
 ```ts
 @UseCase()

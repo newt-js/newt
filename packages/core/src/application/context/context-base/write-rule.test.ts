@@ -49,6 +49,7 @@ class Notes extends Repository<Note, NoteRow> {
 
 class Written implements EventRecord<{ text: string }> {
   static readonly eventName = 'diary.written'
+  static readonly schema = z.object({ text: z.string() })
   readonly name = Written.eventName
   readonly occurredAt = ''
   constructor(readonly payload: { text: string }) {}

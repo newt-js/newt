@@ -10,8 +10,8 @@ export class UserEmailLink_SendResetEmail_On_UserPasswordReset_Created extends W
     return deps.userPasswordReset.events.created
   }
 
-  run(links: UserEmailLink_Module, { id }: UserPasswordReset_Created['payload']) {
-    return links.sendResetEmail(id)
+  run(links: UserEmailLink_Module, { id }: UserPasswordReset_Created['data']) {
+    return links.sendResetEmail(id.value)
   }
 
 }

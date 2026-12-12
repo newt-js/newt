@@ -1,3 +1,4 @@
+import type { DTO }            from '@newt-js/core'
 import type { Resolved }       from '@newt-js/core'
 import { defineFilter }        from '@newt-js/core'
 import { z }                   from 'zod'
@@ -11,8 +12,8 @@ const EMAIL = z.string().trim().toLowerCase().max(254).pipe(z.email())
 
 /** A user of one application: tokens say its id, never its email. */
 export const UserSchema = z.object({
-  id: UserId.schema,
-  applicationId: ApplicationId.schema,
+  id: UserId.schema(),
+  applicationId: ApplicationId.schema(),
   email: EMAIL.nullable(),
   emailVerified: z.boolean(),
   name: z.string().trim().min(1).max(100),
@@ -29,14 +30,14 @@ export const UserFirstAdminSchema = z.object({
 
 /** Someone given access to an application by an admin: it signs in by its email, so it has one. */
 export const UserGrantAccessSchema = z.object({
-  applicationId: ApplicationId.schema,
+  applicationId: ApplicationId.schema(),
   email: EMAIL,
   name: UserSchema.shape.name,
 })
 
 /** An email a client of the application vouches for: it saw that its owner reads it. */
 export const UserProveEmailSchema = z.object({
-  applicationId: ApplicationId.schema,
+  applicationId: ApplicationId.schema(),
   email: EMAIL,
 })
 
@@ -53,10 +54,10 @@ export const UserSignedUpSchema = UserAccessGrantedSchema
 export const UserAccessRevokedSchema = UserSchema.pick({ id: true, applicationId: true }).extend({ revokedAt: z.string() })
 
 export const UserFilter = defineFilter({
-  id: { field: 'id', value: UserId.schema, ops: ['eq', 'in'] },
+  id: { field: 'id', value: UserId.schema(), ops: ['eq', 'in'] },
   applicationId: {
     field: 'applicationId',
-    value: ApplicationId.schema,
+    value: ApplicationId.schema(),
     ops: ['eq'],
   },
   email: { field: 'email', value: EMAIL, ops: ['eq'] },
@@ -68,7 +69,7 @@ export const UserFilter = defineFilter({
 /** The application a user belongs to, shown whole in its DTO. */
 export type UserReferences = { applicationId: ApplicationDTO }
 
-export type UserDTO = Resolved<z.infer<typeof UserSchema>, UserReferences>
+export type UserDTO = Resolved<DTO<typeof UserSchema>, UserReferences>
 export type UserFirstAdminDTO = z.input<typeof UserFirstAdminSchema>
 export type UserGrantAccessDTO = z.input<typeof UserGrantAccessSchema>
 export type UserProveEmailDTO = z.input<typeof UserProveEmailSchema>

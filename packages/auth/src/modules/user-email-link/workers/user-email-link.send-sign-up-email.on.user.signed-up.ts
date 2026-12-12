@@ -10,8 +10,8 @@ export class UserEmailLink_SendSignUpEmail_On_User_SignedUp extends Worker<UserE
     return deps.user.events.signedUp
   }
 
-  run(links: UserEmailLink_Module, { id }: User_SignedUp['payload']) {
-    return links.sendSignUpEmail(id)
+  run(links: UserEmailLink_Module, { id }: User_SignedUp['data']) {
+    return links.sendSignUpEmail(id.value)
   }
 
 }

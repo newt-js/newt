@@ -1,5 +1,7 @@
-import type { Uuid }   from '@newt-js/core'
-import { uuidFactory } from '@newt-js/core'
+import { Uuid } from '@newt-js/core'
 
-export const UserCredentialId = uuidFactory('UserCredentialId')
-export type UserCredentialId = Uuid<'UserCredentialId'>
+export class UserCredentialId extends Uuid {
+
+  declare private readonly isUserCredentialId: true
+
+}

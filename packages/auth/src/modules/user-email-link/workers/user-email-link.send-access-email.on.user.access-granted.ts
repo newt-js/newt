@@ -10,8 +10,8 @@ export class UserEmailLink_SendAccessEmail_On_User_AccessGranted extends Worker<
     return deps.user.events.accessGranted
   }
 
-  run(links: UserEmailLink_Module, { id }: User_AccessGranted['payload']) {
-    return links.sendAccessEmail(id)
+  run(links: UserEmailLink_Module, { id }: User_AccessGranted['data']) {
+    return links.sendAccessEmail(id.value)
   }
 
 }

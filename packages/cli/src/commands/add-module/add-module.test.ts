@@ -123,7 +123,7 @@ describe('newt add module', () => {
     expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.routes.ts'))).toContain('export function registerCactusRoutes(\n  router: HttpRouter,\n  cacti: Cactus_Module,\n) {')
     expect((await run(ADD_USE_CASE, ['sales/cactus', 'water'], backend)).code).toBe(0)
     expect((await run(ADD_ROUTE, ['sales/cactus', 'water'], backend)).code).toBe(0)
-    expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.routes.ts'))).toContain("router.post('/cacti/:id/water', async request => {\n    const id = CactusId.from(request.params.id)\n    return Response.json(await cacti.water({ id }))\n  })")
+    expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.routes.ts'))).toContain("router.post('/cacti/:id/water', async request => {\n    return Response.json(await cacti.water({ id: request.params.id }))\n  })")
     expect(await checkGenerated(backend)).toEqual([])
   }, 60_000)
 

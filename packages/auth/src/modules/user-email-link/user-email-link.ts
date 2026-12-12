@@ -1,6 +1,7 @@
 import { Entity }                       from '@newt-js/core'
 import type { EntityInput }             from '@newt-js/core'
 import type { Resolved }                from '@newt-js/core'
+import type { z }                       from 'zod'
 // --------------------------------------------------------
 import type { UserDTO }                 from '../user'
 import { UserEmailLink_Created }        from './events/user-email-link-created'
@@ -14,7 +15,7 @@ import type { UserEmailLinkPurpose }    from './value-objects/user-email-link-pu
 const HOUR_MS = 60 * 60 * 1000
 
 /** How long each works: who was given access, or signed up, has some days; who asked to reset its password is there, waiting for it. */
-const LIFETIME_MS: Record<UserEmailLinkPurpose, number> = { access: 3 * 24 * HOUR_MS, reset: HOUR_MS }
+const LIFETIME_MS: Record<UserEmailLinkPurpose['value'], number> = { access: 3 * 24 * HOUR_MS, reset: HOUR_MS }
 
 export type UserEmailLinkCreateProps = {
   user: UserDTO,
@@ -28,7 +29,7 @@ type UserEmailLinkRowDTO = Resolved<UserEmailLinkFields, UserEmailLinkReferences
 export class UserEmailLink
   extends Entity<typeof UserEmailLinkSchema, typeof UserEmailLinkPublicSchema, UserEmailLinkReferences> {
 
-  private constructor(input: EntityInput<UserEmailLinkRowDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserEmailLinkSchema>, UserEmailLinkReferences>>, isNew: boolean) {
     super(UserEmailLinkSchema, input, isNew, UserEmailLinkPublicSchema)
   }
 
@@ -37,7 +38,7 @@ export class UserEmailLink
   }
 
   static create({ now, ...props }: UserEmailLinkCreateProps): UserEmailLink {
-    const expiresAt = new Date(now.getTime() + LIFETIME_MS[props.purpose]).toISOString()
+    const expiresAt = new Date(now.getTime() + LIFETIME_MS[props.purpose.value]).toISOString()
     const link = new UserEmailLink({ ...props, expiresAt, usedAt: null }, true)
     link.trackEvent(new UserEmailLink_Created(link.data))
     return link

@@ -1,3 +1,4 @@
+import type { DTO }                  from '@newt-js/core'
 import type { Resolved }             from '@newt-js/core'
 import { z }                         from 'zod'
 // --------------------------------------------------------
@@ -9,9 +10,9 @@ import { UserId }                    from './value-objects/user-id'
 
 /** What someone signed in allowed a client: its code is only ever kept hashed, and is exchanged once. */
 export const OauthAuthorizationSchema = z.object({
-  id: OauthAuthorizationId.schema,
-  clientId: ApplicationClientId.schema,
-  userId: UserId.schema,
+  id: OauthAuthorizationId.schema(),
+  clientId: ApplicationClientId.schema(),
+  userId: UserId.schema(),
   redirectUri: z.string(),
   scopes: z.array(z.string()),
   codeChallenge: z.string(),
@@ -72,7 +73,7 @@ export const OauthAuthorizationUserInfoSchema = z.object({
 
 /** Whom to tell the clients of its application that is signed out: of what it signed in to until a moment. */
 export const OauthAuthorizationSendLogoutSchema = z.object({
-  userId: UserId.schema,
+  userId: UserId.schema(),
   signedInUntil: z.string(),
 })
 
@@ -95,9 +96,9 @@ export type OauthDiscoveryDTO = {
 /** The client and the user an authorization is of, shown whole in its DTO. */
 export type OauthAuthorizationReferences = { clientId: ApplicationClientDTO, userId: UserDTO }
 
-export type OauthAuthorizationFields = z.infer<typeof OauthAuthorizationSchema>
+export type OauthAuthorizationFields = DTO<typeof OauthAuthorizationSchema>
 export type OauthAuthorizationDTO =
-  Resolved<z.infer<typeof OauthAuthorizationPublicSchema>, OauthAuthorizationReferences>
+  Resolved<DTO<typeof OauthAuthorizationPublicSchema>, OauthAuthorizationReferences>
 export type OauthAuthorizationExchangeDTO = z.input<typeof OauthAuthorizationExchangeSchema>
 export type OauthAuthorizationEndSessionDTO = z.input<typeof OauthAuthorizationEndSessionSchema>
 export type OauthAuthorizationSendLogoutDTO = z.input<typeof OauthAuthorizationSendLogoutSchema>

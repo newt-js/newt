@@ -1,16 +1,19 @@
 import { z }                 from 'zod'
 // --------------------------------------------------------
-import { defineValueObject } from '../define-value-object'
+import { Text }              from '../text/text'
 import { InvalidSearchText } from './invalid-search-text/invalid-search-text'
 
 const MAX_LENGTH = 100
 
-export function searchTextFactory() {
-  return defineValueObject(
-    z.string().trim().max(MAX_LENGTH).brand<'SearchText'>(),
-    () => new InvalidSearchText(MAX_LENGTH),
-  )
-}
+/** What someone types in a search box: trimmed, at most 100 characters, and empty too. */
+export class SearchText extends Text {
 
-export type SearchText = string & z.$brand<'SearchText'>
-export const SearchText = searchTextFactory()
+  declare private readonly isSearchText: true
+
+  static override readonly rules: z.ZodType<string, string> = z.string().trim().max(MAX_LENGTH)
+
+  static override invalid(): InvalidSearchText {
+    return new InvalidSearchText(MAX_LENGTH)
+  }
+
+}

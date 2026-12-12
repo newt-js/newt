@@ -9,7 +9,6 @@ import { DomainEvent }       from '../../events/event/domain-event'
 import { eventsOf }          from '../../events/events-of/events-of'
 import type { Subscription } from '../../events/subscription/subscription'
 import { UseCaseRunner }     from '../../use-case/use-case-runner/use-case-runner'
-import { EventId }           from '../../value-objects/event-id/event-id'
 import { isModule }          from '../is-module/is-module'
 import { Task }              from '../task/task'
 import { Worker }            from '../worker/worker'
@@ -60,7 +59,7 @@ describe('on', () => {
     expect(subscriptions.map(({ pattern, options }) => ({ pattern, options }))).toEqual([
       { pattern: 'order.placed', options: { strategy: 'handler', queue: 'order.fulfil_on_order.placed' } },
     ])
-    await subscriptions[0]!.handler({ id: 'e1' as EventId, name: 'order.placed', payload: { id: 'o1', total: 5 }, occurredAt: '', actor: null })
+    await subscriptions[0]!.handler({ id: 'e1', name: 'order.placed', payload: { id: 'o1', total: 5 }, occurredAt: '', actor: null })
     expect(orders.calls).toEqual([['fulfil', 'o1', 'e1']])
   })
 
@@ -86,7 +85,7 @@ describe('on', () => {
     const orders = new Orders()
 
     orders.on(placed, 'purge')
-    await subscriptions[0]!.handler({ id: 'e1' as EventId, name: 'order.placed', payload: { id: 'o1', total: 5 }, occurredAt: '', actor: null })
+    await subscriptions[0]!.handler({ id: 'e1', name: 'order.placed', payload: { id: 'o1', total: 5 }, occurredAt: '', actor: null })
 
     expect(orders.calls).toEqual([['purge']])
   })
@@ -99,7 +98,9 @@ describe('on', () => {
 
     orders.on(placed, 'fulfil', (order, { id }) => [order.id, id], { attempts: 10, when, queue: 'order.fulfilPlaced_on_order.placed' })
 
-    expect(subscriptions[0]!.options).toEqual({ strategy: 'handler', queue: 'order.fulfilPlaced_on_order.placed', attempts: 10, when: when as NonNullable<Subscription['when']> })
+    const { when: seen, ...options } = subscriptions[0]!.options!
+    expect(options).toEqual({ strategy: 'handler', queue: 'order.fulfilPlaced_on_order.placed', attempts: 10 })
+    expect([seen?.({ id: 'o1', total: 5 }), seen?.({ id: 'o2', total: 0 })]).toEqual([true, false])
   })
 
   test("a queue said by hand is still the module's", () => {
@@ -137,7 +138,7 @@ describe('addWorker', () => {
     expect(subscriptions.map(({ pattern, options }) => ({ pattern, options }))).toEqual([
       { pattern: 'order.placed', options: { strategy: 'handler', queue: 'order.fulfil_on_order.placed' } },
     ])
-    await subscriptions[0]!.handler({ id: 'e1' as EventId, name: 'order.placed', payload: { id: 'o1', total: 5 }, occurredAt: '', actor: null })
+    await subscriptions[0]!.handler({ id: 'e1', name: 'order.placed', payload: { id: 'o1', total: 5 }, occurredAt: '', actor: null })
     expect(orders.calls).toEqual([['fulfil', 'o1', 'e1']])
   })
 
@@ -198,7 +199,7 @@ describe('addTask', () => {
     expect(subscriptions.map(({ pattern, options }) => ({ pattern, options }))).toEqual([
       { pattern: 'order.purge', options: { strategy: 'handler', queue: 'order.purge_on_order.purge' } },
     ])
-    await subscriptions[0]!.handler({ id: 'e1' as EventId, name: 'order.purge', payload: { dueAt: '' }, occurredAt: '', actor: null })
+    await subscriptions[0]!.handler({ id: 'e1', name: 'order.purge', payload: { dueAt: '' }, occurredAt: '', actor: null })
     expect(orders.calls).toEqual([['purge']])
   })
 

@@ -122,7 +122,7 @@ Do not import another module's repository to read its table "just this once". Th
 :::
 
 :::note
-An id a module keeps of another module's entity, such as `projectId` on a task, is a value object of its own module. See [Value objects](/concepts/value-objects/).
+An id a module keeps of another module's entity, such as `projectId` on a task, is a value object of its own module, `class ProjectId extends Uuid`: hand `project` its value, `projectId.value`. See [Value objects](/concepts/value-objects/).
 :::
 
 ## Nested resources
@@ -202,8 +202,8 @@ export class Note_DeleteInFolder_On_Folder_Deleted extends Worker<Note_Module, N
     return folder.events.deleted
   }
 
-  run(notes: Note_Module, deleted: Folder_Deleted['payload']) {
-    return notes.deleteInFolder(deleted.id)
+  run(notes: Note_Module, deleted: Folder_Deleted['data']) {
+    return notes.deleteInFolder(deleted.id.value)
   }
 
 }

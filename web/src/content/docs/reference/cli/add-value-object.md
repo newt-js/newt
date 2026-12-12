@@ -46,21 +46,27 @@ newt add value-object tasks/task priority
   created  src/contexts/tasks/modules/task/errors/invalid-priority.ts
 
 Next steps:
-  give its rules to the schema it has: z.string().trim().min(1).max(100) in priority.ts
-  use it in the module's schema, Priority.schema, and where a value comes in, Priority.from(text)
+  give it its rules, z.string().trim().min(1).max(100) in priority.ts, and its logic, as methods
+  use it in the module's schema, Priority.schema(), and where a value comes in, new Priority(text)
 ```
 
 ```ts title="src/contexts/tasks/modules/task/value-objects/priority.ts"
-import { defineValueObject } from '@newt-js/core'
-import { z }                 from 'zod'
+import { Text }            from '@newt-js/core'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { InvalidPriority }   from '../errors/invalid-priority'
+import { InvalidPriority } from '../errors/invalid-priority'
 
-export const Priority = defineValueObject(
-  z.string().trim().min(1).max(100).brand<'Priority'>(),
-  text => new InvalidPriority(text),
-)
-export type Priority = z.output<typeof Priority.schema>
+export class Priority extends Text {
+
+  declare private readonly isPriority: true
+
+  static override readonly rules = z.string().trim().min(1).max(100)
+
+  static override invalid(value: unknown): InvalidPriority {
+    return new InvalidPriority(String(value))
+  }
+
+}
 ```
 
 The error is a `ValidationError` (HTTP 400) with the code `<module>.invalid_<name>`.
@@ -77,21 +83,23 @@ newt add value-object tasks/task project-id
   created  src/contexts/tasks/modules/task/value-objects/project-id.ts
 
 Next steps:
-  keep it in the module's schema, ProjectId.schema, and give it as it is to the use cases of project
+  keep it in the module's schema, ProjectId.schema(), and give its value, .value, to the use cases of project
 ```
 
 ```ts title="src/contexts/tasks/modules/task/value-objects/project-id.ts"
-import type { Uuid }   from '@newt-js/core'
-import { uuidFactory } from '@newt-js/core'
+import { Uuid } from '@newt-js/core'
 
-export const ProjectId = uuidFactory('ProjectId')
-export type ProjectId = Uuid<'ProjectId'>
+export class ProjectId extends Uuid {
+
+  declare private readonly isProjectId: true
+
+}
 ```
 
 ## Next steps
 
-- Give it its rules, in place of `z.string().trim().min(1).max(100)`.
-- Use `Priority.schema` in the module's schema, and `Priority.from(text)` where a value comes in.
+- Give it its rules, in place of `z.string().trim().min(1).max(100)`, and its logic, as methods.
+- Use `Priority.schema()` in the module's schema, and `new Priority(text)` where a value comes in.
 
 ## Errors
 

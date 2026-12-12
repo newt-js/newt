@@ -1,5 +1,7 @@
 import { Entity }              from '@newt-js/core'
 import type { EntityInput }    from '@newt-js/core'
+import type { Resolved }       from '@newt-js/core'
+import type { z }              from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
 import { User_AccessGranted }  from './events/user-access-granted'
@@ -23,7 +25,7 @@ export type UserSignUpProps = UserCreateProps & { id: UserId }
 
 export class User extends Entity<typeof UserSchema, typeof UserSchema, UserReferences> {
 
-  private constructor(input: EntityInput<UserDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserSchema>, UserReferences>>, isNew: boolean) {
     super(UserSchema, input, isNew)
   }
 

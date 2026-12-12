@@ -28,7 +28,6 @@ import type { SignInSessionOpenDTO }                     from './sign-in-session
 import { SignInSessionOpenSchema }                       from './sign-in-session.schema'
 import type { SignInSessionOpenedDTO }                   from './sign-in-session.schema'
 import { SignInSessionTokenSchema }                      from './sign-in-session.schema'
-import { SignInAttemptId }                               from './value-objects/sign-in-attempt-id'
 import { SignInStep }                                    from './value-objects/sign-in-step'
 import { SignInSession_EndOf_On_UserCredential_Updated } from './workers/sign-in-session.end-of.on.user-credential.updated'
 import { SignInSession_EndOf_On_User_AccessRevoked }     from './workers/sign-in-session.end-of.on.user.access-revoked'
@@ -74,7 +73,7 @@ export class SignInSession_Module extends Module {
   @UseCase()
   async open(input: SignInSessionOpenDTO): Promise<SignInSessionOpenedDTO> {
     const { attemptId } = SignInSessionOpenSchema.parse(input)
-    const attempt = await this.deps.signInAttempt.get(attemptId)
+    const attempt = await this.deps.signInAttempt.get(attemptId.value)
     if (attempt.completedAt === null || attempt.user?.revokedAt !== null) {
       throw new SignInNotCompleted()
     }
@@ -86,8 +85,8 @@ export class SignInSession_Module extends Module {
     const session = SignInSession.open({
       application: attempt.application,
       user: attempt.user!,
-      attemptId: SignInAttemptId.from(attempt.id),
-      amr: attempt.doneSteps.map(step => SignInStep.from(step)),
+      attemptId,
+      amr: attempt.doneSteps.map(step => new SignInStep(step)),
       tokenHash: hashOf(token),
       now,
     })
@@ -120,7 +119,7 @@ export class SignInSession_Module extends Module {
   @UseCase()
   async actorOf(input: SignInSessionActorOfDTO): Promise<{ userId: string } | null> {
     const session = await this.aliveSession(input)
-    return session ? { userId: session.userId } : null
+    return session ? { userId: session.userId.value } : null
   }
 
   /**
@@ -132,7 +131,7 @@ export class SignInSession_Module extends Module {
     const { cookies, applicationSlug, userId } = SignInSessionEndCurrentSchema.parse(input)
     const token = cookies[sentCookieOf(applicationSlug)]
     const session = token === undefined ? undefined : await this.aliveSession({ token, applicationSlug })
-    if (session?.userId !== userId) {
+    if (session?.userId.value !== userId) {
       return { endedCookie: null }
     }
     session.end(this.base.clock.now())

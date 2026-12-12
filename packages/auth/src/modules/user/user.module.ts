@@ -81,7 +81,7 @@ export class User_Module extends Module {
   @UseCase()
   async grantAccess(input: UserGrantAccessDTO): Promise<UserDTO> {
     const { applicationId, email, name } = UserGrantAccessSchema.parse(input)
-    const application = await this.deps.application.get(applicationId)
+    const application = await this.deps.application.get(applicationId.value)
     const [revoked] = await this.repository.find({ applicationId, email, revokedAt: { ne: null } }, { limit: 1 })
     revoked?.grantAccessAgain(name)
     const user = revoked ?? User.grantAccess({ application, email, name })
@@ -92,7 +92,7 @@ export class User_Module extends Module {
   /** An admin takes someone's access to its application away. Its row stays: let in again, it is the same user. */
   @UseCase()
   async revokeAccess(id: string): Promise<void> {
-    const [user] = await this.repository.find({ id: UserId.from(id) }, { limit: 1 })
+    const [user] = await this.repository.find({ id: new UserId(id) }, { limit: 1 })
     if (!user) {
       throw new UserNotFound()
     }
@@ -107,11 +107,11 @@ export class User_Module extends Module {
   @UseCase()
   async signUp(signUpId: string): Promise<void> {
     const { application, email, name } = await this.deps.userSignUp.get(signUpId)
-    const [existing] = await this.repository.find({ applicationId: ApplicationId.from(application.id), email }, { limit: 1 })
+    const [existing] = await this.repository.find({ applicationId: new ApplicationId(application.id), email }, { limit: 1 })
     if (existing) {
       return
     }
-    await this.repository.persist(User.signUp({ id: UserId.from(signUpId), application, email, name }))
+    await this.repository.persist(User.signUp({ id: new UserId(signUpId), application, email, name }))
   }
 
   /**
@@ -121,7 +121,7 @@ export class User_Module extends Module {
   @UseCase()
   async proveEmail(input: UserProveEmailDTO): Promise<UserDTO> {
     const { applicationId, email } = UserProveEmailSchema.parse(input)
-    const application = await this.deps.application.get(applicationId)
+    const application = await this.deps.application.get(applicationId.value)
     const [existing] = await this.repository.find({ applicationId, email }, { limit: 1 })
     if (existing?.isRevoked) {
       throw new UserHasNoAccess()
@@ -147,7 +147,7 @@ export class User_Module extends Module {
   /** The user proved the email is its own. Verifying twice changes nothing. */
   @UseCase()
   async verifyEmail(id: string): Promise<void> {
-    const [user] = await this.repository.find({ id: UserId.from(id) }, { limit: 1 })
+    const [user] = await this.repository.find({ id: new UserId(id) }, { limit: 1 })
     if (!user) {
       throw new UserNotFound()
     }
@@ -160,7 +160,7 @@ export class User_Module extends Module {
   async createFirstAdmin(input: UserFirstAdminDTO): Promise<UserDTO> {
     const { email, name } = UserFirstAdminSchema.parse(input)
     const [auth] = await this.deps.application.find({ slug: AUTH_SLUG })
-    const ofAuth = { applicationId: ApplicationId.from(auth!.id) }
+    const ofAuth = { applicationId: new ApplicationId(auth!.id) }
     const [anyone] = await this.repository.find(ofAuth, { limit: 1 })
     if (anyone) {
       throw new SetupClosed()
@@ -181,7 +181,7 @@ export class User_Module extends Module {
   @UseCase()
   async get(id: string): Promise<UserDTO> {
     const [user] = await this.repository.find(
-      { id: UserId.from(id) },
+      { id: new UserId(id) },
       { limit: 1 },
     )
     if (!user) {

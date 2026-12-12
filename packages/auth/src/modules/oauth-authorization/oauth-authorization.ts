@@ -1,6 +1,7 @@
 import { Entity }                            from '@newt-js/core'
 import type { EntityInput }                  from '@newt-js/core'
 import type { Resolved }                     from '@newt-js/core'
+import type { z }                            from 'zod'
 // --------------------------------------------------------
 import type { ApplicationClientDTO }         from '../application-client'
 import type { UserDTO }                      from '../user'
@@ -42,7 +43,7 @@ type OauthAuthorizationRowDTO = Resolved<OauthAuthorizationFields, OauthAuthoriz
 export class OauthAuthorization
   extends Entity<typeof OauthAuthorizationSchema, typeof OauthAuthorizationPublicSchema, OauthAuthorizationReferences> {
 
-  private constructor(input: EntityInput<OauthAuthorizationRowDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<Resolved<z.input<typeof OauthAuthorizationSchema>, OauthAuthorizationReferences>>, isNew: boolean) {
     super(OauthAuthorizationSchema, input, isNew, OauthAuthorizationPublicSchema)
   }
 
@@ -66,7 +67,7 @@ export class OauthAuthorization
     const challenge = new Bun.CryptoHasher('sha256').update(codeVerifier).digest('base64url')
     return this.data.usedAt === null
       && now < new Date(this.data.expiresAt)
-      && this.data.clientId === clientId
+      && this.data.clientId.value === clientId
       && this.data.redirectUri === redirectUri
       && CODE_VERIFIER.test(codeVerifier)
       && challenge === this.data.codeChallenge

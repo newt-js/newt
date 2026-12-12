@@ -1,12 +1,12 @@
+import type { DTO }               from '@newt-js/core'
 import { Repository }             from '@newt-js/core'
 import type { ResolvedRow }       from '@newt-js/core'
 import type { ContextBase }       from '@newt-js/core/application'
-import type { z }                 from 'zod'
 // --------------------------------------------------------
 import { Application }            from './application'
 import type { ApplicationSchema } from './application.schema'
 
-type ApplicationFields = z.infer<typeof ApplicationSchema>
+type ApplicationFields = DTO<typeof ApplicationSchema>
 
 export type ApplicationRow = ApplicationFields & { version: number }
 

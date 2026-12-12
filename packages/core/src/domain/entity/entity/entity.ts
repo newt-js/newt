@@ -6,6 +6,8 @@ import { now as clockNow }            from '../../clock/now/now'
 import type { EventRecord }           from '../../events/event/event-record'
 import type { References }            from '../../module/resolve-reference/resolve-reference'
 import type { Resolved }              from '../../module/resolve-reference/resolve-reference'
+import type { Plain }                 from '../../value-objects/plain/plain'
+import { plain }                      from '../../value-objects/plain/plain'
 import { uuidV7 }                     from '../../value-objects/uuid/uuid-v7/uuid-v7'
 import type { EntityInput }           from '../entity-input'
 import type { EntitySchema }          from '../entity-schema'
@@ -39,7 +41,10 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
   declare readonly '~references'?: TReferences
 
   private initial: Fields | null
+  /** What it keeps, as JSON: each value object, its value. */
   private current: Fields
+  /** What it keeps, as `data` gives it: its value objects, made again from `current` once it changes. */
+  private decoded: Fields | null = null
   private _isNew: boolean
   private _version: number
   private readonly publicFields: string[] | undefined
@@ -52,11 +57,11 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
 
   protected constructor(
     protected readonly schema: TSchema,
-    input: EntityInput<Resolved<z.infer<TSchema>, TReferences>>,
+    input: EntityInput<Resolved<z.input<TSchema>, TReferences>>,
     isNew: boolean,
     ...[publicSchema]: [TPublic] extends [TSchema] ? [publicSchema?: TPublic] : [publicSchema: TPublic]
   ) {
-    const id = input.id ?? uuidV7()
+    const id = plain(input.id) ?? uuidV7()
     this.publicFields = checkEntitySchema(new.target, schema, publicSchema)
     if (!isNew && input.version === undefined) {
       throw new Error(`${new.target.name} read from storage comes with its version`)
@@ -80,7 +85,7 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
       data.createdAt = now
       data.updatedAt = now
     }
-    this.current = this.parsed(data, new.target.name, id)
+    this.current = plain(this.parsed(data, new.target.name, id))
 
     if (now) {
       this.current.createdAt = now
@@ -112,15 +117,16 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
     return this._isNew || this.deletion === 'pending' || this.getChanges() !== null
   }
 
-  get id(): z.infer<TSchema> extends { id: infer Id extends string } ? Id : string {
-    return this.current.id as z.infer<TSchema> extends { id: infer Id extends string } ? Id : string
+  get id(): Plain<z.infer<TSchema>> extends { id: infer Id extends string } ? Id : string {
+    return this.current.id as Plain<z.infer<TSchema>> extends { id: infer Id extends string } ? Id : string
   }
 
   protected get data(): z.infer<TSchema> {
-    return this.current as z.infer<TSchema>
+    this.decoded ??= this.schema.parse(this.current) as Fields
+    return this.decoded as z.infer<TSchema>
   }
 
-  protected change(partial: Partial<Omit<Resolved<z.infer<TSchema>, TReferences>, 'id'>>): void {
+  protected change(partial: Partial<Omit<Resolved<z.input<TSchema>, TReferences>, 'id'>>): void {
     if (this.deletion !== 'none') {
       throw new DeletedEntityNotChangeable()
     }
@@ -137,18 +143,20 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
 
     let mutated = false
     for (const [key] of given) {
-      if (!isDeepStrictEqual(this.current[key], parsed[key])) {
-        this.current[key] = parsed[key]
+      const value = plain(parsed[key])
+      if (!isDeepStrictEqual(this.current[key], value)) {
+        this.current[key] = value
         mutated = true
       }
     }
     if (mutated) {
       this.current.updatedAt = clockNow().toISOString()
       this.changed = true
+      this.decoded = null
     }
   }
 
-  getChanges(): Partial<z.infer<TSchema>> | null {
+  getChanges(): Partial<Plain<z.infer<TSchema>>> | null {
     if (this.isNew || this.deletion !== 'none' || !this.initial) {
       return null
     }
@@ -162,16 +170,16 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
         changes[key] = value
       }
     }
-    return Object.keys(changes).length ? changes as Partial<z.infer<TSchema>> : null
+    return Object.keys(changes).length ? changes as Partial<Plain<z.infer<TSchema>>> : null
   }
 
-  getPrevious(): Partial<z.infer<TSchema>> | null {
+  getPrevious(): Partial<Plain<z.infer<TSchema>>> | null {
     const changes = this.getChanges()
     const { initial } = this
     if (!changes || !initial) {
       return null
     }
-    return Object.fromEntries(Object.keys(changes).map(key => [key, structuredClone(initial[key])])) as Partial<z.infer<TSchema>>
+    return Object.fromEntries(Object.keys(changes).map(key => [key, structuredClone(initial[key])])) as Partial<Plain<z.infer<TSchema>>>
   }
 
   hasChanged(field: keyof z.infer<TSchema>): boolean {
@@ -182,11 +190,11 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
     return changes !== null && field in changes
   }
 
-  toDTO(): Resolved<z.infer<TPublic>, TReferences> {
+  toDTO(): Resolved<Plain<z.infer<TPublic>>, TReferences> {
     const fields = this.publicFields
     const shown = fields ? Object.fromEntries(Object.entries(this.current).filter(([field]) => fields.includes(field))) : this.current
     const shape = fields ? Object.fromEntries(Object.entries(this.schema.shape).filter(([field]) => fields.includes(field))) : this.schema.shape
-    return structuredClone(shownOf(shown, shape, this.references)) as Resolved<z.infer<TPublic>, TReferences>
+    return structuredClone(shownOf(shown, shape, this.references)) as Resolved<Plain<z.infer<TPublic>>, TReferences>
   }
 
   get isDeleted(): boolean {
@@ -207,7 +215,7 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
     this.domainEvents = [...this.domainEvents.filter(each => each.name !== event.name), event]
   }
 
-  get [forRepository](): RepositoryAccess<z.infer<TSchema>> {
+  get [forRepository](): RepositoryAccess<Plain<z.infer<TSchema>>> {
     return {
       markPersisted: () => {
         this._version++
@@ -235,7 +243,7 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
         this.deletion = state.deletion
         this.rolledBack = true
       },
-      storedFields: () => structuredClone(this.current) as z.infer<TSchema>,
+      storedFields: () => structuredClone(this.current) as Plain<z.infer<TSchema>>,
       takeEvents: () => {
         const events = this.domainEvents
         this.domainEvents = []

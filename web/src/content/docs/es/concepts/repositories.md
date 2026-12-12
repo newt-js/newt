@@ -13,14 +13,14 @@ El `Repository` de newt ya sabe leer, guardar, comprobar versiones y publicar ev
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
 import { Repository }       from '@newt-js/core'
+import type { DTO }         from '@newt-js/core'
 import type { ResolvedRow } from '@newt-js/core'
 import type { ContextBase } from '@newt-js/core/application'
-import type { z }           from 'zod'
 // --------------------------------------------------------
 import { Task }             from './task'
 import type { TaskSchema }  from './task.schema'
 
-type TaskFields = z.infer<typeof TaskSchema>
+type TaskFields = DTO<typeof TaskSchema>
 
 export type TaskRow = TaskFields & { version: number }
 

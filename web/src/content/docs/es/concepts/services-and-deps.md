@@ -122,7 +122,7 @@ No importes el repositorio de otro módulo para leer su tabla "solo esta vez". E
 :::
 
 :::note
-El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object de su propio módulo. Ver [Value objects](/es/concepts/value-objects/).
+El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object de su propio módulo, `class ProjectId extends Uuid`: a `project` le pasa su valor, `projectId.value`. Ver [Value objects](/es/concepts/value-objects/).
 :::
 
 ## Recursos anidados
@@ -202,8 +202,8 @@ export class Note_DeleteInFolder_On_Folder_Deleted extends Worker<Note_Module, N
     return folder.events.deleted
   }
 
-  run(notes: Note_Module, deleted: Folder_Deleted['payload']) {
-    return notes.deleteInFolder(deleted.id)
+  run(notes: Note_Module, deleted: Folder_Deleted['data']) {
+    return notes.deleteInFolder(deleted.id.value)
   }
 
 }

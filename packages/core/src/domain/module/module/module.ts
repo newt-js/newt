@@ -42,7 +42,7 @@ export abstract class Module {
     useCaseRunner.registry?.module(this, deps)
   }
 
-  on<TPayload extends Json, K extends UseCaseName<this>, TSeen extends TPayload = TPayload>(
+  on<TPayload, K extends UseCaseName<this>, TSeen extends TPayload = TPayload>(
     event: Pick<DomainEventEmitter<TPayload>, 'name' | 'subscribe'>,
     useCase: K,
     ...[args, options]: Reaction<this[K], TPayload, TSeen>
@@ -62,7 +62,7 @@ export abstract class Module {
   }
 
   /** Runs `worker` on its event, from now on: its context does, for each worker the module holds in a field. */
-  addWorker<D, TPayload extends Json>(worker: Worker<this, D, TPayload>, deps: D): () => void {
+  addWorker<D, TPayload>(worker: Worker<this, D, TPayload>, deps: D): () => void {
     const event = worker.event(deps)
     const subscription: Subscription<TPayload, TPayload> = {
       strategy: 'handler',

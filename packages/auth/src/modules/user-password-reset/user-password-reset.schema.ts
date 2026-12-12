@@ -1,3 +1,4 @@
+import type { DTO }            from '@newt-js/core'
 import type { Resolved }       from '@newt-js/core'
 import { z }                   from 'zod'
 // --------------------------------------------------------
@@ -7,8 +8,8 @@ import { UserPasswordResetId } from './value-objects/user-password-reset-id'
 
 /** Someone who asked to choose a new password in an application, whether it has a user with that email or not. */
 export const UserPasswordResetSchema = z.object({
-  id: UserPasswordResetId.schema,
-  applicationId: ApplicationId.schema,
+  id: UserPasswordResetId.schema(),
+  applicationId: ApplicationId.schema(),
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -23,5 +24,5 @@ export const UserPasswordResetCreateSchema = UserPasswordResetSchema.pick({ emai
 /** The application it was asked for in, shown whole in its DTO. */
 export type UserPasswordResetReferences = { applicationId: ApplicationDTO }
 
-export type UserPasswordResetDTO = Resolved<z.infer<typeof UserPasswordResetSchema>, UserPasswordResetReferences>
+export type UserPasswordResetDTO = Resolved<DTO<typeof UserPasswordResetSchema>, UserPasswordResetReferences>
 export type UserPasswordResetCreateDTO = z.input<typeof UserPasswordResetCreateSchema>

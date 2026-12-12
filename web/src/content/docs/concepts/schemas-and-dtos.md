@@ -14,13 +14,14 @@ Writing the rules once, in the schema, means the entity, the use cases, the rout
 Each module keeps its schemas in `<module>.schema.ts`. It is the module's contract with the rest of the app:
 
 ```ts title="src/contexts/tasks/modules/task/task.schema.ts"
+import type { DTO }     from '@newt-js/core'
 import { defineFilter } from '@newt-js/core'
 import { z }            from 'zod'
 // --------------------------------------------------------
 import { TaskId }       from './value-objects/task-id'
 
 export const TaskSchema = z.object({
-  id: TaskId.schema,
+  id: TaskId.schema(),
   name: z.string().trim().min(1).max(100),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -29,11 +30,11 @@ export const TaskSchema = z.object({
 export const TaskCreateSchema = TaskSchema.pick({ name: true })
 
 export const TaskFilter = defineFilter({
-  id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
+  id: { field: 'id', value: TaskId.schema(), ops: ['eq', 'in'] },
   name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
 }, { sort: ['name', 'createdAt'] })
 
-export type TaskDTO = z.infer<typeof TaskSchema>
+export type TaskDTO = DTO<typeof TaskSchema>
 export type TaskCreateDTO = z.input<typeof TaskCreateSchema>
 export type TaskFilterDTO = z.input<typeof TaskFilter.schema>
 export type TaskSortDTO = z.input<typeof TaskFilter.sortSchema>
@@ -48,11 +49,11 @@ This is how everything in the file comes from `TaskSchema` and the id's value ob
 
 ```mermaid
 flowchart TD
-  V[TaskId.schema] --> S[TaskSchema]
+  V["TaskId.schema()"] --> S[TaskSchema]
   V --> F[TaskFilter]
   S -->|pick name| C[TaskCreateSchema]
   S -->|pick id| K[TaskCompleteTaskSchema]
-  S -->|z.infer| D[TaskDTO]
+  S -->|DTO| D[TaskDTO]
   S -->|parses its data| E[Task entity]
 ```
 
@@ -85,20 +86,20 @@ If the input does not pass, zod throws a `ZodError`, and HTTP answers `400` with
 
 The lint rule `use-case-params` checks that every parameter typed with an input DTO is parsed with its schema.
 
-## DTO types: z.input and z.infer
+## DTO types: z.input and DTO
 
-A schema has two types: what it takes and what it gives back after parsing. They differ when the schema transforms values or fills in defaults.
+A schema has two types: what it takes, and what it gives back as JSON. They differ when the schema fills in defaults, and where it holds value objects: parsing makes a `TaskId` of the id, and the DTO holds its value.
 
 | Type | Is | Use it for |
 |---|---|---|
 | `z.input<typeof S>` | What a caller may send, before parsing. | A use case's parameters. |
-| `z.infer<typeof S>` | What parsing gives back. | What a use case returns. |
+| `DTO<typeof S>` | What parsing gives back, as JSON: each value object, its value. | What a use case returns. |
 
 With `priority: z.string().default('normal')`, the input type has `priority?: string` and the output type has `priority: string`. A caller may leave it out; the use case always gets it.
 
-That is why the generated code types `TaskCreateDTO` with `z.input` and `TaskDTO` with `z.infer`.
+That is why the generated code types `TaskCreateDTO` with `z.input` and `TaskDTO` with `DTO`. The entity holds what parsing gives back, value objects and all; its `toDTO()` returns the `DTO`.
 
-An entity that references others shows them in its DTO: `Resolved<z.infer<typeof OrderSchema>, OrderReferences>` puts `customer` in place of `customerId`. See [Entities](/concepts/entities/#references-to-other-modules).
+An entity that references others shows them in its DTO: `Resolved<DTO<typeof OrderSchema>, OrderReferences>` puts `customer` in place of `customerId`. See [Entities](/concepts/entities/#references-to-other-modules).
 
 ## Filters
 
@@ -113,10 +114,10 @@ Each entry of `fields` is a name clients use, with:
 | Key | What it is |
 |---|---|
 | `field` | The entity's field it reads, as `'projectId'`. |
-| `value` | The zod schema of a value, as `TaskId.schema`. |
+| `value` | The zod schema of a value, as `TaskId.schema()`. |
 | `ops` | The operators allowed on it. |
 
-The name and the field can differ: `project: { field: 'projectId', value: ProjectId.schema, ops: ['eq'] }`.
+The name and the field can differ: `project: { field: 'projectId', value: ProjectId.schema(), ops: ['eq'] }`.
 
 ### Operators
 

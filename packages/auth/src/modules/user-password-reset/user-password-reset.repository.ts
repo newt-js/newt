@@ -1,13 +1,13 @@
+import type { DTO }                     from '@newt-js/core'
 import { Repository }                   from '@newt-js/core'
 import type { ResolvedRow }             from '@newt-js/core'
 import type { ContextBase }             from '@newt-js/core/application'
-import type { z }                       from 'zod'
 // --------------------------------------------------------
 import { UserPasswordReset }            from './user-password-reset'
 import type { UserPasswordReset_Deps }  from './user-password-reset.deps'
 import type { UserPasswordResetSchema } from './user-password-reset.schema'
 
-type UserPasswordResetFields = z.infer<typeof UserPasswordResetSchema>
+type UserPasswordResetFields = DTO<typeof UserPasswordResetSchema>
 
 export type UserPasswordResetRow = UserPasswordResetFields & { version: number }
 

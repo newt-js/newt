@@ -1,9 +1,7 @@
-import type { Json } from '../event/json'
-
 /** A handler's queue: `<module>.<use case>_on_<event>`. */
 export type HandlerQueue = `${string}.${string}_on_${string}`
 
-export type Subscription<TPayload extends Json = Json, TSeen extends TPayload = TPayload> = (
+export type Subscription<TPayload = unknown, TSeen extends TPayload = TPayload> = (
   | {
       strategy: 'fire-and-forget'
     }

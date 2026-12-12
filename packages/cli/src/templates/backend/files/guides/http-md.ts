@@ -133,8 +133,8 @@ each use case has to remember.
    })
    \`\`\`
 
-4. Its use cases take no \`workspaceId\`: they read it with \`currentWorkspaceId()\`, and brand it with the module's own
-   value object before handing it to another module: \`WorkspaceId.from(currentWorkspaceId())\`.
+4. Its use cases take no \`workspaceId\`: they read it with \`currentWorkspaceId()\`, and check it with the module's own
+   value object: \`new WorkspaceId(currentWorkspaceId())\`.
 
 - Workers and tasks run in no scope: a worker enters the one its event says, with \`workspaceScope.run\`.
   A flow carries every scope it was deferred in.

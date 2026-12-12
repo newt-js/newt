@@ -139,7 +139,7 @@ import type { Project_Module } from '../project'                   // right
 import { ProjectNotFound }    from '../project'                    // right
 ```
 
-An id a module keeps of another module's entity, such as a task's `projectId`, is a value object of its own: `value-objects/project-id.ts`, made with `uuidFactory('ProjectId')`. A `uuidFactory` brands the id with its name, so its type is the same as `project`'s own `ProjectId`, and a `ProjectDTO['id']` fits it.
+An id a module keeps of another module's entity, such as a task's `projectId`, is a value object of its own: `value-objects/project-id.ts`, with `class ProjectId extends Uuid`. It is not `project`'s class, so the module hands `project` its value: `projectId.value`.
 
 The modules of a context never use each other in a cycle: in a `<module>.deps.ts`, an import of a module that already uses this one, directly or through others, is reported.
 
@@ -281,7 +281,7 @@ Why: every module reads the same four ways: `find(criteria, sort?)`, `get(id)`, 
 
 ### newt/use-case-resolved
 
-What a use case returns holds no id it keeps of another entity: in place of `projectId` (an id made with `uuidFactory`), the entity it names, `project`. It looks through lists, pages and the entities resolved in them. An id of its own entity's kind (a task's `parentId`) and a plain `string` (an id of another system) are no reference. It needs the program typescript-eslint builds.
+What a use case returns holds no id it keeps of another entity: in place of `projectId` (an id that is a value object, its value branded with its class), the entity it names, `project`. It looks through lists, pages and the entities resolved in them. An id of its own entity's kind (a task's `parentId`) and a plain `string` (an id of another system) are no reference. It needs the program typescript-eslint builds.
 
 ```ts
 @UseCase()

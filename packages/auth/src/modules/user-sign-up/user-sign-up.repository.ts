@@ -1,13 +1,13 @@
+import type { DTO }              from '@newt-js/core'
 import { Repository }            from '@newt-js/core'
 import type { ResolvedRow }      from '@newt-js/core'
 import type { ContextBase }      from '@newt-js/core/application'
-import type { z }                from 'zod'
 // --------------------------------------------------------
 import { UserSignUp }            from './user-sign-up'
 import type { UserSignUp_Deps }  from './user-sign-up.deps'
 import type { UserSignUpSchema } from './user-sign-up.schema'
 
-type UserSignUpFields = z.infer<typeof UserSignUpSchema>
+type UserSignUpFields = DTO<typeof UserSignUpSchema>
 
 export type UserSignUpRow = UserSignUpFields & { version: number }
 

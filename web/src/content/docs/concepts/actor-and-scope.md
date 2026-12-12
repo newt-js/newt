@@ -94,8 +94,8 @@ const task = await runAsActor({ userId: 'ana' }, () =>
 When an event is emitted, newt records who emitted it: the `userId` of the current actor, or `null`. A worker reads it from the third argument of its `run`, `meta`:
 
 ```ts title="src/contexts/tasks/modules/notification/workers/notification.notify-assignee.on.task.completed.ts"
-run(notifications: Notification_Module, completed: Task_Completed['payload'], meta: { actor: string | null }) {
-  return notifications.notifyAssignee({ taskId: completed.id, completedBy: meta.actor })
+run(notifications: Notification_Module, completed: Task_Completed['data'], meta: { actor: string | null }) {
+  return notifications.notifyAssignee({ taskId: completed.id.value, completedBy: meta.actor })
 }
 ```
 

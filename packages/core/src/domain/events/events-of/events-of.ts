@@ -1,13 +1,13 @@
 import type { z }                from 'zod'
 // --------------------------------------------------------
+import type { Plain }            from '../../value-objects/plain/plain'
 import type { EventBus }         from '../bus/event-bus'
 import { DomainEventEmitter }    from '../domain-event-emitter/domain-event-emitter'
 import type { EventSchema }      from '../event/domain-event'
 import type { DomainEventClass } from '../event/domain-event-class'
-import type { Json }             from '../event/json'
 
 export type EmittersOf<Classes> = {
-  readonly [K in keyof Classes]: Classes[K] extends DomainEventClass<infer Payload extends Json> ? DomainEventEmitter<Payload> : never
+  readonly [K in keyof Classes]: Classes[K] extends DomainEventClass<infer Payload> ? DomainEventEmitter<Payload> : never
 }
 
 /**
@@ -15,11 +15,11 @@ export type EmittersOf<Classes> = {
  * schema it says is the one it extends `DomainEvent` with. `never` when not, which eventsOf refuses.
  */
 type Checked<Classes> = {
-  [K in keyof Classes]: Classes[K] extends { readonly schema: infer S extends z.ZodType<Json, Json> } & DomainEventClass<infer Payload extends Json>
-    ? [S] extends [EventSchema<S>] ? [Payload, z.output<S>] extends [z.output<S>, Payload] ? Classes[K] : never : never
+  [K in keyof Classes]: Classes[K] extends { readonly schema: infer S extends z.ZodType, new(payload: never): { payload: infer P } }
+    ? [S] extends [EventSchema<S>] ? [P, Plain<z.output<S>>] extends [Plain<z.output<S>>, P] ? Classes[K] : never : never
     : Classes[K]
 }
 
-export function eventsOf<Classes extends Record<string, DomainEventClass<any>>>(bus: EventBus, classes: Classes & Checked<Classes>): EmittersOf<Classes> {
+export function eventsOf<Classes extends Record<string, DomainEventClass<any, any>>>(bus: EventBus, classes: Classes & Checked<Classes>): EmittersOf<Classes> {
   return Object.fromEntries(Object.entries(classes).map(([key, eventClass]) => [key, new DomainEventEmitter(bus, eventClass)])) as EmittersOf<Classes>
 }

@@ -10,8 +10,8 @@ export class UserEmailLink_AnswerRepeatedSignUp_On_UserSignUp_Created extends Wo
     return deps.userSignUp.events.created
   }
 
-  run(links: UserEmailLink_Module, { id }: UserSignUp_Created['payload']) {
-    return links.answerRepeatedSignUp(id)
+  run(links: UserEmailLink_Module, { id }: UserSignUp_Created['data']) {
+    return links.answerRepeatedSignUp(id.value)
   }
 
 }

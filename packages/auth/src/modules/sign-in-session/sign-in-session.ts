@@ -1,6 +1,7 @@
 import { Entity }                       from '@newt-js/core'
 import type { EntityInput }             from '@newt-js/core'
 import type { Resolved }                from '@newt-js/core'
+import type { z }                       from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }          from '../application'
 import type { UserDTO }                 from '../user'
@@ -31,7 +32,7 @@ type SignInSessionRowDTO = Resolved<SignInSessionFields, SignInSessionReferences
 export class SignInSession
   extends Entity<typeof SignInSessionSchema, typeof SignInSessionPublicSchema, SignInSessionReferences> {
 
-  private constructor(input: EntityInput<SignInSessionRowDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<Resolved<z.input<typeof SignInSessionSchema>, SignInSessionReferences>>, isNew: boolean) {
     super(SignInSessionSchema, input, isNew, SignInSessionPublicSchema)
   }
 

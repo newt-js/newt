@@ -1,24 +1,26 @@
-import { now }                    from '../../clock/now/now'
-import { allOf }                  from '../../criteria/all-of/all-of'
-import type { Criteria }          from '../../criteria/criteria/criteria'
-import type { EntitySchema }      from '../../entity/entity-schema'
-import { Entity }                 from '../../entity/entity/entity'
-import { forRepository }          from '../../entity/for-repository/for-repository'
-import type { Resolved }          from '../../module/resolve-reference/resolve-reference'
-import { resolveReference }       from '../../module/resolve-reference/resolve-reference'
-import type { Page }              from '../../pagination/page'
-import type { PageRequest }       from '../../pagination/page-request'
-import { toPage }                 from '../../pagination/to-page/to-page'
-import { BaseRepository }         from '../base-repository/base-repository'
-import type { ReadOptions }       from '../read-options'
-import type { FindOptions }       from '../records/find-options'
-import type { NewRow }            from '../records/new-row'
-import type { Records }           from '../records/records'
-import type { RowCount }          from '../records/row-count'
-import type { StoredRow }         from '../records/stored-row'
-import type { RepositoryDeps }    from '../repository-deps'
-import type { RepositoryOptions } from '../repository-options'
-import type { SaveHooks }         from '../save-hooks'
+import { now }                     from '../../clock/now/now'
+import { allOf }                   from '../../criteria/all-of/all-of'
+import type { Criteria }           from '../../criteria/criteria/criteria'
+import type { EntitySchema }       from '../../entity/entity-schema'
+import { Entity }                  from '../../entity/entity/entity'
+import { forRepository }           from '../../entity/for-repository/for-repository'
+import type { Resolved }           from '../../module/resolve-reference/resolve-reference'
+import { resolveReference }        from '../../module/resolve-reference/resolve-reference'
+import type { Page }               from '../../pagination/page'
+import type { PageRequest }        from '../../pagination/page-request'
+import { toPage }                  from '../../pagination/to-page/to-page'
+import { plain }                   from '../../value-objects/plain/plain'
+import { BaseRepository }          from '../base-repository/base-repository'
+import type { ReadOptions }        from '../read-options'
+import type { FindOptions }        from '../records/find-options'
+import type { NewRow }             from '../records/new-row'
+import type { Records }            from '../records/records'
+import type { RowCount }           from '../records/row-count'
+import type { StoredRow }          from '../records/stored-row'
+import type { RepositoryCriteria } from '../repository-criteria'
+import type { RepositoryDeps }     from '../repository-deps'
+import type { RepositoryOptions }  from '../repository-options'
+import type { SaveHooks }          from '../save-hooks'
 
 type SoftDeletedRow = StoredRow & { deletedAt: string | null, updatedAt: string }
 
@@ -54,7 +56,7 @@ export abstract class Repository<
     return row as Partial<NewRow<Row>>
   }
 
-  async find(criteria: Criteria<Row> = {}, options: ReadOptions<Row> = {}): Promise<E[]> {
+  async find(criteria: RepositoryCriteria<Row> = {}, options: ReadOptions<Row> = {}): Promise<E[]> {
     const { everyScope, ...findOptions } = options
     const rows = await this.records.find(this.visible(criteria, everyScope), findOptions)
     const { references } = this.options
@@ -62,16 +64,16 @@ export abstract class Repository<
     return resolved.map(row => this.toEntity(row as ResolvedRow<Row, E>))
   }
 
-  count(criteria?: Criteria<Row>, options?: { everyScope?: boolean | undefined }): Promise<number>
-  count<K extends keyof Row & string>(criteria: Criteria<Row> | undefined, options: { by: readonly K[], everyScope?: boolean | undefined }): Promise<RowCount<Row, K>[]>
-  count<K extends keyof Row & string>(criteria: Criteria<Row> = {}, options: { by?: readonly K[], everyScope?: boolean | undefined } = {}): Promise<number | RowCount<Row, K>[]> {
+  count(criteria?: RepositoryCriteria<Row>, options?: { everyScope?: boolean | undefined }): Promise<number>
+  count<K extends keyof Row & string>(criteria: RepositoryCriteria<Row> | undefined, options: { by: readonly K[], everyScope?: boolean | undefined }): Promise<RowCount<Row, K>[]>
+  count<K extends keyof Row & string>(criteria: RepositoryCriteria<Row> = {}, options: { by?: readonly K[], everyScope?: boolean | undefined } = {}): Promise<number | RowCount<Row, K>[]> {
     const visible = this.visible(criteria, options.everyScope)
     return options.by ? this.records.countBy(visible, options.by) : this.records.count(visible)
   }
 
-  async paginate(criteria: Criteria<Row>, page: PageRequest, options: { newestFirst?: boolean | undefined, everyScope?: boolean | undefined } = {}): Promise<Page<E>> {
+  async paginate(criteria: RepositoryCriteria<Row>, page: PageRequest, options: { newestFirst?: boolean | undefined, everyScope?: boolean | undefined } = {}): Promise<Page<E>> {
     const { newestFirst, everyScope } = options
-    const next = page.cursor ? allOf(criteria, { id: { [newestFirst ? 'lt' : 'gt']: page.cursor } } as Criteria<Row>) : criteria
+    const next = page.cursor ? allOf(criteria as Criteria<Row>, { id: { [newestFirst ? 'lt' : 'gt']: page.cursor } } as Criteria<Row>) : criteria
     const orderBy = newestFirst ? [{ field: 'id', direction: 'desc' }] as FindOptions<Row>['orderBy'] : undefined
     const [entities, total] = await Promise.all([
       this.find(next, { limit: page.size + 1, orderBy, everyScope }),
@@ -80,10 +82,10 @@ export abstract class Repository<
     return toPage(entities, { size: page.size, cursor: entity => entity.id, total })
   }
 
-  async purge(criteria: Criteria<Row>): Promise<number> {
+  async purge(criteria: RepositoryCriteria<Row>): Promise<number> {
     let removed = 0
     await this.saveRows(async () => {
-      removed = await this.records.deleteMany(criteria)
+      removed = await this.records.deleteMany(plain(criteria) as Criteria<Row>)
     })
     return removed
   }
@@ -108,7 +110,9 @@ export abstract class Repository<
     return this.records.update(entity.id, entity.version, this.toChanges(entity))
   }
 
-  private visible(criteria: Criteria<Row>, everyScope = false): Criteria<Row> {
+  /** What it is asked for, with each value object as its value, in the scope it sees. */
+  private visible(given: RepositoryCriteria<Row>, everyScope = false): Criteria<Row> {
+    const criteria = plain(given) as Criteria<Row>
     const { softDelete, scope } = this.options
     const scoped = scope !== 'none' && !everyScope ? allOf(criteria, { [scope.field]: scope.current() } as Criteria<Row>) : criteria
     return softDelete ? allOf(scoped, NOT_DELETED as Criteria<Row>) : scoped

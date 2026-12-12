@@ -14,13 +14,14 @@ Escribir las reglas una vez, en el schema, hace que la entidad, los casos de uso
 Cada módulo guarda sus schemas en `<módulo>.schema.ts`. Es el contrato del módulo con el resto de la app:
 
 ```ts title="src/contexts/tasks/modules/task/task.schema.ts"
+import type { DTO }     from '@newt-js/core'
 import { defineFilter } from '@newt-js/core'
 import { z }            from 'zod'
 // --------------------------------------------------------
 import { TaskId }       from './value-objects/task-id'
 
 export const TaskSchema = z.object({
-  id: TaskId.schema,
+  id: TaskId.schema(),
   name: z.string().trim().min(1).max(100),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -29,11 +30,11 @@ export const TaskSchema = z.object({
 export const TaskCreateSchema = TaskSchema.pick({ name: true })
 
 export const TaskFilter = defineFilter({
-  id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
+  id: { field: 'id', value: TaskId.schema(), ops: ['eq', 'in'] },
   name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
 }, { sort: ['name', 'createdAt'] })
 
-export type TaskDTO = z.infer<typeof TaskSchema>
+export type TaskDTO = DTO<typeof TaskSchema>
 export type TaskCreateDTO = z.input<typeof TaskCreateSchema>
 export type TaskFilterDTO = z.input<typeof TaskFilter.schema>
 export type TaskSortDTO = z.input<typeof TaskFilter.sortSchema>
@@ -48,11 +49,11 @@ Así sale todo lo del fichero de `TaskSchema` y del value object del id:
 
 ```mermaid
 flowchart TD
-  V[TaskId.schema] --> S[TaskSchema]
+  V["TaskId.schema()"] --> S[TaskSchema]
   V --> F[TaskFilter]
   S -->|pick name| C[TaskCreateSchema]
   S -->|pick id| K[TaskCompleteTaskSchema]
-  S -->|z.infer| D[TaskDTO]
+  S -->|DTO| D[TaskDTO]
   S -->|valida sus datos| E[Entidad Task]
 ```
 
@@ -85,20 +86,20 @@ Si la entrada no pasa, zod lanza un `ZodError`, y HTTP responde `400` con el có
 
 La regla del lint `use-case-params` comprueba que cada parámetro con tipo de DTO de entrada se valida con su schema.
 
-## Tipos de DTO: z.input y z.infer
+## Tipos de DTO: z.input y DTO
 
-Un schema tiene dos tipos: lo que recibe y lo que devuelve tras validar. Son distintos cuando el schema transforma valores o rellena valores por defecto.
+Un schema tiene dos tipos: lo que recibe y lo que devuelve como JSON. Son distintos cuando el schema rellena valores por defecto, y donde guarda value objects: al validar, el id se convierte en un `TaskId`, y el DTO guarda su valor.
 
 | Tipo | Es | Úsalo para |
 |---|---|---|
 | `z.input<typeof S>` | Lo que puede enviar quien llama, antes de validar. | Los parámetros de un caso de uso. |
-| `z.infer<typeof S>` | Lo que devuelve la validación. | Lo que devuelve un caso de uso. |
+| `DTO<typeof S>` | Lo que devuelve la validación, como JSON: cada value object, su valor. | Lo que devuelve un caso de uso. |
 
 Con `priority: z.string().default('normal')`, el tipo de entrada tiene `priority?: string` y el de salida `priority: string`. Quien llama puede omitirlo; el caso de uso siempre lo recibe.
 
-Por eso el código generado declara `TaskCreateDTO` con `z.input` y `TaskDTO` con `z.infer`.
+Por eso el código generado declara `TaskCreateDTO` con `z.input` y `TaskDTO` con `DTO`. La entidad guarda lo que devuelve la validación, con sus value objects; su `toDTO()` devuelve el `DTO`.
 
-Una entidad que referencia otras las enseña en su DTO: `Resolved<z.infer<typeof OrderSchema>, OrderReferences>` pone `customer` en lugar de `customerId`. Ver [Entidades](/es/concepts/entities/#referencias-a-otros-módulos).
+Una entidad que referencia otras las enseña en su DTO: `Resolved<DTO<typeof OrderSchema>, OrderReferences>` pone `customer` en lugar de `customerId`. Ver [Entidades](/es/concepts/entities/#referencias-a-otros-módulos).
 
 ## Filtros
 
@@ -113,10 +114,10 @@ Cada entrada de `fields` es un nombre que usan los clientes, con:
 | Clave | Qué es |
 |---|---|
 | `field` | El campo de la entidad que lee, como `'projectId'`. |
-| `value` | El schema de zod de un valor, como `TaskId.schema`. |
+| `value` | El schema de zod de un valor, como `TaskId.schema()`. |
 | `ops` | Los operadores permitidos. |
 
-El nombre y el campo pueden ser distintos: `project: { field: 'projectId', value: ProjectId.schema, ops: ['eq'] }`.
+El nombre y el campo pueden ser distintos: `project: { field: 'projectId', value: ProjectId.schema(), ops: ['eq'] }`.
 
 ### Operadores
 

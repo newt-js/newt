@@ -58,8 +58,8 @@ export class Note_ArchiveInWorkspace_On_Workspace_Archived extends Worker<Note_M
     return deps.workspace.events.archived
   }
 
-  run(notes: Note_Module, archived: Workspace_Archived['payload']) {
-    return notes.archiveInWorkspace({ workspaceId: archived.id })
+  run(notes: Note_Module, archived: Workspace_Archived['data']) {
+    return notes.archiveInWorkspace({ workspaceId: archived.id.value })
   }
 
 }

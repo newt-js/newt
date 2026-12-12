@@ -71,7 +71,7 @@ export class SignInAttempt_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<SignInAttemptDTO> {
-    const [attempt] = await this.repository.find({ id: SignInAttemptId.from(id) }, { limit: 1 })
+    const [attempt] = await this.repository.find({ id: new SignInAttemptId(id) }, { limit: 1 })
     if (!attempt) {
       throw new SignInAttemptNotFound()
     }
@@ -96,11 +96,11 @@ export class SignInAttempt_Module extends Module {
     if (attempt.isLocked) {
       throw new SignInAttemptLocked()
     }
-    if (attempt.nextStep !== step) {
+    if (!step.equals(attempt.nextStep)) {
       throw new UnexpectedSignInStep()
     }
     const userId = attempt.userId && !await this.isUserLocked(attempt.userId, now) ? attempt.userId : NOBODY
-    const passed = await this.deps.userCredential.verify({ userId, password: answer })
+    const passed = await this.deps.userCredential.verify({ userId: userId.value, password: answer })
     if (passed) {
       attempt.pass(now)
     } else {
@@ -115,7 +115,7 @@ export class SignInAttempt_Module extends Module {
 
   /** Whether the user failed too many times lately, whatever attempts it started: with the password it has, not one it lost. */
   private async isUserLocked(userId: UserId, now: Date): Promise<boolean> {
-    const [password] = await this.deps.userCredential.find({ userId, kind: 'password' })
+    const [password] = await this.deps.userCredential.find({ userId: userId.value, kind: 'password' })
     const windowStart = new Date(now.getTime() - USER_LOCK_WINDOW_MS).toISOString()
     const since = password !== undefined && password.updatedAt > windowStart ? password.updatedAt : windowStart
     const recent = await this.repository.find({ userId, createdAt: { gte: since } })

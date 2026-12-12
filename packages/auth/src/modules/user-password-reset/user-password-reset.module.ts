@@ -58,7 +58,7 @@ export class UserPasswordReset_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<UserPasswordResetDTO> {
-    const [reset] = await this.repository.find({ id: UserPasswordResetId.from(id) }, { limit: 1 })
+    const [reset] = await this.repository.find({ id: new UserPasswordResetId(id) }, { limit: 1 })
     if (!reset) {
       throw new UserPasswordResetNotFound()
     }

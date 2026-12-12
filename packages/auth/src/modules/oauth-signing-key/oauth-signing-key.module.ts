@@ -67,8 +67,8 @@ export class OauthSigningKey_Module extends Module {
       return
     }
     const { publicKey, privateKey } = await generateKeyPair(ALGORITHM, { extractable: true })
-    const id = OauthSigningKeyId.from(Bun.randomUUIDv7())
-    const publicJwk = { ...await exportJWK(publicKey), alg: ALGORITHM, use: 'sig', kid: id } as PublicJwk
+    const id = OauthSigningKeyId.generate()
+    const publicJwk = { ...await exportJWK(publicKey), alg: ALGORITHM, use: 'sig', kid: id.value } as PublicJwk
     const key = OauthSigningKey.generate({ id, publicJwk, privateKeyEncrypted: await encryptPrivateKey(await exportJWK(privateKey)) })
     try {
       // Two instances starting at once: the guard lines them up, and the second leaves the first key.

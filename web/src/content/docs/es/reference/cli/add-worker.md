@@ -42,7 +42,7 @@ newt add worker tasks/notification notify-assignee --on task/completed
 
 Warnings:
   newt cannot tell how to make completed happen for notifyAssignee, so it wrote no test of notifyAssignee on it: write one in notification.module.test.ts
-  notifyAssignee is given the id of task's entity as its id: change what it takes from completed, in notification.notify-assignee.on.task.completed.ts, as { taskId: completed.id } when NotificationNotifyAssigneeSchema picks taskId
+  notifyAssignee is given the id of task's entity as its id: change what it takes from completed, in notification.notify-assignee.on.task.completed.ts, as { taskId: completed.id.value } when NotificationNotifyAssigneeSchema picks taskId
 
 Next steps:
   bun test src/contexts/tasks/modules/notification
@@ -61,8 +61,8 @@ export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notifi
     return deps.task.events.completed
   }
 
-  run(notifications: Notification_Module, completed: Task_Completed['payload']) {
-    return notifications.notifyAssignee({ id: completed.id })
+  run(notifications: Notification_Module, completed: Task_Completed['data']) {
+    return notifications.notifyAssignee({ id: completed.id.value })
   }
 
 }
@@ -79,9 +79,9 @@ export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notifi
 | El caso de uso | Recibe |
 |---|---|
 | No recibe entrada | Nada |
-| Recibe el id de la entidad tal cual (`TaskId`) | El id del evento: `notifications.notifyAssignee(completed.id)` |
-| Su schema de entrada elige `<emisor>Id`, como `NoteSchema.pick({ workspaceId: true })` | El id del evento como ese campo: `notes.archiveInWorkspace({ workspaceId: archived.id })` |
-| Cualquier otra entrada | El id del evento como `id`: `notifications.notifyAssignee({ id: completed.id })`, con un aviso |
+| Recibe el id de la entidad tal cual (`TaskId`) | El id del evento: `notifications.notifyAssignee(completed.id.value)` |
+| Su schema de entrada elige `<emisor>Id`, como `NoteSchema.pick({ workspaceId: true })` | El id del evento como ese campo: `notes.archiveInWorkspace({ workspaceId: archived.id.value })` |
+| Cualquier otra entrada | El id del evento como `id`: `notifications.notifyAssignee({ id: completed.id.value })`, con un aviso |
 
 `<emisor>Id` se llama como el módulo del evento: `workspaceId` para `--on workspace/archived`, `userId` para `--on auth/user/created`. Así, un caso de uso que actúa sobre todas las notas de un workspace recibe el id del workspace:
 
@@ -90,15 +90,15 @@ newt add worker work/note archive-in-workspace --on workspace/archived
 ```
 
 ```ts title="src/contexts/work/modules/note/workers/note.archive-in-workspace.on.workspace.archived.ts"
-  run(notes: Note_Module, archived: Workspace_Archived['payload']) {
-    return notes.archiveInWorkspace({ workspaceId: archived.id })
+  run(notes: Note_Module, archived: Workspace_Archived['data']) {
+    return notes.archiveInWorkspace({ workspaceId: archived.id.value })
   }
 ```
 
 ## Avisos
 
 - Con el evento `created` de un módulo de su contexto, para un caso de uso sin entrada, newt también escribe un test que crea una entidad y comprueba que el job se ha ejecutado. Con cualquier otro evento o caso de uso, avisa en su lugar: `newt cannot tell how to make <event> happen for <useCase>, so it wrote no test of <useCase> on it: write one in <module>.module.test.ts`.
-- Un caso de uso que recibe el id del evento como `id`: `<useCase> is given the id of <emitter>'s entity as its id: change what it takes from <event>, in <worker file>, as { <emitter>Id: <event>.id } when <Schema> picks <emitter>Id`.
+- Un caso de uso que recibe el id del evento como `id`: `<useCase> is given the id of <emitter>'s entity as its id: change what it takes from <event>, in <worker file>, as { <emitter>Id: <event>.id.value } when <Schema> picks <emitter>Id`.
 
 ## Siguientes pasos
 

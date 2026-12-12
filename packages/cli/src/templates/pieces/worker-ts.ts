@@ -30,11 +30,11 @@ export function workerField(className: string): string {
 
 /**
  * workers/<file>.ts: what `module` runs on `event`. `input` is what its use case is given of the event's payload
- * (`created.id`, `{ customerId: created.id }`), or null when it takes nothing.
+ * (`created.id.value`, `{ customerId: created.id.value }`), or null when it takes nothing.
  */
 export function workerTs(module: ModuleNames, useCase: PieceNames, on: WorkerOn, event: PieceNames, input: string | null): string {
   const { type, folder, plural } = module
-  const payload = input === null ? '' : `, ${event.camel}: ${on.eventClass}['payload']`
+  const payload = input === null ? '' : `, ${event.camel}: ${on.eventClass}['data']`
   const eventImport = input === null ? '' : `import type { ${on.eventClass} } from '${on.eventFrom}'\n`
   return `import { Worker } from '@newt-js/core'
 ${eventImport}import type { ${type}_Deps } from '../${folder}.deps'

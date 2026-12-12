@@ -16,7 +16,7 @@ place: the table says where it goes.
 | \`module-place\` | A module lives in \`<context>/modules/<module>/\`, with its \`<module>.module.ts\`. |
 | \`module-names\` | A module is named after its folder, in camelCase: \`super('workspaceMember', …)\`; its schedules and rate limits are \`workspaceMember.<name>\`. |
 | \`module-entity\` | One entity per module, in \`<m>.ts\`. A second one is a module of its own (\`newt add module\`), kept by its id. |
-| \`module-imports\` | Of another module, import only what its \`index.ts\` offers, from its folder: \`import type { WorkspaceDTO } from '../workspace'\`, and its errors. Call it through \`this.deps\`. An id of its entity is a value object of this module's own. |
+| \`module-imports\` | Of another module, import only what its \`index.ts\` offers, from its folder: \`import type { WorkspaceDTO } from '../workspace'\`, and its errors. Call it through \`this.deps\`. An id of its entity is a value object of this module's own, whose \`.value\` it hands over. |
 | \`module-index\` | \`index.ts\` only re-exports, name by name: types of \`<m>.module\`, DTOs of \`<m>.schema\` and \`events/\`, and \`errors/\`. Never a schema or a filter, never \`export *\`. |
 | \`schema-imports\` | \`<m>.schema.ts\` imports only \`zod\`, \`@newt-js/core\`, its own \`value-objects/\`, and DTO types of other modules from their folder. |
 | \`context-imports\` | A context imports only the contexts its \`<context>.context.ts\` uses, never in a cycle. Use \`newt add deps <ctx>/<m> <other context>\`. |

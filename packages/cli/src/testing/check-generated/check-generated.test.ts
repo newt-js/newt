@@ -19,8 +19,8 @@ const PROJECT = {
     include: ['**/*.ts'],
   }),
   'eslint.config.ts': "import { newt } from '@newt-js/lint'\n\nexport default newt({\n  root: import.meta.dirname,\n  contexts: { folder: 'src/contexts' },\n})\n",
-  'src/email.ts': "import { Email } from '@newt-js/core'\n\nexport const email = (text: string): Email => Email.from(text)\n",
-  'src/email.test.ts': "import { expect, test } from 'bun:test'\nimport { email } from './email'\n\ntest('email', () => {\n  expect(email(' A@B.com ') as string).toBe('a@b.com')\n})\n",
+  'src/email.ts': "import { Email } from '@newt-js/core'\n\nexport const email = (text: string): Email => new Email(text)\n",
+  'src/email.test.ts': "import { expect, test } from 'bun:test'\nimport { email } from './email'\n\ntest('email', () => {\n  expect(email(' A@B.com ').value).toBe('a@b.com')\n})\n",
 }
 
 const BREAKS = {

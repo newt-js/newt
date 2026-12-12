@@ -162,7 +162,7 @@ async create(input: TaskCreateDTO): Promise<TaskDTO> {
 @UseCase()
 async get(id: string): Promise<TaskDTO> {
   const [task] = await this.repository.find(
-    { id: TaskId.from(id) },
+    { id: new TaskId(id) },
     { limit: 1 },
   )
   if (!task) {

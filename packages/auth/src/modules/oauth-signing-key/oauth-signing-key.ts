@@ -1,5 +1,6 @@
 import { Entity }                      from '@newt-js/core'
 import type { EntityInput }            from '@newt-js/core'
+import type { z }                      from 'zod'
 // --------------------------------------------------------
 import { OauthSigningKey_Created }     from './events/oauth-signing-key-created'
 import type { OauthSigningKeyFields }  from './oauth-signing-key.schema'
@@ -16,7 +17,7 @@ export type OauthSigningKeyGenerateProps = {
 
 export class OauthSigningKey extends Entity<typeof OauthSigningKeySchema, typeof OauthSigningKeyPublicSchema> {
 
-  private constructor(input: EntityInput<OauthSigningKeyFields>, isNew: boolean) {
+  private constructor(input: EntityInput<z.input<typeof OauthSigningKeySchema>>, isNew: boolean) {
     super(OauthSigningKeySchema, input, isNew, OauthSigningKeyPublicSchema)
   }
 

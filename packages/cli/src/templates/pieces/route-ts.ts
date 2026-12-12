@@ -6,10 +6,10 @@ import { quoted }           from '../quoted/quoted'
 export type RouteShape = { method: string, path: string, takesInput: boolean, takesId: boolean, returnsNothing: boolean, on?: string }
 
 /** A route that calls a use case: with the id of its path, or its body as it came, and answers what it tells. */
-export function routeLine({ type, plural }: ModuleNames, useCase: PieceNames, { method, path, takesInput, takesId, returnsNothing, on = 'router' }: RouteShape): string {
+export function routeLine({ plural }: ModuleNames, useCase: PieceNames, { method, path, takesInput, takesId, returnsNothing, on = 'router' }: RouteShape): string {
   const byId = path.split('/').includes(':id')
-  const read = !takesInput ? [] : byId ? (takesId ? [] : [`const id = ${type}Id.from(request.params.id)`]) : ['const body = await bodyOf(request)']
-  const input = !takesInput ? '' : byId ? (takesId ? 'request.params.id' : '{ id }') : 'body'
+  const read = !takesInput || byId ? [] : ['const body = await bodyOf(request)']
+  const input = !takesInput ? '' : byId ? (takesId ? 'request.params.id' : '{ id: request.params.id }') : 'body'
   const call = `await ${plural}.${useCase.camel}(${input})`
   const fits = `    return Response.json(${call})`.length <= 80
   const answer = returnsNothing ? [call, 'return new Response(null, { status: 204 })']

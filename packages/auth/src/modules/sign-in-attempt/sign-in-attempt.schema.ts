@@ -1,3 +1,4 @@
+import type { DTO }            from '@newt-js/core'
 import type { Resolved }       from '@newt-js/core'
 import { z }                   from 'zod'
 // --------------------------------------------------------
@@ -13,11 +14,11 @@ const LONGEST_ANSWER = 256
 
 /** One try to sign in to an application: the steps its policy asks for, done one by one. */
 export const SignInAttemptSchema = z.object({
-  id: SignInAttemptId.schema,
-  applicationId: ApplicationId.schema,
-  userId: UserId.schema.nullable(),
-  pendingSteps: z.array(SignInStep.schema),
-  doneSteps: z.array(SignInStep.schema),
+  id: SignInAttemptId.schema(),
+  applicationId: ApplicationId.schema(),
+  userId: UserId.schema().nullable(),
+  pendingSteps: z.array(SignInStep.schema()),
+  doneSteps: z.array(SignInStep.schema()),
   failedTries: z.number().int().min(0),
   expiresAt: z.string(),
   completedAt: z.string().nullable(),
@@ -36,15 +37,15 @@ export const SignInAttemptStartSchema = z.object({
 
 /** The answer to the attempt's next step: today, the password. */
 export const SignInAttemptAnswerSchema = z.object({
-  attemptId: SignInAttemptId.schema,
-  step: SignInStep.schema,
+  attemptId: SignInAttemptId.schema(),
+  step: SignInStep.schema(),
   answer: z.string().max(LONGEST_ANSWER),
 })
 
 /** What the one signing in sees of the attempt: never whether its user exists. */
 export const SignInAttemptProgressSchema = z.object({
-  id: SignInAttemptId.schema,
-  nextStep: SignInStep.schema.nullable(),
+  id: SignInAttemptId.schema(),
+  nextStep: SignInStep.schema().nullable(),
   completed: z.boolean(),
   expiresAt: z.string(),
 })
@@ -52,7 +53,7 @@ export const SignInAttemptProgressSchema = z.object({
 /** The application and the user an attempt is of, shown whole: no user when the email was unknown. */
 export type SignInAttemptReferences = { applicationId: ApplicationDTO, userId: UserDTO }
 
-export type SignInAttemptDTO = Resolved<z.infer<typeof SignInAttemptSchema>, SignInAttemptReferences>
+export type SignInAttemptDTO = Resolved<DTO<typeof SignInAttemptSchema>, SignInAttemptReferences>
 export type SignInAttemptStartDTO = z.input<typeof SignInAttemptStartSchema>
 export type SignInAttemptAnswerDTO = z.input<typeof SignInAttemptAnswerSchema>
-export type SignInAttemptProgressDTO = z.infer<typeof SignInAttemptProgressSchema>
+export type SignInAttemptProgressDTO = DTO<typeof SignInAttemptProgressSchema>

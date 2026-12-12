@@ -185,7 +185,7 @@ Their details, in `params`:
 - `TooManyRequests`: `{ limit, retryAfterSeconds }`.
 - `UploadTooLarge`: `{ maxBytes }`. See [Files](/concepts/files/#uploads-from-the-browser).
 
-The built-in [value objects](/concepts/value-objects/#built-in-value-objects) throw `ValidationError`s: `invalid_email`, `invalid_key`, `invalid_search_text`, `invalid_secret_token` and `invalid_uuid`.
+The built-in [value objects](/concepts/value-objects/#built-in-value-objects) throw `ValidationError`s: `invalid_email`, `invalid_key`, `invalid_search_text`, `invalid_secret_token`, `invalid_uuid` and `invalid_value` (`Text`, `Day` and `Instant`).
 
 The HTTP layer has its own, from `@newt-js/core/http`:
 

@@ -5,10 +5,10 @@ import { InvalidUserCredentialKind } from '../errors/invalid-user-credential-kin
 import { UserCredentialKind }        from './user-credential-kind'
 
 test('a user credential kind, as it is kept', () => {
-  expect(UserCredentialKind.from('password')).toBe(UserCredentialKind.password)
+  expect(new UserCredentialKind('password')).toEqual(UserCredentialKind.password)
 })
 
 test('refuses what is not a user credential kind', () => {
-  const unknown = () => UserCredentialKind.from('passkey' as never)
+  const unknown = () => new UserCredentialKind('passkey' as never)
   expect(unknown).toThrow(InvalidUserCredentialKind)
 })

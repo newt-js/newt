@@ -96,7 +96,7 @@ export class Application_Module extends Module {
   @UseCase()
   async get(id: string): Promise<ApplicationDTO> {
     const [application] = await this.repository.find(
-      { id: ApplicationId.from(id) },
+      { id: new ApplicationId(id) },
       { limit: 1 },
     )
     if (!application) {

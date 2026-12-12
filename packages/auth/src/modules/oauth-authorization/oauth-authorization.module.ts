@@ -301,10 +301,10 @@ export class OauthAuthorization_Module extends Module {
     if (!claims || claims.aud !== url || (claims.exp ?? 0) <= now || typeof claims.sub !== 'string') {
       throw new InvalidToken()
     }
-    const [user] = await this.deps.user.find({ id: UserId.from(claims.sub), revokedAt: null })
+    const [user] = await this.deps.user.find({ id: new UserId(claims.sub).value, revokedAt: null })
     // A token of a client deleted since is worth nothing.
-    const clientId = ApplicationClientId.schema.safeParse(claims.client_id)
-    const [client] = clientId.success ? await this.deps.applicationClient.find({ id: clientId.data }) : []
+    const clientId = ApplicationClientId.schema().safeParse(claims.client_id)
+    const [client] = clientId.success ? await this.deps.applicationClient.find({ id: clientId.data.value }) : []
     if (!user || !client) {
       throw new InvalidToken()
     }
@@ -320,7 +320,7 @@ export class OauthAuthorization_Module extends Module {
   @UseCase()
   async sendLogout(input: OauthAuthorizationSendLogoutDTO): Promise<void> {
     const { userId, signedInUntil } = OauthAuthorizationSendLogoutSchema.parse(input)
-    const { application } = await this.deps.user.get(userId)
+    const { application } = await this.deps.user.get(userId.value)
     const clients = (await this.deps.applicationClient.find({ applicationId: application.id })).filter(each => each.backchannelLogoutUri !== null)
     if (clients.length === 0) {
       return
@@ -328,7 +328,7 @@ export class OauthAuthorization_Module extends Module {
     const iat = Math.floor(this.base.clock.now().getTime() / 1000)
     const claims = {
       iss: `${await this.deps.application.url(application.slug)}${this.prefix}`,
-      sub: userId,
+      sub: userId.value,
       aud: clients.map(each => each.id),
       iat,
       exp: iat + LOGOUT_TOKEN_LIFETIME_S,
@@ -370,8 +370,8 @@ export class OauthAuthorization_Module extends Module {
 
   /** The client of a client_id; any other id, the same error as a redirect_uri it does not have. */
   private async clientOf(clientId: string | undefined): Promise<ApplicationClientDTO> {
-    const parsed = ApplicationClientId.schema.safeParse(clientId)
-    const [client] = parsed.success ? await this.deps.applicationClient.find({ id: parsed.data }) : []
+    const parsed = ApplicationClientId.schema().safeParse(clientId)
+    const [client] = parsed.success ? await this.deps.applicationClient.find({ id: parsed.data.value }) : []
     if (!client) {
       throw new InvalidAuthorizationRequest()
     }

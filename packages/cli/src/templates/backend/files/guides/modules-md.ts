@@ -133,18 +133,33 @@ Errors take details as a second argument, \`super('…', { value })\`, typed as 
 \`bunx newt add value-object work/note title\` writes \`value-objects/title.ts\`, its error and its test:
 
 \`\`\`ts
-export const Title = defineValueObject(
-  z.string().trim().min(1).max(100).brand<'Title'>(),
-  text => new InvalidTitle(text),
-)
-export type Title = z.output<typeof Title.schema>
+export class Title extends Text {
+
+  declare private readonly isTitle: true
+
+  static override readonly rules = z.string().trim().min(1).max(100)
+
+  static override invalid(value: unknown): InvalidTitle {
+    return new InvalidTitle(String(value))
+  }
+
+}
 \`\`\`
 
-Give it its rules in the schema, use \`Title.schema\` in the module's schema, and \`Title.from(text)\` where a value comes in.
+A value object is a class: give it its rules, \`rules\`, and its logic, as methods. It is all its parent is: \`Text\`
+(a string), \`Uuid\` (a text), \`Email\`, \`Key\`, \`Day\` (\`isBefore\`, \`addDays\`), \`Instant\`; \`class DueDate extends
+Day\` has a day's logic and its own. \`declare private readonly isTitle: true\` makes it a type of its own: a \`Title\` is
+no other text to the compiler.
 
-Ids are value objects too, made with \`uuidFactory\`: \`NoteId.from(text)\` checks a UUID. An id of another module's
-entity that this module keeps is a value object of this module's own, with the same name:
-\`value-objects/workspace-id.ts\` holds \`uuidFactory('WorkspaceId')\`. See [data.md](data.md#ids-of-other-modules).
+- \`new Title(text)\` checks it and throws its error; \`title.value\` is the string, \`title.equals(other)\` compares two.
+  Never \`===\`: two objects of the same value are not the same object.
+- The module's schema keeps it as \`Title.schema()\`: the entity holds a \`Title\` (\`this.data.title.isLong()\`), and its
+  row, its DTO and its events the string. A worker is given the objects again (\`Note_Created['data']\`).
+
+Ids are value objects too, \`class NoteId extends Uuid\`: \`new NoteId(text)\` checks a UUID, \`NoteId.generate()\` makes
+one. An id of another module's entity that this module keeps is a value object of this module's own, with the same
+name: \`value-objects/workspace-id.ts\`, whose \`.value\` it hands to that module. See
+[data.md](data.md#ids-of-other-modules).
 
 ## Services
 

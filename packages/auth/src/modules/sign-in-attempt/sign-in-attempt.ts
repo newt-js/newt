@@ -1,5 +1,8 @@
 import { Entity }                        from '@newt-js/core'
 import type { EntityInput }              from '@newt-js/core'
+import type { Resolved }                 from '@newt-js/core'
+import { plain }                         from '@newt-js/core'
+import type { z }                        from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }           from '../application'
 import type { UserDTO }                  from '../user'
@@ -26,7 +29,7 @@ export type SignInAttemptStartProps = {
 
 export class SignInAttempt extends Entity<typeof SignInAttemptSchema, typeof SignInAttemptSchema, SignInAttemptReferences> {
 
-  private constructor(input: EntityInput<SignInAttemptDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<Resolved<z.input<typeof SignInAttemptSchema>, SignInAttemptReferences>>, isNew: boolean) {
     super(SignInAttemptSchema, input, isNew)
   }
 
@@ -77,7 +80,7 @@ export class SignInAttempt extends Entity<typeof SignInAttemptSchema, typeof Sig
 
   get progress(): SignInAttemptProgressDTO {
     const { completedAt, expiresAt } = this.data
-    return { id: this.id, nextStep: this.nextStep, completed: completedAt !== null, expiresAt }
+    return { id: this.id, nextStep: this.nextStep ? plain(this.nextStep) : null, completed: completedAt !== null, expiresAt }
   }
 
 }

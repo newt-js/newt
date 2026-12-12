@@ -4,13 +4,14 @@ import { fitting }          from '../../fitted-call/fitted-call'
 
 export function entityTs({ folder, module, type }: ModuleNames): string {
   return `import { Entity, type EntityInput } from '@newt-js/core'
+import type { z } from 'zod'
 import { ${type}_Created } from './events/${folder}-created'
 import { ${type}Schema, type ${type}DTO } from './${folder}.schema'
 
 export type ${type}CreateProps = { name: string }
 
 ${fitting(`export class ${type} extends Entity<typeof ${type}Schema> {`, `export class ${type}\n  extends Entity<typeof ${type}Schema> {`)}
-${fitting(`  private constructor(input: EntityInput<${type}DTO>, isNew: boolean) {`, `  private constructor(\n    input: EntityInput<${type}DTO>,\n    isNew: boolean,\n  ) {`)}
+${fitting(`  private constructor(input: EntityInput<z.input<typeof ${type}Schema>>, isNew: boolean) {`, `  private constructor(\n    input: EntityInput<z.input<typeof ${type}Schema>>,\n    isNew: boolean,\n  ) {`)}
     super(${type}Schema, input, isNew)
   }
 

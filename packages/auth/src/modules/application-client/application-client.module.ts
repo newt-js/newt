@@ -68,7 +68,7 @@ export class ApplicationClient_Module extends Module {
   @UseCase()
   async register(input: ApplicationClientRegisterDTO): Promise<ApplicationClientRegisteredDTO> {
     const { applicationId, postLogoutRedirectUris = [], backchannelLogoutUri = null, ...props } = ApplicationClientRegisterSchema.parse(input)
-    const application = await this.deps.application.get(applicationId)
+    const application = await this.deps.application.get(applicationId.value)
     const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
     const client = ApplicationClient.register({ application, postLogoutRedirectUris, backchannelLogoutUri, secretHash: hashOf(secret), ...props })
     await this.repository.persist(client)
@@ -77,7 +77,7 @@ export class ApplicationClient_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<ApplicationClientDTO> {
-    const [client] = await this.repository.find({ id: ApplicationClientId.from(id) }, { limit: 1 })
+    const [client] = await this.repository.find({ id: new ApplicationClientId(id) }, { limit: 1 })
     if (!client) {
       throw new ApplicationClientNotFound()
     }
@@ -100,7 +100,7 @@ export class ApplicationClient_Module extends Module {
   /** Deleted for good: its secret is refused, it authorizes no one, and the tokens given to it are worth nothing. */
   @UseCase()
   async delete(id: string): Promise<void> {
-    const [client] = await this.repository.find({ id: ApplicationClientId.from(id) }, { limit: 1 })
+    const [client] = await this.repository.find({ id: new ApplicationClientId(id) }, { limit: 1 })
     if (!client) {
       throw new ApplicationClientNotFound()
     }

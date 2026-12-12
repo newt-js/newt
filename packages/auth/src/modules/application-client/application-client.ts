@@ -2,6 +2,7 @@ import { Entity }                           from '@newt-js/core'
 import type { EntityInput }                 from '@newt-js/core'
 import type { Resolved }                    from '@newt-js/core'
 import { default as crypto }                from 'node:crypto'
+import type { z }                           from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }              from '../application'
 import type { ApplicationClientFields }     from './application-client.schema'
@@ -23,14 +24,14 @@ export type ApplicationClientRegisterProps = {
 }
 
 /** What of a client can change; what is not given stays as it is. */
-export type ApplicationClientUpdateProps = Partial<Pick<ApplicationClientFields, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>
+export type ApplicationClientUpdateProps = Partial<Pick<z.output<typeof ApplicationClientSchema>, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>
 
 type ApplicationClientRowDTO = Resolved<ApplicationClientFields, ApplicationClientReferences>
 
 export class ApplicationClient
   extends Entity<typeof ApplicationClientSchema, typeof ApplicationClientPublicSchema, ApplicationClientReferences> {
 
-  private constructor(input: EntityInput<ApplicationClientRowDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<Resolved<z.input<typeof ApplicationClientSchema>, ApplicationClientReferences>>, isNew: boolean) {
     super(ApplicationClientSchema, input, isNew, ApplicationClientPublicSchema)
   }
 

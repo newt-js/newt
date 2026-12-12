@@ -13,7 +13,6 @@ import { join }                  from 'node:path'
 import { Auth_Context }          from '../../auth.context'
 import { InvalidUserEmailLink }  from './errors/invalid-user-email-link'
 import type { UserEmailLinkRow } from './user-email-link.repository'
-import { UserId }                from './value-objects/user-id'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000
@@ -51,7 +50,7 @@ function tokenSent(index: number): string {
 }
 
 function linksOf(userId: string): Promise<UserEmailLinkRow[]> {
-  return context.base.database.records<UserEmailLinkRow>('user_email_link').find({ userId: UserId.from(userId) })
+  return context.base.database.records<UserEmailLinkRow>('user_email_link').find({ userId: userId as UserEmailLinkRow['userId'] })
 }
 
 test('someone given access gets an email with its link, in its application\'s name', async () => {

@@ -10,8 +10,8 @@ export class OauthAuthorization_SendLogout_On_UserCredential_Updated extends Wor
     return deps.userCredential.events.updated
   }
 
-  run(authorizations: OauthAuthorization_Module, { userId, updatedAt }: UserCredential_Updated['payload']) {
-    return authorizations.sendLogout({ userId, signedInUntil: updatedAt })
+  run(authorizations: OauthAuthorization_Module, { userId, updatedAt }: UserCredential_Updated['data']) {
+    return authorizations.sendLogout({ userId: userId.value, signedInUntil: updatedAt })
   }
 
 }

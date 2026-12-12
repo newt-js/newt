@@ -20,11 +20,10 @@ import { User }                    from './user'
 import type { User_Module }        from './user.module'
 import { User_Repository }         from './user.repository'
 import type { UserDTO }            from './user.schema'
-import { ApplicationId }           from './value-objects/application-id'
 
 const MIGRATIONS = join(import.meta.dir, '../../migrations')
 /** auth's own application, which the first migration creates. */
-const AUTH = ApplicationId.from('01a1f4f7-41e3-755d-adb7-298eb0bc0198')
+const AUTH = '01a1f4f7-41e3-755d-adb7-298eb0bc0198'
 
 const HOME = 'https://backoffice.test/'
 
@@ -64,9 +63,9 @@ async function saved(
   return user.toDTO()
 }
 
-async function anotherApplication(): Promise<ApplicationId> {
+async function anotherApplication(): Promise<string> {
   const created = await applications.create({ name: 'Back office', homeUrl: HOME })
-  return ApplicationId.from(created.id)
+  return created.id
 }
 
 function call(method: string, path: string, body?: unknown) {

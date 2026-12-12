@@ -10,8 +10,8 @@ export class SignInSession_EndOf_On_UserCredential_Updated extends Worker<SignIn
     return deps.userCredential.events.updated
   }
 
-  run(sessions: SignInSession_Module, { userId, updatedAt }: UserCredential_Updated['payload']) {
-    return sessions.endOf({ userId, openedUntil: updatedAt })
+  run(sessions: SignInSession_Module, { userId, updatedAt }: UserCredential_Updated['data']) {
+    return sessions.endOf({ userId: userId.value, openedUntil: updatedAt })
   }
 
 }

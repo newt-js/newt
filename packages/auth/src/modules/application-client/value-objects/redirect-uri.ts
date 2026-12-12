@@ -1,4 +1,4 @@
-import { defineValueObject }  from '@newt-js/core'
+import { Text }               from '@newt-js/core'
 import { z }                  from 'zod'
 // --------------------------------------------------------
 import { InvalidRedirectUri } from '../errors/invalid-redirect-uri'
@@ -19,8 +19,14 @@ function isRedirectUri(text: string): boolean {
 }
 
 /** A uri a client is sent back to, kept as given: it is compared exactly, character by character. */
-export const RedirectUri = defineValueObject(
-  z.string().max(2000).refine(isRedirectUri).brand<'RedirectUri'>(),
-  text => new InvalidRedirectUri(text),
-)
-export type RedirectUri = z.output<typeof RedirectUri.schema>
+export class RedirectUri extends Text {
+
+  declare private readonly isRedirectUri: true
+
+  static override readonly rules = z.string().max(2000).refine(isRedirectUri)
+
+  static override invalid(value: unknown): InvalidRedirectUri {
+    return new InvalidRedirectUri(String(value))
+  }
+
+}

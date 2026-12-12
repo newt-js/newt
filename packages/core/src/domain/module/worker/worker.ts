@@ -1,5 +1,4 @@
 import type { EventMeta }   from '../../events/event/event-meta'
-import type { Json }        from '../../events/event/json'
 import type { EventSource } from '../../events/subscription/event-source'
 
 /**
@@ -9,7 +8,7 @@ import type { EventSource } from '../../events/subscription/event-source'
  * Its module holds it in a field, `readonly archiveOnWorkspaceArchived = new Item_Archive_On_Workspace_Archived()`, and
  * its context runs it from when it opens, with what the module was given.
  */
-export abstract class Worker<M, D, TPayload extends Json = any> {
+export abstract class Worker<M, D, TPayload = any> {
 
   /** How many times it is tried before its event is given up on; the worker's own number, unless said. */
   readonly attempts?: number
@@ -17,7 +16,7 @@ export abstract class Worker<M, D, TPayload extends Json = any> {
   /** The event it runs on, of a module it uses: `deps.workspace.events.archived`. */
   abstract event(deps: D): EventSource<TPayload> & { readonly name: string }
 
-  /** The use case it runs, with what the event carries: `items.archive({ workspaceId: workspace.id })`. */
+  /** The use case it runs, with what the event carries as its schema makes it, `Workspace_Archived['data']`: `items.archive({ workspaceId: workspace.id })`. */
   abstract run(module: M, payload: TPayload, meta: EventMeta): Promise<unknown>
 
   /** Whether it runs on this event at all: it runs on every one, unless said. */

@@ -1,5 +1,7 @@
 import { Entity }                           from '@newt-js/core'
 import type { EntityInput }                 from '@newt-js/core'
+import type { Resolved }                    from '@newt-js/core'
+import type { z }                           from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }              from '../application'
 import { UserPasswordReset_Created }        from './events/user-password-reset-created'
@@ -14,7 +16,7 @@ export type UserPasswordResetCreateProps = {
 
 export class UserPasswordReset extends Entity<typeof UserPasswordResetSchema, typeof UserPasswordResetSchema, UserPasswordResetReferences> {
 
-  private constructor(input: EntityInput<UserPasswordResetDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserPasswordResetSchema>, UserPasswordResetReferences>>, isNew: boolean) {
     super(UserPasswordResetSchema, input, isNew)
   }
 

@@ -1,6 +1,7 @@
 import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
+import { z }                   from 'zod'
 // --------------------------------------------------------
 import { MemoryDatabase }      from '../../../adapters/database/memory/memory-database/memory-database'
 import { now }                 from '../../../domain/clock/now/now'
@@ -18,6 +19,7 @@ const platform = new Platform({ cluster: new MemoryCluster() })
 
 class Order_Placed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.placed'
+  static readonly schema = z.object({ id: z.string() })
   readonly name = Order_Placed.eventName
   readonly occurredAt = now().toISOString()
   constructor(readonly payload: { id: string }) {}

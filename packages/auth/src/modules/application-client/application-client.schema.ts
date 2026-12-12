@@ -1,3 +1,4 @@
+import type { DTO }            from '@newt-js/core'
 import type { Resolved }       from '@newt-js/core'
 import { defineFilter }        from '@newt-js/core'
 import { z }                   from 'zod'
@@ -9,13 +10,13 @@ import { RedirectUri }         from './value-objects/redirect-uri'
 
 /** A program that signs people in to an application through OAuth. Its secret is only ever kept hashed. */
 export const ApplicationClientSchema = z.object({
-  id: ApplicationClientId.schema,
-  applicationId: ApplicationId.schema,
+  id: ApplicationClientId.schema(),
+  applicationId: ApplicationId.schema(),
   name: z.string().trim().min(1).max(100),
   secretHash: z.string(),
-  redirectUris: z.array(RedirectUri.schema).min(1).max(20),
-  postLogoutRedirectUris: z.array(RedirectUri.schema).max(20),
-  backchannelLogoutUri: RedirectUri.schema.nullable(),
+  redirectUris: z.array(RedirectUri.schema()).min(1).max(20),
+  postLogoutRedirectUris: z.array(RedirectUri.schema()).max(20),
+  backchannelLogoutUri: RedirectUri.schema().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
@@ -43,21 +44,21 @@ export const ApplicationClientUpdateSchema = ApplicationClientSchema.pick({
 
 /** A client's id and secret, as its backend sends them to exchange a code. */
 export const ApplicationClientVerifySecretSchema = z.object({
-  clientId: ApplicationClientId.schema,
+  clientId: ApplicationClientId.schema(),
   secret: z.string().max(200),
 })
 
 export const ApplicationClientFilter = defineFilter({
-  id: { field: 'id', value: ApplicationClientId.schema, ops: ['eq', 'in'] },
-  applicationId: { field: 'applicationId', value: ApplicationId.schema, ops: ['eq'] },
+  id: { field: 'id', value: ApplicationClientId.schema(), ops: ['eq', 'in'] },
+  applicationId: { field: 'applicationId', value: ApplicationId.schema(), ops: ['eq'] },
 }, { sort: ['name', 'createdAt'] })
 
 /** The application a client is of, shown whole in its DTO. */
 export type ApplicationClientReferences = { applicationId: ApplicationDTO }
 
-export type ApplicationClientFields = z.infer<typeof ApplicationClientSchema>
+export type ApplicationClientFields = DTO<typeof ApplicationClientSchema>
 export type ApplicationClientDTO =
-  Resolved<z.infer<typeof ApplicationClientPublicSchema>, ApplicationClientReferences>
+  Resolved<DTO<typeof ApplicationClientPublicSchema>, ApplicationClientReferences>
 export type ApplicationClientRegisterDTO = z.input<typeof ApplicationClientRegisterSchema>
 export type ApplicationClientUpdateDTO = z.input<typeof ApplicationClientUpdateSchema>
 export type ApplicationClientVerifySecretDTO = z.input<typeof ApplicationClientVerifySecretSchema>

@@ -16,6 +16,7 @@ Tener cada cambio en una clase significa que una tarea nunca se guarda en un est
 ```ts title="src/contexts/tasks/modules/task/task.ts"
 import { Entity }           from '@newt-js/core'
 import type { EntityInput } from '@newt-js/core'
+import type { z }           from 'zod'
 // --------------------------------------------------------
 import { Task_Created }     from './events/task-created'
 import type { TaskDTO }     from './task.schema'
@@ -25,7 +26,7 @@ export type TaskCreateProps = { name: string }
 
 export class Task extends Entity<typeof TaskSchema> {
 
-  private constructor(input: EntityInput<TaskDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
     super(TaskSchema, input, isNew)
   }
 
@@ -74,7 +75,7 @@ Las dos pasan por el constructor protegido de `Entity`:
 super(schema, input, isNew, publicSchema?)
 ```
 
-`input` es un `EntityInput<TaskDTO>`: los campos del DTO, con `id`, `createdAt` y `updatedAt` opcionales, más una `version` opcional.
+`input` es un `EntityInput<z.input<typeof TaskSchema>>`: los campos del schema, cada value object como objeto o como su valor, con `id`, `createdAt` y `updatedAt` opcionales, más una `version` opcional.
 
 Al construir la entidad, el constructor:
 
@@ -166,7 +167,7 @@ export class Task extends Entity<
   typeof TaskPublicSchema
 > {
 
-  private constructor(input: EntityInput<TaskDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
     super(TaskSchema, input, isNew, TaskPublicSchema)
   }
 
@@ -180,16 +181,17 @@ Cada campo del schema público tiene que estar en el principal, o el constructor
 Un pedido guarda el id de su cliente, `customerId`, y cada una de sus líneas el id de su producto, `productId`. Decláralos como las referencias del pedido, junto a su schema, cada uno con el DTO de la entidad que nombra:
 
 ```ts title="order.schema.ts"
+import type { DTO }         from '@newt-js/core'
 import type { Resolved }    from '@newt-js/core'
 // --------------------------------------------------------
 import type { CustomerDTO } from '../customer'
 import type { ProductDTO }  from '../product'
 
 export const OrderSchema = z.object({
-  id: OrderId.schema,
-  customerId: CustomerId.schema,
+  id: OrderId.schema(),
+  customerId: CustomerId.schema(),
   lines: z.array(z.object({
-    productId: ProductId.schema,
+    productId: ProductId.schema(),
     quantity: z.number().int().positive(),
   })).min(1).max(200),
   createdAt: z.string(),
@@ -202,7 +204,7 @@ export type OrderReferences = {
 }
 
 /** { id, customer, lines: { product, quantity }[], createdAt, updatedAt } */
-export type OrderDTO = Resolved<z.infer<typeof OrderSchema>, OrderReferences>
+export type OrderDTO = Resolved<DTO<typeof OrderSchema>, OrderReferences>
 ```
 
 Una referencia es un campo llamado `<nombre>Id`, y la entidad lo enseña como `<nombre>`. Un id de su mismo tipo (el `parentId` de una tarea) no es una referencia: déjalo fuera.

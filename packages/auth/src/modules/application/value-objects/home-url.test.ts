@@ -11,7 +11,7 @@ test.each([
   'http://localhost:3000/',
   'http://backoffice.localhost:3000/',
 ])('%p is a home', text => {
-  expect<string>(HomeUrl.from(text)).toBe(text)
+  expect(new HomeUrl(text).value).toBe(text)
 })
 
 test.each([
@@ -22,5 +22,5 @@ test.each([
   'https://angel:secret@example.com/',
   'javascript:alert(1)',
 ])('refuses %p as a home', text => {
-  expect(() => HomeUrl.from(text)).toThrow(InvalidHomeUrl)
+  expect(() => new HomeUrl(text)).toThrow(InvalidHomeUrl)
 })

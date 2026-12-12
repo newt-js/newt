@@ -18,7 +18,7 @@ const NAME = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/
 
 const LOOK_EVERY_MS = 60_000
 
-type Schedule = { name: string, cron: Cron, event: DomainEventClass<ScheduleTick>, firedAt?: string }
+type Schedule = { name: string, cron: Cron, event: DomainEventClass<ScheduleTick, ScheduleTick>, firedAt?: string }
 
 export class Schedules {
 

@@ -1,15 +1,16 @@
 import { describe }         from 'bun:test'
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
+import { z }                from 'zod'
 // --------------------------------------------------------
-import { EventId }          from '../../value-objects/event-id/event-id'
 import type { EventBus }    from '../bus/event-bus'
 import type { EventRecord } from '../event/event-record'
 import { eventsOf }         from './events-of'
 
 class Placed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.placed'
-  readonly id = 'e1' as EventId
+  static readonly schema = z.object({ id: z.string() })
+  readonly id = 'e1'
   readonly name = Placed.eventName
   readonly occurredAt = ''
   constructor(readonly payload: { id: string }) {}
@@ -17,7 +18,8 @@ class Placed implements EventRecord<{ id: string }> {
 
 class Confirmed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.confirmed'
-  readonly id = 'e2' as EventId
+  static readonly schema = z.object({ id: z.string() })
+  readonly id = 'e2'
   readonly name = Confirmed.eventName
   readonly occurredAt = ''
   constructor(readonly payload: { id: string }) {}

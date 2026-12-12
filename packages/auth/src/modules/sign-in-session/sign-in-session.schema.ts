@@ -1,3 +1,4 @@
+import type { DTO }            from '@newt-js/core'
 import type { Resolved }       from '@newt-js/core'
 import { z }                   from 'zod'
 // --------------------------------------------------------
@@ -11,11 +12,11 @@ import { UserId }              from './value-objects/user-id'
 
 /** Who signed in to an application, and how. Its token is only ever kept hashed. */
 export const SignInSessionSchema = z.object({
-  id: SignInSessionId.schema,
-  applicationId: ApplicationId.schema,
-  userId: UserId.schema,
-  attemptId: SignInAttemptId.schema,
-  amr: z.array(SignInStep.schema),
+  id: SignInSessionId.schema(),
+  applicationId: ApplicationId.schema(),
+  userId: UserId.schema(),
+  attemptId: SignInAttemptId.schema(),
+  amr: z.array(SignInStep.schema()),
   tokenHash: z.string(),
   expiresAt: z.string(),
   endedAt: z.string().nullable(),
@@ -31,7 +32,7 @@ export const SignInSessionPublicSchema = SignInSessionSchema.omit({
 
 /** The completed attempt a session is opened from. */
 export const SignInSessionOpenSchema = z.object({
-  attemptId: SignInAttemptId.schema,
+  attemptId: SignInAttemptId.schema(),
 })
 
 /** The token of a session's cookie, as the browser sends it. */
@@ -56,16 +57,16 @@ export const SignInSessionEndCurrentSchema = SignInSessionCurrentSchema.extend({
 
 /** Whose sessions to end, and until when they were opened. */
 export const SignInSessionEndOfSchema = z.object({
-  userId: UserId.schema,
+  userId: UserId.schema(),
   openedUntil: z.string(),
 })
 
 /** The application and the user a session is of, shown whole in its DTO. */
 export type SignInSessionReferences = { applicationId: ApplicationDTO, userId: UserDTO }
 
-export type SignInSessionFields = z.infer<typeof SignInSessionSchema>
+export type SignInSessionFields = DTO<typeof SignInSessionSchema>
 export type SignInSessionDTO =
-  Resolved<z.infer<typeof SignInSessionPublicSchema>, SignInSessionReferences>
+  Resolved<DTO<typeof SignInSessionPublicSchema>, SignInSessionReferences>
 export type SignInSessionOpenDTO = z.input<typeof SignInSessionOpenSchema>
 export type SignInSessionCurrentDTO = z.input<typeof SignInSessionCurrentSchema>
 export type SignInSessionEndCurrentDTO = z.input<typeof SignInSessionEndCurrentSchema>

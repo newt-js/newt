@@ -73,7 +73,7 @@ export function dataMd({ database }: Stores): string {
 
 \`\`\`ts
 export const NoteSchema = z.object({
-  id: NoteId.schema,
+  id: NoteId.schema(),
   name: z.string().trim().min(1).max(100),
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
@@ -82,13 +82,14 @@ export const NoteSchema = z.object({
 
 export const NoteCreateSchema = NoteSchema.pick({ name: true })
 
-export type NoteDTO = z.infer<typeof NoteSchema>
+export type NoteDTO = DTO<typeof NoteSchema>
 export type NoteCreateDTO = z.input<typeof NoteCreateSchema>
 \`\`\`
 
 - The entity's schema names \`id\`, \`createdAt\` and \`updatedAt\`; dates are ISO strings (\`now().toISOString()\`).
 - It is a \`z.object\`, never \`z.looseObject\` or \`.passthrough()\`.
-- A use case's input is picked from it, so each rule is written once. Inputs are \`z.input\`, outputs \`z.infer\`.
+- A use case's input is picked from it, so each rule is written once. Inputs are \`z.input\`; outputs are \`DTO<…>\`, its
+  JSON: each value object as its value (\`NoteId.schema()\` is a \`NoteId\` in the entity, a string in its DTO and row).
 - It imports only \`zod\`, \`@newt-js/core\`, its own \`value-objects/\`, and DTO types of other modules from their folder:
   \`import type { WorkspaceDTO } from '../workspace'\`.
 
@@ -128,7 +129,7 @@ The module's filter says which fields a client may read by, with which operators
 
 \`\`\`ts
 export const NoteFilter = defineFilter({
-  id: { field: 'id', value: NoteId.schema, ops: ['eq', 'in'] },
+  id: { field: 'id', value: NoteId.schema(), ops: ['eq', 'in'] },
   name: { field: 'name', value: z.string(), ops: ['eq', 'ieq', 'icontains'] },
   archived: { field: 'archivedAt', value: z.string().nullable(), ops: ['eq', 'ne'] },
 }, { sort: ['name', 'createdAt'] })
@@ -165,9 +166,14 @@ A note keeps the id of its workspace. That id is a value object of \`note\`'s ow
 workspace's, \`value-objects/workspace-id.ts\`:
 
 \`\`\`ts
-export const WorkspaceId = uuidFactory('WorkspaceId')
-export type WorkspaceId = Uuid<'WorkspaceId'>
+export class WorkspaceId extends Uuid {
+
+  declare private readonly isWorkspaceId: true
+
+}
 \`\`\`
+
+It is a class of its own, not \`workspace\`'s: hand \`workspace\` its value, \`workspaceId.value\`.
 
 A use case never returns that id: it returns the workspace in its place. Declare the reference in the schema:
 
@@ -175,15 +181,15 @@ A use case never returns that id: it returns the workspace in its place. Declare
 import type { WorkspaceDTO } from '../workspace'
 
 export const NoteSchema = z.object({
-  id: NoteId.schema,
-  workspaceId: WorkspaceId.schema,
+  id: NoteId.schema(),
+  workspaceId: WorkspaceId.schema(),
   // …
 })
 
 export type NoteReferences = { workspaceId: WorkspaceDTO }
 
 /** { id, workspace, … }: the workspace in place of its id */
-export type NoteDTO = Resolved<z.infer<typeof NoteSchema>, NoteReferences>
+export type NoteDTO = Resolved<DTO<typeof NoteSchema>, NoteReferences>
 \`\`\`
 
 The entity takes it as its third type, and is given the workspace, never its id alone:
@@ -227,12 +233,12 @@ when it does not exist:
 
 \`\`\`ts
 const { name, workspaceId } = NoteCreateSchema.parse(input)
-const workspaces = await this.deps.workspace.find({ id: workspaceId })
+const workspaces = await this.deps.workspace.find({ id: workspaceId.value })
 const note = Note.create({ name, workspace: referenced(workspaces, workspaceId, 'workspace') })
 \`\`\`
 
-An id from elsewhere (a scope, a route's param) is branded first, with this module's own value object:
-\`WorkspaceId.from(currentWorkspaceId())\`.
+An id from elsewhere (a scope, a route's param) is checked first, with this module's own value object:
+\`new WorkspaceId(currentWorkspaceId())\`.
 
 Load all the references of a list in one call (\`{ field: 'id', op: 'in', value: ids }\`), never one call per item.
 The module needs the other as a dependency first: \`bunx newt add deps work/note workspace\`.

@@ -1,8 +1,8 @@
 import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
+import { z }                   from 'zod'
 // --------------------------------------------------------
-import { EventId }             from '../../value-objects/event-id/event-id'
 import type { EventBus }       from '../bus/event-bus'
 import type { EventHandler }   from '../bus/event-handler'
 import type { EventRecord }    from '../event/event-record'
@@ -14,7 +14,8 @@ import { DomainEventEmitter }  from './domain-event-emitter'
 
 class Placed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.placed'
-  readonly id = 'e1' as EventId
+  static readonly schema = z.object({ id: z.string() })
+  readonly id = 'e1'
   readonly actor = null
   readonly name = Placed.eventName
   readonly occurredAt = ''
@@ -74,7 +75,7 @@ describe('DomainEventEmitter.subscribe', () => {
     placed.subscribe((_, meta) => seen.push(meta), { strategy: 'fire-and-forget' })
     placed.subscribe((_, meta) => seen.push(meta), { strategy: 'handler', queue: 'notification.orderPlaced_on_order.placed' })
     for (const { handler } of subscriptions) {
-      await handler({ id: 'e7' as EventId, name: 'order.placed', payload: { id: 'o1' }, occurredAt: '2026-01-01T00:00:00.000Z', actor: 'u1' })
+      await handler({ id: 'e7', name: 'order.placed', payload: { id: 'o1' }, occurredAt: '2026-01-01T00:00:00.000Z', actor: 'u1' })
     }
     for (const { handler } of subscriptions) {
       await handler({ id: 'e8', name: 'order.placed', payload: { id: 'o2' }, occurredAt: '2026-01-01T00:00:00.000Z' } as unknown as PublishedEvent)
@@ -132,7 +133,8 @@ describe('DomainEventEmitter.subscribe, when', () => {
     type Line = { sku: string, giftNote: string | null }
     class Added implements EventRecord<Line> {
       static readonly eventName = 'cart.added'
-      readonly id = 'e1' as EventId
+      static readonly schema = z.object({ sku: z.string(), giftNote: z.string().nullable() })
+      readonly id = 'e1'
       readonly actor = null
       readonly name = Added.eventName
       readonly occurredAt = ''
@@ -195,12 +197,14 @@ describe('a payload', () => {
     // @ts-expect-error a Date would reach a `handler` as a string
     class Due implements EventRecord<{ dueAt: Date }> {
       static readonly eventName = 'invoice.due'
+      static readonly schema = z.object({ dueAt: z.date() })
       readonly name = Due.eventName
       readonly occurredAt = ''
       constructor(readonly payload: { dueAt: Date }) {}
     }
     class DueOn implements EventRecord<{ dueAt: string, paidAt?: string }> {
       static readonly eventName = 'invoice.due'
+      static readonly schema = z.object({ dueAt: z.string(), paidAt: z.string().optional() })
       readonly name = DueOn.eventName
       readonly occurredAt = ''
       constructor(readonly payload: { dueAt: string, paidAt?: string }) {}

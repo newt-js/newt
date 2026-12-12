@@ -10,8 +10,8 @@ export class OauthAuthorization_SendLogout_On_User_AccessRevoked extends Worker<
     return deps.user.events.accessRevoked
   }
 
-  run(authorizations: OauthAuthorization_Module, { id, revokedAt }: User_AccessRevoked['payload']) {
-    return authorizations.sendLogout({ userId: id, signedInUntil: revokedAt })
+  run(authorizations: OauthAuthorization_Module, { id, revokedAt }: User_AccessRevoked['data']) {
+    return authorizations.sendLogout({ userId: id.value, signedInUntil: revokedAt })
   }
 
 }

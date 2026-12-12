@@ -1,14 +1,16 @@
-import { describe }      from 'bun:test'
-import { expect }        from 'bun:test'
-import { test }          from 'bun:test'
-import { z }             from 'zod'
+import { describe }          from 'bun:test'
+import { expect }            from 'bun:test'
+import { test }              from 'bun:test'
+import { z }                 from 'zod'
 // --------------------------------------------------------
-import type { Clock }    from '../../clock/clock'
-import { clockScope }    from '../../clock/clock-scope/clock-scope'
-import type { EventBus } from '../bus/event-bus'
-import { eventsOf }      from '../events-of/events-of'
-import { InvalidEvent }  from '../invalid-event/invalid-event'
-import { DomainEvent }   from './domain-event'
+import type { Clock }        from '../../clock/clock'
+import { clockScope }        from '../../clock/clock-scope/clock-scope'
+import { Uuid }              from '../../value-objects/uuid/uuid'
+import type { EventBus }     from '../bus/event-bus'
+import type { EventHandler } from '../bus/event-handler'
+import { eventsOf }          from '../events-of/events-of'
+import { InvalidEvent }      from '../invalid-event/invalid-event'
+import { DomainEvent }       from './domain-event'
 
 const OrderSchema = z.object({ id: z.string(), total: z.number() })
 
@@ -54,9 +56,12 @@ describe('DomainEvent', () => {
 
   test('only takes a payload that is JSON', () => {
     const DueSchema = z.object({ dueAt: z.date() })
+    class Invoice_Due extends DomainEvent<typeof DueSchema> {
+      static readonly eventName = 'invoice.due'
+      static readonly schema = DueSchema
+    }
     // @ts-expect-error a Date would reach a handler as a string
-    class Invoice_Due extends DomainEvent<typeof DueSchema> {}
-    void Invoice_Due
+    eventsOf(bus, { due: Invoice_Due })
   })
 
   test('takes a branded value, a value object, whose JSON is the same: its payload keeps the brand', () => {
@@ -71,8 +76,6 @@ describe('DomainEvent', () => {
     const id: z.output<typeof OrderId> = created.payload.id
 
     expect(id).toBe(OrderId.parse('o1'))
-    // @ts-expect-error a bare string is not an OrderId
-    void new Order_Created({ id: 'o1', lines: [] })
   })
 
   test('eventsOf takes brands on strings and numbers alone', () => {
@@ -119,5 +122,28 @@ describe('DomainEvent', () => {
 
     // @ts-expect-error its schema carries no total, as its class says
     eventsOf(bus, { mixed: Order_Mixed })
+  })
+
+  test('carries its value objects as their values, and hands a handler the objects again', async () => {
+    class CartId extends Uuid {
+      declare private readonly isCartId: true
+    }
+    const CartSchema = z.object({ id: CartId.schema(), items: z.number() })
+    class Cart_Emptied extends DomainEvent<typeof CartSchema> {
+      static readonly eventName = 'cart.emptied'
+      static readonly schema = CartSchema
+    }
+    let handler: EventHandler = async () => {}
+    const listening: EventBus = { publish: () => {}, subscribe: (_, given) => { handler = given; return () => {} } }
+    const { emptied } = eventsOf(listening, { emptied: Cart_Emptied })
+    const seen: CartId[] = []
+    emptied.subscribe(cart => seen.push(cart.id), { strategy: 'fire-and-forget' })
+    const id = CartId.generate()
+    const event = new Cart_Emptied({ id, items: 0 })
+
+    expect(event.payload as object).toEqual({ id: id.value, items: 0 })
+    await handler(JSON.parse(JSON.stringify({ ...event, id: 'e1', actor: null })))
+    expect(seen).toEqual([id])
+    expect(seen[0]).toBeInstanceOf(CartId)
   })
 })

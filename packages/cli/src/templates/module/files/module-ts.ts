@@ -45,7 +45,7 @@ ${fitting(`    const ${module} = ${type}.create(props)`, `    const ${module} =\
   @UseCase()
   async get(id: string): Promise<${type}DTO> {
     const [${module}] = await this.repository.find(
-      { id: ${type}Id.from(id) },
+      { id: new ${type}Id(id) },
       { limit: 1 },
     )
     if (!${module}) {

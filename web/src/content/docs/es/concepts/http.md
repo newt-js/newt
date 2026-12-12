@@ -19,15 +19,13 @@ import { bodyOf }           from '@newt-js/core/http'
 import { pageRequestFrom }  from '@newt-js/core/http'
 // --------------------------------------------------------
 import type { Task_Module } from './task.module'
-import { TaskId }           from './value-objects/task-id'
 
 export function registerTaskRoutes(
   router: HttpRouter,
   tasks: Task_Module,
 ) {
   router.post('/tasks/:id/complete-task', async request => {
-    const id = TaskId.from(request.params.id)
-    return Response.json(await tasks.completeTask({ id }))
+    return Response.json(await tasks.completeTask({ id: request.params.id }))
   })
   router.post('/tasks', async request => {
     const body = await bodyOf(request)

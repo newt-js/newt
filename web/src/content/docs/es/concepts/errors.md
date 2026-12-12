@@ -185,7 +185,7 @@ Sus detalles, en `params`:
 - `TooManyRequests`: `{ limit, retryAfterSeconds }`.
 - `UploadTooLarge`: `{ maxBytes }`. Ver [Ficheros](/es/concepts/files/#subidas-desde-el-navegador).
 
-Los [value objects incluidos](/es/concepts/value-objects/#value-objects-incluidos) lanzan `ValidationError`: `invalid_email`, `invalid_key`, `invalid_search_text`, `invalid_secret_token` e `invalid_uuid`.
+Los [value objects incluidos](/es/concepts/value-objects/#value-objects-incluidos) lanzan `ValidationError`: `invalid_email`, `invalid_key`, `invalid_search_text`, `invalid_secret_token`, `invalid_uuid` e `invalid_value` (`Text`, `Day` e `Instant`).
 
 La capa HTTP tiene los suyos, en `@newt-js/core/http`:
 

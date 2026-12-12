@@ -34,7 +34,7 @@ La clase base de una entidad: datos comprobados por un schema de zod, con un id,
 ```ts title="src/contexts/tasks/modules/task/task.ts"
 export class Task extends Entity<typeof TaskSchema> {
 
-  private constructor(input: EntityInput<TaskDTO>, isNew: boolean) {
+  private constructor(input: EntityInput<z.input<typeof TaskSchema>>, isNew: boolean) {
     super(TaskSchema, input, isNew)
   }
 
@@ -89,44 +89,65 @@ Errores de programación, no respuestas para un cliente. Todos extienden `Entity
 
 Mira [Value objects](/es/concepts/value-objects/).
 
-### `defineValueObject(schema, invalid, extra?)`
+### `ValueObject<T>`
+
+Un valor del dominio, para extender. Su clase dice lo que guarda, `rules`, y tiene su lógica, como métodos. Una subclase es todo lo que es su padre, y restringe sus reglas o añade las suyas.
 
 ```ts
-defineValueObject<Schema extends z.ZodType, Extra extends object = {}>(
-  schema: Schema,
-  invalid: (input: z.input<Schema>) => KnownError,
-  extra?: Extra,
-): {
-  schema: Schema
-  from(input): z.output<Schema>
-  tryFrom(input: unknown): z.output<Schema> | undefined
-} & Extra
+abstract class ValueObject<T extends Primitive> {           // Primitive: string | number | boolean
+  static readonly rules: z.ZodType<Primitive, Primitive>
+  static invalid(value: unknown): KnownError                // por defecto, InvalidValue (invalid_value)
+  static schema(): z.ZodType<InstanceType<this>, …>         // el objeto en una entidad, el valor como JSON
+  constructor(value: T)                                     // lo comprueba con rules, o lanza invalid(value)
+  readonly value: T
+  equals(other: ValueObject<Primitive> | null | undefined): boolean
+  toJSON(): T
+  toString(): string
+}
 ```
 
-`from` lanza lo que devuelve `invalid`; `tryFrom` devuelve `undefined` en su lugar. `extra` añade tus propios miembros.
+`new X(value)` lanza lo que devuelve `invalid`. `equals` es cierto para el mismo valor de la misma clase; nunca compares con `===`. `declare private readonly isX: true` hace de una clase un tipo propio.
 
 ```ts title="src/contexts/tasks/modules/task/value-objects/priority.ts"
-export const Priority = defineValueObject(
-  z.string().trim().min(1).max(100).brand<'Priority'>(),
-  text => new InvalidPriority(text),
-)
-export type Priority = z.output<typeof Priority.schema>
+export class Priority extends Text {
+
+  declare private readonly isPriority: true
+
+  static override readonly rules = z.string().trim().min(1).max(100)
+
+  static override invalid(value: unknown): InvalidPriority {
+    return new InvalidPriority(String(value))
+  }
+
+  isUrgent(): boolean {
+    return this.value.startsWith('A')
+  }
+
+}
 ```
 
 ### Value objects incluidos
 
-Cada uno es un valor (`from`, `tryFrom`, `schema`) y un tipo string con marca del mismo nombre.
+Cada uno es una clase: úsala tal cual o extiéndela (`class TaskId extends Uuid`, `class DueDate extends Day`, `class Slug extends Key` con sus propias `rules`). Lo que crea uno lo crea de la clase sobre la que se llama: `TaskId.generate()` es un `TaskId`.
 
-| Export | Acepta | Miembros extra | Error (`code`) |
-|---|---|---|---|
-| `Uuid`, `uuidFactory(name)` | Un UUID v7. | `generate()` | `InvalidUuid` (`invalid_uuid`) |
-| `EventId` | Un UUID v7 con la marca `EventId`. | `generate()` | `InvalidUuid` |
-| `Key`, `keyFactory(name, pattern?)` | De 1 a 200 de `A-Z a-z 0-9 . _ : -` (o tu `pattern`). | — | `InvalidKey` (`invalid_key`) |
-| `Email`, `emailFactory()` | Un email, sin espacios y en minúsculas, de hasta 254 caracteres. | — | `InvalidEmail` (`invalid_email`) |
-| `SearchText`, `searchTextFactory()` | Texto sin espacios a los lados, de hasta 100 caracteres. | — | `InvalidSearchText` (`invalid_search_text`) |
-| `SecretToken`, `secretTokenFactory()` | 43 caracteres base64url (32 bytes aleatorios). | `generate()`, `hash(token)` (SHA-256, hex) | `InvalidSecretToken` (`invalid_secret_token`) |
+| Export | Extiende | Acepta | Miembros propios | Error (`code`) |
+|---|---|---|---|---|
+| `Text` | `ValueObject` | Cualquier string (una subclase lo restringe). | `length`, `isEmpty()` | `InvalidValue` (`invalid_value`) |
+| `Uuid` | `Text` | Un UUID v7. | `static generate()` | `InvalidUuid` (`invalid_uuid`) |
+| `Key` | `Text` | De 1 a 200 de `A-Z a-z 0-9 . _ : -` (o las `rules` de una subclase). | — | `InvalidKey` (`invalid_key`) |
+| `Email` | `Text` | Un email, sin espacios y en minúsculas, de hasta 254 caracteres. | `domain` | `InvalidEmail` (`invalid_email`) |
+| `SearchText` | `Text` | Texto sin espacios a los lados, de hasta 100 caracteres, también vacío. | — | `InvalidSearchText` (`invalid_search_text`) |
+| `SecretToken` | `Text` | 43 caracteres base64url. | `static generate()` (32 bytes aleatorios), `hash()` (SHA-256, hex) | `InvalidSecretToken` (`invalid_secret_token`) |
+| `Day` | `ValueObject` | Una fecha ISO, `2026-12-31`. | `static today()` (UTC), `isBefore(day)`, `isAfter(day)`, `addDays(days)`, `toDate()` | `InvalidValue` (`invalid_value`) |
+| `Instant` | `ValueObject` | Una fecha y hora ISO 8601, `2026-12-31T23:59:59.000Z`. | `static now()`, `isBefore(instant)`, `isAfter(instant)`, `toDate()` | `InvalidValue` (`invalid_value`) |
 
-Las funciones `*Factory` crean uno nuevo con su propia marca, p. ej. `uuidFactory('TaskId')`.
+### `plain(value)`, `Plain<T>`, `DTO<Schema>`
+
+| Export | Qué es |
+|---|---|
+| `plain(value)` | El valor como JSON: cada value object de dentro, a cualquier profundidad, su `value`. |
+| `Plain<T>` | El tipo que devuelve `plain`: cada value object, su valor, marcado con su clase, así que el de un `OrderId` no es el de un `UserId`. |
+| `DTO<Schema>` | `Plain<z.output<Schema>>`: lo que son como JSON los objetos de un schema, en una fila, un DTO o un evento. `DTO<typeof TaskSchema>`. |
 
 ## Casos de uso
 
@@ -257,7 +278,7 @@ Declara por qué campos puede filtrar un cliente, con qué operadores, y por qu�
 
 ```ts title="src/contexts/tasks/modules/task/task.schema.ts"
 export const TaskFilter = defineFilter({
-  id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
+  id: { field: 'id', value: TaskId.schema(), ops: ['eq', 'in'] },
   name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
 }, { sort: ['name', 'createdAt'] })
 ```
@@ -386,9 +407,9 @@ Lo habitual es suscribirse con `Module.on`; mira [Módulos](#módulos).
 | Export | Firma |
 |---|---|
 | `EventRecord<T>` | `{ id?, name, payload: T, occurredAt: string, actor?: string \| null }` |
-| `PublishedEvent<T>` | `EventRecord<T> & { id: EventId, actor: string \| null }` |
+| `PublishedEvent<T>` | `EventRecord<T> & { id: string, actor: string \| null }` |
 | `DomainEventClass<T>` | `{ eventName: string, new(payload: T): EventRecord<T> }` |
-| `EventMeta` | `{ id: EventId, name, occurredAt, actor: string \| null, signal?: AbortSignal }` |
+| `EventMeta` | `{ id: string, name, occurredAt, actor: string \| null, signal?: AbortSignal }` |
 | `Json` | Cualquier valor JSON. |
 | `EventBus` | `EventPublisher & { subscribe(pattern, handler, subscription?) }`. Un patrón es un nombre o `prefijo.*`. |
 | `EventPublisher` | `{ publish(event) }` |
@@ -583,8 +604,8 @@ export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notifi
     return deps.task.events.completed
   }
 
-  run(notifications: Notification_Module, completed: Task_Completed['payload']) {
-    return notifications.notifyAssignee({ taskId: completed.id })
+  run(notifications: Notification_Module, completed: Task_Completed['data']) {
+    return notifications.notifyAssignee({ taskId: completed.id.value })
   }
 
 }

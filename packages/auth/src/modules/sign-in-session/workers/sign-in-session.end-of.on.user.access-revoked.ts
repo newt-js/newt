@@ -10,8 +10,8 @@ export class SignInSession_EndOf_On_User_AccessRevoked extends Worker<SignInSess
     return deps.user.events.accessRevoked
   }
 
-  run(sessions: SignInSession_Module, { id, revokedAt }: User_AccessRevoked['payload']) {
-    return sessions.endOf({ userId: id, openedUntil: revokedAt })
+  run(sessions: SignInSession_Module, { id, revokedAt }: User_AccessRevoked['data']) {
+    return sessions.endOf({ userId: id.value, openedUntil: revokedAt })
   }
 
 }
