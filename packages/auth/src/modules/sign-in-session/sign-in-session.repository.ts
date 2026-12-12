@@ -8,7 +8,7 @@ import type { SignInSession_Deps } from './sign-in-session.deps'
 export class SignInSession_Repository extends Repository<SignInSession> {
 
   constructor(base: ContextBase, { application, user }: SignInSession_Deps) {
-    super(base, base.database.records('sign_in_session'), {
+    super(base, 'sign_in_session', {
       scope: 'none',
       references: {
         applicationId: ids => application.find({ field: 'id', op: 'in', value: ids }),

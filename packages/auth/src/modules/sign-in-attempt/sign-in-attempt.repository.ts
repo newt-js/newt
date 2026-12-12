@@ -8,7 +8,7 @@ import type { SignInAttempt_Deps } from './sign-in-attempt.deps'
 export class SignInAttempt_Repository extends Repository<SignInAttempt> {
 
   constructor(base: ContextBase, { application, user }: SignInAttempt_Deps) {
-    super(base, base.database.records('sign_in_attempt'), {
+    super(base, 'sign_in_attempt', {
       scope: 'none',
       references: {
         applicationId: ids => application.find({ field: 'id', op: 'in', value: ids }),

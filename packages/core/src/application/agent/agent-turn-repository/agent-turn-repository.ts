@@ -8,7 +8,7 @@ import type { ContextBase }     from '../../context/context-base/context-base'
 export class AgentTurn_Repository extends Repository<AgentTurn, AgentTurnRow> {
 
   constructor(base: ContextBase, private readonly events: AgentTurnEvents) {
-    super(base, base.database.records<AgentTurnRow>('newt_agent_turn'), { scope: 'none' })
+    super(base, 'newt_agent_turn', { scope: 'none' })
   }
 
   protected toEntity(row: AgentTurnRow): AgentTurn {

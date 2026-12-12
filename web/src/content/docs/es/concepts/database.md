@@ -210,10 +210,10 @@ No los llamas desde un módulo. Los usan los repositorios, el bus de eventos y l
 
 ### Records
 
-`records(table)` devuelve las filas de una tabla: `find`, `count`, `countBy`, `insert`, `update`, `delete` y `deleteMany`. Un [repositorio](/es/concepts/repositories/) las convierte en entidades:
+`records(table)` devuelve las filas de una tabla: `find`, `count`, `countBy`, `insert`, `update`, `delete` y `deleteMany`. Un [repositorio](/es/concepts/repositories/) nombra su tabla, y convierte sus filas en entidades:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-super(base, base.database.records('task'), { scope: 'none' })
+super(base, 'task', { scope: 'none' })
 ```
 
 `update` y `delete` comprueban la `version` de la fila. Si alguien la ha guardado entretanto, lanzan `StaleVersion`. Una restricción unique que falla lanza `DuplicateValue`, con los campos afectados. Los dos son [errores de conflicto](/es/concepts/errors/): por defecto newt vuelve a ejecutar el caso de uso (hasta 3 veces, una para un duplicado) y después responde `409`.

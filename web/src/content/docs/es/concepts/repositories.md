@@ -21,7 +21,7 @@ import { Task }             from './task'
 export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records('task'), { scope: 'none' })
+    super(base, 'task', { scope: 'none' })
   }
 
   protected toEntity(
@@ -35,8 +35,8 @@ export class Task_Repository extends Repository<Task> {
 
 El constructor recibe:
 
-- La base del contexto, por sus transacciones, sus eventos y su ejecutor de casos de uso.
-- `base.database.records('task')`: las filas de la tabla `task`, con el tipo del esquema de su entidad.
+- La base del contexto, por su base de datos, sus transacciones, sus eventos y su ejecutor de casos de uso.
+- `'task'`: la tabla en que guarda sus entidades. Su tipo sale del esquema de su entidad.
 - Opciones: `scope` (obligatoria, `'none'` o un scope), `softDelete` (por defecto `false`) y, cuando su entidad referencia otras, `references`. Ver las secciones Scope, Borrado lógico y [Referencias a otros módulos](#referencias-a-otros-módulos).
 
 Un repositorio no tiene métodos propios: `find`, `count`, `paginate`, `persist` y `purge`, que le da newt, son todo lo que llama un caso de uso. La regla del lint `repository-public-methods` rechaza un método público, o uno que sobrescriba esos: lo que decide un módulo va en sus casos de uso y en su entidad.
@@ -237,7 +237,7 @@ Cuando su entidad referencia entidades de otros módulos (ver [Entidades](/es/co
 export class Order_Repository extends Repository<Order> {
 
   constructor(base: ContextBase, references: Loads<OrderReferences>) {
-    super(base, base.database.records('order'), { scope: 'none', references })
+    super(base, 'order', { scope: 'none', references })
   }
 
   protected toEntity(row: ResolvedRow<Order>): Order {
@@ -281,7 +281,7 @@ Un string con el carácter NUL o con un surrogate suelto no se puede guardar com
 Un scope limita un repositorio a las filas de un dueño, como el espacio de trabajo actual:
 
 ```ts
-super(base, base.database.records('task'), {
+super(base, 'task', {
   scope: { field: 'workspaceId', current: currentWorkspaceId },
 })
 ```

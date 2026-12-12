@@ -112,7 +112,7 @@ export function describeFlowsContract(name: string, fixture: DatabaseFixture): v
       const platform = new Platform({ cluster: new MemoryCluster() })
       logs = captureLines(platform)
       base = new ContextBase({ name: 'shop', platform, database, clock, worker: { backoffMs: 1, maxBackoffMs: 1 } })
-      const things = new Things(base, database.records<ThingRow>('things'), { scope: 'none' })
+      const things = new Things(base, 'things', { scope: 'none' })
       shelf = new Shelf(base, things, new Tally(base, things))
     })
 

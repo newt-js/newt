@@ -205,7 +205,7 @@ Reads and saves one kind of entity in one table.
 export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records('task'), { scope: 'none' })
+    super(base, 'task', { scope: 'none' })
   }
 
   protected toEntity(row: ResolvedRow<Task>): Task {

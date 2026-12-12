@@ -7,7 +7,7 @@ import { OauthSigningKey }  from './oauth-signing-key'
 export class OauthSigningKey_Repository extends Repository<OauthSigningKey> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records('oauth_signing_key'), { scope: 'none' })
+    super(base, 'oauth_signing_key', { scope: 'none' })
   }
 
   protected toEntity(row: ResolvedRow<OauthSigningKey>): OauthSigningKey {

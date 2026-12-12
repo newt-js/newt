@@ -93,7 +93,7 @@ beforeEach(() => {
 
 function open(writeRule: WriteRule) {
   const base = new ContextBase({ name: 'test', platform, database, writeRule })
-  const log = new Log(base, new Notes(base, database.records<NoteRow>('note'), { scope: 'none' }))
+  const log = new Log(base, new Notes(base, 'note', { scope: 'none' }))
   return { base, log, diary: new Diary(base, log) }
 }
 
@@ -115,7 +115,7 @@ describe('the write rule', () => {
   test("lets a use case call another context's, as an outside API", async () => {
     const shop = new ContextBase({ name: 'shop', platform, database, writeRule: 'error' })
     const other = new ContextBase({ name: 'other', platform, database, writeRule: 'error' })
-    const log = new Log(other, new Notes(other, database.records<NoteRow>('note'), { scope: 'none' }))
+    const log = new Log(other, new Notes(other, 'note', { scope: 'none' }))
     const diary = new Diary(shop, log)
 
     await diary.writeBoth('theirs')
@@ -125,7 +125,7 @@ describe('the write rule', () => {
   test('still holds inside the context that was called', async () => {
     const shop = new ContextBase({ name: 'shop', platform, database, writeRule: 'error' })
     const other = new ContextBase({ name: 'other', platform, database, writeRule: 'error' })
-    const otherDiary = new Diary(other, new Log(other, new Notes(other, database.records<NoteRow>('note'), { scope: 'none' })))
+    const otherDiary = new Diary(other, new Log(other, new Notes(other, 'note', { scope: 'none' })))
     class Caller extends Module {
       constructor() {
         super('caller', shop.useCaseRunner)
@@ -141,7 +141,7 @@ describe('the write rule', () => {
 
   test('is an error by default', async () => {
     const base = new ContextBase({ name: 'test', platform, database })
-    const diary = new Diary(base, new Log(base, new Notes(base, database.records<NoteRow>('note'), { scope: 'none' })))
+    const diary = new Diary(base, new Log(base, new Notes(base, 'note', { scope: 'none' })))
 
     await expect(diary.writeBoth('theirs')).rejects.toThrow('outside a worker')
   })
@@ -210,7 +210,7 @@ class Journal extends Module {
 describe('the write rule, for one transaction', () => {
   function openJournal(writeRule: WriteRule) {
     const { base, log } = open(writeRule)
-    return { base, journal: new Journal(base, new Notes(base, database.records<NoteRow>('note'), { scope: 'none' }), log) }
+    return { base, journal: new Journal(base, new Notes(base, 'note', { scope: 'none' }), log) }
   }
 
   test('lets a worker save one module after another, each in its own', async () => {

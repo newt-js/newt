@@ -7,7 +7,7 @@ import { Application }      from './application'
 export class Application_Repository extends Repository<Application> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records('application'), { scope: 'none' })
+    super(base, 'application', { scope: 'none' })
   }
 
   protected toEntity(

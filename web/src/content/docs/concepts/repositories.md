@@ -21,7 +21,7 @@ import { Task }             from './task'
 export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records('task'), { scope: 'none' })
+    super(base, 'task', { scope: 'none' })
   }
 
   protected toEntity(
@@ -35,8 +35,8 @@ export class Task_Repository extends Repository<Task> {
 
 The constructor takes:
 
-- The context's base, for its transactions, its events and its use case runner.
-- `base.database.records('task')`: the rows of the table `task`, typed by its entity's schema.
+- The context's base, for its database, its transactions, its events and its use case runner.
+- `'task'`: the table it keeps its entities in. Their type comes from its entity's schema.
 - Options: `scope` (required, `'none'` or a scope), `softDelete` (default `false`) and, when its entity references others, `references`. See [Scope](#scope), [Soft delete](#soft-delete) and [References to other modules](#references-to-other-modules).
 
 A repository has no methods of its own: `find`, `count`, `paginate`, `persist` and `purge`, which newt gives it, are all a use case calls. The lint rule `repository-public-methods` refuses a public method, or one that overrides those: what a module decides belongs in its use cases and its entity.
@@ -237,7 +237,7 @@ When its entity references entities of other modules (see [Entities](/concepts/e
 export class Order_Repository extends Repository<Order> {
 
   constructor(base: ContextBase, references: Loads<OrderReferences>) {
-    super(base, base.database.records('order'), { scope: 'none', references })
+    super(base, 'order', { scope: 'none', references })
   }
 
   protected toEntity(row: ResolvedRow<Order>): Order {
@@ -281,7 +281,7 @@ A string holding the NUL character or a lone surrogate cannot be stored as text.
 A scope keeps a repository to the rows of one owner, such as the current workspace:
 
 ```ts
-super(base, base.database.records('task'), {
+super(base, 'task', {
   scope: { field: 'workspaceId', current: currentWorkspaceId },
 })
 ```

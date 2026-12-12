@@ -8,7 +8,7 @@ import type { User_Deps }   from './user.deps'
 export class User_Repository extends Repository<User> {
 
   constructor(base: ContextBase, { application }: User_Deps) {
-    super(base, base.database.records('user'), {
+    super(base, 'user', {
       scope: 'none',
       references: {
         applicationId: ids => application.find({

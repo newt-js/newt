@@ -8,7 +8,7 @@ import type { UserSignUp_Deps } from './user-sign-up.deps'
 export class UserSignUp_Repository extends Repository<UserSignUp> {
 
   constructor(base: ContextBase, { application }: UserSignUp_Deps) {
-    super(base, base.database.records('user_sign_up'), {
+    super(base, 'user_sign_up', {
       scope: 'none',
       references: {
         applicationId: ids => application.find({

@@ -8,7 +8,7 @@ import type { OauthAuthorization_Deps } from './oauth-authorization.deps'
 export class OauthAuthorization_Repository extends Repository<OauthAuthorization> {
 
   constructor(base: ContextBase, { applicationClient, user }: OauthAuthorization_Deps) {
-    super(base, base.database.records('oauth_authorization'), {
+    super(base, 'oauth_authorization', {
       scope: 'none',
       references: {
         clientId: ids => applicationClient.find({ field: 'id', op: 'in', value: ids }),

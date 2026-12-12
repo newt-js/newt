@@ -217,7 +217,7 @@ The repository loads them on every read, through the other module's \`find\`, wh
 export class Note_Repository extends Repository<Note> {
 
   constructor(base: ContextBase, references: Loads<NoteReferences>) {
-    super(base, base.database.records('note'), { scope: 'none', references })
+    super(base, 'note', { scope: 'none', references })
   }
 
 }

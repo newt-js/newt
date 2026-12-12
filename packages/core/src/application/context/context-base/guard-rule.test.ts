@@ -103,7 +103,7 @@ beforeEach(() => {
 
 function open(guardRule?: GuardRule) {
   const base = new ContextBase({ name: 'test', platform, database, guardRule })
-  return new Columns(base, database.records<ColumnRow>('column'), { scope: 'none' })
+  return new Columns(base, 'column', { scope: 'none' })
 }
 
 const saved = () => database.records('column').count()

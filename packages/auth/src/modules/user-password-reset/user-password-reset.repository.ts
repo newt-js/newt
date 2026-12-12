@@ -8,7 +8,7 @@ import type { UserPasswordReset_Deps } from './user-password-reset.deps'
 export class UserPasswordReset_Repository extends Repository<UserPasswordReset> {
 
   constructor(base: ContextBase, { application }: UserPasswordReset_Deps) {
-    super(base, base.database.records('user_password_reset'), {
+    super(base, 'user_password_reset', {
       scope: 'none',
       references: {
         applicationId: ids => application.find({

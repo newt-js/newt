@@ -18,6 +18,7 @@ import { UseCaseRunner }          from '../../use-case/use-case-runner/use-case-
 import type { FindOptions }       from '../records/find-options'
 import type { NewRow }            from '../records/new-row'
 import type { Records }           from '../records/records'
+import type { StoredRow }         from '../records/stored-row'
 import type { RepositoryDeps }    from '../repository-deps'
 import type { RepositoryOptions } from '../repository-options'
 import type { SaveHooks }         from '../save-hooks'
@@ -111,6 +112,7 @@ async function world(options: RepositoryOptions<ThingRow> = { scope: 'none' }, r
 
   let refuseWrites = false
   const deps: RepositoryDeps = {
+    database: { records: <Row extends StoredRow>() => records as unknown as Records<Row> },
     transactions,
     bus: { publish: (event: EventRecord) => void log.push(`publish ${event.name}`) },
     useCaseRunner: {
@@ -159,7 +161,7 @@ async function world(options: RepositoryOptions<ThingRow> = { scope: 'none' }, r
     log,
     updates,
     transactions,
-    repo: new Things(deps, records, options),
+    repo: new Things(deps, 'things', options),
     failNextWrite: () => {
       failNextWrite = true
     },

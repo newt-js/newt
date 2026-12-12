@@ -86,7 +86,7 @@ function open() {
   const billingDatabase = new MemoryDatabase()
   const billingContext = new ContextBase({ name: 'billing', platform, database: billingDatabase, clock })
   const orders = new Orders(shop)
-  const billing = new Billing(billingContext, new Invoices(billingContext, billingDatabase.records<InvoiceRow>('invoice'), { scope: 'none' }))
+  const billing = new Billing(billingContext, new Invoices(billingContext, 'invoice', { scope: 'none' }))
   billing.on(orders.events.placed, 'invoice', placed => [placed.order])
   const place = (order: string) => shop.database.run(() => shop.bus.publish(new Placed({ order })))
   const invoices = () => billingDatabase.records<InvoiceRow>('invoice').find()

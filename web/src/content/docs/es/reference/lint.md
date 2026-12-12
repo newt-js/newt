@@ -530,12 +530,13 @@ Por qué: `persist` ejecuta la transacción, comprueba la regla de escritura y p
 
 ### newt/framework-tables
 
-Ningún código nombra una tabla que empiece por `newt_`, ni en `records('…')` ni en SQL (tras `FROM`, `INTO`, `UPDATE`, `JOIN`, `TABLE` u `ON`).
+Ningún código nombra una tabla que empiece por `newt_`, ni en `records('…')`, ni como tabla de un repositorio, ni en SQL (tras `FROM`, `INTO`, `UPDATE`, `JOIN`, `TABLE` u `ON`).
 
 ```ts
 base.database.records('newt_job')            // mal
+super(base, 'newt_job', { scope: 'none' })  // mal
 db.query('SELECT * FROM newt_job')           // mal
-base.database.records('task')                // bien
+super(base, 'task', { scope: 'none' })      // bien
 ```
 
 Por qué: las tablas `newt_…` son de newt (jobs, ejecuciones de tareas programadas, claves de idempotencia, migraciones aplicadas) y pueden cambiar en cualquier versión.

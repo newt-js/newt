@@ -530,12 +530,13 @@ Why: `persist` runs the transaction, checks the write rule and publishes the eve
 
 ### newt/framework-tables
 
-No code names a table starting with `newt_`, neither in `records('…')` nor in SQL (after `FROM`, `INTO`, `UPDATE`, `JOIN`, `TABLE` or `ON`).
+No code names a table starting with `newt_`, neither in `records('…')`, nor as a repository's table, nor in SQL (after `FROM`, `INTO`, `UPDATE`, `JOIN`, `TABLE` or `ON`).
 
 ```ts
 base.database.records('newt_job')            // wrong
+super(base, 'newt_job', { scope: 'none' })  // wrong
 db.query('SELECT * FROM newt_job')           // wrong
-base.database.records('task')                // right
+super(base, 'task', { scope: 'none' })      // right
 ```
 
 Why: `newt_…` tables are newt's (jobs, schedule ticks, idempotency keys, applied migrations) and may change in any release.

@@ -42,8 +42,13 @@ export abstract class Repository<
   D extends RepositoryDeps = RepositoryDeps,
 > extends BaseRepository<E, D> {
 
-  constructor(deps: D, protected readonly records: Records<Row>, private readonly options: RepositoryOptions<Row, ReferencesOf<E>>) {
+  /** The rows of its table, as the database gives them. */
+  protected readonly records: Records<Row>
+
+  /** `table` is the table it keeps its entities in: `super(base, 'order', { scope: 'none' })`. */
+  constructor(deps: D, table: string, private readonly options: RepositoryOptions<Row, ReferencesOf<E>>) {
     super(deps)
+    this.records = deps.database.records<Row>(table)
   }
 
   /** An entity from its row, with the entities it references in place of their ids. */

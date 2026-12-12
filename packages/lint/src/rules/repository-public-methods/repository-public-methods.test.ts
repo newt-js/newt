@@ -6,7 +6,7 @@ const repositoryClass = (body: string, parent = 'Repository<Card, CardRow>') => 
 
 tester.run('repository-public-methods', asRule(repositoryPublicMethods), {
   valid: [
-    { code: repositoryClass("constructor(base: Base) { super(base, base.database.records('card'), { scope: 'none' }) }\nprotected toEntity(row: CardRow) { return Card.fromDTO(row) }\nprotected override toRow(card: Card) { return card.toDTO() }\nprivate helper() {}\n#other() {}") },
+    { code: repositoryClass("constructor(base: Base) { super(base, 'card', { scope: 'none' }) }\nprotected toEntity(row: CardRow) { return Card.fromDTO(row) }\nprotected override toRow(card: Card) { return card.toDTO() }\nprivate helper() {}\n#other() {}") },
     // Not a repository: a module's private helpers are its own.
     { code: repositoryClass('persistNew(card: Card) {}', 'Module') },
   ],

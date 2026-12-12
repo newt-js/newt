@@ -8,7 +8,7 @@ import type { ApplicationClient_Deps } from './application-client.deps'
 export class ApplicationClient_Repository extends Repository<ApplicationClient> {
 
   constructor(base: ContextBase, { application }: ApplicationClient_Deps) {
-    super(base, base.database.records('application_client'), {
+    super(base, 'application_client', {
       scope: 'none',
       // A deleted client is kept for the authorizations that name it: nothing finds it.
       softDelete: true,

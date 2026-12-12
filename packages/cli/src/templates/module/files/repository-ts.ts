@@ -12,7 +12,7 @@ import { ${type} } from './${folder}'
 
 ${classHead}
   constructor(base: ContextBase) {
-${fitting(`    super(base, base.database.records('${table}'), { scope: 'none' })`, `    super(\n      base,\n      base.database.records('${table}'),\n      { scope: 'none' },\n    )`)}
+    super(base, '${table}', { scope: 'none' })
   }
 
   protected toEntity(

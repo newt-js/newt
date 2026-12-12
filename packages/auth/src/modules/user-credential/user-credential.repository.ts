@@ -8,7 +8,7 @@ import type { UserCredential_Deps } from './user-credential.deps'
 export class UserCredential_Repository extends Repository<UserCredential> {
 
   constructor(base: ContextBase, { user }: Pick<UserCredential_Deps, 'user'>) {
-    super(base, base.database.records('user_credential'), {
+    super(base, 'user_credential', {
       scope: 'none',
       references: {
         userId: ids => user.find({ field: 'id', op: 'in', value: ids }),

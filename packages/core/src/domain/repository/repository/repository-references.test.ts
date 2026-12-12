@@ -41,7 +41,7 @@ class Order extends Entity<typeof OrderSchema, typeof OrderSchema, OrderReferenc
 
 class Orders extends Repository<Order, OrderRow> {
   constructor(database: MemoryDatabase, references: Loads<OrderReferences>) {
-    super({ transactions: database, bus: { publish: () => {} } }, database.records<OrderRow>('orders'), { scope: 'none', references })
+    super({ database, transactions: database, bus: { publish: () => {} } }, 'orders', { scope: 'none', references })
   }
 
   protected toEntity(row: ResolvedRow<Order, OrderRow>): Order {
@@ -158,7 +158,7 @@ describe('a repository of entities with references', () => {
     const wrong = (database: MemoryDatabase) => class extends Repository<Order, OrderRow> {
       constructor() {
         // @ts-expect-error no references: its entity's could not be read
-        super({ transactions: database, bus: { publish: () => {} } }, database.records<OrderRow>('orders'), { scope: 'none' })
+        super({ database, transactions: database, bus: { publish: () => {} } }, 'orders', { scope: 'none' })
       }
 
       protected toEntity(row: ResolvedRow<Order, OrderRow>) {
