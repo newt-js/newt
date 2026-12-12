@@ -7,14 +7,19 @@ import { passthroughOf }    from '../passthrough/passthrough'
 export type TableProps = Passthrough & {
   /** The name of each column, in order: `<VisuallyHidden>` for one only a screen reader needs. */
   head: Child[]
+  /**
+   * On a phone, under 640px wide, each row a card: its first cell across the top, the others below it, its buttons at
+   * the end, and no head. A table of things more than of figures.
+   */
+  cards?: boolean
   /** Its body: a `<TableBody>`, or a region that paints one. */
   children?: Child
 }
 
 /** A table with its head: its body is a `<TableBody>` of `<Row>`s, often a region. */
-export function Table({ head, children, ...rest }: TableProps) {
+export function Table({ head, cards, children, ...rest }: TableProps) {
   return (
-    <div class="table-container" {...passthroughOf(rest)}>
+    <div class="table-container" data-cards={cards} {...passthroughOf(rest)}>
       <table class="table">
         <thead><tr>{head.map(each => <th>{each}</th>)}</tr></thead>
         {children}

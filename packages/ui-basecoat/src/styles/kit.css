@@ -202,3 +202,36 @@
 .ui-link[data-variant='back'] { text-decoration: none; }
 .ui-link[data-variant='back'] { color: var(--color-muted-foreground); font-size: var(--text-sm); }
 .ui-link:focus-visible { outline: 2px solid var(--color-ring); outline-offset: 2px; border-radius: var(--radius-sm); }
+
+/* A table of cards: on a phone, each row one, its first cell across the top, its buttons at the end, and no head but
+   for a screen reader. */
+@media (max-width: 640px) {
+  .table-container[data-cards] { overflow: visible; }
+
+  .table-container[data-cards] thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .table-container[data-cards] tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: calc(var(--spacing) * 2) calc(var(--spacing) * 3);
+    padding: calc(var(--spacing) * 3) 0;
+  }
+
+  .table-container[data-cards] tbody td {
+    display: block;
+    padding: 0;
+    white-space: normal;
+  }
+
+  .table-container[data-cards] tbody td:first-child,
+  .table-container[data-cards] tbody td[colspan] { flex: 1 0 100%; }
+
+  .table-container[data-cards] tbody td[data-align='end'] { margin-inline-start: auto; }
+}
