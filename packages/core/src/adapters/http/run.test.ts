@@ -9,6 +9,7 @@ import { join }               from 'node:path'
 // --------------------------------------------------------
 import { MemoryCluster }      from '../../application/cluster/memory-cluster/memory-cluster'
 import { ContextBase }        from '../../application/context/context-base/context-base'
+import { HttpRouter }         from '../../application/http/router/http-router'
 import type { Site }          from '../../application/http/router/route-options'
 import type { CapturedLines } from '../../application/platform/log/log'
 import { captureLines }       from '../../application/platform/log/log'
@@ -32,10 +33,17 @@ afterEach(() => {
   captured = []
 })
 
-/** A context, at its site if it has one, its router answering `answer` at `path` when it is given one. */
-function context(name: string, log: string[], { of = platform, site, app, path }: { of?: Platform, site?: Site, app?: string, path?: string } = {}): ContextToRun {
+/**
+ * A context, at its site if it has one, its router answering its name at `path` when it is given one, and its pages
+ * `<name>'s page` at `page`, under `pagesAt` or its site's app path.
+ */
+function context(name: string, log: string[], { of = platform, site, app, path, page, pagesAt }: { of?: Platform, site?: Site, app?: string, path?: string, page?: string, pagesAt?: string } = {}): ContextToRun {
   const base = new ContextBase({ name, platform: of, database: new MemoryDatabase(), site, app })
   if (path) base.router.get(path, () => Response.json(name), { public: true })
+  if (page) {
+    base.pages = new HttpRouter({ prefix: pagesAt ?? base.site.app })
+    base.pages.get(page, () => new Response(`${name}'s page`, { headers: { 'content-type': 'text/html' } }), { public: true })
+  }
   return {
     name,
     base,
@@ -330,6 +338,73 @@ describe('runContexts, one server for every context', () => {
     await rm(built, { recursive: true })
   })
 
+  test('a context with a host answers its pages there alone, beside its API', async () => {
+    const log: string[] = []
+    const app = runContexts([
+      context('notes', log, { path: '/folders', page: '/folders/:id', site: { host: 'notes.test', app: '', api: '/api' } }),
+      context('boards', log, { path: '/boards' }),
+    ], { signals: false, serve: { port: 0, health: true } })
+    const at = (path: string, host?: string) => fetch(new URL(path, app.server!.url), { headers: host ? { host } : {} })
+
+    expect(await (await at('/folders/12', 'notes.test')).text()).toBe('notes\'s page')
+    expect(await (await at('/api/folders', 'notes.test')).json()).toBe('notes')
+    expect((await at('/folders/12')).status).toBe(404)
+    expect(await (await at('/boards/api/boards')).json()).toBe('boards')
+
+    await app.stop()
+  })
+
+  test('serves each context\'s pages at its app\'s path beside its API, one under another at the root: what none answers is a 404', async () => {
+    const log: string[] = []
+    const app = runContexts([
+      context('panel', log, { path: '/who', page: '/hello', site: { app: '', api: '/api' } }),
+      context('auth', log, { path: '/who', page: '/hello', site: { app: '/auth', api: '/auth/api' } }),
+    ], { signals: false, serve: { port: 0, health: true } })
+    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
+
+    expect(await (await at('/hello')).text()).toBe('panel\'s page')
+    expect(await (await at('/auth/hello')).text()).toBe('auth\'s page')
+    expect(await (await at('/api/who')).json()).toBe('panel')
+    expect(await (await at('/auth/api/who')).json()).toBe('auth')
+    expect((await at('/nothing')).status).toBe(404)
+    expect((await at('/auth/nothing')).status).toBe(404)
+    expect((await at('/api/nothing')).status).toBe(404)
+    expect((await at('/health-check')).status).toBe(200)
+
+    await app.stop()
+  })
+
+  test('a context answers at its site\'s app path with its pages or its app: both stop it before anything starts', () => {
+    const log: string[] = []
+
+    expect(() => runContexts([
+      context('notes', log, { path: '/folders', page: '/folders/:id', app: BUILT }),
+    ], { signals: false, serve: { port: 0 } })).toThrow('notes has both pages and an app: its site\'s app path takes one')
+    expect(log).toEqual([])
+  })
+
+  test('one context with pages and another with an app run side by side, each at its own app path', async () => {
+    const log: string[] = []
+    const app = runContexts([
+      context('panel', log, { path: '/who', page: '/hello', site: { app: '', api: '/api' } }),
+      context('notes', log, { path: '/folders', app: BUILT }),
+    ], { signals: false, serve: { port: 0 } })
+    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
+
+    expect(await (await at('/hello')).text()).toBe('panel\'s page')
+    expect(await (await at('/notes/folders/12')).text()).toContain('A frontend for serve\'s test')
+    expect(await (await at('/api/who')).json()).toBe('panel')
+    expect(await (await at('/notes/api/folders')).json()).toBe('notes')
+    expect((await at('/nothing')).status).toBe(404)
+
+    await app.stop()
+  })
+
+  test('refuses pages that are not where its site has its app', () => {
+    expect(() => runContexts([context('sales', [], { page: '/hello', pagesAt: '' })], { signals: false, serve: { port: 0 } }))
+      .toThrow('sales\'s pages are at /: its site has its app at /sales')
+  })
+
   test('a context with subdomains answers at each of them as at its host, and only one level down', async () => {
     const log: string[] = []
     const app = runContexts([
@@ -367,12 +442,18 @@ describe('runContexts, one server for every context', () => {
       context('auth', [], { app: 'dist', site: { host: 'studio.test', app: '/auth', api: '/auth' } }),
     ], { signals: false, serve: { port: 0 } })).toThrow('auth\'s app and its API both answer at studio.test/auth')
     expect(() => runContexts([
+      context('panel', [], { page: '/', site: { host: 'studio.test', app: '', api: '/api' } }),
+      context('auth', [], { page: '/', site: { host: 'studio.test', app: '/auth', api: '/auth' } }),
+    ], { signals: false, serve: { port: 0 } })).toThrow('auth\'s pages and its API both answer at studio.test/auth')
+    expect(() => runContexts([
       context('panel', [], { site: { app: '', api: '/api' } }),
       context('shop', [], { site: { app: '/shop', api: '/api' } }),
     ], { signals: false, serve: { port: 0 } })).toThrow('panel and shop both answer at /api')
 
     for (const contexts of [
       [context('panel', [], { app: 'dist', site: { app: '', api: '/api' } }), context('auth', [], { site: { app: '/auth/app', api: '/auth' } })],
+      [context('panel', [], { page: '/', site: { app: '', api: '/api' } }), context('auth', [], { page: '/', site: { app: '/auth/app', api: '/auth' } })],
+      [context('panel', [], { page: '/', site: { host: 'a.test', app: '', api: '/api' } }), context('shop', [], { page: '/', site: { host: 'b.test', app: '', api: '/api' } }), context('home', [], { page: '/', site: { app: '', api: '/api' } })],
       [context('panel', [], { app: 'dist', site: { host: 'a.test', app: '', api: '/api' } }), context('shop', [], { app: 'dist', site: { host: 'b.test', app: '', api: '/shop/api' } })],
     ]) {
       await runContexts(contexts, { signals: false, serve: { port: 0 } }).stop()

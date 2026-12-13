@@ -57,6 +57,8 @@ export type ServedSite = {
   router?: HttpRouter
   /** Its app: a built folder, or a dev server's address. */
   frontend?: string
+  /** Its pages, at its app's prefix, in its app's place: asked beside its API. */
+  pages?: HttpRouter
 }
 
 type Handler = (request: Request, server: Bun.Server<undefined>) => Response | Promise<Response>
@@ -83,7 +85,8 @@ export function serve(options: ServeOptions): Bun.Server<undefined> {
 export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.Server<undefined> {
   const development = options.development ?? false
   const own = options.routers ?? []
-  const routers = [...own, ...sites.flatMap(({ router }) => router ? [router] : [])]
+  const routersOf = ({ router, pages }: ServedSite) => [...router ? [router] : [], ...pages ? [pages] : []]
+  const routers = [...own, ...sites.flatMap(routersOf)]
   const headers = securityHeadersOf(options.securityHeaders, options.hsts)
   const trustProxy = options.trustProxy ?? 0
   const appAt = (prefix: string, app: string): Handler =>
@@ -124,8 +127,8 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (options.health && (path === HEALTH_PATH || here.some(({ name, router }) => router && path === `/${name}${HEALTH_PATH}`))) {
       return Response.json({ status: stopping ? 'stopping' : 'ok' }, { status: stopping ? 503 : 200 })
     }
-    // A route of their APIs, or else, to a GET or a HEAD, the app at the longest path it is under.
-    const answered = answerOf(here.flatMap(({ router }) => router ? [router] : []), request)
+    // A route of their APIs or of their pages, or else, to a GET or a HEAD, the app at the longest path it is under.
+    const answered = answerOf(here.flatMap(routersOf), request)
     if (answered) return answered
     const site = request.method === 'GET' || request.method === 'HEAD'
       ? here.filter(each => apps.has(each.name) && under(path, each.app)).sort((a, b) => b.app.length - a.app.length)[0]

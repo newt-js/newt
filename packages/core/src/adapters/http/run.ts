@@ -19,7 +19,7 @@ export type RunContextsOptions = {
   platformWithoutContexts?: Platform
 }
 
-/** A context to run: its base says where it answers, its router and its app. */
+/** A context to run: its base says where it answers, its router, and its pages or its app. */
 export type ContextToRun = Pick<BoundedContext, 'name' | 'base' | 'start' | 'stopWorker' | 'close'>
 
 /** Contexts that run: their server, when served, each of them by its name, and their stop. */
@@ -140,22 +140,28 @@ export function siteOf(context: string, given: Partial<Site> = {}): Site {
 
 /**
  * Where serve answers each context. Two that answer at one path of one host stop it before anything starts; one under
- * the other is fine, as the longer path answers first.
+ * the other is fine, as the longer path answers first. Its site's app path takes its pages or its app: both stop it too.
  */
 function sitesOf(contexts: ContextToRun[]): ServedSite[] {
   const taken = new Map<string, string>()
   return contexts.map(context => {
-    const { site, router, app } = context.base
+    const { site, router, app, pages } = context.base
+    if (pages && app) {
+      throw new Error(`${context.name} has both pages and an app: its site's app path takes one`)
+    }
+    if (pages && pages.prefix !== site.app) {
+      throw new Error(`${context.name}'s pages are at ${pages.prefix || '/'}: its site has its app at ${site.app || '/'}`)
+    }
     const hosts = site.host ? (site.subdomains ? [site.host, `*.${site.host}`] : [site.host]) : []
-    const paths = [site.api, ...app ? [site.app] : []]
+    const paths = [site.api, ...app || pages ? [site.app] : []]
     for (const host of hosts.length > 0 ? hosts : ['']) {
       for (const path of paths) {
         const where = `${host}${path || '/'}`
         const owner = taken.get(where)
-        if (owner) throw new Error(owner === context.name ? `${owner}'s app and its API both answer at ${where}` : `${owner} and ${context.name} both answer at ${where}`)
+        if (owner) throw new Error(owner === context.name ? `${owner}'s ${pages ? 'pages' : 'app'} and its API both answer at ${where}` : `${owner} and ${context.name} both answer at ${where}`)
         taken.set(where, context.name)
       }
     }
-    return { name: context.name, hosts, app: site.app, api: site.api, router, ...app ? { frontend: app } : {} }
+    return { name: context.name, hosts, app: site.app, api: site.api, router, ...app ? { frontend: app } : {}, ...pages ? { pages } : {} }
   })
 }

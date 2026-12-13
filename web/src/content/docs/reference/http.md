@@ -92,7 +92,7 @@ This is the order of the checks a request goes through, from the router to your 
 flowchart TD
   request["Request"] --> path{"A route's path?"}
   path -->|"no, under the prefix"| notFound["404 route_not_found"]
-  path -->|"no, outside the prefix"| none["null: the server tries its frontends"]
+  path -->|"no, outside the prefix"| none["null: the server tries its other routers, then its frontends"]
   path -->|"yes"| method{"Its method?"}
   method -->|"no"| other["HEAD runs GET, OPTIONS with cors 204, else 405"]
   method -->|"yes"| body["Body size and JSON checks"]
@@ -366,6 +366,7 @@ return runContexts(contexts, {
 |---|---|
 | `base.router` | Its routes, served by the shared server (`options.serve`), at its site's API path. |
 | `base.app` | Its app, built elsewhere, served at its site's app path: the folder it was built into, or the address of its dev server. Its pages get `<meta name="newt:app">` and `<meta name="newt:api">` with those paths, so the frontend never guesses them. |
+| `base.pages` | Its pages, painted on the server: an `HttpRouter` that `pagesAt` makes once the context is, set on its base. Its prefix must be its site's app path. A context answers there with its pages or its app, never both: with both, `runContexts` throws before anything starts. |
 | `base.site` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one given, `/<context>` and `/<context>/api` at any host. Two contexts at one path of one host throw. |
 
 `RunContextsOptions`:
@@ -407,7 +408,7 @@ type Site = {
 |---|---|
 | `host` | Its own host, lower-case. Without one, it answers at any host. |
 | `subdomains` | It answers at every subdomain of its host too. |
-| `app` | The path of its app, `''` for the root. |
+| `app` | The path of its app, or its pages' router's prefix, `''` for the root. |
 | `api` | The path of its API, its router's prefix. |
 
 Without a `site`, a context's base takes `{ app: '/<context>', api: '/<context>/api' }`, at any host.

@@ -113,6 +113,11 @@ export class ContextBase implements RepositoryDeps {
   readonly app: string | undefined
   /** Its routes, at its site's API: its modules register theirs on it. It keeps the answers of its idempotent routes in its database. */
   readonly router: HttpRouter
+  /**
+   * Its pages, painted on the server: a router at its site's app path, which `pagesAt` makes once its context is made,
+   * as it gives them its modules; none if it has none. Its site's app path takes its pages or its app, never both.
+   */
+  pages: HttpRouter | undefined
   private readonly unwatch: () => void
 
   /** Its router is made from its options unless it is given one: `open` gives the one its files serve from. */

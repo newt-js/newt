@@ -60,6 +60,7 @@ newt init newthub
   created  newthub/docs/newt/data.md
   created  newthub/docs/newt/modules-together.md
   created  newthub/docs/newt/http.md
+  created  newthub/docs/newt/pages.md
   created  newthub/docs/newt/testing.md
   created  newthub/docs/newt/contexts.md
   created  newthub/docs/newt/lint.md
@@ -98,6 +99,7 @@ Para qué sirve cada fichero: [Estructura de un proyecto](/es/start/project-stru
 | `data.md` | añadir un campo, una migración, un filtro, una lectura o un id de otro módulo |
 | `modules-together.md` | hacer que los módulos trabajen juntos: deps, eventos, suscripciones, flows, schedules |
 | `http.md` | añadir rutas, inicio de sesión, guards o datos que pertenecen a una cuenta |
+| `pages.md` | añadir o cambiar una página, una región, una acción o un componente de las pantallas de un contexto |
 | `testing.md` | escribir o arreglar un test |
 | `contexts.md` | añadir un contexto, usar uno desde otro, ficheros, email, `.env` |
 | `lint.md` | un error del lint cuyo arreglo no es obvio |

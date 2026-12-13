@@ -60,6 +60,7 @@ newt init newthub
   created  newthub/docs/newt/data.md
   created  newthub/docs/newt/modules-together.md
   created  newthub/docs/newt/http.md
+  created  newthub/docs/newt/pages.md
   created  newthub/docs/newt/testing.md
   created  newthub/docs/newt/contexts.md
   created  newthub/docs/newt/lint.md
@@ -98,6 +99,7 @@ What each file is for: [Project structure](/start/project-structure/). Every var
 | `data.md` | adding a field, a migration, a filter, a read, or an id of another module |
 | `modules-together.md` | making modules work together: deps, events, subscriptions, flows, schedules |
 | `http.md` | adding routes, sign-in, guards, or data that belongs to one account |
+| `pages.md` | adding or changing a page, a region, an action or a component of a context's screens |
 | `testing.md` | writing or fixing a test |
 | `contexts.md` | adding a context, using one from another, files, email, `.env` |
 | `lint.md` | a lint error whose fix is not obvious |

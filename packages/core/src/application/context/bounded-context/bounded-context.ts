@@ -2,6 +2,7 @@ import type { Module } from '../../../domain/module/module/module'
 import { Task }        from '../../../domain/module/task/task'
 import { Worker }      from '../../../domain/module/worker/worker'
 import { ContextBase } from '../context-base/context-base'
+import { holdModules } from '../modules-of/modules-of'
 
 export const CONTEXT_BRAND: unique symbol = Symbol.for('@newt-js/core/context')
 
@@ -45,6 +46,7 @@ export abstract class BoundedContext<B extends ContextBase = ContextBase> {
         if (value instanceof Task) module.addTask(value, base.schedules)
       }
     }
+    holdModules(this, modules)
   }
 
   start(): void {
