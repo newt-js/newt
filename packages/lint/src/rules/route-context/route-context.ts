@@ -101,9 +101,8 @@ export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]>
     if (context.filename.endsWith('.test.ts')) return {}
     const folder = context.options[0]?.folder
     const root = rootOf(context)
-    const found = folder === undefined ? modulePlace(context.filename, root)?.context : contextOf(context.physicalFilename, real(absolute(folder, root)))
-    if (!found || found === '.' || found === ROOT) return {}
-    const own = found
+    const own = folder === undefined ? modulePlace(context.filename, root)?.context : contextOf(context.physicalFilename, real(absolute(folder, root)))
+    if (!own || own === '.' || own === ROOT) return {}
     // A module named as its context's singular starts its paths with its plural: `/tasks` answers at /tasks/api/tasks.
     const module = modulePlace(context.filename, root)?.module
     const ofModule = module !== undefined && pluralsOf(module).includes(own)

@@ -7,29 +7,18 @@ import { nodes }             from '../../ast/ast'
 import { FOLDER_SCHEMA }     from '../../paths/paths'
 import { appPlaceOf }        from '../../paths/paths'
 
-/** How big a piece may grow before it is two: past these, it is split. */
+/** How big a piece may grow before it is two, by the message that says it has: past these, it is split. */
 const LIMITS = {
   componentLines: 100,
   jsxDepth: 4,
-  servicesPerComponent: 1,
-  valuesPerComponent: 3,
+  services: 1,
+  values: 3,
   serviceLines: 150,
   serviceMethods: 7,
   serviceInjects: 3,
 }
 
-type MessageId = 'componentLines' | 'jsxDepth' | 'services' | 'values' | 'serviceLines' | 'serviceMethods' | 'serviceInjects'
-
-/** The limit each message is about. */
-const LIMIT_OF: Record<MessageId, keyof typeof LIMITS> = {
-  componentLines: 'componentLines',
-  jsxDepth: 'jsxDepth',
-  services: 'servicesPerComponent',
-  values: 'valuesPerComponent',
-  serviceLines: 'serviceLines',
-  serviceMethods: 'serviceMethods',
-  serviceInjects: 'serviceInjects',
-}
+type MessageId = keyof typeof LIMITS
 
 const SERVICE_FILE = /\.service\.ts$/
 
@@ -79,7 +68,7 @@ export const appSize: TSESLint.RuleModule<MessageId, [{ folder: string }]> = {
     if (!isComponentFile && !isServiceFile) return {}
     const text = context.sourceCode.getText()
     const report = (node: TSESTree.Node, messageId: MessageId, count: number, name = '') =>
-      context.report({ node, messageId, data: { count, limit: LIMITS[LIMIT_OF[messageId]], name } })
+      context.report({ node, messageId, data: { count, limit: LIMITS[messageId], name } })
 
     const components: { node: FunctionNode, name: string, services: number, values: number }[] = []
     const checkComponent = (node: FunctionNode) => {
@@ -90,8 +79,8 @@ export const appSize: TSESLint.RuleModule<MessageId, [{ folder: string }]> = {
       const last = components.at(-1)
       if (last?.node !== node) return
       components.pop()
-      if (last.services > LIMITS.servicesPerComponent) report(node, 'services', last.services, last.name)
-      if (last.values > LIMITS.valuesPerComponent) report(node, 'values', last.values, last.name)
+      if (last.services > LIMITS.services) report(node, 'services', last.services, last.name)
+      if (last.values > LIMITS.values) report(node, 'values', last.values, last.name)
     }
 
     if (isServiceFile) {

@@ -113,15 +113,14 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
   create(context) {
     const place = modulePlace(context.filename, rootOf(context))
     if (!place) return {}
-    const own = camelCase(place.module)
-    const module = own
+    const module = camelCase(place.module)
     const type = `${pascalCase(place.module)}_Module`
     const file = posix.basename(place.inside)
 
     /** The names a module goes by without a program to tell its type: its own, and its English plurals. */
-    const names = new Set([own, `${own}s`])
-    if (/[^aeiou]y$/.test(own)) names.add(`${own.slice(0, -1)}ies`)
-    if (/(s|x|z|ch|sh)$/.test(own)) names.add(`${own}es`)
+    const names = new Set([module, `${module}s`])
+    if (/[^aeiou]y$/.test(module)) names.add(`${module.slice(0, -1)}ies`)
+    if (/(s|x|z|ch|sh)$/.test(module)) names.add(`${module}es`)
 
     const { checker, map } = typesOf(context)
     const types = checker && map ? eventTypesOf(checker, map, type) : undefined
