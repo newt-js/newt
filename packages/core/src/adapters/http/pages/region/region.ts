@@ -133,7 +133,9 @@ export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModule
     const setup = setupAt(at, `The region ${name}`)
     takeName(setup, name, `the region at ${at.path || '/'}`)
     endpoints.set(definition, at.path)
-    // Painted again, in every page open that shows it, once its context publishes an event it names.
+    // Painted again, in every page open that shows it, once its context publishes an event it names. Once per router
+    // it is registered on, as a context makes its pages once: a router made again for the same context, as a test may,
+    // subscribes again, and what the older one hears it repaints in its own pages open, none.
     for (const [event, which] of definition.on) {
       if (!setup.context) {
         throw new Error(`The region ${name} is painted again on ${event}, but its pages were given no context: pagesAt(…, { context })`)

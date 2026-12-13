@@ -68,7 +68,9 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
   const datastar = `/_newt/datastar@${DATASTAR_VERSION}.js`
   // Each of its routes runs as who asks, given what a page is; a redirect to what Datastar asks for, as a guard sends
   // one, has its page loaded again instead, whose own guards send it on, back to that page and not to a region.
-  const around = (route: HttpRoute): HttpRoute => async (request: HttpRequest) => {
+  // Its own files, its stylesheet and Datastar, answered as they are: no one to know, no page to give them.
+  const assets = new Set<HttpRoute>()
+  const around = (route: HttpRoute): HttpRoute => assets.has(route) ? route : async (request: HttpRequest) => {
     const actor = authenticate ? await authenticate(request) : null
     const href = stylesheet ? `${prefix}${STYLESHEET}/${(await stylesheet.now()).hash}.css` : null
     const props: PageProps = { request, params: request.params as Record<string, string>, actor, stylesheet: href, datastar: `${prefix}${datastar}`, live: null, modules }
@@ -82,8 +84,12 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
   // Who may see a page is its guards' to say, not the router's.
   const router = new HttpRouter({ prefix, public: true, around })
   setUpPages(router, { prefix, live: new LivePages(), context, names: new Map() })
+  const asset = (path: string, route: HttpRoute) => {
+    assets.add(route)
+    router.get(path, route)
+  }
   if (stylesheet) {
-    router.get(`${STYLESHEET}/:hash`, async request => {
+    asset(`${STYLESHEET}/:hash`, async request => {
       // Kept for good at the path of what it says now; at another, a page painted before it changed, not kept.
       const current = new URL(request.url).pathname.endsWith(`/${(await stylesheet.now()).hash}.css`)
       const headers = { 'content-type': 'text/css; charset=utf-8', 'cache-control': current ? IMMUTABLE : 'no-cache', 'vary': 'accept-encoding' }
@@ -95,7 +101,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
       return new Response(css, { headers })
     })
   }
-  router.get(datastar, () => new Response(Bun.file(DATASTAR_FILE), {
+  asset(datastar, () => new Response(Bun.file(DATASTAR_FILE), {
     headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': IMMUTABLE },
   }))
   return router

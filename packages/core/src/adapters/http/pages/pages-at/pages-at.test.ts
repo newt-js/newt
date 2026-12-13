@@ -451,3 +451,19 @@ describe('pagesAt, what a value puts in an expression', () => {
     expect(html).toBe('<p>/contacts/x%27%29%28alert%28document.domain%29%29%28%27?newt-live</p>')
   })
 })
+
+describe('pagesAt, its own files', () => {
+  test('its stylesheet and Datastar are answered with no one to know: authenticate runs for pages alone', async () => {
+    const folder = await folderOf({ 'more.css': 'p { color: red }' })
+    let asked = 0
+    const router = await pagesAt(folder, '', { styles: [join(folder, 'more.css')], authenticate: async () => (asked++, null) })
+    router.get('/', page(({ stylesheet, datastar }) => new Html(`<link href="${stylesheet}"><script src="${datastar}"></script>`)))
+
+    const html = await (await router.answer(new Request('http://ws.test/'))!).text()
+    expect(asked).toBe(1)
+    for (const [, path] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      expect((await router.answer(new Request(`http://ws.test${path}`))!).status, path).toBe(200)
+    }
+    expect(asked).toBe(1)
+  })
+})
