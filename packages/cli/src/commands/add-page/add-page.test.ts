@@ -66,13 +66,14 @@ describe('newt add page, region, action, dialog and form', () => {
       'Next steps:',
       '  compose it',
     ].join('\n'))
-    expect(await read(backend, 'sales.pages.ts')).toContain('  registerInvoicePage(router.group(\'/invoices/:invoiceId\'))\n')
+    // Each one after the ones before.
+    expect(await read(backend, 'sales.pages.ts')).toContain('  registerOrdersPage(router.group(\'/orders\'))\n  registerInvoicePage(router.group(\'/invoices/:invoiceId\'))\n}')
     // Again: there already, it changes nothing.
     expect((await run(ADD_PAGE, ['sales/invoice', '--path', '/invoices/:invoiceId'], backend)).text).not.toContain('updated')
     expect((await run(ADD_REGION, ['sales/orders/order-lines'], backend)).text).toStartWith('  created  src/contexts/sales/pages/orders/order-lines/order-lines.region.tsx\n  updated  src/contexts/sales/pages/orders/orders.page.routes.ts\n')
     expect(await read(backend, 'orders/order-lines/order-lines.region.tsx')).toStartWith('/** @jsxImportSource @newt-js/html */\n')
     expect(await read(backend, 'orders/orders.page.routes.ts')).toContain('import { OrderLinesRegion } from \'./order-lines/order-lines.region\'')
-    expect(await read(backend, 'orders/orders.page.routes.ts')).toContain('  page.get(\'/order-lines\', OrderLinesRegion)\n')
+    expect(await read(backend, 'orders/orders.page.routes.ts')).toContain('  page.get(\'\', OrdersPage)\n  page.get(\'/order-lines\', OrderLinesRegion)\n}')
     expect((await run(ADD_DIALOG, ['sales/orders/create-order'], backend)).code).toBe(0)
     expect(await read(backend, 'orders/create-order/create-order.dialog.tsx')).toContain('export const createOrderDialog = dialog(\'createOrderDialog\')\n\n/** The create order dialog. */\nexport function CreateOrderDialog() {')
     expect((await run(ADD_ACTION, ['sales/orders/create-order/create-order', '--calls', 'order.create'], backend)).code).toBe(0)

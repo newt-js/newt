@@ -81,8 +81,8 @@ export function registerOrdersPage<Path extends string>(page: HttpGroup<Path>): 
 
 ```ts title="src/contexts/sales/pages/sales.pages.ts"
 export function registerSalesPages(router: HttpRouter): void {
-  registerOrderPage(router.group('/orders/:orderId'))
   registerOrdersPage(router.group('/orders'))
+  registerOrderPage(router.group('/orders/:orderId'))
 }
 ```
 

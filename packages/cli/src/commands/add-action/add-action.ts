@@ -72,7 +72,7 @@ export const ADD_ACTION = defineCommand({
           action: 'insert-lines',
           path: routesFile,
           anchor: pageRoutesHead(pieceNames(page, 'a page')),
-          position: 'after',
+          position: 'end',
           lines: [`  page.post('${route}', ${action.type}Action)`],
           imports: [`import { ${action.type}Action } from './${[...beside.slice(1), `${action.folder}.action`].join('/')}'`],
         },

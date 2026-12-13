@@ -182,6 +182,14 @@ describe('insertLines', () => {
     expect(await Bun.file(join(cwd, 'f.ts')).text()).toContain('  const list = []\n  list.push(b)\n  return list')
   })
 
+  test('or at the end of the block its anchor opens, past the blocks inside it; with no block, it says what to add', async () => {
+    const cwd = await folderWith('f.ts', FILE.replace('  return list', '  if (a) {\n    list.push(a)\n  }\n  return list'))
+    await insertLines({ ...CHANGE, anchor: 'export function f() {', position: 'end' }, diskFiles(cwd))
+    expect(await Bun.file(join(cwd, 'f.ts')).text()).toContain('  }\n  return list\n  list.push(b)\n}\n')
+    const none = await folderWith('f.ts', FILE)
+    expect((await insertLines({ ...CHANGE, anchor: '  const list = []', position: 'end' }, diskFiles(none))).failed).toBe(true)
+  })
+
   test('on a file with double quotes and semicolons, it finds the line and what it added already', async () => {
     const cwd = await folderWith('f.ts', 'import { a } from "a";\nimport { b } from "b";\n\nexport function f() {\n  const list = [];\n  list.push(b);\n  return list;\n}\n')
     expect((await insertLines(CHANGE, diskFiles(cwd))).status).toBe('skipped')

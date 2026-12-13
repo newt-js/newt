@@ -121,7 +121,7 @@ export const ADD_PAGE = defineCommand({
           action: 'insert-lines',
           path: found.pagesFile,
           anchor: contextPagesHead(context),
-          position: 'after',
+          position: 'end',
           lines: [`  register${page.type}Page(router.group('${path === '/' ? '' : path}'))`],
           imports: [`import { register${page.type}Page } from '${routes}'`],
         },

@@ -34,7 +34,7 @@ export const ADD_REGION = defineCommand({
           action: 'insert-lines',
           path: routesFile,
           anchor: pageRoutesHead(pieceNames(page, 'a page')),
-          position: 'after',
+          position: 'end',
           lines: [`  page.get('${route}', ${region.type}Region)`],
           imports: [`import { ${region.type}Region } from './${found.segments.slice(1).join('/')}/${region.folder}.region'`],
         },
