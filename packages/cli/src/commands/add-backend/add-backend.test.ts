@@ -5,7 +5,7 @@ import { mkdtemp }          from 'node:fs/promises'
 import { tmpdir }           from 'node:os'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { runCommand }       from '../../run/run-command/run-command'
+import { runCommand }       from '../../run/run'
 import { UTILS_INDEX_TS }   from '../../testing/testing'
 import { checkGenerated }   from '../../testing/testing'
 import { freePorts }        from '../../testing/testing'

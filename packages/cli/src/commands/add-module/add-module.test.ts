@@ -3,7 +3,7 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { runCommand }       from '../../run/run-command/run-command'
+import { runCommand }       from '../../run/run'
 import { checkGenerated }   from '../../testing/testing'
 import { generate }         from '../../testing/testing'
 import { linkDependencies } from '../../testing/testing'

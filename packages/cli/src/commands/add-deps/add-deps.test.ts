@@ -3,7 +3,7 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../../run/run-command/run-command'
+import { runCommand }     from '../../run/run'
 import { checkGenerated } from '../../testing/testing'
 import { moduleProject }  from '../../testing/testing'
 import { ADD_CONTEXT }    from '../add-context/add-context'

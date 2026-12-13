@@ -13,7 +13,7 @@ import { ADD_CONTEXT }            from '../commands/add-context/add-context'
 import { ADD_MODULE }             from '../commands/add-module/add-module'
 import type { Command }           from '../commands/command'
 import { INIT }                   from '../commands/init/init'
-import { runCommand }             from '../run/run-command/run-command'
+import { runCommand }             from '../run/run'
 import { BUN_INIT_INDEX_TS }      from '../templates/backend/bun-init/bun-init'
 import { BUN_INIT_TSCONFIG_JSON } from '../templates/backend/bun-init/bun-init'
 

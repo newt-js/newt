@@ -5,7 +5,7 @@ import { rm }             from 'node:fs/promises'
 import { join }           from 'node:path'
 // --------------------------------------------------------
 import { linted }         from '../../changes/lint-fixes/lint-fixes'
-import { runCommand }     from '../../run/run-command/run-command'
+import { runCommand }     from '../../run/run'
 import { ORDER_MODULE }   from '../../testing/testing'
 import { checkGenerated } from '../../testing/testing'
 import { moduleProject }  from '../../testing/testing'

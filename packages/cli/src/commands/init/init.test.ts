@@ -6,7 +6,7 @@ import { mkdtemp }             from 'node:fs/promises'
 import { tmpdir }              from 'node:os'
 import { join }                from 'node:path'
 // --------------------------------------------------------
-import { runCommand }          from '../../run/run-command/run-command'
+import { runCommand }          from '../../run/run'
 import type { DatabaseKind }   from '../../templates/stores/store-databases'
 import { STORE_DATABASES }     from '../../templates/stores/store-databases'
 import type { FilesKind }      from '../../templates/stores/store-files'

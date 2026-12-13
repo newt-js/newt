@@ -1,7 +1,7 @@
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 // --------------------------------------------------------
-import { runCommand }       from '../run/run-command/run-command'
+import { runCommand }       from '../run/run'
 import { moduleProject }    from '../testing/testing'
 import { ADD_DEPS }         from './add-deps/add-deps'
 import { ADD_ERROR }        from './add-error/add-error'
