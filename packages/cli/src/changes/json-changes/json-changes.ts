@@ -7,6 +7,7 @@ import { UP_TO_DATE }         from '../change-outcome'
 import { nameOf }             from '../code-changes/code-changes'
 import type { TextEdit }      from '../text-edits'
 import { appliedEdits }       from '../text-edits'
+import { spliced }            from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
 export type CompleteJsonChange = { action: 'complete-json', path: string, values: Record<string, unknown> }
@@ -30,13 +31,10 @@ export async function completeJson(path: string, values: Record<string, unknown>
   const unit = /^([ \t]+)\S/m.exec(text)?.[1] ?? DEFAULT_INDENT
   const { edits, conflicts } = jsonEdits(text, source, root, values, unit)
   const warnings = conflicts.map(conflict => `${path}: ${conflict}; newt left it as it is`)
-  if (edits.length === 0) {
-    return { status: 'skipped', note: 'up to date', warnings }
-  }
+  if (edits.length === 0) return { ...UP_TO_DATE, warnings }
   await files.write(path, appliedEdits(text, edits))
-  return { status: 'updated', warnings }
+  return { ...UPDATED, warnings }
 }
-
 
 /** Removes a key of a JSON file, or of its object `in`, while it holds `value`, once the file `whenMissing` is gone, by its text. */
 export async function removeJsonKey({ path, in: parent, key, value, whenMissing }: RemoveJsonKeyChange, files: VirtualFiles): Promise<ChangeOutcome> {
@@ -45,23 +43,20 @@ export async function removeJsonKey({ path, in: parent, key, value, whenMissing 
   const source = ts.parseJsonText(path, text)
   const top = source.statements[0]?.expression
   const root = parent === undefined || !top || !ts.isObjectLiteralExpression(top) ? top
-    : top.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && nameOf(each) === parent)?.initializer
+    : propertyOf(top, parent)?.initializer
   if (!root || !ts.isObjectLiteralExpression(root)) return UP_TO_DATE
-  const property = root.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && nameOf(each) === key)
-  if (!property || JSON.stringify(jsonValue(text, property.initializer, source)) !== JSON.stringify(value)) return UP_TO_DATE
-  const after = text.slice(property.getEnd())
-  const comma = /^\s*,/.exec(after)
+  const property = propertyOf(root, key)
+  if (!property || !same(jsonValue(text, property.initializer, source), value)) return UP_TO_DATE
+  const comma = /^\s*,/.exec(text.slice(property.getEnd()))
   let from = property.getStart(source)
-  let to = property.getEnd() + (comma ? comma[0].length : 0)
-  if (!comma) {
-    const before = text.slice(0, from)
-    const previous = before.lastIndexOf(',')
-    if (previous !== -1 && before.slice(previous + 1).trim() === '') from = previous
+  if (comma) {
+    const lineStart = text.lastIndexOf('\n', from - 1)
+    if (text.slice(lineStart + 1, from).trim() === '') from = lineStart
+  } else {
+    const previous = text.lastIndexOf(',', from - 1)
+    if (previous !== -1 && text.slice(previous + 1, from).trim() === '') from = previous
   }
-  const lineStart = text.lastIndexOf('\n', from - 1)
-  if (comma && text.slice(lineStart + 1, from).trim() === '') from = lineStart
-  if (!comma) to = property.getEnd()
-  await files.write(path, `${text.slice(0, from)}${text.slice(to)}`)
+  await files.write(path, spliced(text, from, property.getEnd() + (comma?.[0].length ?? 0), ''))
   return UPDATED
 }
 
@@ -71,18 +66,21 @@ const isRecord = (value: unknown): value is Record<string, unknown> => typeof va
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
+const propertyOf = (object: ts.ObjectLiteralExpression, key: string) =>
+  object.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && nameOf(each) === key)
+
 function written(value: unknown, indent: string, unit: string): string {
   return JSON.stringify(value, null, unit).split('\n').join(`\n${indent}`)
 }
 
 /** The edits that add to a JSON node what `wanted` has and it lacks, and the values it has that differ from `wanted`'s. */
 function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wanted: unknown, unit: string, at = ''): JsonEdits {
+  const indent = `${/([ \t]*)\S?$/.exec(text.slice(0, node.getEnd() - 1))?.[1] ?? ''}${unit}`
   if (ts.isObjectLiteralExpression(node) && isRecord(wanted)) {
-    const indent = `${/([ \t]*)\S?$/.exec(text.slice(0, node.getEnd() - 1))?.[1] ?? ''}${unit}`
     const missing: string[] = []
     const result: JsonEdits = { edits: [], conflicts: [] }
     for (const [key, want] of Object.entries(wanted)) {
-      const property = node.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && nameOf(each) === key)
+      const property = propertyOf(node, key)
       if (!property) {
         missing.push(`${JSON.stringify(key)}: ${written(want, indent, unit)}`)
         continue
@@ -95,7 +93,6 @@ function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wan
     return result
   }
   if (ts.isArrayLiteralExpression(node) && Array.isArray(wanted)) {
-    const indent = `${/([ \t]*)\S?$/.exec(text.slice(0, node.getEnd() - 1))?.[1] ?? ''}${unit}`
     const present = node.elements.map(each => jsonValue(text, each, source))
     const missing = wanted.filter(item => !present.some(each => same(each, item)))
     return { edits: missing.length === 0 ? [] : [jsonInsertion(text, source, node, missing.map(item => written(item, indent, unit)), unit)], conflicts: [] }
@@ -115,13 +112,10 @@ function jsonInsertion(text: string, source: ts.SourceFile, container: Container
   const closing = /([ \t]*)\S?$/.exec(text.slice(0, end - 1))?.[1] ?? ''
   const last = items.at(-1)
   if (!last) {
+    // What the empty object or array holds, its comments, is kept.
     const kept = text.slice(start + 1, end - 1).trimEnd()
-    if (kept.trim() !== '') {
-      const added = multiline ? `\n${closing}${unit}${entries.join(`,\n${closing}${unit}`)}\n${closing}` : ` ${entries.join(', ')} `
-      return { from: start + 1, to: end - 1, text: `${kept}${added}` }
-    }
-    const inside = multiline ? `\n${closing}${unit}${entries.join(`,\n${closing}${unit}`)}\n${closing}` : entries.join(', ')
-    return { from: start + 1, to: end - 1, text: inside }
+    const one = kept ? ` ${entries.join(', ')} ` : entries.join(', ')
+    return { from: start + 1, to: end - 1, text: `${kept}${multiline ? `\n${closing}${unit}${entries.join(`,\n${closing}${unit}`)}\n${closing}` : one}` }
   }
   const comma = text.indexOf(',', last.getEnd())
   const trailing = comma !== -1 && comma < end - 1 && text.slice(last.getEnd(), comma).trim() === ''

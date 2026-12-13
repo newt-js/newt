@@ -120,8 +120,7 @@ function mergedReports(reports: FileReport[]): FileReport[] {
   const byPath = new Map<string, FileReport>()
   for (const report of reports) {
     const known = byPath.get(report.path)
-    if (!known) byPath.set(report.path, report)
-    else if (report.status === 'removed' || (known.status !== 'removed' && RANK[report.status] > RANK[known.status])) byPath.set(report.path, report)
+    if (!known || report.status === 'removed' || RANK[report.status] > RANK[known.status]) byPath.set(report.path, report)
   }
   return [...byPath.values()].filter(report => !(report.status === 'skipped' && report.note === 'not there'))
 }

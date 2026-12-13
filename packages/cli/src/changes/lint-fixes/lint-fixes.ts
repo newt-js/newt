@@ -1,4 +1,6 @@
 import { default as ts } from 'typescript'
+// --------------------------------------------------------
+import { spliced }       from '../text-edits'
 
 type Kind = 'import' | 'export'
 type Line = { kind: Kind, head: string, tail: string, path: string, name: string }
@@ -11,13 +13,12 @@ function kindOf(statement: ts.Statement): Kind | null {
   return null
 }
 
-function linesOf(statement: ts.Statement, kind: Kind, source: ts.SourceFile): Line[] | null {
-  const text = source.text
+function linesOf(statement: ts.Statement, source: ts.SourceFile): Line[] | null {
+  const kind = kindOf(statement)
   const specifier = (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) ? statement.moduleSpecifier! : null
-  if (!specifier || !ts.isStringLiteral(specifier)) return null
+  if (!kind || !specifier || !ts.isStringLiteral(specifier)) return null
   const path = specifier.text
-  const after = text.slice(specifier.getEnd(), statement.getEnd()).replace(/;\s*$/, '')
-  const tail = `from ${specifier.getText(source)}${after}`
+  const tail = `from ${specifier.getText(source)}${source.text.slice(specifier.getEnd(), statement.getEnd()).replace(/;\s*$/, '')}`
   const line = (text: string, type: boolean): Line => {
     const name = text.replace(/^type\s+/, '')
     const typed = type || name !== text
@@ -52,24 +53,17 @@ function expectedText(lines: Line[]): string {
 
 /** `text` with its imports and exports as newt's lint wants them; left as it is when the lint could not fix it either. */
 function sortedImports(path: string, text: string): string {
-  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind)
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
   const statements = [...source.statements]
   const indexes = statements.flatMap((statement, index) => kindOf(statement) === null ? [] : [index])
   if (indexes.length === 0) return text
   const region = statements.slice(indexes[0], indexes.at(-1)! + 1)
-  const lines: Line[] = []
-  for (const statement of region) {
-    const kind = kindOf(statement)
-    const own = kind && linesOf(statement, kind, source)
-    if (!own) return text
-    lines.push(...own)
-  }
+  const lines = region.map(statement => linesOf(statement, source))
+  if (!lines.every(own => own !== null)) return text
   const start = region[0]!.getStart(source)
   const end = region.at(-1)!.getEnd()
   const comments = text.slice(start, end).split('\n').some(each => /^\s*\/[/*]/.test(each) && each.trim() !== SEPARATOR)
-  if (comments) return text
-  return `${text.slice(0, start)}${expectedText(lines)}${text.slice(end)}`
+  return comments ? text : spliced(text, start, end, expectedText(lines.flat()))
 }
 
 type Named = { path: string, name: string }
@@ -96,19 +90,15 @@ function classesOf(node: ts.Node): ts.ClassLikeDeclaration[] {
 
 /** `text` with a blank line inside each class of several lines, at each end, as newt's lint wants it. */
 function paddedClasses(path: string, text: string): string {
-  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind)
   let edited = text
-  const classes = classesOf(source).sort((a, b) => b.getEnd() - a.getEnd())
+  const classes = classesOf(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)).sort((a, b) => b.getEnd() - a.getEnd())
   for (const each of classes) {
     const open = each.members.pos
     const close = each.getEnd() - 1
     const body = edited.slice(open, close)
-    if (body.trim() === '' || !body.startsWith('\n') && !/^[ \t]+\n/.test(body)) continue
     const indent = /\n([ \t]*)$/.exec(body)?.[1]
-    if (indent === undefined) continue
-    const padded = `\n\n${body.replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '')}\n\n${indent}`
-    edited = `${edited.slice(0, open)}${padded}${edited.slice(close)}`
+    if (body.trim() === '' || !/^[ \t]*\n/.test(body) || indent === undefined) continue
+    edited = spliced(edited, open, close, `\n\n${body.replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '')}\n\n${indent}`)
   }
   return edited
 }

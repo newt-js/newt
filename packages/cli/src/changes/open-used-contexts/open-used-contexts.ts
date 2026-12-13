@@ -5,6 +5,7 @@ import type { ChangeOutcome } from '../change-outcome'
 import { UPDATED }            from '../change-outcome'
 import { UP_TO_DATE }         from '../change-outcome'
 import { notAsWritten }       from '../change-outcome'
+import { spliced }            from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
 /** A context another opens with, in a module's test: opened in memory before its context is initialized, and closed after it. */
@@ -54,15 +55,11 @@ function callOf(statement: ts.Statement, callee: string): ts.CallExpression | un
   return ts.isCallExpression(expression) && expression.expression.getText() === callee ? expression : undefined
 }
 
-function hookBody(source: ts.SourceFile, hook: string): ts.ArrowFunction | undefined {
-  for (const statement of source.statements) {
-    if (!ts.isExpressionStatement(statement) || !ts.isCallExpression(statement.expression)) continue
-    const call = statement.expression
-    const [body] = call.arguments
-    if (call.expression.getText(source) === hook && body && ts.isArrowFunction(body)) return body
-  }
-  return undefined
-}
+const hookBody = (source: ts.SourceFile, hook: string) => ts.forEachChild(source, statement => {
+  const call = ts.isExpressionStatement(statement) ? statement.expression : undefined
+  const [body] = call && ts.isCallExpression(call) && call.expression.getText(source) === hook ? call.arguments : []
+  return body && ts.isArrowFunction(body) ? body : undefined
+})
 
 /** `text` with its afterEach closing the contexts the test opened too, after its own. */
 function closingUsed(text: string): string {
@@ -70,14 +67,10 @@ function closingUsed(text: string): string {
   const after = hookBody(source, 'afterEach')
   if (!after || after.getText(source).includes('used.toReversed()')) return text
   const body = after.body
-  if (!ts.isBlock(body)) {
-    const own = body.getText(source)
-    const block = `async () => {\n  await ${own}\n  ${CLOSE_USED}\n}`
-    return `${text.slice(0, after.getStart(source))}${block}${text.slice(after.getEnd())}`
-  }
+  if (!ts.isBlock(body)) return spliced(text, after.getStart(source), after.getEnd(), `async () => {\n  await ${body.getText(source)}\n  ${CLOSE_USED}\n}`)
   const closing = body.statements.find(each => each.getText(source).includes('context.close()')) ?? body.statements.at(-1)
   const at = closing ? closing.getEnd() : body.getStart(source) + 1
-  return `${text.slice(0, at)}\n  ${CLOSE_USED}${text.slice(at)}`
+  return spliced(text, at, at, `\n  ${CLOSE_USED}`)
 }
 
 /**
@@ -105,7 +98,7 @@ export async function openUsedContexts(change: OpenUsedContextsChange, files: Vi
     ...callLines(indent, `${assigned}${context}_Context.initialize`, args, uses),
   ]
   const start = between[0]?.getStart(source) ?? initialize.getStart(source)
-  let edited = `${text.slice(0, start - indent.length)}${lines.join('\n')}${text.slice(initialize.getEnd())}`
+  let edited = spliced(text, start - indent.length, initialize.getEnd(), lines.join('\n'))
   if (!edited.includes(USED)) edited = edited.replace(/^let context: TestContext\n/m, match => `${match}${USED}\n`)
   edited = closingUsed(edited)
   edited = addedImports(edited, [...IMPORTS, ...change.imports])

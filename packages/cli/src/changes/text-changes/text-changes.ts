@@ -7,6 +7,7 @@ import { UP_TO_DATE }         from '../change-outcome'
 import { notAsWritten }       from '../change-outcome'
 import { codeTokens }         from '../code-tokens/code-tokens'
 import { indexOfTokens }      from '../code-tokens/code-tokens'
+import { spliced }            from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
 export type CreateChange = { action: 'create', path: string, content: string, kept?: { needs: string[], warning: string } }
@@ -40,12 +41,8 @@ export async function createFile({ path, content, kept }: CreateChange, files: V
 /** Removes a file only while it is just as it was made; a file someone changed stays, with a warning. */
 export async function removeUnchanged({ path, content, why }: RemoveUnchangedChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path)
-  if (text === null) {
-    return { status: 'skipped', note: 'not there', warnings: [] }
-  }
-  if (text !== content) {
-    return { status: 'skipped', note: 'changed', warnings: [`${path} was changed, so newt left it, though ${why}`] }
-  }
+  if (text === null) return { status: 'skipped', note: 'not there', warnings: [] }
+  if (text !== content) return { status: 'skipped', note: 'changed', warnings: [`${path} was changed, so newt left it, though ${why}`] }
   await files.remove(path)
   return { status: 'removed', note: why, warnings: [] }
 }
@@ -98,7 +95,7 @@ export async function ensureBlock({ path, name, block, rest }: EnsureBlockChange
     await files.write(path, `${wrapped}\n\n${text.replace(/^\n*/, '')}`)
     return UPDATED
   }
-  const updated = `${text.slice(0, start)}${wrapped}${text.slice(end + END(name).length)}`
+  const updated = spliced(text, start, end + END(name).length, wrapped)
   if (updated === text) return UP_TO_DATE
   await files.write(path, updated)
   return UPDATED
@@ -129,15 +126,9 @@ export async function insertLines({ path, anchor, position, lines, imports }: In
     return notAsWritten(`${path} is not as newt wrote it, so newt did not change it: add ${what}`)
   }
   const block = lines.join('\n')
-  let inserted = text
-  if (!held && position === 'before') {
-    const at = text.lastIndexOf('\n', tokens[found]!.start - 1) + 1
-    inserted = `${text.slice(0, at)}${block}\n${text.slice(at)}`
-  } else if (!held) {
-    const end = text.indexOf('\n', tokens[found + anchored.length - 1]!.end)
-    const at = end === -1 ? text.length : end
-    inserted = `${text.slice(0, at)}\n${block}${text.slice(at)}`
-  }
+  const end = text.indexOf('\n', tokens[found + anchored.length - 1]!.end)
+  const at = position === 'before' ? text.lastIndexOf('\n', tokens[found]!.start - 1) + 1 : end === -1 ? text.length : end
+  const inserted = held ? text : spliced(text, at, at, position === 'before' ? `${block}\n` : `\n${block}`)
   await files.write(path, addedImports(inserted, imports))
   return UPDATED
 }
@@ -159,6 +150,6 @@ export async function replaceLine(change: ReplaceLineChange, files: VirtualFiles
     return notAsWritten(`${path} is not as newt wrote it, so newt did not change it: write ${what}`)
   }
   const [start, end] = [tokens[at]!.start, tokens[at + replaced.length - 1]!.end]
-  await files.write(path, addedImports(`${text.slice(0, start)}${change.with.trim()}${text.slice(end)}`, imports))
+  await files.write(path, addedImports(spliced(text, start, end, change.with.trim()), imports))
   return UPDATED
 }

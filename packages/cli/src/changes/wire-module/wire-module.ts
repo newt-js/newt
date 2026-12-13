@@ -7,6 +7,7 @@ import { UP_TO_DATE }         from '../change-outcome'
 import { notAsWritten }       from '../change-outcome'
 import type { TextEdit }      from '../text-edits'
 import { appliedEdits }       from '../text-edits'
+import { block }              from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
 export type WireModuleChange = { action: 'wire-module', path: string, className: string, name: string, type: string, declaration: string, imports: string[] }
@@ -77,10 +78,8 @@ function givenEdit(text: string, given: ts.ObjectLiteralExpression, name: string
   const onOneLine = !text.slice(given.getStart(), given.getEnd()).includes('\n')
   if (!onOneLine || line.length + edit.text.length <= 80) return edit
   // Too long for one line: a name on each.
-  const indent = /^[ \t]*/.exec(line)![0]
   const names = [...given.properties.map(each => each.getText()), name]
-  const each = names.map(one => `${indent}  ${one},\n`).join('')
-  return { from: given.getStart(), to: given.getEnd(), text: `{\n${each}${indent}}` }
+  return { from: given.getStart(), to: given.getEnd(), text: block('{', names, '}', /^[ \t]*/.exec(line)![0], ',') }
 }
 
 /** `name: Type,` in the type literal of the constructor's parameter, on its own line. */
@@ -100,8 +99,7 @@ function memberEdits(text: string, parameter: Holder['parameter'], member: strin
 function fieldEdit(text: string, fields: ts.PropertyDeclaration[], constructor: ts.ConstructorDeclaration, field: string): TextEdit {
   const last = fields.at(-1)
   if (last) return lineAfter(text, last, field)
-  const start = lineStartOf(text, constructor.getStart())
-  return { from: start, text: `${indentOf(text, constructor)}${field}\n\n` }
+  return { from: lineStartOf(text, constructor.getStart()), text: `${indentOf(text, constructor)}${field}\n\n` }
 }
 
 /**
@@ -127,8 +125,7 @@ export async function wireModule({ path, className, name, type, declaration, imp
   }
   if (!fields.some(each => isNamed(each.name, name))) {
     const field = `private readonly ${name}: ${type}`
-    const fits = `  ${field}`.length <= 80
-    edits.push(fieldEdit(text, fields, constructor, fits ? field : `private readonly ${name}:\n    ${type}`))
+    edits.push(fieldEdit(text, fields, constructor, `  ${field}`.length <= 80 ? field : `private readonly ${name}:\n    ${type}`))
   }
   if (!parameter.type.members.some(each => each.name !== undefined && isNamed(each.name, name))) {
     edits.push(...memberEdits(text, parameter, `${name}: ${type}`))

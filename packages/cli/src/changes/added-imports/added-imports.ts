@@ -1,6 +1,7 @@
 import { default as ts } from 'typescript'
 // --------------------------------------------------------
 import { CommandError }  from '../../commands/command'
+import { spliced }       from '../text-edits'
 
 type Name = { name: string, imported: string, from: string, typeOnly: boolean, node: ts.ImportSpecifier | undefined, declaration: ts.ImportDeclaration }
 
@@ -34,7 +35,7 @@ function asValue(text: string, source: ts.SourceFile, present: Name): string {
   const bindings = clause.namedBindings
   if (!bindings || !ts.isNamedImports(bindings)) return text
   const elements = bindings.elements.map(element => element.name.text === present.name ? element.getText(source) : `type ${element.getText(source)}`)
-  return `${text.slice(0, clause.getStart(source))}{ ${elements.join(', ')} }${text.slice(clause.getEnd())}`
+  return spliced(text, clause.getStart(source), clause.getEnd(), `{ ${elements.join(', ')} }`)
 }
 
 /** `text` with the import lines it lacks, after its last import: a line whose names it imports already is left out; a name it imports from elsewhere is refused. */
@@ -43,11 +44,7 @@ export function addedImports(text: string, imports: string[]): string {
   const missing: string[] = []
   for (const line of imports) {
     const wanted = namesIn(sourceOf(line))
-    if (wanted.length === 0) {
-      missing.push(line)
-      continue
-    }
-    let lacking = false
+    let lacking = wanted.length === 0
     for (const want of wanted) {
       const source = sourceOf(edited)
       const present = namesIn(source).find(each => each.name === want.name)
@@ -60,15 +57,14 @@ export function addedImports(text: string, imports: string[]): string {
     if (lacking) missing.push(line)
   }
   if (missing.length === 0) return edited
-  const source = sourceOf(edited)
-  const last = source.statements.filter(ts.isImportDeclaration).at(-1)
+  const last = sourceOf(edited).statements.filter(ts.isImportDeclaration).at(-1)
   const block = missing.join('\n')
   if (last) {
     const { at } = endOfLine(edited, last.getEnd())
-    return `${edited.slice(0, at)}\n${block}${edited.slice(at)}`
+    return spliced(edited, at, at, `\n${block}`)
   }
-  const shebang = /^#![^\n]*\n/.exec(edited)?.[0] ?? ''
-  return `${shebang}${block}\n\n${edited.slice(shebang.length)}`
+  const shebang = /^#![^\n]*\n/.exec(edited)?.[0].length ?? 0
+  return spliced(edited, shebang, shebang, `${block}\n\n`)
 }
 
 /** Where to add a line after a node that ends at `at`: past a comma and a comment that follow it on its line. */
