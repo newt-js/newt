@@ -555,19 +555,16 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
 
       test('refuses a migrations folder that is not there, a number taken twice, a half missing, or a file not named as one', async () => {
         const refused = async (files: string[], message: string) => {
-          const odd = await mkdtemp(join(tmpdir(), 'newt-migrations-'))
-          try {
-            await Promise.all(files.map(file => Bun.write(join(odd, file), 'SELECT 1')))
-            await expect(fixture.open(odd)).rejects.toThrow(message)
-          } finally {
-            await rm(odd, { recursive: true, force: true })
-          }
+          await Promise.all(files.map(file => Bun.write(join(folder, file), 'SELECT 1')))
+          await expect(own.database.migrations.up()).rejects.toThrow(message)
+          await Promise.all(files.map(file => rm(join(folder, file))))
         }
 
-        await expect(fixture.open(join(tmpdir(), 'newt-no-such-folder'))).rejects.toThrow('cannot be read')
-        await refused(['00001_a_up.sql', '00001_a_down.sql', '00001_b_up.sql', '00001_b_down.sql'], 'Migrations 00001_a and 00001_b have the same number')
-        await refused(['00001_a_up.sql'], 'Migration 00001_a is missing its down file')
+        await refused(['00002_a_up.sql', '00002_a_down.sql', '00002_b_up.sql', '00002_b_down.sql'], 'Migrations 00002_a and 00002_b have the same number')
+        await refused(['00002_a_up.sql'], 'Migration 00002_a is missing its down file')
         await refused(['0020_x_up.sql', '0020_x_down.sql'], 'Migration 0020_x_down.sql is not named as one, 00001_name_up.sql: it would never run')
+        await rm(folder, { recursive: true })
+        await expect(own.database.migrations.up()).rejects.toThrow('cannot be read')
       })
     })
 
