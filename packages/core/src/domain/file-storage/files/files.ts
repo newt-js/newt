@@ -1,14 +1,16 @@
-import { KnownError }                from '../../../errors/errors'
-import { mediaType }                 from '../../media-type/media-type'
-import { SNIFF_BYTES }               from '../../sniff-type/sniff-type'
-import { matchesType }               from '../../sniff-type/sniff-type'
-import type { OpenFile }             from '../../storage-adapter'
-import type { PutOptions }           from '../../storage-adapter'
-import type { StorageAdapter }       from '../../storage-adapter'
-import type { StoredFile }           from '../../storage-adapter'
-import type { UploadAddress }        from '../../storage-adapter'
-import type { UploadAddressOptions } from '../../storage-adapter'
-import { assertStorageKey }          from '../../storage-key/storage-key'
+import { KnownError }                from '../../errors/errors'
+import { SNIFF_BYTES }               from '../content-type/content-type'
+import { matchesType }               from '../content-type/content-type'
+import { mediaType }                 from '../content-type/content-type'
+import type { DownloadUrlOptions }   from '../storage-adapter'
+import type { OpenFile }             from '../storage-adapter'
+import type { PublicStorageAdapter } from '../storage-adapter'
+import type { PutOptions }           from '../storage-adapter'
+import type { StorageAdapter }       from '../storage-adapter'
+import type { StoredFile }           from '../storage-adapter'
+import type { UploadAddress }        from '../storage-adapter'
+import type { UploadAddressOptions } from '../storage-adapter'
+import { assertStorageKey }          from '../storage-adapter'
 
 export const DEFAULT_MAX_UPLOAD_BYTES = 1024 * 1024
 
@@ -89,3 +91,32 @@ export abstract class Files<A extends StorageAdapter = StorageAdapter> {
   }
 }
 
+export class PrivateFiles extends Files {
+  in(prefix: string): PrivateFiles {
+    return new PrivateFiles(this.adapter, this.full(prefix))
+  }
+
+  signedUrl(key: string, options: DownloadUrlOptions): Promise<string> {
+    return this.adapter.signedUrl(this.full(key), options)
+  }
+}
+
+export class PublicFiles extends Files<PublicStorageAdapter> {
+  in(prefix: string): PublicFiles {
+    return new PublicFiles(this.adapter, this.full(prefix))
+  }
+
+  url(key: string): string {
+    return this.adapter.url(this.full(key))
+  }
+}
+
+export type StorageOptions = {
+  private?: StorageAdapter
+  public?: PublicStorageAdapter
+}
+
+export type ContextStorage = {
+  readonly private: PrivateFiles
+  readonly public: PublicFiles
+}

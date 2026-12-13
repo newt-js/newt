@@ -1,4 +1,4 @@
-import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
+import { contentDisposition }        from '../../../../domain/file-storage/content-type/content-type'
 import type { PublicStorageAdapter } from '../../../../domain/file-storage/storage-adapter'
 import { LocalStorage }              from '../local-storage/local-storage'
 import type { LocalStorageOptions }  from '../local-storage/local-storage'

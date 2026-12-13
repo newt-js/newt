@@ -1,4 +1,4 @@
-import type { PageRequest } from '../../domain/pagination/page-request'
+import type { PageRequest } from '../../domain/pagination/pagination'
 
 /** What a client sent, not yet checked: a route parses it with its contract before it uses it. */
 export type Unchecked = any

@@ -2,7 +2,7 @@ import { describe }         from 'bun:test'
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 // --------------------------------------------------------
-import { assertStorageKey } from './storage-key'
+import { assertStorageKey } from './storage-adapter'
 
 describe('assertStorageKey', () => {
   test('takes names of letters, digits, dots, underscores and dashes joined by slashes', () => {

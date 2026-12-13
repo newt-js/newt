@@ -4,8 +4,8 @@ import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
 // --------------------------------------------------------
-import { UploadTooLarge }      from '../../files/files/files'
-import { PrivateFiles }        from '../../files/private-files/private-files'
+import { PrivateFiles }        from '../../files/files'
+import { UploadTooLarge }      from '../../files/files'
 import type { StorageAdapter } from '../../storage-adapter'
 
 export type StorageFixture<S extends StorageAdapter = StorageAdapter> = {

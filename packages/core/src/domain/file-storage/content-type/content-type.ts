@@ -1,4 +1,6 @@
-import { mediaType } from '../media-type/media-type'
+export function mediaType(contentType: string): string {
+  return contentType.split(';')[0]!.trim().toLowerCase()
+}
 
 /** The bytes a type of file starts with, from byte `at`: a null byte is any. */
 type Signature = { bytes: (number | null)[], at?: number, types: string[] }
@@ -38,4 +40,19 @@ export function matchesType(head: Uint8Array, contentType: string): boolean {
 /** The signature of a file of the mp4 family: `ftyp` and its brand, from byte 4. */
 function ftypSignature(brand: string, types: string[]): Signature {
   return { bytes: [...`ftyp${brand}`].map(char => char.charCodeAt(0)), at: 4, types }
+}
+
+const SHOWN_AS_THEY_ARE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'application/pdf'])
+
+export function mayShowInline(contentType: string): boolean {
+  return SHOWN_AS_THEY_ARE.has(mediaType(contentType))
+}
+
+export function contentDisposition(contentType: string, disposition: 'attachment' | 'inline' = 'attachment', filename?: string): string {
+  const shown = disposition === 'inline' && mayShowInline(contentType) ? 'inline' : 'attachment'
+  if (filename === undefined) {
+    return shown
+  }
+  const plain = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_')
+  return `${shown}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`
 }

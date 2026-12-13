@@ -1,6 +1,6 @@
 import type { FilesAdapter }         from '../../../../application/data/data'
-import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
-import { mediaType }                 from '../../../../domain/file-storage/media-type/media-type'
+import { contentDisposition }        from '../../../../domain/file-storage/content-type/content-type'
+import { mediaType }                 from '../../../../domain/file-storage/content-type/content-type'
 import type { DownloadUrlOptions }   from '../../../../domain/file-storage/storage-adapter'
 import type { OpenFile }             from '../../../../domain/file-storage/storage-adapter'
 import type { PublicStorageAdapter } from '../../../../domain/file-storage/storage-adapter'

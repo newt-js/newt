@@ -1,5 +1,5 @@
 import type { EmailSender }    from '../../domain/email/email'
-import type { StorageOptions } from '../../domain/file-storage/files/storage-options'
+import type { StorageOptions } from '../../domain/file-storage/files/files'
 import type { Database }       from '../database/database'
 
 /** Where a context keeps its data: 'configured', where its environment says; 'memory', lost on stop, as its tests want. */

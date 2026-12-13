@@ -4,7 +4,7 @@ import { describe }        from 'bun:test'
 import { expect }          from 'bun:test'
 import { test }            from 'bun:test'
 // --------------------------------------------------------
-import { PublicFiles }     from '../../../../domain/file-storage/files/public-files/public-files'
+import { PublicFiles }     from '../../../../domain/file-storage/files/files'
 import { S3PublicStorage } from './s3-public-storage'
 
 const url = process.env.S3_TEST_URL ? new URL(process.env.S3_TEST_URL) : null

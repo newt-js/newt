@@ -1,8 +1,23 @@
-import { describe }    from 'bun:test'
-import { expect }      from 'bun:test'
-import { test }        from 'bun:test'
+import { describe }           from 'bun:test'
+import { expect }             from 'bun:test'
+import { test }               from 'bun:test'
 // --------------------------------------------------------
-import { matchesType } from './sniff-type'
+import { contentDisposition } from './content-type'
+import { matchesType }        from './content-type'
+import { mayShowInline }      from './content-type'
+import { mediaType }          from './content-type'
+
+describe('mediaType', () => {
+  test('is the type without its parameters, in lower case', () => {
+    expect(mediaType('text/csv; charset=utf-8')).toBe('text/csv')
+    expect(mediaType(' Text/CSV ')).toBe('text/csv')
+    expect(mediaType('image/png')).toBe('image/png')
+  })
+
+  test('of nothing said is nothing', () => {
+    expect(mediaType('')).toBe('')
+  })
+})
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
 const ftyp = (brand: string) => new Uint8Array([0, 0, 0, 0x18, ...new TextEncoder().encode(`ftyp${brand}`), 0, 0, 0, 0])
@@ -38,5 +53,25 @@ describe('matchesType', () => {
     expect(matchesType(ftyp('M4A '), 'audio/x-m4a')).toBe(true)
     expect(matchesType(ftyp('avif'), 'image/avif')).toBe(true)
     expect(matchesType(ftyp('isom'), 'video/mp4')).toBe(true)
+  })
+})
+
+describe('contentDisposition', () => {
+  test('is an attachment unless told inline, and only types a browser shows safely may be', () => {
+    expect(contentDisposition('image/png')).toBe('attachment')
+    expect(contentDisposition('image/png', 'inline')).toBe('inline')
+    expect(contentDisposition('text/html', 'inline')).toBe('attachment')
+  })
+
+  test('names the file in plain ASCII and in UTF-8', () => {
+    expect(contentDisposition('application/pdf', 'attachment', 'año "1".pdf')).toBe(`attachment; filename="a_o _1_.pdf"; filename*=UTF-8''a%C3%B1o%20%221%22.pdf`)
+    expect(contentDisposition('application/pdf', 'attachment', "it's (1)*.pdf")).toBe(`attachment; filename="it's (1)*.pdf"; filename*=UTF-8''it%27s%20%281%29%2A.pdf`)
+  })
+})
+
+describe('mayShowInline', () => {
+  test('is an image or a PDF, whatever the parameters', () => {
+    expect(mayShowInline('image/jpeg; charset=binary')).toBe(true)
+    expect(mayShowInline('image/svg+xml')).toBe(false)
   })
 })

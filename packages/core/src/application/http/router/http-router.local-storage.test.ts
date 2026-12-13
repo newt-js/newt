@@ -9,7 +9,7 @@ import { tmpdir }       from 'node:os'
 import { join }         from 'node:path'
 // --------------------------------------------------------
 import { LocalStorage } from '../../../adapters/files/local/local-storage/local-storage'
-import { PrivateFiles } from '../../../domain/file-storage/files/private-files/private-files'
+import { PrivateFiles } from '../../../domain/file-storage/files/files'
 import { HttpRouter }   from './http-router'
 
 const MAX = 1024
