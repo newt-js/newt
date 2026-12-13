@@ -4,7 +4,7 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { freshPostgres }    from '../testing/fresh-postgres/fresh-postgres'
+import { freshDatabase }    from '../../sql/testing/fresh-database'
 import { PostgresDatabase } from './postgres-database'
 import { codePoint }        from './postgres-database'
 import { escapedKey }       from './postgres-database'
@@ -13,7 +13,7 @@ const server = process.env.POSTGRES_TEST_URL
 
 describe.skipIf(!server)('PostgresDatabase, its text', () => {
   test('refuses to open on a column or an index that does not compare by code point, citext among them, naming each', async () => {
-    const fresh = await freshPostgres(server!)
+    const fresh = await freshDatabase('postgres', server!)
     try {
       const opening = PostgresDatabase.open({ url: fresh.url, migrations: join(import.meta.dir, '..', 'testing', 'fixtures-odd') })
 
@@ -43,7 +43,7 @@ describe.skipIf(!server)('PostgresDatabase, its text', () => {
 
   test('takes plain TEXT on a database made with LOCALE C, and refuses it on one that is not', async () => {
     const migrations = join(import.meta.dir, '..', 'testing', 'fixtures-plain')
-    const fresh = await freshPostgres(server!)
+    const fresh = await freshDatabase('postgres', server!)
     const name = `newt_test_${crypto.randomUUID().replaceAll('-', '')}`
     const admin = new SQL(server!)
     try {

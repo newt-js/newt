@@ -6,9 +6,8 @@ import { test }                     from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase }           from '../../adapters/database/memory/memory-database/memory-database'
 import { MysqlDatabase }            from '../../adapters/database/mysql/mysql-database/mysql-database'
-import { freshMysql }               from '../../adapters/database/mysql/testing/fresh-mysql/fresh-mysql'
 import { PostgresDatabase }         from '../../adapters/database/postgres/postgres-database/postgres-database'
-import { freshPostgres }            from '../../adapters/database/postgres/testing/fresh-postgres/fresh-postgres'
+import { freshDatabase }            from '../../adapters/database/sql/testing/fresh-database'
 import { SqliteDatabase }           from '../../adapters/database/sqlite/sqlite-database/sqlite-database'
 import type { Clock }               from '../../domain/clock/clock'
 import { NotFoundError }            from '../../domain/errors/errors'
@@ -39,7 +38,7 @@ const databases: [string, (() => Promise<Opened>) | null][] = [
     return { database, close: () => database.close() }
   }],
   ['PostgresDatabase', process.env.POSTGRES_TEST_URL ? async () => {
-    const fresh = await freshPostgres(process.env.POSTGRES_TEST_URL!)
+    const fresh = await freshDatabase('postgres', process.env.POSTGRES_TEST_URL!)
     const database = await PostgresDatabase.open({ url: fresh.url })
     return { database, close: async () => {
       await database.close()
@@ -47,7 +46,7 @@ const databases: [string, (() => Promise<Opened>) | null][] = [
     } }
   } : null],
   ['MysqlDatabase', process.env.MYSQL_TEST_URL ? async () => {
-    const fresh = await freshMysql(process.env.MYSQL_TEST_URL!)
+    const fresh = await freshDatabase('mysql', process.env.MYSQL_TEST_URL!)
     const database = await MysqlDatabase.open({ url: fresh.url })
     return { database, close: async () => {
       await database.close()

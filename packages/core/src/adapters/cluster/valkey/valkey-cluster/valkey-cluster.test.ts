@@ -8,7 +8,6 @@ import { describeClusterContract } from '../../../../application/cluster/contrac
 import { ValkeyCluster }           from './valkey-cluster'
 
 const url = process.env.VALKEY_URL
-const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 
 if (!url) {
   test.skip('ValkeyCluster runs against a Valkey: set VALKEY_URL', () => {})
@@ -36,11 +35,11 @@ if (!url) {
       const key = `test:${crypto.randomUUID()}`
       const heard: string[] = []
       there.subscribe(key, () => void heard.push('there'))
-      await pause(50)
+      await Bun.sleep(50)
 
       await here.increment(key, 2, 60_000)
       await here.publish(key)
-      await pause(50)
+      await Bun.sleep(50)
 
       expect(await there.count(key)).toBe(2)
       expect(heard).toEqual(['there'])
@@ -55,7 +54,7 @@ if (!url) {
       const before = await pubsubIds()
       cluster.subscribe(channel, () => void heard.push('before'))
       await cluster.publish(channel)
-      await pause(50)
+      await Bun.sleep(50)
 
       for (const id of (await pubsubIds()).filter(id => !before.includes(id))) {
         await admin.send('CLIENT', ['KILL', 'ID', id])
@@ -64,7 +63,7 @@ if (!url) {
       const since = Date.now()
       while (!heard.includes('after') && Date.now() - since < 3000) {
         await cluster.publish(channel)
-        await pause(50)
+        await Bun.sleep(50)
       }
       admin.close()
 
@@ -85,7 +84,7 @@ if (!url) {
       cluster.subscribe(channel, () => void heard.push('heard'))
       await cluster.increment(channel, 1, 60_000)
       await cluster.publish(channel)
-      await pause(50)
+      await Bun.sleep(50)
 
       for (const id of (await clientIds()).filter(id => !before.includes(id))) {
         await admin.send('CLIENT', ['KILL', 'ID', id])
@@ -96,7 +95,7 @@ if (!url) {
       while ((counted === null || heard.length === 0) && Date.now() - since < 3000) {
         counted ??= await cluster.increment(channel, 1, 60_000).catch(() => null)
         await admin.publish(channel, '')
-        await pause(50)
+        await Bun.sleep(50)
       }
       admin.close()
 

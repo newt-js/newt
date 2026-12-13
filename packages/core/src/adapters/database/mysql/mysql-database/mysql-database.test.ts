@@ -7,8 +7,8 @@ import { describeOutboxContract }      from '../../../../application/database/co
 import { describeRecordsContract }     from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
 import type { ContractRow }            from '../../../../domain/repository/contract/records-fixture'
 import { describeSqlDatabaseContract } from '../../sql/contract/describe-sql-database-contract/describe-sql-database-contract'
-import type { FreshDatabase }          from '../testing/fresh-mysql/fresh-mysql'
-import { freshMysql }                  from '../testing/fresh-mysql/fresh-mysql'
+import type { FreshDatabase }          from '../../sql/testing/fresh-database'
+import { freshDatabase }               from '../../sql/testing/fresh-database'
 import { MysqlDatabase }               from './mysql-database'
 
 const server = process.env.MYSQL_TEST_URL
@@ -17,7 +17,7 @@ const migrations = join(import.meta.dir, '..', 'testing', 'fixtures')
 const opened = new Map<MysqlDatabase, FreshDatabase>()
 
 async function open(folder = migrations): Promise<MysqlDatabase> {
-  const fresh = await freshMysql(server!)
+  const fresh = await freshDatabase('mysql', server!)
   const database = await MysqlDatabase.open({ url: fresh.url, migrations: folder })
   opened.set(database, fresh)
   return database

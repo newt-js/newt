@@ -52,8 +52,6 @@ const NOTE_TABLE = 'CREATE TABLE note (n INTEGER NOT NULL)'
 
 const item = (id: string, over: Partial<Omit<ItemRow, 'id' | 'version'>> = {}) => ({ id, name: id, code: id, active: true, data: null, amount: null, ...over })
 
-const pause = (ms = 20) => Bun.sleep(ms)
-
 export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFixture): void {
   describe(`${name} keeps what a SQL database promises`, () => {
     let world: SqlDatabaseWorld
@@ -241,7 +239,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
       let late: Promise<unknown> = Promise.resolve()
 
       await world.database.run(async () => {
-        late = pause(30).then(() => items.insert(item('late')))
+        late = Bun.sleep(30).then(() => items.insert(item('late')))
       })
 
       await expect(late).rejects.toThrow('belongs to a transaction that has ended')
@@ -257,7 +255,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
         await items.insert(item('a'))
         await held
       })
-      await pause()
+      await Bun.sleep(20)
 
       expect(await items.count()).toBe(0)
       letGo()
@@ -279,12 +277,12 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
           await held
           order.push('first ends')
         })
-        await pause(50)
+        await Bun.sleep(50)
         const second = twin.run(async () => {
           await twin.guard(['stock:p1'])
           order.push('second holds')
         })
-        await pause(50)
+        await Bun.sleep(50)
         letGo()
         await Promise.all([first, second])
 
@@ -308,7 +306,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
           await world.database.guard(['k'])
           await held
         })
-        await pause(50)
+        await Bun.sleep(50)
 
         await expect(twin.run(() => twin.guard(['k'], { waitMs: 100 }))).rejects.toBeInstanceOf(GuardTimeout)
         letGo()
@@ -332,7 +330,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
           await twin.guard(['k'])
           await held
         })
-        await pause(50)
+        await Bun.sleep(50)
 
         await world.database.run(async () => {
           await items.insert(item('a'))
@@ -367,7 +365,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
           await holder.guard(['k2'])
           await held
         })
-        await pause(50)
+        await Bun.sleep(50)
         const failing = world.database.run(async () => {
           await expect(world.database.guard(['k1', 'k2'], { waitMs: 100 })).rejects.toBeInstanceOf(GuardTimeout)
           carryOn()
@@ -411,7 +409,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
 
       const outcomes = await Promise.allSettled([
         crossing('one', 'a', 'b', () => second, firstDone),
-        crossing('two', 'b', 'a', () => first.then(() => pause(100)), secondDone),
+        crossing('two', 'b', 'a', () => first.then(() => Bun.sleep(100)), secondDone),
       ])
 
       const rows = await items.find()

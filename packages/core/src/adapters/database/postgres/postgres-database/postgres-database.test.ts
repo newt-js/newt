@@ -7,8 +7,8 @@ import { describeOutboxContract }      from '../../../../application/database/co
 import { describeRecordsContract }     from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
 import type { ContractRow }            from '../../../../domain/repository/contract/records-fixture'
 import { describeSqlDatabaseContract } from '../../sql/contract/describe-sql-database-contract/describe-sql-database-contract'
-import type { FreshDatabase }          from '../testing/fresh-postgres/fresh-postgres'
-import { freshPostgres }               from '../testing/fresh-postgres/fresh-postgres'
+import type { FreshDatabase }          from '../../sql/testing/fresh-database'
+import { freshDatabase }               from '../../sql/testing/fresh-database'
 import { PostgresDatabase }            from './postgres-database'
 
 const server = process.env.POSTGRES_TEST_URL
@@ -17,7 +17,7 @@ const migrations = join(import.meta.dir, '..', 'testing', 'fixtures')
 const opened = new Map<PostgresDatabase, FreshDatabase>()
 
 async function open(folder = migrations): Promise<PostgresDatabase> {
-  const fresh = await freshPostgres(server!)
+  const fresh = await freshDatabase('postgres', server!)
   const database = await PostgresDatabase.open({ url: fresh.url, migrations: folder })
   opened.set(database, fresh)
   return database
