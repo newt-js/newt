@@ -16,9 +16,7 @@ export function registerUserRoutes(
   // The setup is public while auth has no admin: each address, a few tries a minute.
   const setups = rateLimits.define('user.setups', { limit: 10, windowMs: 60_000 })
   router.post('/setup', async request => {
-    const body = await bodyOf(request)
-    const admin = await users.createFirstAdmin(body)
-    return Response.json(admin, { status: 201 })
+    return Response.json(await users.createFirstAdmin(await bodyOf(request)), { status: 201 })
   }, { public: true, rateLimit: { limit: setups, by: 'ip' } })
   router.post('/users', async request => {
     const granted = await users.grantAccess(await bodyOf(request))

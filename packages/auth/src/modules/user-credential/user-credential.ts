@@ -18,26 +18,17 @@ type UserCredentialRowDTO = Resolved<UserCredentialFields, UserCredentialReferen
 
 export class UserCredential extends Entity<typeof UserCredentialFields, typeof UserCredentialPublicFields, UserCredentialReferences> {
 
-  private constructor(
-    input: EntityInput<Resolved<z.input<typeof UserCredentialFields>, UserCredentialReferences>>,
-    isNew: boolean,
-  ) {
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserCredentialFields>, UserCredentialReferences>>, isNew: boolean) {
     super(UserCredentialFields, input, isNew, UserCredentialPublicFields)
   }
 
-  static fromDTO(
-    row: UserCredentialRowDTO & { version: number },
-  ): UserCredential {
+  static fromDTO(row: UserCredentialRowDTO & { version: number }): UserCredential {
     return new UserCredential(row, false)
   }
 
   /** A password, by its hash: the password itself is never kept. */
-  static password(props: {
-    user: UserDTO,
-    secretHash: string,
-  }): UserCredential {
-    const input = { ...props, kind: UserCredentialKind.password }
-    const credential = new UserCredential(input, true)
+  static password(props: { user: UserDTO, secretHash: string }): UserCredential {
+    const credential = new UserCredential({ ...props, kind: UserCredentialKind.password }, true)
     credential.trackEvent(new UserCredential_Created(credential.data))
     return credential
   }
@@ -63,10 +54,7 @@ export class UserCredential extends Entity<typeof UserCredentialFields, typeof U
   }
 
   /** Another password, set from an email link: it tells, so the link is spent. */
-  changeSecretFromEmailLink({ secretHash, emailLinkId }: {
-    secretHash: string,
-    emailLinkId: UserEmailLinkId,
-  }): void {
+  changeSecretFromEmailLink({ secretHash, emailLinkId }: { secretHash: string, emailLinkId: UserEmailLinkId }): void {
     this.changeSecret(secretHash)
     this.trackEvent(new UserCredential_SetFromEmailLink({ userId: this.data.userId, emailLinkId }))
   }

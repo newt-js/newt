@@ -20,9 +20,7 @@ export function registerSignInAttemptRoutes(router: HttpRouter, signInAttempts: 
   router.post('/sign-in-attempts/:id/steps', async request => {
     const body = await bodyOf(request)
     // As given: answerStep parses it, and answers 400 to what it cannot take.
-    const answer = { ...body as SignInAttemptAnswerInput, attemptId: request.params.id }
-    const answered = await signInAttempts.answerStep(answer)
-    return Response.json(answered)
+    return Response.json(await signInAttempts.answerStep({ ...body as SignInAttemptAnswerInput, attemptId: request.params.id }))
   }, { public: true, rateLimit })
   return { one: router.group('/sign-in-attempts/:signInAttemptId') }
 }
