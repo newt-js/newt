@@ -65,7 +65,8 @@ function pathOf(uses: Record<string, string[]>, from: string, to: string, seen =
  * another's entity is a value object of its own. A file of no module (a context's
  * composition, a shared file) may import what it needs, but re-exports only a module's
  * `index.ts`. The modules of a context never use each other in a cycle, as their
- * `<m>.deps.ts` say.
+ * `<m>.deps.ts` say. A module's test may import another's `<m>.module.ts`, to build the
+ * modules it uses and hand them over as its context would.
  */
 export const moduleImports: TSESLint.RuleModule<'private' | 'barrel' | 'cycle'> = {
   defaultOptions: [],
@@ -82,6 +83,7 @@ export const moduleImports: TSESLint.RuleModule<'private' | 'barrel' | 'cycle'> 
   create(context) {
     const root = rootOf(context)
     const place = modulePlace(context.filename, root)
+    const isTest = context.filename.endsWith('.test.ts')
     /** What is wrong with naming `specifier`: nothing (`null`), or that it is the other module's own. */
     const problemOf = (specifier: string) => {
       const path = resolved(context, specifier)
@@ -91,7 +93,10 @@ export const moduleImports: TSESLint.RuleModule<'private' | 'barrel' | 'cycle'> 
       if (place && sameModule(imported, place)) return null
       // Another context's modules are reached as it publishes them: newt/published-modules says so.
       if (place && imported.context !== place.context) return null
-      return isModuleEntry(imported.inside) ? null : { imported, messageId: 'private' as const }
+      if (isModuleEntry(imported.inside)) return null
+      // A test builds the modules its module uses, to hand them over as the context would.
+      if (isTest && imported.inside.replace(/\.[jt]s$/, '') === `${imported.module}.module`) return null
+      return { imported, messageId: 'private' as const }
     }
     const dataOf = (path: string, module: string) => ({ path, module, camel: camelCase(module) })
     if (!place) {

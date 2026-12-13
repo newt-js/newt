@@ -59,7 +59,8 @@ ${parts.testDatabaseClose}
 \`\`\`
 
 \`composed['note']\` reaches the module the context keeps in a private field. Test through use cases and routes,
-never through a repository.
+never through a repository. A module given something of outside (a client in memory in place of its own) is built by
+its test instead, with the modules it uses: of those, a test may import \`<m>.module.ts\`.
 
 ${parts.testDatabaseNote}
 

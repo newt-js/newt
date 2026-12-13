@@ -35,6 +35,8 @@ tester.run('module-imports', asRule(moduleImports), {
     { code: "import type { ProductDTO } from '../product'", filename: IN('price-change.ts') },
     { code: "import type { User_Module } from '../../../../../auth/modules/user'", filename: IN('price-change.deps.ts') },
     { code: "import { PriceChange } from './price-change'", filename: IN('price-change.repository.ts') },
+    // A test builds the modules its module uses.
+    { code: "import { Product_Module } from '../product/product.module'", filename: IN('price-change.module.test.ts') },
     // Its own files, and another module of its context through its API.
     { code: "import { Template } from './template'", filename: `${TEMPLATE}/template.repository.ts` },
     { code: "import type { Tag_Module } from '../tag'", filename: `${TEMPLATE}/template.deps.ts` },
@@ -72,6 +74,7 @@ tester.run('module-imports', asRule(moduleImports), {
     // A context's file re-exports only its modules' API.
     { code: "export * from './modules/template/template.repository'", filename: '/repo/src/contexts/engagement/engagement.context.ts', errors: [{ messageId: 'barrel' }] },
     { code: "import { Product } from '../product/product'", filename: IN('price-change.ts'), errors: [{ messageId: 'private' }] },
+    { code: "import { Product_Repository } from '../product/product.repository'", filename: IN('price-change.module.test.ts'), errors: [{ messageId: 'private' }] },
     { code: "import { Tag_Repository } from '../tag/tag.repository'", filename: `${TEMPLATE}/template.module.ts`, errors: [{ messageId: 'private' }] },
     // Another module's value object is its own: an id kept of its entity is one of this module's.
     { code: "import { ProductId } from '../product/attributes/product-id'", filename: IN('price-change.ts'), errors: [{ messageId: 'private' }] },

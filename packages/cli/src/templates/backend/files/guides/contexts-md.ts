@@ -71,7 +71,8 @@ gives \`start\`, \`finish\`, \`verifyLogout\` and \`signOutUrl\`. The context ke
 
 - The client is the session module's, in \`clients/auth/auth-client.ts\` (\`type AuthClient = OidcClient\`), with an
   adapter that reads \`<CONTEXT>_AUTH_ISSUER\`, \`_CLIENT_ID\` and \`_CLIENT_SECRET\` on first use, and one in memory for
-  its tests. The context takes it as a port: \`initialize(base, ports: Partial<<Context>_Ports> = {})\`.
+  its tests. The module takes its own, \`options.auth ?? oidcAuthClient()\`; its test hands it the one in memory,
+  building the modules it uses: \`UserSession_Module.initialize(base, { user }, { auth })\`.
 - Its routes: \`GET /user-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
   \`GET /user-sessions/callback\` (public: \`userSession.finish\`, then \`user.signIn\`, then \`userSession.open\`,
   each saving only its module, and then the cookie), \`GET\` and \`DELETE /user-sessions/current\`, and
