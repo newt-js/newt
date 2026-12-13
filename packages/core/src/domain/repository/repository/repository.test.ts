@@ -15,17 +15,17 @@ import { ConcurrencyConflict }    from '../../errors/concurrency-conflict/concur
 import { StaleVersion }           from '../../errors/stale-version/stale-version'
 import type { EventRecord }       from '../../events/event/event-record'
 import { UseCaseRunner }          from '../../use-case/use-case-runner/use-case-runner'
+import type { SaveHooks }         from '../base-repository/base-repository'
 import type { FindOptions }       from '../records/find-options'
 import type { NewRow }            from '../records/new-row'
 import type { Records }           from '../records/records'
 import type { StoredRow }         from '../records/stored-row'
 import type { RepositoryDeps }    from '../repository-deps'
-import type { RepositoryOptions } from '../repository-options'
-import type { SaveHooks }         from '../save-hooks'
 import type { SaveInProgress }    from '../transactions/save-in-progress'
 import { TransactionSpoiled }     from '../transactions/transaction-spoiled/transaction-spoiled'
 import type { Transactions }      from '../transactions/transactions'
 import { Repository }             from './repository'
+import type { RepositoryOptions } from './repository'
 
 const ThingSchema = z.object({ id: z.string(), name: z.string(), createdAt: z.string().default(''), updatedAt: z.string().default('') })
 type ThingDTO = z.infer<typeof ThingSchema>
