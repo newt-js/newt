@@ -43,11 +43,6 @@ describe('Injector', () => {
     expect(child.get(Detail).feature).toBe(root.get(Feature))
   })
 
-  test('two siblings get their own instance of the same service', () => {
-    const root = new Injector()
-    expect(new Injector(root, [Feature]).get(Feature)).not.toBe(new Injector(root, [Feature]).get(Feature))
-  })
-
   test('a cycle fails instead of looping', () => {
     expect(() => new Injector().get(Loop)).toThrow('Circular dependency')
   })

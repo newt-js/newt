@@ -52,8 +52,7 @@ export abstract class Requester {
   protected abstract readonly path: string
 
   protected get<T>(path: string, params: QueryParams = {}): Promise<T> {
-    const query = new URLSearchParams()
-    for (const [key, value] of Object.entries(params)) if (value !== undefined) query.set(key, String(value))
+    const query = new URLSearchParams(Object.entries(params).flatMap(([key, value]) => value === undefined ? [] : [[key, String(value)]]))
     return this.call<T>('GET', query.size ? `${path}?${query}` : path)
   }
 
