@@ -1,2 +1,5 @@
-export * from './s3-public-storage/s3-public-storage'
-export * from './s3-storage/s3-storage'
+export { S3PublicStorage }             from './s3-storage/s3-storage'
+export type { S3PublicStorageOptions } from './s3-storage/s3-storage'
+export { S3Storage }                   from './s3-storage/s3-storage'
+export type { S3StorageOptions }       from './s3-storage/s3-storage'
+export { s3Files }                     from './s3-storage/s3-storage'

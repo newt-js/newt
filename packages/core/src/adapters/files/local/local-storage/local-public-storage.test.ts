@@ -8,7 +8,7 @@ import { tmpdir }             from 'node:os'
 import { join }               from 'node:path'
 // --------------------------------------------------------
 import { PublicFiles }        from '../../../../domain/file-storage/files/files'
-import { LocalPublicStorage } from './local-public-storage'
+import { LocalPublicStorage } from './local-storage'
 
 const SECRET = 'a secret that is long enough for it'
 

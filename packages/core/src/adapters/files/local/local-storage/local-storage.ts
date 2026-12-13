@@ -15,6 +15,7 @@ import { contentDisposition }        from '../../../../domain/file-storage/conte
 import { mediaType }                 from '../../../../domain/file-storage/content-type/content-type'
 import type { DownloadUrlOptions }   from '../../../../domain/file-storage/storage-adapter'
 import type { OpenFile }             from '../../../../domain/file-storage/storage-adapter'
+import type { PublicStorageAdapter } from '../../../../domain/file-storage/storage-adapter'
 import type { PutOptions }           from '../../../../domain/file-storage/storage-adapter'
 import type { StorageAdapter }       from '../../../../domain/file-storage/storage-adapter'
 import type { StoredFile }           from '../../../../domain/file-storage/storage-adapter'
@@ -257,5 +258,29 @@ export function localFiles(): FilesAdapter {
       router.put(`${PATH}/*`, request => files.handler(request), { public: true, maxBodyBytes: MAX_UPLOAD })
       return { private: files }
     },
+  }
+}
+
+/** Files in a folder anyone may read, at their address unsigned. */
+export class LocalPublicStorage extends LocalStorage implements PublicStorageAdapter {
+
+  static override async open(options: LocalStorageOptions): Promise<LocalPublicStorage> {
+    const storage = new LocalPublicStorage(options)
+    await storage.prepared()
+    return storage
+  }
+
+  url(key: string): string {
+    return `${this.baseUrl}/${key}`
+  }
+
+  protected override async serveUnsigned(key: string): Promise<Response> {
+    const stored = await this.stat(key)
+    const contentType = stored?.contentType ?? 'application/octet-stream'
+    return this.serve(key, {
+      'content-type': contentType,
+      'content-disposition': contentDisposition(contentType, 'inline'),
+      'cache-control': 'public, max-age=86400',
+    })
   }
 }

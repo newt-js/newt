@@ -1,11 +1,17 @@
-import { createHash }           from 'node:crypto'
-import { readdir }              from 'node:fs/promises'
-import { join }                 from 'node:path'
+import { createHash }      from 'node:crypto'
+import { readdir }         from 'node:fs/promises'
+import { join }            from 'node:path'
 // --------------------------------------------------------
-import type { SqlDialect }      from '../../sql-dialect/sql-dialect'
-import type { SqlRun }          from '../../sql-dialect/sql-dialect'
-import type { MigrationStatus } from '../migrations'
-import type { Migrations }      from '../migrations'
+import type { SqlDialect } from '../../sql-dialect/sql-dialect'
+import type { SqlRun }     from '../../sql-dialect/sql-dialect'
+
+export type MigrationStatus = { applied: string[], pending: string[], changed: string[] }
+
+export interface Migrations {
+  up(): Promise<string[]>
+  down(): Promise<string | null>
+  status(): Promise<MigrationStatus>
+}
 
 /** Where migrations run: a transaction that holds a lock while they do, and reads outside one. */
 export type MigrationTarget = {

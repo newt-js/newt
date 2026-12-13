@@ -3,7 +3,7 @@ import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
 // --------------------------------------------------------
 import { ConcurrencyConflict } from '../../../../domain/errors/errors'
-import { TransactionConflict } from './transaction-conflict'
+import { TransactionConflict } from './sql-server-database'
 
 describe('TransactionConflict', () => {
   test('is a conflict a use case runs again, keeping what the database said', () => {

@@ -18,9 +18,9 @@ import type { Records }        from '../../../../../domain/repository/records'
 import { GuardTimeout }        from '../../../../../domain/repository/transactions/transactions'
 import { TransactionSpoiled }  from '../../../../../domain/repository/transactions/transactions'
 import { uuidV7 }              from '../../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import type { Migrations }     from '../../migrations/migrations'
+import type { Migrations }     from '../../migrations/database-migrations/database-migrations'
 import type { SqlRow }         from '../../sql-dialect/sql-dialect'
-import { TransactionConflict } from '../../transaction-conflict/transaction-conflict'
+import { TransactionConflict } from '../../sql-server-database/sql-server-database'
 
 type SqlTestDatabase = Database & {
   readonly migrations: Migrations

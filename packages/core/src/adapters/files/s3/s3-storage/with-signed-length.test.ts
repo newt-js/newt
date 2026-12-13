@@ -5,7 +5,7 @@ import { test }             from 'bun:test'
 import { createHash }       from 'node:crypto'
 import { createHmac }       from 'node:crypto'
 // --------------------------------------------------------
-import { withSignedLength } from './with-signed-length'
+import { withSignedLength } from './s3-storage'
 
 const accessKeyId = 'AKIAIOSFODNN7EXAMPLE'
 const secretAccessKey = 'wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY'

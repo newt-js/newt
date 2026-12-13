@@ -3,6 +3,7 @@ import { SQL }                   from 'bun'
 import { AsyncLocalStorage }     from 'node:async_hooks'
 // --------------------------------------------------------
 import type { Database }         from '../../../../application/database/database'
+import { ConcurrencyConflict }   from '../../../../domain/errors/errors'
 import { DuplicateValue }        from '../../../../domain/errors/errors'
 import type { Records }          from '../../../../domain/repository/records'
 import type { StoredRow }        from '../../../../domain/repository/records'
@@ -10,16 +11,15 @@ import type { GuardOptions }     from '../../../../domain/repository/transaction
 import type { SaveInProgress }   from '../../../../domain/repository/transactions/transactions'
 import { TransactionScope }      from '../../transaction-scope/transaction-scope'
 import type { TransactionSteps } from '../../transaction-scope/transaction-scope'
+import type { Migrations }       from '../migrations/database-migrations/database-migrations'
 import { databaseMigrations }    from '../migrations/database-migrations/database-migrations'
 import { migrated }              from '../migrations/database-migrations/database-migrations'
-import type { Migrations }       from '../migrations/migrations'
 import type { SqlRow }           from '../sql-dialect/sql-dialect'
 import type { SqlServerDialect } from '../sql-dialect/sql-dialect'
 import { assertCodePointText }   from '../sql-dialect/sql-dialect'
 import { SqlOutbox }             from '../sql-outbox/sql-outbox'
 import type { SqlExecutor }      from '../sql-records/sql-records'
 import { SqlRecords }            from '../sql-records/sql-records'
-import { TransactionConflict }   from '../transaction-conflict/transaction-conflict'
 
 export type SqlServerDatabaseOptions = {
   url: string
@@ -233,5 +233,15 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
         }
       })
     },
+  }
+}
+
+export class TransactionConflict extends ConcurrencyConflict {
+  readonly code = 'transaction_conflict'
+  constructor(cause?: unknown) {
+    super('Another change got in the way. Try again.')
+    if (cause !== undefined) {
+      Object.defineProperty(this, 'cause', { value: cause })
+    }
   }
 }
