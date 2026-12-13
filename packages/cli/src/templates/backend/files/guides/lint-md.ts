@@ -53,7 +53,7 @@ place: the table says where it goes.
 
 ## A context's app
 
-How an app is built is in [front.md](front.md).
+In \`src/contexts/<context>/app/\`. How an app is built is in [front.md](front.md).
 
 | Rule | What it wants |
 |---|---|
@@ -64,6 +64,19 @@ How an app is built is in [front.md](front.md).
 | \`app-signal-reads\` | A component reads a signal with \`useValue\`, never \`.value\` while it renders. |
 | \`app-size\` | Split a component past 100 lines, 4 levels of JSX, 1 \`useService\` or 3 \`useValue\`; a service past 150 lines, 7 public methods or 3 \`inject()\`. |
 | \`app-components\` | A component in \`components/ui/\` says on a line \`Why: …\` why nothing of the kit composes it. |
+
+## A context's pages
+
+In \`src/contexts/<context>/pages/\`, its \`.tsx\` too. How pages are written is in [pages.md](pages.md).
+
+| Rule | What it wants |
+|---|---|
+| \`page-files\` | Each file by its name: \`page.tsx\`, \`layout.tsx\`, \`guard.ts\`; one region a \`*.region.tsx\`, one action a \`*.action.ts\`; a file imports what is below it, never another page's files. |
+| \`page-composition\` | A page is composed of the kit's components and the context's own: no HTML nor style of its own. |
+| \`page-pieces\` | A component reads no data, an action calls one use case, a page and a region change nothing. |
+| \`page-signals\` | Signals named from their schema, with \`set()\`, \`signal()\` and \`field()\`, never by hand. |
+| \`page-attributes\` | HTML and Datastar, not React: HTML's attributes, \`on()\` for events, kebab-case keys. |
+| \`ui-why\` | A component in \`components/ui/<name>/\` says on a line \`Why: …\` why the kit is not enough, and its \`.css\` reads only the kit's \`--ui-*\` variables. |
 
 ## Style
 

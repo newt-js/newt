@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-`newt init` crea un proyecto nuevo: un backend, o un monorepo (varios paquetes en un mismo repositorio) con su primer backend. newt solo crea backends: el frontend, si lo hay, es cosa del proyecto, y puede hacerse con `@newt-js/client` y `@newt-js/react` (mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt)).
+`newt init` crea un proyecto nuevo: un backend, o un monorepo (varios paquetes en un mismo repositorio) con su primer backend. newt crea backends, y después, con `newt add page`, `newt add region` y `newt add action`, las páginas que un contexto pinta en el servidor. Las pantallas de un contexto son esas páginas o una app de frontend, una cosa o la otra; la app, si la hay, es cosa del proyecto, y puede hacerse con `@newt-js/client` y `@newt-js/react` (mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt)).
 
 ## Uso
 

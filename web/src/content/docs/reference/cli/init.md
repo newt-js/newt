@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-`newt init` creates a new project: one backend, or a monorepo (several packages in one repository) with its first backend. newt makes backends only: the frontend, if any, is the project's own, and may be built on `@newt-js/client` and `@newt-js/react` (see [Serving an app](/guides/app/#build-it-with-newts-packages)).
+`newt init` creates a new project: one backend, or a monorepo (several packages in one repository) with its first backend. newt makes backends, and later, with `newt add page`, `newt add region` and `newt add action`, the pages a context paints on the server. A context's screens are those pages or a frontend app, one or the other; the app, if any, is the project's own, and may be built on `@newt-js/client` and `@newt-js/react` (see [Serving an app](/guides/app/#build-it-with-newts-packages)).
 
 ## Usage
 

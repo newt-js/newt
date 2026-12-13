@@ -73,4 +73,48 @@ describe('newt add page, region and action', () => {
     expect((await run(ADD_ACTION, ['sales/orders', 'pay', '--calls', 'invoice.pay'], backend)).text).toBe('The context has no module invoice: order')
     expect((await run(ADD_ACTION, ['sales/orders', 'pay', '--calls', 'order.pay'], backend)).text).toBe('Order_Module has no use case pay: add it with newt add use-case')
   })
+
+  test('its context\'s first page wires its pages into its open, once; a second page, or pages wired by hand, leave it as it is', async () => {
+    const backend = await withPages()
+    const context = join(backend, 'src/contexts/sales/sales.context.ts')
+    const before = await Bun.file(context).text()
+
+    expect((await run(ADD_PAGE, ['sales/orders'], backend)).text).toContain('updated  src/contexts/sales/sales.context.ts')
+    const wired = await Bun.file(context).text()
+    expect(wired).toContain('import { pagesAt }        from \'@newt-js/core/http\'')
+    expect(wired).toContain('import { basecoat }       from \'@newt-js/ui-basecoat\'')
+    expect(wired).toContain('const MIGRATIONS_FOLDER = join(import.meta.dir, \'migrations\')\nconst PAGES = join(import.meta.dir, \'pages\')\n')
+    expect(wired).toContain('    const context = Sales_Context.initialize(base)\n    context.base.pages = await pagesAt(PAGES, base.site.app, { ui: basecoat, context, authenticate })\n    return context\n')
+
+    expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).not.toContain('sales.context.ts')
+    expect(await Bun.file(context).text()).toBe(wired)
+
+    // Wired by hand, in its own words: newt sees pagesAt, and adds nothing.
+    const byHand = before.replace('    return context', '    base.pages = await pagesAt(join(import.meta.dir, \'pages\'), \'/sales\', { context })\n    return context')
+    await Bun.write(context, byHand)
+    expect((await run(ADD_PAGE, ['sales/customers'], backend)).code).toBe(0)
+    expect(await Bun.file(context).text()).toBe(byHand)
+  })
+
+  test('a context with an app has no pages: add page, region and action refuse, and write nothing', async () => {
+    const backend = await withPages()
+    expect((await run(ADD_PAGE, ['sales/orders'], backend)).code).toBe(0)
+    const context = join(backend, 'src/contexts/sales/sales.context.ts')
+    const plain = (await Bun.file(context).text()).replace(/\n {4}context\.base\.pages = .*/, '')
+    const refused = 'sales has an app: a context\'s screens are pages or an app, never both'
+    // In the call, and in the options it is given; never its site's app path.
+    const withApp = plain.replace('      site,\n', '      site,\n      app: join(import.meta.dir, \'../../../dist/sales\'),\n')
+    const byOptions = withApp.replace('const base = await ContextBase.open({', 'const options = {').replace('    })\n    base.router', '    }\n    const base = await ContextBase.open(options)\n    base.router')
+    expect(byOptions).toContain('    }\n    const base = await ContextBase.open(options)\n')
+    for (const code of [withApp, byOptions]) {
+      await Bun.write(context, code)
+      expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).toBe(refused)
+      expect((await run(ADD_REGION, ['sales/orders', 'order-lines'], backend)).text).toBe(refused)
+      expect((await run(ADD_ACTION, ['sales/orders', 'place-order', '--calls', 'order.place'], backend)).text).toBe(refused)
+      expect(await Bun.file(join(backend, PAGES, 'invoices/page.tsx')).exists()).toBe(false)
+      expect(await Bun.file(context).text()).toBe(code)
+    }
+    await Bun.write(context, plain.replace('      site,\n', '      site: { host: undefined, app: \'\', api: \'/api\' } as never,\n'))
+    expect((await run(ADD_PAGE, ['sales/invoices'], backend)).code).toBe(0)
+  })
 })

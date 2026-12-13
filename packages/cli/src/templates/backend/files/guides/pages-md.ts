@@ -1,12 +1,22 @@
 /** docs/newt/pages.md: a context's pages, painted on the server with the kit and Datastar. */
 export const PAGES_MD = `# Pages
 
-A context's screens are pages painted on the server: JSX that is HTML, never React; Datastar for what changes in the
-browser; and a kit of components, \`@newt-js/ui-basecoat\`, for how they look. A page is a composition of the kit's
-components: it writes no HTML of its own and no styles. Its context serves them with
-\`pagesAt(folder, prefix, { ui: basecoat, context, authenticate })\`, which its open gives its base once the context is
-made: \`context.base.pages = await pagesAt(PAGES, base.site.app, { … })\`. Its site's app path takes its pages or an
-app (\`ContextBase.open\`'s \`app\`), never both.
+A context's screens are one of two: pages its backend paints, this guide, or an app built apart, [front.md](front.md).
+One or the other per context, never both: its site's app path serves one. A context with an app has no pages, and
+\`newt add page\` refuses it.
+
+Pages are painted on the server: JSX that is HTML, never React; Datastar for what changes in the browser; and a kit of
+components, \`@newt-js/ui-basecoat\`, for how they look. A page is a composition of the kit's components: it writes no
+HTML of its own and no styles.
+
+Write \`pages/layout.tsx\` first, the frame of every page. Then the first \`newt add page\` of a context wires its
+pages into its open, once the context is made, and the next ones leave it as it is:
+
+\`\`\`ts
+const PAGES = join(import.meta.dir, 'pages')
+// …
+context.base.pages = await pagesAt(PAGES, base.site.app, { ui: basecoat, context, authenticate })
+\`\`\`
 
 ## Its files
 
