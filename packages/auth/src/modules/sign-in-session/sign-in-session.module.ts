@@ -147,9 +147,7 @@ export class SignInSession_Module extends Module {
     const { userId, openedUntil } = SignInSessionEndOfInput.parse(input)
     const now = this.base.clock.now()
     const alive = await this.repository.find({ userId, endedAt: null, createdAt: { lte: openedUntil }, expiresAt: { gt: now.toISOString() } })
-    for (const session of alive) {
-      session.end(now)
-    }
+    alive.forEach(each => each.end(now))
     await this.repository.persist(alive)
   }
 

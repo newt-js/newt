@@ -78,10 +78,7 @@ export class User_Module extends Module {
   /** An admin takes someone's access to its application away. Its row stays: let in again, it is the same user. */
   @UseCase()
   async revokeAccess(id: string): Promise<void> {
-    const [user] = await this.repository.find({ id: new UserId(id) }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+    const user = await this.load(new UserId(id))
     if (user.id === currentActor().userId) {
       throw new OwnAccess()
     }
@@ -122,10 +119,7 @@ export class User_Module extends Module {
   @UseCase()
   async rename(input: UserRenameInput): Promise<void> {
     const { id, name } = UserRenameInput.parse(input)
-    const [user] = await this.repository.find({ id }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+    const user = await this.load(id)
     user.rename(name)
     await this.repository.persist(user)
   }
@@ -133,10 +127,7 @@ export class User_Module extends Module {
   /** The user proved the email is its own. Verifying twice changes nothing. */
   @UseCase()
   async verifyEmail(id: string): Promise<void> {
-    const [user] = await this.repository.find({ id: new UserId(id) }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+    const user = await this.load(new UserId(id))
     user.verifyEmail()
     await this.repository.persist(user)
   }
@@ -166,14 +157,7 @@ export class User_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<UserDTO> {
-    const [user] = await this.repository.find(
-      { id: new UserId(id) },
-      { limit: 1 },
-    )
-    if (!user) {
-      throw new UserNotFound()
-    }
-    return user.toDTO()
+    return (await this.load(new UserId(id))).toDTO()
   }
 
   @UseCase()
@@ -199,6 +183,14 @@ export class User_Module extends Module {
       { newestFirst: true },
     )
     return mapPage(found, each => each.toDTO())
+  }
+
+  private async load(id: UserId): Promise<User> {
+    const [user] = await this.repository.find({ id }, { limit: 1 })
+    if (!user) {
+      throw new UserNotFound()
+    }
+    return user
   }
 
 }
