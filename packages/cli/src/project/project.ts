@@ -215,7 +215,12 @@ export type FoundPages = {
   wired: boolean,
   /** Whether its context has an `authenticate` its pages can know who asks with. */
   authenticates: boolean,
+  /** Its site's app path as its file writes it, '' for the root, and the variable of .env that moves it, if one does; none when newt cannot read it. */
+  siteApp: SiteApp | undefined,
 }
+
+/** A context's site's app path, as its file writes it: '' for the root; `env`, the variable of .env that moves it. */
+export type SiteApp = { app: string, env?: string }
 
 /** An expression as it is, without what only types it: `x as const`, `x satisfies T`, `(x)`, `<T>x`. */
 function unwrapped(node: ts.Expression): ts.Expression {
@@ -301,6 +306,49 @@ const filesAsStorage = (object: ts.ObjectLiteralExpression | undefined, fromCore
   return ts.isCallExpression(given) && ts.isIdentifier(given.expression) && fromCore.has(given.expression.text)
 })
 
+/** A property's value, by its name: written there, or by the variable it names; none when the object has no such property. */
+function propertyValue(object: ts.ObjectLiteralExpression, name: string): ts.Expression | 'unread' | undefined {
+  const property = object.properties.find(each => each.name !== undefined && (ts.isIdentifier(each.name) || ts.isStringLiteral(each.name)) && each.name.text === name)
+  if (property === undefined) return object.properties.some(ts.isSpreadAssignment) ? 'unread' : undefined
+  if (ts.isPropertyAssignment(property)) return valueOf(property.initializer, property)
+  if (ts.isShorthandPropertyAssignment(property)) return valueOf(property.name, property)
+  return 'unread'
+}
+
+/** A path written as a string, as a prefix: '/' and '' are the root, ''; none when it is not written as one. */
+function prefixWritten(value: ts.Expression | 'unread' | undefined): string | undefined {
+  return value !== undefined && value !== 'unread' && ts.isStringLiteralLike(value) ? value.text.replace(/\/+$/, '') : undefined
+}
+
+/**
+ * The app path of the site an object gives ContextBase.open, as it is written: `site: { app: '/sales', … }`, by the
+ * variable it names too, or `siteOf('sales')`, imported from newt's core, at `/sales`, its own `app` or, with a host,
+ * the root, as `<SALES>_APP` leaves it. None when it cannot read it.
+ */
+function siteAppOf(object: ts.ObjectLiteralExpression | undefined, fromCore: Set<string>): SiteApp | undefined {
+  const site = object && propertyValue(object, 'site')
+  if (site === undefined || site === 'unread') return undefined
+  if (ts.isObjectLiteralExpression(site)) {
+    const app = prefixWritten(propertyValue(site, 'app'))
+    return app === undefined ? undefined : { app }
+  }
+  if (!ts.isCallExpression(site) || !ts.isIdentifier(site.expression) || site.expression.text !== 'siteOf' || !fromCore.has('siteOf')) return undefined
+  const name = site.arguments[0] && valueOf(site.arguments[0], site)
+  if (name === undefined || name === 'unread' || !ts.isStringLiteralLike(name)) return undefined
+  const env = `${name.text.replaceAll('-', '_').toUpperCase()}_APP`
+  const given = site.arguments[1] && valueOf(site.arguments[1], site)
+  if (given === undefined) return { app: `/${name.text}`, env }
+  if (given === 'unread' || !ts.isObjectLiteralExpression(given)) return undefined
+  const app = propertyValue(given, 'app')
+  if (app === 'unread') return undefined
+  if (app !== undefined) {
+    const written = prefixWritten(app)
+    return written === undefined ? undefined : { app: written }
+  }
+  const host = propertyValue(given, 'host')
+  return host === 'unread' ? undefined : { app: host === undefined ? `/${name.text}` : '', env }
+}
+
 /** Whether an object gives `apps` or `files` one at its site's app path, or may: `apps: undefined`, `apps: []` or those at paths of their own are none. */
 const namesAtAppPath = (object: ts.ObjectLiteralExpression | undefined) => (object?.properties ?? []).some(property => {
   const name = property.name
@@ -336,15 +384,16 @@ const isBasePages = (node: ts.Expression) => ts.isPropertyAccessExpression(node)
  * reading, a spread of the options, an alias of ContextBase, a computed key or an object made elsewhere, it leaves to
  * runContexts, which refuses both as it starts. A path is read as it is written or by the constant it names.
  * `filesAsStorage`, when it gives `files` the call of an adapter it imports from newt's core, its storage as it was
- * named before. `pages`, when it gives its base its pages: a call to `pagesAt(…)`, or `base.pages`/`<x>.base.pages`
+ * named before. `siteApp`, its site's app path as it is written, `siteOf`'s as .env leaves it. `pages`, when it gives its base its pages: a call to `pagesAt(…)`, or `base.pages`/`<x>.base.pages`
  * assigned. `authenticate`, when it imports or declares one.
  */
-export function contextScreens(code: string): { atAppPath: boolean, filesAsStorage: boolean, pages: boolean, authenticate: boolean } {
+export function contextScreens(code: string): { atAppPath: boolean, filesAsStorage: boolean, pages: boolean, authenticate: boolean, siteApp: SiteApp | undefined } {
   const source = ts.createSourceFile('context.ts', code, ts.ScriptTarget.Latest, true)
   const opens = (node: ts.Node): node is ts.CallExpression => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
     && node.expression.name.text === 'open' && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'ContextBase'
   const fromCore = coreImports(source)
   const storageGiven = firstIn(source, node => opens(node) && filesAsStorage(objectGiven(node, 0), fromCore) ? true : undefined) ?? false
+  const siteApp = firstIn(source, node => opens(node) ? siteAppOf(objectGiven(node, 0), fromCore) ?? null : undefined) ?? undefined
   const atAppPath = firstIn(source, node => {
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) || node.expression.name.text !== 'open') return undefined
     const { expression } = node.expression
@@ -359,7 +408,7 @@ export function contextScreens(code: string): { atAppPath: boolean, filesAsStora
   }) ?? false
   const authenticate = firstIn(source, node => (ts.isImportSpecifier(node) || ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node))
     && node.name !== undefined && ts.isIdentifier(node.name) && node.name.text === 'authenticate' ? true : undefined) ?? false
-  return { atAppPath, filesAsStorage: storageGiven, pages, authenticate }
+  return { atAppPath, filesAsStorage: storageGiven, pages, authenticate, siteApp }
 }
 
 /** A folder of a context's pages, from `<context>/<path>`: `ws/invoices/[id]`; `ws` alone, its first page. */
@@ -399,6 +448,7 @@ export async function findPages(given: string | undefined, cwd: string, backendG
     contextFile,
     wired: screens.pages,
     authenticates: screens.authenticate,
+    siteApp: screens.siteApp,
   }
 }
 

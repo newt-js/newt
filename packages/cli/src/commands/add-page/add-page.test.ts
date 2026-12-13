@@ -180,7 +180,7 @@ describe('newt add page, region and action', () => {
     expect(await read(backend, 'page.tsx')).toContain('<Card title="Home">')
     const added = await run(ADD_PAGE, ['sales/orders/[id]'], backend)
     expect(added.code).toBe(0)
-    expect(added.text).toContain('link to it with its path as a string, under its site\'s app path: /orders/:id')
+    expect(added.text).toContain('link to it with its whole path as a string, its site\'s app path in it: `/sales/orders/${id}`, as .env leaves it: SALES_APP moves it')
     expect(await Bun.file(join(backend, PAGES, 'pages.gen.ts')).exists()).toBe(false)
   })
 

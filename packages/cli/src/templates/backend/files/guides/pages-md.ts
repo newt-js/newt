@@ -98,8 +98,8 @@ What a page gives a region, \`<ContactSheet contactId={params.contactId} />\`, s
 again on its own, live or by \`refresh\`, it asks for itself with it.
 
 Every page open is told of every repaint its events name: of a context whose data is each actor's, check
-\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. A page links to another by its path, a string, in the kit's
-\`<Link>\`: \`\` <Link href={\`/contacts/\${contactId}\`}> \`\`.
+\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. A page links to another by its whole path, a string, in the kit's
+\`<Link>\`: \`\` <Link href={\`/contacts/\${contactId}\`}> \`\`, as Links says.
 
 ## The kit, and the exception
 
@@ -112,8 +112,18 @@ in its comment that a person approved, and its \`.css\`, which reads only the ki
 
 ## Links
 
-A link is the page's path, a string, under its site's app path: \`/contacts/\${contact.id}\`. Nothing checks it as it
-compiles: a test that opens it finds a page moved or gone.
+A link is a string: the page's whole path, its site's app path in it. Of a context at \`/\`, \`/contacts\` and
+\`\` \`/contacts/\${contact.id}\` \`\`; of one at \`/sales\`, \`/sales/orders\` and \`\` \`/sales/orders/\${order.id}\` \`\`.
+\`newt add page\` prints it whole when it can read the context's site. A site made by \`siteOf\` moves with
+\`<CONTEXT>_APP\`: moved, its links are written again.
+
+A param that is not an id newt makes, as a slug or a name, goes through \`encodeURIComponent\`:
+\`\` \`/tags/\${encodeURIComponent(tag.name)}\` \`\`.
+
+Nothing checks a link as it compiles: a test that opens it finds a page moved or gone.
+
+A backend with a \`pages.gen.ts\` of before deletes it, and writes each \`href(…)\` as its string:
+\`href('/contacts/:id', { id })\` is \`\` \`/contacts/\${id}\` \`\`.
 
 ## Tests
 

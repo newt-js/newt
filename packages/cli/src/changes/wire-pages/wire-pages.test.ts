@@ -2,6 +2,7 @@ import { describe }       from 'bun:test'
 import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 // --------------------------------------------------------
+import { linkStep }       from '../../commands/add-page/add-page'
 import { contextScreens } from '../../project/project'
 import { emptyFolder }    from '../../testing/testing'
 import { virtualFiles }   from '../virtual-files/virtual-files'
@@ -129,5 +130,34 @@ describe('contextScreens', () => {
     expect(pages('context.base.pages ??= router')).toBe(true)
     expect(pages('this.pages = 3')).toBe(false)
     expect(pages('book.pages = 300')).toBe(false)
+  })
+
+  test('its site\'s app path as it is written, by its scope too, or siteOf\'s as .env leaves it; none when it cannot read it', () => {
+    const siteApp = (code: string) => contextScreens(code).siteApp
+    const core = "import { siteOf } from '@newt-js/core/http'\n"
+    expect(siteApp("await ContextBase.open({ name: 'ws', site: { host: 'x', app: '', api: '/api' } })")).toEqual({ app: '' })
+    expect(siteApp("await ContextBase.open({ site: { app: '/' } })")).toEqual({ app: '' })
+    expect(siteApp("const site = { app: '/sales/', api: '/sales/api' }\nawait ContextBase.open({ name: 'sales', site })")).toEqual({ app: '/sales' })
+    expect(siteApp(`${core}const site = siteOf('sales')\nawait ContextBase.open({ site })`)).toEqual({ app: '/sales', env: 'SALES_APP' })
+    expect(siteApp(`${core}await ContextBase.open({ site: siteOf('back-office') })`)).toEqual({ app: '/back-office', env: 'BACK_OFFICE_APP' })
+    expect(siteApp(`${core}await ContextBase.open({ site: siteOf('sales', { host: 'sales.x' }) })`)).toEqual({ app: '', env: 'SALES_APP' })
+    expect(siteApp(`${core}await ContextBase.open({ site: siteOf('sales', { app: '/shop' }) })`)).toEqual({ app: '/shop' })
+    // What it cannot read: a site made elsewhere, a path not written as a string, a siteOf of its own, a spread.
+    expect(siteApp("await ContextBase.open({ site: siteFor('sales') })")).toBeUndefined()
+    expect(siteApp("await ContextBase.open({ site: { app: Bun.env.APP } })")).toBeUndefined()
+    expect(siteApp("await ContextBase.open({ site: siteOf('sales') })")).toBeUndefined()
+    expect(siteApp("await ContextBase.open({ site: { ...given } })")).toBeUndefined()
+    expect(siteApp("async function f(site) { await ContextBase.open({ site }) }")).toBeUndefined()
+    expect(siteApp("await ContextBase.open({ name: 'a' })")).toBeUndefined()
+  })
+})
+
+describe('linkStep', () => {
+  test('a page\'s whole path, its site\'s app path in it, its params in a template; under that one when newt cannot read it', () => {
+    expect(linkStep({ app: '' }, '/orders')).toBe("link to it with its whole path as a string, its site's app path in it: '/orders'")
+    expect(linkStep({ app: '' }, '/')).toBe("link to it with its whole path as a string, its site's app path in it: '/'")
+    expect(linkStep({ app: '/sales', env: 'SALES_APP' }, '/')).toBe("link to it with its whole path as a string, its site's app path in it: '/sales', as .env leaves it: SALES_APP moves it")
+    expect(linkStep({ app: '/sales', env: 'SALES_APP' }, '/orders/:id/lines/:lineId')).toBe("link to it with its whole path as a string, its site's app path in it: `/sales/orders/${id}/lines/${lineId}`, as .env leaves it: SALES_APP moves it")
+    expect(linkStep(undefined, '/orders/:id')).toBe("link to it with its path as a string, under its site's app path, which newt cannot read in its context: /orders/:id")
   })
 })

@@ -3,6 +3,7 @@ import { join }             from 'node:path'
 import { default as ts }    from 'typescript'
 // --------------------------------------------------------
 import type { FileChange }  from '../../changes/apply-change/apply-change'
+import type { SiteApp }     from '../../project/project'
 import { findPages }        from '../../project/project'
 import { layoutTsx }        from '../../templates/pieces/pages-tsx'
 import { pageTsx }          from '../../templates/pieces/pages-tsx'
@@ -67,6 +68,18 @@ async function backendForPages(cwd: string, backend: string): Promise<ForPages> 
   return { changes, warnings }
 }
 
+/**
+ * How to link to a page: its whole path, its site's app path in it, as a string, its params in a template, when the
+ * context's file says its site; else its path under that one, which newt cannot read.
+ */
+export function linkStep(site: SiteApp | undefined, path: string): string {
+  if (site === undefined) return `link to it with its path as a string, under its site's app path, which newt cannot read in its context: ${path}`
+  const whole = path === '/' ? site.app || '/' : `${site.app}${path}`
+  const filled = whole.replace(/:(\w+)/g, (_, name: string) => `\${${name}}`)
+  const link = filled === whole ? `'${whole}'` : `\`${filled}\``
+  return `link to it with its whole path as a string, its site's app path in it: ${link}${site.env ? `, as .env leaves it: ${site.env} moves it` : ''}`
+}
+
 export const ADD_PAGE = defineCommand({
   name: 'add page',
   summary: 'Adds a page to a context\'s pages, at the path its folders say, composed of the kit',
@@ -97,7 +110,7 @@ export const ADD_PAGE = defineCommand({
         ...installs ? ['bun install: the kit and the JSX its pages are written in'] : [],
         'compose it of the kit\'s components: @newt-js/ui-basecoat, never HTML nor styles of its own',
         'what it shows that changes on its own, newt add region; what it changes, newt add action',
-        `link to it with its path as a string, under its site's app path: ${path}`,
+        linkStep(found.siteApp, path),
         ...found.wired || found.authenticates ? [] : [`give its pages who asks: pagesAt's authenticate, in ${found.contextFile}, as its API knows them`],
       ],
     }
