@@ -1,6 +1,6 @@
 import { now }                     from '../../clock/now/now'
-import { allOf }                   from '../../criteria/all-of/all-of'
 import type { Criteria }           from '../../criteria/criteria/criteria'
+import { allOf }                   from '../../criteria/criteria/criteria'
 import type { EntitySchema }       from '../../entity/entity-schema'
 import { Entity }                  from '../../entity/entity/entity'
 import { forRepository }           from '../../entity/for-repository/for-repository'

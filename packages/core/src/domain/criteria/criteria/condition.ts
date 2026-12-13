@@ -1,3 +1,4 @@
+/** What a field of a row is asked: every operator given must hold. */
 export type Condition<V> = {
   eq?: V | undefined
   ne?: V | undefined
@@ -9,3 +10,5 @@ export type Condition<V> = {
   ieq?: V | undefined
   icontains?: V | undefined
 }
+
+export type Operator = keyof Condition<unknown>
