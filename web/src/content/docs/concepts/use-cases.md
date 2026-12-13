@@ -141,7 +141,7 @@ When the retries run out, the conflict reaches the caller: HTTP answers it with 
 
 ## The generated use cases
 
-`newt add module` writes four use cases. Every module reads the same way:
+`newt add module` writes five use cases. Every module reads the same way:
 
 | Use case | Takes | Returns | When nothing matches |
 |---|---|---|---|
@@ -149,6 +149,7 @@ When the retries run out, the conflict reaches the caller: HTTP answers it with 
 | `get(id)` | a `string`, the id | one `TaskDTO` | throws `TaskNotFound` |
 | `find(criteria, sort?)` | a `TaskFilter`, a `TaskSort` | `TaskDTO[]` | `[]` |
 | `paginate(criteria, page)` | a `TaskFilter`, a `PageRequest` | `Page<TaskDTO>`, newest first | a page with no items |
+| `count(criteria)` | a `TaskFilter` | how many, a `number` | `0` |
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
@@ -195,9 +196,14 @@ async paginate(
   )
   return mapPage(found, each => each.toDTO())
 }
+
+@UseCase()
+async count(criteria: TaskFilter): Promise<number> {
+  return this.repository.count(TaskFilter.toCriteria(criteria))
+}
 ```
 
-A search by text has its own shape: `search(text, page)`, where `text` is a `SearchText` and `page` a `PageRequest`. `get` reads one by its id; to read one by any other field, use `find`. The lint rule `use-case-reads` keeps `find`, `get` and `paginate` free of text, and `search` to exactly those two parameters.
+A search by text has its own shape: `search(text, page)`, where `text` is a `SearchText` and `page` a `PageRequest`. `get` reads one by its id; to read one by any other field, use `find`. To count by a field (how many of each kind), call `count` once a value. The lint rule `use-case-reads` keeps `find`, `get`, `paginate` and `count` free of text, `count` to exactly `(criteria)`, and `search` to exactly those two parameters.
 
 ## Rules the lint holds
 
@@ -289,7 +295,7 @@ The lint rule `use-case-resolved` refuses a use case that returns an id it keeps
 newt add use-case tasks/task complete-task
 ```
 
-It adds the method to `task.module.ts`, its input to `task.contract.ts`, the input's type to `index.ts` and a test. It refuses the names `find`, `get`, `paginate` and `search`. To call it over HTTP, add a route with `newt add route`. See [`newt add use-case`](/reference/cli/add-use-case/) and [`newt add route`](/reference/cli/add-route/).
+It adds the method to `task.module.ts`, its input to `task.contract.ts`, the input's type to `index.ts` and a test. It refuses the names `count`, `find`, `get`, `paginate` and `search`. To call it over HTTP, add a route with `newt add route`. See [`newt add use-case`](/reference/cli/add-use-case/) and [`newt add route`](/reference/cli/add-route/).
 
 ```ts title="src/contexts/tasks/modules/task/task.contract.ts"
 export const TaskCompleteTaskInput = z.object({

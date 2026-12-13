@@ -31,7 +31,7 @@ También acepta los [flags globales](/es/reference/cli/overview/#flags-globales)
 ## Reglas del nombre
 
 - Letras minúsculas y dígitos, palabras unidas por `-`, empezando por una letra: `complete-task` se convierte en el método `completeTask`.
-- No `find`, `get`, `paginate` ni `search`: el lint de newt da forma a esas lecturas.
+- No `count`, `find`, `get`, `paginate` ni `search`: el lint de newt da forma a esas lecturas.
 - No `name`, `useCaseRunner`, `on`, `deps` ni `events`, que tiene todo módulo, ni una palabra que JavaScript se reserva.
 - No un nombre que el módulo ya tenga como miembro, o cuya entrada (`TaskCompleteTaskInput`) ya esté en `<módulo>.contract.ts`.
 
@@ -87,7 +87,7 @@ export type TaskCompleteTaskInput = z.input<typeof TaskCompleteTaskInput>
 
 - **Faltan argumentos**: `newt add use-case takes the module and the use case, as in newt add use-case sales/order mark-paid`.
 - **Un contexto o módulo que no existe**: se rechaza, con el comando que lo añade.
-- **El nombre de una lectura** (`find`, `get`, `paginate`, `search`): se rechaza; nombra el caso de uso por lo que hace.
+- **El nombre de una lectura** (`count`, `find`, `get`, `paginate`, `search`): se rechaza; nombra el caso de uso por lo que hace.
 - **Un nombre que el módulo ya usa**: `Task_Module has completeTask already: name the use case by what else it does`, o su entrada ya está en `<módulo>.contract.ts`.
 - **Un nombre que todo módulo o JavaScript se reserva**: `'<name>' cannot name a use case: … is a name every module or JavaScript keeps`.
 

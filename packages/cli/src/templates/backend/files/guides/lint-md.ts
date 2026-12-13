@@ -30,7 +30,7 @@ place: the table says where it goes.
 |---|---|
 | \`use-case-public-methods\` | Every public method of a module is \`@UseCase()\`; the rest are \`private\`. |
 | \`use-case-params\` | Parameters are inputs of the module's contract, parsed with them (\`XCreateInput.parse(input)\`), or one plain attribute (\`id: string\`). Never \`any\`, \`unknown\` or an object type written in place: name it in the contract. |
-| \`use-case-reads\` | \`get(id)\`, \`find(criteria, sort?)\`, \`paginate(criteria, page)\` read by id and criteria; a text search is \`search(text, page)\`. |
+| \`use-case-reads\` | \`get(id)\`, \`find(criteria, sort?)\`, \`paginate(criteria, page)\`, \`count(criteria)\` read by id and criteria; a text search is \`search(text, page)\`. |
 | \`use-case-resolved\` | A use case returns the entities of the ids it keeps (\`workspace\`, not \`workspaceId\`): declare them as references (see [data.md](data.md#ids-of-other-modules)). |
 | \`use-case-batched\` | Another module is called once for a list, never in a loop or a \`map\`: \`find({ field: 'id', op: 'in', value: ids })\` and \`referenced\`. |
 | \`use-case-files\` | \`uploadUrl\` is called from \`uploadStart\`, \`verifyUpload\` from \`uploadConfirm\`, \`signedUrl\` from \`downloadUrl\` (or with a prefix, \`avatarUploadStart\`). |

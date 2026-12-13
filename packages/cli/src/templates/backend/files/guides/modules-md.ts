@@ -93,8 +93,16 @@ reads them with \`find\`, and saves them with one \`persist([…])\`.
   or one attribute, as an id, a plain \`string\` or \`number\`. Never \`any\`, \`unknown\` or an object type written in place.
 - Its input takes each field from the entity's, one per line: \`z.object({ id: NoteFields.shape.id, name: NoteFields.shape.name })\`,
   in \`note.contract.ts\`, before the filter. Add fields to it there.
-- Reads are \`get(id)\`, \`find(criteria, sort?)\`, \`paginate(criteria, page)\` and \`search(text, page)\`; \`newt add use-case\`
-  refuses those names. Read by another field with \`find\`.
+- Reads are \`get(id)\`, \`find(criteria, sort?)\`, \`paginate(criteria, page)\`, \`count(criteria)\` and \`search(text, page)\`;
+  \`newt add use-case\` refuses those names. Read by another field with \`find\`; count by one with \`count\`, once a value.
+  A module made before newt generated \`count\` takes it by hand, after \`paginate\`:
+
+  \`\`\`ts
+  @UseCase()
+  async count(criteria: NoteFilter): Promise<number> {
+    return this.repository.count(NoteFilter.toCriteria(criteria))
+  }
+  \`\`\`
 - One \`persist\` is one transaction. To save several entities of the module together, \`persist([a, b])\`.
 - When two saves collide, newt runs the whole use case again. Something it does outside the database (an email, a
   call to an API) runs again too: do that in a worker (see [modules-together.md](modules-together.md)).

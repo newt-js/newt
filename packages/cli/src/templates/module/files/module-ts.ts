@@ -76,6 +76,11 @@ ${fitting(`    const ${module} = ${type}.create(props)`, `    const ${module} =\
     )
     return mapPage(found, each => each.toDTO())
   }
+
+  @UseCase()
+  async count(criteria: ${type}Filter): Promise<number> {
+    return this.repository.count(${type}Filter.toCriteria(criteria))
+  }
 }
 `
 }

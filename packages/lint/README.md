@@ -79,7 +79,7 @@ The rules of `<context>/app/` (`.ts` and `.tsx`, with `contexts`): how an app is
 |---|---|
 | `newt/use-case-public-methods` | Every public method of a module is a use case, marked `@UseCase`. |
 | `newt/use-case-params` | A use case's parameters are value objects or types of its contract, and each parameter typed with an input (`z.input<typeof XInput>`) is parsed with that schema. |
-| `newt/use-case-reads` | `find`, `get` and `paginate` read by criteria; `search` reads by text, as `(text, page)`. |
+| `newt/use-case-reads` | `find`, `get`, `paginate` and `count` read by criteria, `count` as `(criteria)`; `search` reads by text, as `(text, page)`. |
 | `newt/use-case-batched` | Another module's use case is called once for a batch, never once per item: never inside a loop or a `map`, `forEach`, `flatMap`, `filter`, `reduce`… |
 | `newt/use-case-resolved` | A use case returns the entities its ids reference, as its entity's DTO shows them, never the ids it keeps (`projectId`). |
 | `newt/use-case-files` | What a module does with its files is done by `uploadStart`, `uploadConfirm` and `downloadUrl`. |

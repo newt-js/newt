@@ -141,7 +141,7 @@ Cuando se acaban los reintentos, el conflicto llega a quien llamó: HTTP respond
 
 ## Los casos de uso generados
 
-`newt add module` escribe cuatro casos de uso. Todos los módulos leen igual:
+`newt add module` escribe cinco casos de uso. Todos los módulos leen igual:
 
 | Caso de uso | Recibe | Devuelve | Si nada coincide |
 |---|---|---|---|
@@ -149,6 +149,7 @@ Cuando se acaban los reintentos, el conflicto llega a quien llamó: HTTP respond
 | `get(id)` | un `string`, el id | un `TaskDTO` | lanza `TaskNotFound` |
 | `find(criteria, sort?)` | un `TaskFilter`, un `TaskSort` | `TaskDTO[]` | `[]` |
 | `paginate(criteria, page)` | un `TaskFilter`, un `PageRequest` | `Page<TaskDTO>`, los más nuevos primero | una página sin elementos |
+| `count(criteria)` | un `TaskFilter` | cuántos, un `number` | `0` |
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
@@ -195,9 +196,14 @@ async paginate(
   )
   return mapPage(found, each => each.toDTO())
 }
+
+@UseCase()
+async count(criteria: TaskFilter): Promise<number> {
+  return this.repository.count(TaskFilter.toCriteria(criteria))
+}
 ```
 
-Una búsqueda por texto tiene su propia forma: `search(text, page)`, donde `text` es un `SearchText` y `page` un `PageRequest`. `get` lee uno por su id; para leer uno por cualquier otro campo, usa `find`. La regla del lint `use-case-reads` mantiene `find`, `get` y `paginate` libres de texto, y `search` con exactamente esos dos parámetros.
+Una búsqueda por texto tiene su propia forma: `search(text, page)`, donde `text` es un `SearchText` y `page` un `PageRequest`. `get` lee uno por su id; para leer uno por cualquier otro campo, usa `find`. Para contar por un campo (cuántos de cada tipo), llama a `count` una vez por valor. La regla del lint `use-case-reads` mantiene `find`, `get`, `paginate` y `count` libres de texto, `count` con exactamente `(criteria)`, y `search` con exactamente esos dos parámetros.
 
 ## Reglas que mantiene el lint
 
@@ -289,7 +295,7 @@ La regla del lint `use-case-resolved` rechaza un caso de uso que devuelve un id 
 newt add use-case tasks/task complete-task
 ```
 
-Añade el método a `task.module.ts`, su entrada a `task.contract.ts`, el tipo de la entrada a `index.ts` y un test. Rechaza los nombres `find`, `get`, `paginate` y `search`. Para llamarlo por HTTP, añade una ruta con `newt add route`. Ver [`newt add use-case`](/es/reference/cli/add-use-case/) y [`newt add route`](/es/reference/cli/add-route/).
+Añade el método a `task.module.ts`, su entrada a `task.contract.ts`, el tipo de la entrada a `index.ts` y un test. Rechaza los nombres `count`, `find`, `get`, `paginate` y `search`. Para llamarlo por HTTP, añade una ruta con `newt add route`. Ver [`newt add use-case`](/es/reference/cli/add-use-case/) y [`newt add route`](/es/reference/cli/add-route/).
 
 ```ts title="src/contexts/tasks/modules/task/task.contract.ts"
 export const TaskCompleteTaskInput = z.object({
