@@ -80,7 +80,6 @@ const postgresDialect: SqlServerDialect = {
       throw new Error('The transaction was rolled back, not committed: a statement in it failed, which spoils a Postgres transaction')
     }
   },
-  rollsBackTransaction: () => false,
   lock: async (connection, keys, waitMs) => {
     const deadline = Date.now() + waitMs
     await connection.unsafe('SAVEPOINT newt_guard')
@@ -105,7 +104,6 @@ const postgresDialect: SqlServerDialect = {
       throw error
     }
   },
-  release: async () => {},
   migrationLock: async (run, key) => {
     await run('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key])
   },

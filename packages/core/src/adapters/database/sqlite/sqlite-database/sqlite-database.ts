@@ -251,7 +251,6 @@ const sqliteDialect: SqlDialect = {
     }
     return failed.split(', ').map(column => column.slice(column.indexOf('.') + 1))
   },
-  isConflict: () => false,
   forUpdate: '',
   upsertQueue: `
     INSERT INTO newt_job_queue (name, event, attempts, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)

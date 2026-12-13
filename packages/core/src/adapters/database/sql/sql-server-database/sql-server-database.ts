@@ -129,7 +129,7 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
             return
           }
           try {
-            await this.dialect.release(connection)
+            await this.dialect.release?.(connection)
           } finally {
             connection.release()
           }
@@ -155,7 +155,7 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
       try {
         return await fn(connection)
       } catch (error) {
-        if (this.dialect.rollsBackTransaction(error)) {
+        if (this.dialect.rollsBackTransaction?.(error)) {
           state.rolledBack ??= { cause: error }
         }
         throw error

@@ -51,7 +51,6 @@ export function splitStatements(sql: string, options: { dollarQuotes?: boolean, 
       header = true
       routine = false
       tokens = false
-      depth = 0
       continue
     } else if (isNamePart(char)) {
       const from = i

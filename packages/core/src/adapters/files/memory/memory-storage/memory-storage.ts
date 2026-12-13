@@ -26,11 +26,8 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async open(key: string): Promise<OpenFile | null> {
-    const kept = this.kept.get(key)
-    if (!kept) {
-      return null
-    }
-    return { size: kept.bytes.byteLength, contentType: kept.contentType, stream: new Blob([kept.bytes]).stream() }
+    const stored = await this.stat(key)
+    return stored && { ...stored, stream: new Blob([this.kept.get(key)!.bytes]).stream() }
   }
 
   async head(key: string, bytes: number): Promise<Uint8Array | null> {
