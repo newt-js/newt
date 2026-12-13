@@ -207,3 +207,5 @@ Dónde responde está en su código, así lo ve su agente: el `open` de su `<con
 ## Apps
 
 Un backend sirve las apps de sus contextos desde el mismo proceso. Cada una la construyes con tus propias herramientas; cómo la sirve newt está en [Servir una app](/es/guides/app/). Sus páginas HTML llevan la Content-Security-Policy de newt y `X-Frame-Options: DENY`: si la app carga scripts, estilos o fuentes de otro origen, añádelos con la opción `csp` del servidor.
+
+Un contexto puede dar páginas en lugar de una app: pintadas en el servidor por un `HttpRouter` en el camino de app de su sitio, el `pages` de su base. El camino de app de su sitio toma una cosa o la otra, nunca las dos.

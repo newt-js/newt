@@ -72,7 +72,7 @@ export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | fals
       return new Response(file, { headers })
     }
     headers.vary = 'accept-encoding'
-    if (!/\bgzip\b/.test(request.headers.get('accept-encoding') ?? '')) {
+    if (!takesGzip(request.headers.get('accept-encoding'))) {
       return new Response(file, { headers })
     }
     let entry = gzipped.get(file.name!)
@@ -82,6 +82,15 @@ export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | fals
     }
     return new Response(entry.bytes, { headers: { ...headers, 'content-type': file.type, 'content-encoding': 'gzip' } })
   }
+}
+
+/** Whether an Accept-Encoding takes gzip: named, and not with q=0. */
+export function takesGzip(header: string | null): boolean {
+  return (header ?? '').split(',').some((each) => {
+    const [coding, ...parameters] = each.split(';').map(part => part.trim().toLowerCase())
+    const q = parameters.find(part => part.startsWith('q='))
+    return coding === 'gzip' && (q === undefined || Number(q.slice(2)) > 0)
+  })
 }
 
 /** The file a request's path names in a built frontend's folder; none for a path that leaves it, or a dotfile or a file in a dot-folder, `.env` or `.git`. */

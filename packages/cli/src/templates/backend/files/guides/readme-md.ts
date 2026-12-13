@@ -38,6 +38,9 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
 | A use case run on another module's event | \`bunx newt add worker <context>/<module> <use-case> --on <module>/<event>\` |
 | A use case run on a cron | \`bunx newt add task <context>/<module> <use-case> --cron "0 3 * * *"\` |
 | A module other contexts may use | \`bunx newt publish <context>/<module>\` |
+| A page of a context's screens; the first makes the backend take pages | \`bunx newt add page <context>/<path>\` |
+| A region of a page, painted again on its own | \`bunx newt add region <context>/<path> <region>\` |
+| An action of a page, which calls one use case | \`bunx newt add action <context>/<path> <action> --calls <module>.<use-case>\` |
 
 Names are kebab-case on the command line (\`archive-in-workspace\`) and camelCase in code (\`archiveInWorkspace\`).
 Before \`bun install\`, run \`bunx @newt-js/cli\`: npm's \`newt\` is another package.
@@ -109,10 +112,10 @@ Read the one for what you are about to do. Each is short.
 | [data.md](data.md) | adding a field, a migration, a filter, a read, or an id of another module |
 | [modules-together.md](modules-together.md) | making modules work together: deps, events, workers, flows, tasks |
 | [http.md](http.md) | adding routes, sign-in, guards, or data that belongs to one account (workspaces, teams) |
+| [pages.md](pages.md) or [front.md](front.md) | a context's screens: pages (pages.md) or a built app (front.md), one or the other per context |
 | [testing.md](testing.md) | writing or fixing a test |
 | [contexts.md](contexts.md) | adding a context, newt's auth or signing in through it, using one context from another, files, email, \`.env\` |
 | [lint.md](lint.md) | a lint error whose fix is not obvious |
-| [front.md](front.md) | building a context's app: its screens, services, requests and look |
 
 The code of newt is in \`node_modules/@newt-js/core/src\`, with its types: read it when a guide is not enough.
 

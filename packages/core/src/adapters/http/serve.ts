@@ -57,6 +57,8 @@ export type ServedSite = {
   router?: HttpRouter
   /** Its app: a built folder, or a dev server's address. */
   frontend?: string
+  /** Its pages, at its app's prefix, in its app's place: asked beside its API. */
+  pages?: HttpRouter
 }
 
 type Handler = (request: Request, server: Bun.Server<undefined>) => Response | Promise<Response>
@@ -83,7 +85,8 @@ export function serve(options: ServeOptions): Bun.Server<undefined> {
 export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.Server<undefined> {
   const development = options.development ?? false
   const own = options.routers ?? []
-  const routers = [...own, ...sites.flatMap(({ router }) => router ? [router] : [])]
+  const routersOf = ({ router, pages }: ServedSite) => [...router ? [router] : [], ...pages ? [pages] : []]
+  const routers = [...own, ...sites.flatMap(routersOf)]
   const headers = securityHeadersOf(options.securityHeaders, options.hsts)
   const trustProxy = options.trustProxy ?? 0
   const appAt = (prefix: string, app: string): Handler =>
@@ -124,15 +127,23 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (options.health && (path === HEALTH_PATH || here.some(({ name, router }) => router && path === `/${name}${HEALTH_PATH}`))) {
       return Response.json({ status: stopping ? 'stopping' : 'ok' }, { status: stopping ? 503 : 200 })
     }
-    // A route of their APIs, or else, to a GET or a HEAD, the app at the longest path it is under.
-    const answered = answerOf(here.flatMap(({ router }) => router ? [router] : []), request)
-    if (answered) return answered
+    // A route of their APIs or of their pages; else, of the routers' prefixes and, to a GET or a HEAD, their apps, the
+    // longest the path is under owns it: an app under another context's pages answers in its place.
+    const routers = here.flatMap(routersOf)
+    const routed = answerOf(routers, request, { routesOnly: true })
+    if (routed) return routed
+    const holder = Math.max(-1, ...routers.filter(router => under(path, router.prefix)).map(router => router.prefix.length))
     const site = request.method === 'GET' || request.method === 'HEAD'
       ? here.filter(each => apps.has(each.name) && under(path, each.app)).sort((a, b) => b.app.length - a.app.length)[0]
       : undefined
+    if (site && site.app.length > holder) return apps.get(site.name)!(request, server)
+    const answered = answerOf(routers, request)
+    if (answered) return answered
     if (site) return apps.get(site.name)!(request, server)
     if (owned) return notFound()
     const frontend = frontends.find(({ prefix }) => under(path, prefix))
+    // Pages at the root hold what no route takes, but for serve's own routes and a frontend at a longer path.
+    if (here.some(({ pages }) => pages?.prefix === '')) return answerOf(own, request) ?? (frontend?.prefix ? frontend.answer(request, server) : notFound())
     return answerOf(own, request) ?? (frontend ? frontend.answer(request, server) : new Response('Not found', { status: 404 }))
   }
   const secured = (response: Response) => {
@@ -221,8 +232,8 @@ function securityHeadersOf(own: SecurityHeaders | false | undefined, hsts: Hsts 
   return Object.fromEntries(Object.entries(headers).filter((entry): entry is [string, string] => entry[1] !== null).map(([name, value]) => [name.toLowerCase(), value]))
 }
 
-/** The answer of the router whose path fits a request best, whatever their order; else of the first it is under. */
-function answerOf(routers: HttpRouter[], request: Request): Promise<Response> | null {
+/** The answer of the router whose path fits a request best, whatever their order; else, unless `routesOnly`, of the first it is under. */
+function answerOf(routers: HttpRouter[], request: Request, { routesOnly = false } = {}): Promise<Response> | null {
   let owner: { router: HttpRouter, pattern: PathPattern } | null = null
   for (const router of routers) {
     const pattern = router.match(request)
@@ -232,6 +243,9 @@ function answerOf(routers: HttpRouter[], request: Request): Promise<Response> | 
   }
   if (owner) {
     return owner.router.answer(request)
+  }
+  if (routesOnly) {
+    return null
   }
   for (const router of routers) {
     const answer = router.answer(request)

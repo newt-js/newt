@@ -33,6 +33,11 @@ import { modulePlace }             from './rules/module-place/module-place'
 import { moduleTransactions }      from './rules/module-transactions/module-transactions'
 import { keepNoDisable }           from './rules/no-disable/no-disable'
 import { noDisable }               from './rules/no-disable/no-disable'
+import { pageAttributes }          from './rules/page-attributes/page-attributes'
+import { pageComposition }         from './rules/page-composition/page-composition'
+import { pageFiles }               from './rules/page-files/page-files'
+import { pagePieces }              from './rules/page-pieces/page-pieces'
+import { pageSignals }             from './rules/page-signals/page-signals'
 import { publishedModules }        from './rules/published-modules/published-modules'
 import { reactionOwnEvents }       from './rules/reaction-own-events/reaction-own-events'
 import { reactionQueue }           from './rules/reaction-queue/reaction-queue'
@@ -41,6 +46,7 @@ import { routeBodyUnchecked }      from './rules/route-body-unchecked/route-body
 import { routeContext }            from './rules/route-context/route-context'
 import { routeParent }             from './rules/route-parent/route-parent'
 import { routePublicRateLimit }    from './rules/route-public-rate-limit/route-public-rate-limit'
+import { uiWhy }                   from './rules/ui-why/ui-why'
 import { useCaseBatched }          from './rules/use-case-batched/use-case-batched'
 import { useCaseFiles }            from './rules/use-case-files/use-case-files'
 import { useCaseParams }           from './rules/use-case-params/use-case-params'
@@ -73,6 +79,12 @@ export const plugin = {
     'module-names': moduleNames,
     'module-transactions': moduleTransactions,
     'no-disable': noDisable,
+    'page-attributes': pageAttributes,
+    'page-composition': pageComposition,
+    'page-files': pageFiles,
+    'page-pieces': pagePieces,
+    'page-signals': pageSignals,
+    'ui-why': uiWhy,
     'published-modules': publishedModules,
     'reaction-own-events': reactionOwnEvents,
     'reaction-queue': reactionQueue,
@@ -102,6 +114,16 @@ export { tseslint }
 
 /** Where a module's files are: anything under a folder of a context's `modules/`. */
 const MODULES = '**/modules/*/**/*.ts'
+
+/** The rules of a context's pages, its `.tsx` too: what `pagesAt` reads, and how a page is written. */
+export const PAGES: Linter.RulesRecord = {
+  'newt/page-signals': 'error',
+  'newt/page-composition': 'error',
+  'newt/ui-why': 'error',
+  'newt/page-files': 'error',
+  'newt/page-pieces': 'error',
+  'newt/page-attributes': 'error',
+}
 
 /**
  * newt's style, which no rule of its own says: braces on every `if`, `else` and loop,
@@ -200,6 +222,12 @@ export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOption
     files: [`${posix.relative(base, absolute(ui, base))}/**/*.{ts,tsx}`],
     rules: { ...OTHERS, ...noDisable },
   }]
+  const pageRules: Linter.Config[] = inside === undefined ? [] : [{
+    // A context's pages: its .tsx as much as its .ts, read with their types as every other file.
+    ...typed,
+    files: [`${under}*/pages/**/*.{ts,tsx}`],
+    rules: { ...OTHERS, ...noDisable, ...PAGES },
+  }]
   return defineConfig(
     { ignores: ['**/dist/**', '**/node_modules/**'] },
     {
@@ -225,6 +253,7 @@ export function newt({ files = ['**/*.ts'], contexts, root, ui }: NewtLintOption
     },
     ...contextRules,
     ...uiRules,
+    ...pageRules,
     {
       // A module's file among those it lints: an inner list is every pattern of it at once.
       files: files.map(pattern => [pattern, MODULES]),

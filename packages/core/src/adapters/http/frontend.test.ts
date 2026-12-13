@@ -111,6 +111,8 @@ describe('serveFrontend', () => {
     expect(zipped.headers.get('vary')).toBe('accept-encoding')
     expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await zipped.arrayBuffer())))).toBe('console.log(1)')
     expect((await get('/assets/app.js')).headers.get('content-encoding')).toBeNull()
+    const refused = await serveFrontend(folder)(new Request('http://app.test/assets/app.js', { headers: { 'accept-encoding': 'gzip;q=0, br' } }))
+    expect(refused.headers.get('content-encoding')).toBeNull()
     expect((await get('/')).headers.get('cache-control')).toBe('no-cache')
   })
 

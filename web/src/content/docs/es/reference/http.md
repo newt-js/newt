@@ -92,7 +92,7 @@ Este es el orden de las comprobaciones por las que pasa una petición, del route
 flowchart TD
   request["Petición"] --> path{"¿Camino de una ruta?"}
   path -->|"no, bajo el prefijo"| notFound["404 route_not_found"]
-  path -->|"no, fuera del prefijo"| none["null: el servidor prueba sus frontends"]
+  path -->|"no, fuera del prefijo"| none["null: el servidor prueba sus otros routers, y luego sus frontends"]
   path -->|"sí"| method{"¿Su método?"}
   method -->|"no"| other["HEAD ejecuta GET, OPTIONS con cors 204, si no 405"]
   method -->|"sí"| body["Tamaño del cuerpo y JSON"]
@@ -366,6 +366,7 @@ return runContexts(contexts, {
 |---|---|
 | `base.router` | Sus rutas, servidas por el servidor compartido (`options.serve`), en el camino de API de su sitio. |
 | `base.app` | Su app, construida aparte, servida en el camino de app de su sitio: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. Sus páginas reciben `<meta name="newt:app">` y `<meta name="newt:api">` con esos caminos, para que el frontend nunca los adivine. |
+| `base.pages` | Sus páginas, pintadas en el servidor: un `HttpRouter` que hace `pagesAt` una vez hecho el contexto, puesto en su base. Su prefijo tiene que ser el camino de app de su sitio. Un contexto responde ahí con sus páginas o con su app, nunca con las dos: con las dos, `runContexts` lanza un error antes de arrancar nada. |
 | `base.site` | Dónde responde: su host, su camino de app y su camino de API (mira [Sitios](#sitios)). Si no se le da, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos contextos en el mismo camino de un host lanzan un error. |
 
 `RunContextsOptions`:
@@ -407,7 +408,7 @@ type Site = {
 |---|---|
 | `host` | Su host propio, en minúsculas. Sin él, responde en cualquier host. |
 | `subdomains` | Responde también en cada subdominio de su host. |
-| `app` | El camino de su app, `''` para la raíz. |
+| `app` | El camino de su app, o el prefijo del router de sus páginas, `''` para la raíz. |
 | `api` | El camino de su API, el prefijo de su router. |
 
 Sin `site`, la base de un contexto toma `{ app: '/<contexto>', api: '/<contexto>/api' }`, en cualquier host.

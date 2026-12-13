@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-`newt init` crea un proyecto nuevo: un backend, o un monorepo (varios paquetes en un mismo repositorio) con su primer backend. newt solo crea backends: el frontend, si lo hay, es cosa del proyecto, y puede hacerse con `@newt-js/client` y `@newt-js/react` (mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt)).
+`newt init` crea un proyecto nuevo: un backend, o un monorepo (varios paquetes en un mismo repositorio) con su primer backend. newt crea backends, y después, con `newt add page`, `newt add region` y `newt add action`, las páginas que un contexto pinta en el servidor. Las pantallas de un contexto son esas páginas o una app de frontend, una cosa o la otra; la app, si la hay, es cosa del proyecto, y puede hacerse con `@newt-js/client` y `@newt-js/react` (mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt)).
 
 ## Uso
 
@@ -60,6 +60,7 @@ newt init newthub
   created  newthub/docs/newt/data.md
   created  newthub/docs/newt/modules-together.md
   created  newthub/docs/newt/http.md
+  created  newthub/docs/newt/pages.md
   created  newthub/docs/newt/testing.md
   created  newthub/docs/newt/contexts.md
   created  newthub/docs/newt/lint.md
@@ -98,6 +99,7 @@ Para qué sirve cada fichero: [Estructura de un proyecto](/es/start/project-stru
 | `data.md` | añadir un campo, una migración, un filtro, una lectura o un id de otro módulo |
 | `modules-together.md` | hacer que los módulos trabajen juntos: deps, eventos, suscripciones, flows, schedules |
 | `http.md` | añadir rutas, inicio de sesión, guards o datos que pertenecen a una cuenta |
+| `pages.md` | añadir o cambiar una página, una región, una acción o un componente de las pantallas de un contexto |
 | `testing.md` | escribir o arreglar un test |
 | `contexts.md` | añadir un contexto, usar uno desde otro, ficheros, email, `.env` |
 | `lint.md` | un error del lint cuyo arreglo no es obvio |

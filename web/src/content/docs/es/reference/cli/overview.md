@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt solo crea backends; no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
+`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt crea backends, y las páginas que un contexto pinta en el servidor (`newt add page`, `newt add region`, `newt add action`); no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. Las pantallas de un contexto son sus páginas o una app, una cosa o la otra: `newt add page` rechaza un contexto con app. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
 
 ## Cómo ejecutarlo
 
@@ -43,6 +43,9 @@ Estas páginas escriben `newt <comando>` para abreviar.
 | [`newt add service`](/es/reference/cli/add-service/) | Añade una función que comparten los casos de uso |
 | [`newt add deps`](/es/reference/cli/add-deps/) | Deja que un módulo use otro módulo de su contexto, u otro contexto |
 | [`newt publish`](/es/reference/cli/publish/) | Deja que otros contextos lleguen a un módulo |
+| [`newt add page`](/es/reference/cli/add-page/) | Añade una página a las páginas de un contexto; la primera prepara el backend para tener páginas |
+| [`newt add region`](/es/reference/cli/add-region/) | Añade una región a una página, que se vuelve a pintar sola |
+| [`newt add action`](/es/reference/cli/add-action/) | Añade una acción a una página, que llama a un caso de uso |
 
 ### Qué necesita cada comando antes
 

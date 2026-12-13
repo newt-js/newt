@@ -361,7 +361,7 @@ clearSessionCookie(request, 'session', { secure: true })
 
 ## Arrancar el servidor
 
-`runContexts` abre un servidor de Bun para los routers de todos los contextos, arranca sus workers y lo para todo limpiamente con `SIGINT` o `SIGTERM`:
+`runContexts` abre un servidor de Bun para los routers de todos los contextos, y el de sus páginas si su base tiene `pages` (un `HttpRouter` en el camino de app de su sitio, en lugar de una app), arranca sus workers y lo para todo limpiamente con `SIGINT` o `SIGTERM`:
 
 ```ts title="src/index.ts"
 return runContexts(contexts, {

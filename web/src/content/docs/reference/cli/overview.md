@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends only; there is no command for a frontend app, which [may be built](/guides/app/#build-it-with-newts-packages) on `@newt-js/client` and `@newt-js/react`. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
+`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends, and the pages a context paints on the server (`newt add page`, `newt add region`, `newt add action`); there is no command for a frontend app, which [may be built](/guides/app/#build-it-with-newts-packages) on `@newt-js/client` and `@newt-js/react`. A context's screens are its pages or an app, one or the other: `newt add page` refuses a context with an app. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
 
 ## How to run it
 
@@ -43,6 +43,9 @@ These pages write `newt <command>` for short.
 | [`newt add service`](/reference/cli/add-service/) | Adds a function that use cases share |
 | [`newt add deps`](/reference/cli/add-deps/) | Lets a module use another module of its context, or another context |
 | [`newt publish`](/reference/cli/publish/) | Lets other contexts reach a module |
+| [`newt add page`](/reference/cli/add-page/) | Adds a page to a context's pages; the first one makes the backend take pages |
+| [`newt add region`](/reference/cli/add-region/) | Adds a region to a page, painted again on its own |
+| [`newt add action`](/reference/cli/add-action/) | Adds an action to a page, which calls one use case |
 
 ### What each command needs first
 

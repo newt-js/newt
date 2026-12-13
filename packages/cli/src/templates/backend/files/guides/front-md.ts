@@ -1,8 +1,14 @@
 /** docs/newt/front.md: how a context's app is built, on @newt-js/client and @newt-js/react, with the components the project chose. */
 export const FRONT_MD = `# Front: a context's app
 
-How a context's app (\`src/contexts/<context>/app/\`) is built: React, with \`@newt-js/client\` (what the app thinks
-with), \`@newt-js/react\` (signals, services and the router in React) and the components the project chose (its kit).
+A context's screens are one of two: pages its backend paints, [pages.md](pages.md), or an app built apart, this guide.
+One or the other per context, never both: its site's app path serves one. A context with pages has no app.
+
+newt makes no app: build it apart, and give its context's open the folder it is built into, or the address of its dev
+server, as \`ContextBase.open\`'s \`app\`. Once it has one, \`newt add page\` refuses the context.
+
+How an app (\`src/contexts/<context>/app/\`) is built: React, with \`@newt-js/client\` (what the app thinks with),
+\`@newt-js/react\` (signals, services and the router in React) and the components the project chose (its kit).
 Read it top to bottom once. Building a screen is the last part.
 
 newt's lint holds most of this: run it after every change and fix what it says. What it cannot see is marked
