@@ -283,7 +283,7 @@ describe('newt add page, region, action, dialog and form', () => {
     // A page outside the guard already: newt cannot tell, and says so.
     await Bun.write(file, guarded.replace('  registerOrdersPage(app.group', '  registerHomePage(router.group(\'\'))\n  registerOrdersPage(app.group'))
     const outside = JSON.parse((await run(ADD_PAGE, ['sales/customers', '--json'], backend)).text) as { warnings: string[] }
-    expect(outside.warnings).toEqual(['src/contexts/sales/pages/sales.pages.ts has pages behind a guard (app), and newt could not tell which one registerCustomersPage goes in, so it registered it on router, guarded by none: anyone may open it. If not anyone may, move its line into one of them, as app.group(\'…\')'])
+    expect(outside.warnings).toEqual(['src/contexts/sales/pages/sales.pages.ts registers its pages in a way newt cannot tell is behind a guard or not, so newt registered registerCustomersPage on router, guarded by none: anyone may open it. If not anyone may, move its line into the group of its guard, as app.group(\'/customers\') under const app = router.group(\'\', { middleware: signedIn })'])
     expect(await Bun.file(file).text()).toContain('  registerCustomersPage(router.group(\'/customers\'))\n}')
   })
 
