@@ -75,10 +75,11 @@ describe('isNew', () => {
 })
 
 describe('change', () => {
-  test('compares object refs by structure, not identity', () => {
+  test('compares object refs by structure, not identity: an equal one is no change, and updatedAt stays', () => {
     const thing = existing()
     thing.apply({ ref: { id: 'ref-1', label: 'one' } })
     expect(thing.getChanges()).toBeNull()
+    expect(thing.toDTO().updatedAt).toBe('2026-01-01T00:00:00.000Z')
   })
 
   test('detects a real change inside a ref', () => {
@@ -91,12 +92,6 @@ describe('change', () => {
     const thing = existing()
     thing.apply({ name: 'original' })
     expect(thing.toDTO().updatedAt).toBe('2026-01-01T00:00:00.000Z')
-  })
-
-  test('with a real change it bumps updatedAt', () => {
-    const thing = existing()
-    thing.apply({ name: 'other' })
-    expect(thing.toDTO().updatedAt).not.toBe('2026-01-01T00:00:00.000Z')
   })
 
   test('a key outside the schema throws instead of being ignored', () => {
@@ -206,7 +201,7 @@ describe('getChanges', () => {
     expect(thing.getChanges()).toBeNull()
   })
 
-  test('leaves updatedAt out even after it was stamped', () => {
+  test('leaves updatedAt out even after a change bumped it', () => {
     const thing = existing()
     thing.apply({ name: 'other' })
     expect(thing.toDTO().updatedAt).not.toBe('2026-01-01T00:00:00.000Z')
@@ -458,13 +453,6 @@ describe('change, further', () => {
     expect(() => thing.apply({ createdAt: '2019-01-01T00:00:00.000Z' })).toThrow("Field 'createdAt' cannot be changed")
     expect(() => thing.apply({ name: 'other', updatedAt: '2019-01-01T00:00:00.000Z' })).toThrow(UnknownEntityField)
     expect(thing.toDTO()).toMatchObject({ name: 'original', createdAt: '2026-01-01T00:00:00.000Z' })
-  })
-
-  test('a structurally equal ref is no change: updatedAt stays', () => {
-    const thing = existing()
-    thing.apply({ ref: { id: 'ref-1', label: 'one' } })
-
-    expect(thing.toDTO().updatedAt).toBe('2026-01-01T00:00:00.000Z')
   })
 
   test('once saved, a later change is a change again', () => {

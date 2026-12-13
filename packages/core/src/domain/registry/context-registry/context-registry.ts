@@ -27,12 +27,10 @@ export class ContextRegistry {
   }
 
   useCase(instance: { readonly name: string }, name: string, options: object = {}): void {
-    let module = this.modules.get(instance.name)
-    if (module?.instance !== instance) {
+    if (this.modules.get(instance.name)?.instance !== instance) {
       this.module(instance)
-      module = this.modules.get(instance.name)!
     }
-    module.useCases.set(name, options)
+    this.modules.get(instance.name)!.useCases.set(name, options)
   }
 
   isUseCase(name: string): boolean {

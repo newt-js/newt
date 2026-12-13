@@ -111,12 +111,8 @@ const QUEUE = 'mailer.sendWelcome_on_user.created'
 
 const created = (id = 'u1'): PublishedEvent => ({ id: uuidV7(), name: 'user.created', payload: { id }, occurredAt: '', actor: null })
 
-async function outboxOf(): Promise<WatchedOutbox> {
-  return new WatchedOutbox(new MemoryDatabase())
-}
-
 async function setup(options: Partial<WorkerOptions> = {}, observability?: Observability, clock?: Clock) {
-  const outbox = await outboxOf()
+  const outbox = new WatchedOutbox(new MemoryDatabase())
   const queue = new Worker(outbox, new UseCaseRunner({ observability }), platform, { pollMs: 10, ...options }, clock)
   return { outbox, queue }
 }
@@ -153,7 +149,7 @@ describe('register', () => {
   })
 
   test('refuses a concurrency that is not a whole number from 1', async () => {
-    const outbox = await outboxOf()
+    const outbox = new WatchedOutbox(new MemoryDatabase())
     const queueOf = (concurrency: number | undefined) => new Worker(outbox, new UseCaseRunner(), platform, { concurrency })
     for (const concurrency of [0, -1, 1.5]) {
       expect(() => queueOf(concurrency)).toThrow('concurrency is a whole number from 1')
@@ -928,7 +924,7 @@ describe('the worker', () => {
   })
 
   test('purges with them the reactions its inbox received before that keep', async () => {
-    const outbox = await outboxOf()
+    const outbox = new WatchedOutbox(new MemoryDatabase())
     const purged: string[] = []
     const inbox = { has: async () => false, receive: async () => true, purge: async (before: string) => void purged.push(before) }
     const queue = new Worker(outbox, new UseCaseRunner({ inbox }), platform, { pollMs: 10, keepDoneMs: 60_000 })
@@ -1034,7 +1030,7 @@ describe('the worker', () => {
 
   test('runs a job with no actor nor scope, even when the queue was made inside them', async () => {
     const workspace = defineScope<string>('worker-workspace')
-    const outbox = await outboxOf()
+    const outbox = new WatchedOutbox(new MemoryDatabase())
     const queue = await runAsActor({ userId: 'ana' }, () => workspace.run('w1', async () => new Worker(outbox, new UseCaseRunner(), platform)))
     let seen: unknown[] = []
     queue.register(QUEUE, 'user.created', async () => {

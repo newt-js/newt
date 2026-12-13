@@ -81,16 +81,10 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
     }
 
     const data: Fields = keptOf({ ...input, id }, schema.shape, this.references)
-    for (const key of FRAMEWORK_FIELDS) {
-      if (!Object.hasOwn(schema.shape, key)) {
+    for (const key of Object.keys(data)) {
+      const unnamed = FRAMEWORK_FIELDS.includes(key) && !Object.hasOwn(schema.shape, key)
+      if (unnamed || (!isNew && data[key] === null && optionalOnly(schema.shape[key] as z.ZodType | undefined))) {
         delete data[key]
-      }
-    }
-    if (!isNew) {
-      for (const key of Object.keys(data)) {
-        if (data[key] === null && optionalOnly(schema.shape[key] as z.ZodType | undefined)) {
-          delete data[key]
-        }
       }
     }
     const now = isNew ? clockNow().toISOString() : undefined
