@@ -387,17 +387,6 @@ describe('runContexts, one server for every context', () => {
     expect(log).toEqual([])
   })
 
-  test('pages set once it runs throw: they are set in its open', async () => {
-    const late = context('late', [])
-    const app = runContexts([late], { signals: false, serve: { port: 0 } })
-
-    expect(() => {
-      late.base.pages = new HttpRouter({ prefix: '/late' })
-    }).toThrow('late\'s pages are set after it runs: set them in open')
-    expect(late.base.pages).toBeUndefined()
-    await app.stop()
-  })
-
   test('the longest path owns what is under it: an app under pages, pages under an app, an app under an app', async () => {
     const log: string[] = []
     for (const [outer, inner] of [[{ page: '/hello' }, { app: BUILT }], [{ app: BUILT }, { page: '/hello' }], [{ app: BUILT }, { app: BUILT }]] as const) {
@@ -420,6 +409,17 @@ describe('runContexts, one server for every context', () => {
       expect(await (await at('/admin/api/who')).json()).toBe('admin')
       await app.stop()
     }
+  })
+
+  test('a route of any router answers before an app at a longer path: pages at the root keep their route under another\'s app', async () => {
+    const panel = context('panel', [], { page: '/notes/special', site: { app: '', api: '/api' } })
+    const app = runContexts([panel, context('notes', [], { app: BUILT })], { signals: false, serve: { port: 0 } })
+    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
+
+    expect(await (await at('/notes/special')).text()).toBe('panel\'s page')
+    expect(await (await at('/notes/folders/12')).text()).toContain('A frontend for serve\'s test')
+
+    await app.stop()
   })
 
   test('pages at the root answer a JSON 404 for what nothing takes; serve\'s frontend at a longer path takes its own', async () => {

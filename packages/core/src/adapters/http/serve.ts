@@ -127,9 +127,11 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (options.health && (path === HEALTH_PATH || here.some(({ name, router }) => router && path === `/${name}${HEALTH_PATH}`))) {
       return Response.json({ status: stopping ? 'stopping' : 'ok' }, { status: stopping ? 503 : 200 })
     }
-    // The longest path it is under owns it, of their APIs, their pages and, to a GET or a HEAD, their apps: a route of
-    // a router, or the app; one under the other answers in its place.
+    // A route of their APIs or of their pages; else, of the routers' prefixes and, to a GET or a HEAD, their apps, the
+    // longest the path is under owns it: an app under another context's pages answers in its place.
     const routers = here.flatMap(routersOf)
+    const routed = answerOf(routers, request, { routesOnly: true })
+    if (routed) return routed
     const holder = Math.max(-1, ...routers.filter(router => under(path, router.prefix)).map(router => router.prefix.length))
     const site = request.method === 'GET' || request.method === 'HEAD'
       ? here.filter(each => apps.has(each.name) && under(path, each.app)).sort((a, b) => b.app.length - a.app.length)[0]
@@ -230,8 +232,8 @@ function securityHeadersOf(own: SecurityHeaders | false | undefined, hsts: Hsts 
   return Object.fromEntries(Object.entries(headers).filter((entry): entry is [string, string] => entry[1] !== null).map(([name, value]) => [name.toLowerCase(), value]))
 }
 
-/** The answer of the router whose path fits a request best, whatever their order; else of the first it is under. */
-function answerOf(routers: HttpRouter[], request: Request): Promise<Response> | null {
+/** The answer of the router whose path fits a request best, whatever their order; else, unless `routesOnly`, of the first it is under. */
+function answerOf(routers: HttpRouter[], request: Request, { routesOnly = false } = {}): Promise<Response> | null {
   let owner: { router: HttpRouter, pattern: PathPattern } | null = null
   for (const router of routers) {
     const pattern = router.match(request)
@@ -241,6 +243,9 @@ function answerOf(routers: HttpRouter[], request: Request): Promise<Response> | 
   }
   if (owner) {
     return owner.router.answer(request)
+  }
+  if (routesOnly) {
+    return null
   }
   for (const router of routers) {
     const answer = router.answer(request)

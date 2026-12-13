@@ -58,7 +58,7 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
   if (withoutContexts && withoutContexts !== platform) {
     throw new Error(`platformWithoutContexts is not the platform of ${contexts.map(context => context.name).join(', ')}: give them the same, or none`)
   }
-  // Its site's app path takes its pages or its app, and they are set before it runs: once it does, setting them throws.
+  // Its site's app path takes its pages or its app, at that path.
   for (const context of contexts) {
     const { site, app, pages } = context.base
     if (pages && app) {
@@ -67,16 +67,6 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
     if (pages && pages.prefix !== site.app) {
       throw new Error(`${context.name}'s pages are at ${pages.prefix || '/'}: its site has its app at ${site.app || '/'}`)
     }
-  }
-  for (const context of contexts) {
-    const { pages } = context.base
-    Object.defineProperty(context.base, 'pages', {
-      configurable: true,
-      get: () => pages,
-      set: () => {
-        throw new Error(`${context.name}'s pages are set after it runs: set them in open`)
-      },
-    })
   }
   let server: Bun.Server<undefined> | undefined
   if (options.serve) {
