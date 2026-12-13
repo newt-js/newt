@@ -236,6 +236,28 @@ describe('a module', () => {
     }
   })
 
+  test('says what to write instead of a name that is not one word in camelCase, when it can tell', () => {
+    class Named extends Module {
+      constructor(name: string) {
+        super(name, { useCaseRunner: new UseCaseRunner(), bus: recordingBus().bus })
+      }
+    }
+
+    expect(new Named('newt').name).toBe('newt')
+    expect(new Named('newtban').name).toBe('newtban')
+    for (const [name, says] of [
+      ['order-line', ": write 'orderLine'"],
+      ['order_line', ": write 'orderLine'"],
+      ['OrderLine', ": write 'orderLine'"],
+      ['sales[order]', ": write 'salesOrder'"],
+      ['sales.order', ": write 'salesOrder'"],
+      ['newtOutbox', ": newt… names newt's own tables"],
+      ['1a', ''],
+    ]) {
+      expect(() => new Named(name!)).toThrow(new Error(`A module is named with one word in camelCase, as 'oauthSigningKey': '${name}' is not${says}`))
+    }
+  })
+
   test('carries the brand of a module', () => {
     expect(isModule(new Orders())).toBe(true)
   })

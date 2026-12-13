@@ -1,17 +1,16 @@
 import { z }                 from 'zod'
 // --------------------------------------------------------
 import type { Criteria }     from '../../criteria/criteria'
-import { beyond }            from '../beyond/beyond'
 import type { Filter }       from '../filter'
-import type { FilterField }  from '../filter-field'
-import type { FilterInput }  from '../filter-input'
-import type { FilterLimits } from '../filter-limits'
-import { InvalidFilter }     from '../invalid-filter/invalid-filter'
-import { InvalidSort }       from '../invalid-sort/invalid-sort'
-import { isNode }            from '../is-node/is-node'
-import { issuesOf }          from '../issues-of/issues-of'
-import { MAX_IN }            from '../max-in'
-import type { Sort }         from '../sort'
+import type { FilterField }  from '../filter'
+import type { FilterInput }  from '../filter'
+import type { FilterLimits } from '../filter'
+import { InvalidFilter }     from '../filter'
+import { InvalidSort }       from '../filter'
+import type { Sort }         from '../filter'
+
+/** The most values an `in` condition lists. */
+export const MAX_IN = 100
 
 const NEEDS_VALUE = 'A condition needs a value'
 
@@ -113,3 +112,46 @@ export function defineFilter<const Fields extends Record<string, FilterField>, c
 }
 
 type Node = { and: Node[] } | { or: Node[] } | { field: string, op: string, value: unknown }
+
+function isNode(filter: object): boolean {
+  return 'and' in filter || 'or' in filter || 'field' in filter || 'op' in filter
+}
+
+function issuesOf(error: z.ZodError) {
+  return error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message }))
+}
+
+// Which limit the input goes beyond, walked without recursion and before the schema, so a hostile filter costs nothing.
+// An empty group counts as a condition.
+function beyond(input: unknown, maxDepth: number, maxConditions: number): 'depth' | 'conditions' | null {
+  const pending: { node: unknown, depth: number }[] = [{ node: input, depth: 0 }]
+  let conditions = 0
+  while (pending.length) {
+    const { node, depth } = pending.pop()!
+    const group = groupOf(node)
+    if (!group?.length) {
+      if (++conditions > maxConditions) {
+        return 'conditions'
+      }
+      continue
+    }
+    if (depth + 1 > maxDepth) {
+      return 'depth'
+    }
+    if (conditions + pending.length + group.length > maxConditions * (maxDepth + 1)) {
+      return 'conditions'
+    }
+    for (const each of group) {
+      pending.push({ node: each, depth: depth + 1 })
+    }
+  }
+  return null
+}
+
+function groupOf(node: unknown): unknown[] | null {
+  if (node === null || typeof node !== 'object') {
+    return null
+  }
+  const group = 'and' in node ? node.and : 'or' in node ? node.or : null
+  return Array.isArray(group) ? group : null
+}

@@ -1,18 +1,37 @@
-import type { OpenFile }         from '../../adapter/open-file'
-import type { PutOptions }       from '../../adapter/put-options'
-import type { StorageAdapter }   from '../../adapter/storage-adapter'
-import type { StoredFile }       from '../../adapter/stored-file'
-import type { UploadAddress }    from '../../adapter/upload-address'
-import { mediaType }             from '../../media-type/media-type'
-import { SNIFF_BYTES }           from '../../sniff-type/sniff-type'
-import { matchesType }           from '../../sniff-type/sniff-type'
-import { assertStorageKey }      from '../../storage-key/storage-key'
-import type { UploadRefusal }    from '../../upload/upload-refusal'
-import type { UploadRule }       from '../../upload/upload-rule'
-import { UploadTooLarge }        from '../../upload/upload-too-large/upload-too-large'
-import type { UploadUrlOptions } from '../../upload/upload-url-options'
+import { KnownError }                from '../../../errors/known-error/known-error'
+import type { OpenFile }             from '../../adapter/open-file'
+import type { PutOptions }           from '../../adapter/put-options'
+import type { StorageAdapter }       from '../../adapter/storage-adapter'
+import type { StoredFile }           from '../../adapter/stored-file'
+import type { UploadAddress }        from '../../adapter/upload-address'
+import type { UploadAddressOptions } from '../../adapter/upload-address-options'
+import { mediaType }                 from '../../media-type/media-type'
+import { SNIFF_BYTES }               from '../../sniff-type/sniff-type'
+import { matchesType }               from '../../sniff-type/sniff-type'
+import { assertStorageKey }          from '../../storage-key/storage-key'
 
 export const DEFAULT_MAX_UPLOAD_BYTES = 1024 * 1024
+
+export type UploadUrlOptions = UploadAddressOptions & {
+  maxBytes?: number | undefined
+}
+
+/** What an upload must be: its type, and at most how long. */
+export type UploadRule = {
+  contentType: string
+  maxBytes?: number
+}
+
+/** Why an upload is refused once it is there. */
+export type UploadRefusal = 'missing' | 'too_large' | 'wrong_type'
+
+export class UploadTooLarge extends KnownError<{ maxBytes: number }> {
+  readonly kind = 'too_large'
+  readonly code = 'upload_too_large'
+  constructor(maxBytes: number) {
+    super(`The file is longer than the ${maxBytes} bytes it may be`, { maxBytes })
+  }
+}
 
 export abstract class Files<A extends StorageAdapter = StorageAdapter> {
   constructor(protected readonly adapter: A, protected readonly prefix: string) {

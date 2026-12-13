@@ -8,3 +8,6 @@ export type EventRecord<T extends Json = Json> = {
   occurredAt: string
   actor?: string | null
 }
+
+/** What a handler is given of an event besides its payload. */
+export type EventMeta = { id: string, name: string, occurredAt: string, actor: string | null, signal?: AbortSignal }

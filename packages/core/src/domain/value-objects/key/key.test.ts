@@ -1,9 +1,11 @@
-import { describe } from 'bun:test'
-import { expect }   from 'bun:test'
-import { test }     from 'bun:test'
-import { z }        from 'zod'
+import { describe }        from 'bun:test'
+import { expect }          from 'bun:test'
+import { test }            from 'bun:test'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { Key }      from './key'
+import { ValidationError } from '../../errors/validation-error/validation-error'
+import { InvalidKey }      from './key'
+import { Key }             from './key'
 
 class ProductKey extends Key {
   declare private readonly isProductKey: true
@@ -21,5 +23,16 @@ describe('Key', () => {
     for (const value of ['', 'Cooper', 'a b']) {
       expect(() => new ProductKey(value)).toThrow(expect.objectContaining({ code: 'invalid_key', kind: 'validation', params: { type: 'ProductKey' } }))
     }
+  })
+})
+
+describe('InvalidKey', () => {
+  test('is a validation error that says what was wrong', () => {
+    const error = new InvalidKey('BoardId')
+
+    expect(error).toBeInstanceOf(ValidationError)
+    expect(error.code).toBe('invalid_key')
+    expect(error.message).toBe('That is not a valid BoardId')
+    expect(error.params).toEqual({ type: 'BoardId' })
   })
 })

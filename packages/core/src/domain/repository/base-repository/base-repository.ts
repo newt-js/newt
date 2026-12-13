@@ -1,10 +1,18 @@
 import type { EntitySchema }   from '../../entity/entity-schema'
 import { Entity }              from '../../entity/entity/entity'
-import { forRepository }       from '../../entity/for-repository/for-repository'
+import { forRepository }       from '../../entity/entity/entity'
 import type { FlowCall }       from '../../flow/flow-call'
 import type { Flows }          from '../../flow/flows'
 import type { RepositoryDeps } from '../repository-deps'
-import type { SaveHooks }      from '../save-hooks'
+
+export type SaveHooks = {
+  before?: () => void | Promise<void>
+  /** Flows of its module to run once it commits, kept in its transaction: each one apart from the others. */
+  defer?: readonly FlowCall[] | undefined
+} & (
+  | { after?: undefined, guard?: string[] | undefined }
+  | { after: () => void | Promise<void>, guard: string[] }
+)
 
 /**
  * `<context>.<module>.<name>`: a guard's key is shared by the whole database, so it says whose it is.

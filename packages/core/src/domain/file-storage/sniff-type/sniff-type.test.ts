@@ -24,6 +24,11 @@ describe('matchesType', () => {
     expect(matchesType(new TextEncoder().encode('hello'), 'image/png')).toBe(false)
   })
 
+  test('skips the bytes a signature leaves open, and a head too short fits none', () => {
+    expect(matchesType(new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50]), 'image/webp')).toBe(true)
+    expect(matchesType(PNG.slice(0, 4), 'image/png')).toBe(false)
+  })
+
   test('a file of the mp4 family is the type its brand says', () => {
     expect(matchesType(ftyp('heic'), 'image/heic')).toBe(true)
     expect(matchesType(ftyp('heic'), 'image/png')).toBe(false)

@@ -1,9 +1,9 @@
-import { escapeForRfc5987 } from '../escape-for-rfc5987/escape-for-rfc5987'
+import { mediaType } from '../media-type/media-type'
 
 const SHOWN_AS_THEY_ARE = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'application/pdf'])
 
 export function mayShowInline(contentType: string): boolean {
-  return SHOWN_AS_THEY_ARE.has(contentType.split(';')[0]!.trim().toLowerCase())
+  return SHOWN_AS_THEY_ARE.has(mediaType(contentType))
 }
 
 export function contentDisposition(contentType: string, disposition: 'attachment' | 'inline' = 'attachment', filename?: string): string {
@@ -12,5 +12,5 @@ export function contentDisposition(contentType: string, disposition: 'attachment
     return shown
   }
   const plain = filename.replace(/[^\x20-\x7E]/g, '_').replace(/["\\]/g, '_')
-  return `${shown}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, escapeForRfc5987)}`
+  return `${shown}; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(filename).replace(/['()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`
 }

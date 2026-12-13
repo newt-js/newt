@@ -9,10 +9,9 @@ import { StaleVersion }        from '../../../errors/stale-version/stale-version
 import { TextWithNul }         from '../../text-with-nul/text-with-nul'
 import { GuardTimeout }        from '../../transactions/guard-timeout/guard-timeout'
 import { TransactionSpoiled }  from '../../transactions/transaction-spoiled/transaction-spoiled'
-import { pause }               from '../pause/pause'
+import type { ContractRow }    from '../records-fixture'
 import type { RecordsFixture } from '../records-fixture'
 import type { RecordsWorld }   from '../records-fixture'
-import { row }                 from '../row/row'
 
 export function describeRecordsContract(name: string, fixture: RecordsFixture): void {
   describe(`${name} keeps the Records and Transactions contract`, () => {
@@ -322,4 +321,12 @@ export function describeRecordsContract(name: string, fixture: RecordsFixture): 
       await expect(world.transactions.guard(['k'])).rejects.toThrow()
     })
   })
+}
+
+function pause(ms = 10): Promise<unknown> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function row(id: string, over: Partial<Omit<ContractRow, 'id' | 'version'>> = {}) {
+  return { id, name: id, size: 1, tag: null, ...over }
 }

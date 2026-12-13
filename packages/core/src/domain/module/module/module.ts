@@ -1,18 +1,16 @@
 import type { EventBus }     from '../../events/bus/event-bus'
 import { queueOf }           from '../../events/event-of-queue/event-of-queue'
-import type { EventMeta }    from '../../events/event/event-meta'
+import type { EventMeta }    from '../../events/event/event-record'
 import type { Json }         from '../../events/event/json'
 import type { EventSource }  from '../../events/subscription/event-source'
 import type { HandlerQueue } from '../../events/subscription/subscription'
 import type { Subscription } from '../../events/subscription/subscription'
 import type { FlowCall }     from '../../flow/flow-call'
-import { flowNameOf }        from '../../flow/flow-name/flow-name'
+import { flowNameOf }        from '../../flow/flow/flow'
 import type { Step }         from '../../flow/step'
-import { captureScopes }     from '../../scope/capture-scopes/capture-scopes'
+import { captureScopes }     from '../../scope/define-scope'
 import { UseCaseRunner }     from '../../use-case/use-case-runner/use-case-runner'
 import { MODULE_BRAND }      from '../is-module/is-module'
-import { MODULE_NAME }       from '../module-name/module-name'
-import { moduleNameError }   from '../module-name/module-name'
 import type { Reaction }     from '../reaction/reaction'
 import type { Task }         from '../task/task'
 import { useCaseOfTask }     from '../task/task'
@@ -24,6 +22,23 @@ export type TaskSchedules = { define(name: string, cron: string): EventSource<Js
 
 /** What a module is made with, of its context's base: who runs its use cases, and the bus its events go by. */
 export type ModuleBase = { readonly useCaseRunner: UseCaseRunner, readonly bus: EventBus }
+
+/** A module is named with one word in camelCase, `oauthSigningKey`; never `newt…`, as newt's own tables are. */
+const MODULE_NAME = /^(?!newt[A-Z0-9])[a-z][A-Za-z0-9]*$/
+
+/** A word in camelCase, from one in kebab, snake or PascalCase, or from the old `<feature>[<module>]`. */
+const camel = (word: string) => word
+  .replace(/[-_.[\]/]+([a-zA-Z0-9])/g, (_, next: string) => next.toUpperCase())
+  .replace(/\W+$/, '')
+  .replace(/^[A-Z]/, first => first.toLowerCase())
+
+/** The error of a module whose name is not one word in camelCase. */
+function moduleNameError(name: string): Error {
+  const fixed = camel(name)
+  const isNewt = /^newt[A-Z0-9]/.test(name)
+  const advice = isNewt ? ': newt… names newt\'s own tables' : MODULE_NAME.test(fixed) ? `: write '${fixed}'` : ''
+  return new Error(`A module is named with one word in camelCase, as 'oauthSigningKey': '${name}' is not${advice}`)
+}
 
 /** A key of flows says whose wait for each other, as `proposal:42`: it ends a guard's name, so it has no dots or spaces. */
 const FLOW_KEY = /^[^.\s]+$/

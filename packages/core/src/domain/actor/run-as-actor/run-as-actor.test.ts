@@ -2,7 +2,7 @@ import { describe }   from 'bun:test'
 import { expect }     from 'bun:test'
 import { test }       from 'bun:test'
 // --------------------------------------------------------
-import { actorScope } from '../actor-scope/actor-scope'
+import { actorScope } from '../actor'
 import { runAsActor } from './run-as-actor'
 
 describe('runAsActor', () => {

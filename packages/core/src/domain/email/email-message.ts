@@ -1,4 +1,9 @@
-import type { EmailFrom } from './email-from'
+/** Who an email is from: what is left out is the context's own. */
+export type EmailFrom = {
+  /** As it is shown: `Shop`. */
+  name?: string | undefined
+  address?: string | undefined
+}
 
 /** An email to send: its text always, and its HTML for who shows it. */
 export type EmailMessage = {

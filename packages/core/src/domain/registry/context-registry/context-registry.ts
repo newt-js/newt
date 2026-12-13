@@ -1,6 +1,14 @@
-import type { RegisteredModule }       from '../registered-module'
-import type { RegisteredSubscription } from '../registered-subscription'
+import type { RegisteredModule } from '../registered-module'
 
+export type RegisteredSubscription = {
+  event: string
+  strategy: 'handler' | 'fire-and-forget'
+  queue: string | null
+  attempts: number | null
+  filtered: boolean | null
+}
+
+/** What a context holds: its modules and their use cases, the crons of its schedules, and the subscriptions to its events. */
 export class ContextRegistry {
 
   private readonly modules = new Map<string, RegisteredModule>()

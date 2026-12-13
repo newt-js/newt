@@ -1,4 +1,4 @@
-import type { EventPublisher } from '../events/bus/event-publisher'
+import type { EventPublisher } from '../events/bus/event-bus'
 import { UseCaseRunner }       from '../use-case/use-case-runner/use-case-runner'
 import type { Records }        from './records/records'
 import type { StoredRow }      from './records/stored-row'

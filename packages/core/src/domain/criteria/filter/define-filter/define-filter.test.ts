@@ -1,12 +1,13 @@
-import { describe }      from 'bun:test'
-import { expect }        from 'bun:test'
-import { test }          from 'bun:test'
-import { z }             from 'zod'
+import { describe }        from 'bun:test'
+import { expect }          from 'bun:test'
+import { test }            from 'bun:test'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { matches }       from '../../matches/matches'
-import { InvalidFilter } from '../invalid-filter/invalid-filter'
-import { InvalidSort }   from '../invalid-sort/invalid-sort'
-import { defineFilter }  from './define-filter'
+import { ValidationError } from '../../../errors/validation-error/validation-error'
+import { matches }         from '../../matches/matches'
+import { InvalidFilter }   from '../filter'
+import { InvalidSort }     from '../filter'
+import { defineFilter }    from './define-filter'
 
 const ProductFilter = defineFilter({
   price: { field: 'priceCents', value: z.number().int(), ops: ['eq', 'lt', 'gte'] },
@@ -141,6 +142,19 @@ describe('parse and parseSort', () => {
     expect(defineFilter({}, { sort: ['name'] }).toOrder([])).toBeUndefined()
   })
 
+  test('say each issue and where, as validation errors', () => {
+    const filter = (() => { try { ProductFilter.parse({ brand: 5 }) } catch (error) { return error as InvalidFilter } })()!
+    const sort = (() => { try { defineFilter({}, { sort: ['name'] }).parseSort([{ field: 'price' }]) } catch (error) { return error as InvalidSort } })()!
+
+    expect(filter).toBeInstanceOf(ValidationError)
+    expect(filter.code).toBe('invalid_filter')
+    expect(filter.message).toStartWith('The filter is not valid: brand: ')
+    expect(filter.params.issues[0]!.path).toBe('brand')
+    expect(sort).toBeInstanceOf(ValidationError)
+    expect(sort.code).toBe('invalid_sort')
+    expect(sort.message).toStartWith('The sort is not valid: 0.field: ')
+  })
+
   test('say the limits it goes beyond', () => {
     const many = { or: [1, 2, 3, 4].map(value => ({ field: 'price', op: 'eq', value })) }
 
@@ -163,5 +177,11 @@ describe('the limits of a filter', () => {
     expect(ProductFilter.schema.safeParse(wide).error?.issues.map(issue => issue.message)).toEqual(['A filter has at most 3 conditions'])
     expect(ProductFilter.schema.safeParse(hollow).error?.issues.map(issue => issue.message)).toEqual(['A filter has at most 3 conditions'])
     expect(performance.now() - started).toBeLessThan(50)
+  })
+
+  test('count an empty group as a condition', () => {
+    const One = defineFilter({ price: { field: 'priceCents', value: z.number(), ops: ['eq'] } }, { maxConditions: 1 })
+
+    expect(One.schema.safeParse({ and: [{ or: [] }, { or: [] }] }).error?.issues.map(issue => issue.message)).toEqual(['A filter has at most 1 conditions'])
   })
 })

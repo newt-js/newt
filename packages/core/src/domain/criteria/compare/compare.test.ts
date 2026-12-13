@@ -29,6 +29,8 @@ describe('compare', () => {
     expect(compare('\u{1F600}', '～')).toBeGreaterThan(0)
     expect(compare('～', '\u{1F600}')).toBeLessThan(0)
     expect(compare('\u{1F600}', '\u{1F601}')).toBeLessThan(0)
+    expect(compare('\uD7FF', '\uE000')).toBeLessThan(0)
+    expect(compare('a', 'ab')).toBeLessThan(0)
   })
 
   test('null and undefined first', () => {

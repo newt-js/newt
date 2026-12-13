@@ -2,7 +2,7 @@ import { describe }       from 'bun:test'
 import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 // --------------------------------------------------------
-import { UploadTooLarge } from './upload-too-large'
+import { UploadTooLarge } from './files'
 
 describe('UploadTooLarge', () => {
   test('is too large, and says how much it may be', () => {

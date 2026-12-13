@@ -1,5 +1,5 @@
 import type { Actor } from '../actor'
-import { actorScope } from '../actor-scope/actor-scope'
+import { actorScope } from '../actor'
 import { NoActor }    from '../no-actor/no-actor'
 
 export function currentActor(): Actor {

@@ -1,4 +1,4 @@
-import type { EventMeta }   from '../../events/event/event-meta'
+import type { EventMeta }   from '../../events/event/event-record'
 import type { EventSource } from '../../events/subscription/event-source'
 
 /**

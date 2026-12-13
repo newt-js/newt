@@ -4,7 +4,6 @@ import { now }              from '../../clock/now/now'
 import type { Plain }       from '../../value-objects/plain/plain'
 import type { ValueBrand }  from '../../value-objects/plain/plain'
 import { plain }            from '../../value-objects/plain/plain'
-import { InvalidEvent }     from '../invalid-event/invalid-event'
 import type { EventRecord } from './event-record'
 import type { Json }        from './json'
 
@@ -72,4 +71,23 @@ export abstract class DomainEvent<Schema extends z.ZodType> implements EventReco
     return (this.constructor as unknown as { schema: Schema }).schema.parse(this.payload)
   }
 
+}
+
+/**
+ * An event's class: its name, the schema of what it carries, and its constructor. `TPayload` is what its schema makes
+ * of a payload, value objects and all: what a worker is given.
+ */
+export type DomainEventClass<TPayload, TInput = never> = {
+  readonly eventName: string
+  readonly schema: z.ZodType<TPayload, unknown>
+  new(payload: TInput): EventRecord
+}
+
+export class InvalidEvent extends Error {
+  constructor(event: string, error: z.ZodError) {
+    const where = (path: PropertyKey[]) => path.map(String).join('.') || '(root)'
+    super(`${event}'s payload does not pass its schema: ${error.issues.map(issue => `${where(issue.path)}: ${issue.message}`).join('; ')}`)
+    this.name = 'InvalidEvent'
+    this.cause = error
+  }
 }
