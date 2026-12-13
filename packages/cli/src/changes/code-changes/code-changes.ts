@@ -1,16 +1,24 @@
-import { default as ts }                from 'typescript'
+import { default as ts }      from 'typescript'
 // --------------------------------------------------------
-import type { AddClassMemberChange }    from '../../commands/command'
-import type { AddObjectPropertyChange } from '../../commands/command'
-import type { AddReturnedItemChange }   from '../../commands/command'
-import type { AddTypePropertyChange }   from '../../commands/command'
-import { addedImports }                 from '../added-imports/added-imports'
-import { endOfLine }                    from '../added-imports/added-imports'
-import type { ChangeOutcome }           from '../change-outcome'
-import { UPDATED }                      from '../change-outcome'
-import { UP_TO_DATE }                   from '../change-outcome'
-import { notAsWritten }                 from '../change-outcome'
-import type { VirtualFiles }            from '../virtual-files/virtual-files'
+import { addedImports }       from '../added-imports/added-imports'
+import { endOfLine }          from '../added-imports/added-imports'
+import type { ChangeOutcome } from '../change-outcome'
+import { UPDATED }            from '../change-outcome'
+import { UP_TO_DATE }         from '../change-outcome'
+import { notAsWritten }       from '../change-outcome'
+import type { VirtualFiles }  from '../virtual-files/virtual-files'
+
+export type AddClassMemberChange = { action: 'add-class-member', path: string, className: string, name: string, member: string, imports: string[] }
+
+/** A property of an object: one a call is given (`M.initialize(base, { … })`), or the one a field starts as (`readonly events = { … }`). */
+export type AddObjectPropertyChange = { action: 'add-object-property', path: string, key: string, value: string, imports: string[] }
+  & ({ call: string, argument: number, createArgument?: boolean } | { field: string })
+
+/** A property of a type, `type X = { … }`. */
+export type AddTypePropertyChange = { action: 'add-type-property', path: string, type: string, key: string, value: string, imports: string[] }
+
+/** An item of the list a function returns, `return [sales]`. */
+export type AddReturnedItemChange = { action: 'add-returned-item', path: string, function: string, item: string }
 
 /** The name a member of a class, an object or a type is declared by: `a`, `'a'`, `#a` or `['a']` are all `a`. */
 export function nameOf({ name }: { name?: ts.PropertyName | undefined }): string | undefined {

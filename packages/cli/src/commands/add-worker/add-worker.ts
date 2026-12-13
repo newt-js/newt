@@ -1,5 +1,6 @@
 import { join }             from 'node:path'
 // --------------------------------------------------------
+import type { FileChange }  from '../../changes/apply-change/apply-change'
 import { contextNames }     from '../../names/names'
 import { moduleNames }      from '../../names/names'
 import { pieceNames }       from '../../names/names'
@@ -15,7 +16,6 @@ import { workerTest }       from '../../templates/pieces/worker-ts'
 import { workerTs }         from '../../templates/pieces/worker-ts'
 import { BACKEND_OPTION }   from '../command'
 import { CommandError }     from '../command'
-import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
 
 const USAGE = 'newt add worker takes the module, its use case and --on the event of another module, as in newt add worker sales/order mark-paid --on customer/created for one of its context, or --on auth/user/created for one of a module another context publishes'

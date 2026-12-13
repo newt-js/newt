@@ -1,7 +1,7 @@
 import { basename }               from 'node:path'
 import { join }                   from 'node:path'
 // --------------------------------------------------------
-import type { FileChange }        from '../../../commands/command'
+import type { FileChange }        from '../../../changes/apply-change/apply-change'
 import { backendTemplate }        from '../../backend/backend-template/backend-template'
 import { BUN_INIT_INDEX_TS }      from '../../backend/bun-init/bun-init'
 import { BUN_INIT_TSCONFIG_JSON } from '../../backend/bun-init/bun-init'

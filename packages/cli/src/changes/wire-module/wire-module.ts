@@ -1,12 +1,15 @@
-import { default as ts }         from 'typescript'
+import { default as ts }      from 'typescript'
 // --------------------------------------------------------
-import type { WireModuleChange } from '../../commands/command'
-import { addedImports }          from '../added-imports/added-imports'
-import type { ChangeOutcome }    from '../change-outcome'
-import { UPDATED }               from '../change-outcome'
-import { UP_TO_DATE }            from '../change-outcome'
-import { notAsWritten }          from '../change-outcome'
-import type { VirtualFiles }     from '../virtual-files/virtual-files'
+import { addedImports }       from '../added-imports/added-imports'
+import type { ChangeOutcome } from '../change-outcome'
+import { UPDATED }            from '../change-outcome'
+import { UP_TO_DATE }         from '../change-outcome'
+import { notAsWritten }       from '../change-outcome'
+import type { TextEdit }      from '../text-edits'
+import { appliedEdits }       from '../text-edits'
+import type { VirtualFiles }  from '../virtual-files/virtual-files'
+
+export type WireModuleChange = { action: 'wire-module', path: string, className: string, name: string, type: string, declaration: string, imports: string[] }
 
 type Body = ts.Block
 
@@ -23,9 +26,6 @@ type Holder = {
   parameter: ts.ParameterDeclaration & { name: ts.Identifier, type: ts.TypeLiteralNode }
   superCall: ts.ExpressionStatement
 }
-
-/** `text` put at `at`, in place of the `length` characters there, if any. */
-type Edit = { at: number, text: string, length?: number }
 
 const isNamed = (node: ts.Node, name: string) => ts.isIdentifier(node) && node.text === name
 
@@ -66,12 +66,12 @@ const lineEndOf = (text: string, at: number) => text.indexOf('\n', at) + 1
 const indentOf = (text: string, node: ts.Node) => text.slice(lineStartOf(text, node.getStart()), node.getStart())
 
 /** A new line, as indented as the one at `after`, right after it. */
-const lineAfter = (text: string, after: ts.Node, line: string): Edit => ({ at: lineEndOf(text, after.getEnd()), text: `${indentOf(text, after)}${line}\n` })
+const lineAfter = (text: string, after: ts.Node, line: string): TextEdit => ({ from: lineEndOf(text, after.getEnd()), text: `${indentOf(text, after)}${line}\n` })
 
 /** The shorthand `name` in the object the `new` is given: `{ a, name }`. */
-function givenEdit(text: string, given: ts.ObjectLiteralExpression, name: string): Edit {
+function givenEdit(text: string, given: ts.ObjectLiteralExpression, name: string): TextEdit {
   const last = given.properties.at(-1)
-  const edit = last ? { at: last.getEnd(), text: `, ${name}` } : { at: given.getStart() + 1, text: ` ${name} ` }
+  const edit = last ? { from: last.getEnd(), text: `, ${name}` } : { from: given.getStart() + 1, text: ` ${name} ` }
   const start = lineStartOf(text, given.getStart())
   const line = text.slice(start, lineEndOf(text, given.getEnd()) - 1)
   const onOneLine = !text.slice(given.getStart(), given.getEnd()).includes('\n')
@@ -80,28 +80,28 @@ function givenEdit(text: string, given: ts.ObjectLiteralExpression, name: string
   const indent = /^[ \t]*/.exec(line)![0]
   const names = [...given.properties.map(each => each.getText()), name]
   const each = names.map(one => `${indent}  ${one},\n`).join('')
-  return { at: given.getStart(), length: given.getEnd() - given.getStart(), text: `{\n${each}${indent}}` }
+  return { from: given.getStart(), to: given.getEnd(), text: `{\n${each}${indent}}` }
 }
 
 /** `name: Type,` in the type literal of the constructor's parameter, on its own line. */
-function memberEdits(text: string, parameter: Holder['parameter'], member: string): Edit[] {
+function memberEdits(text: string, parameter: Holder['parameter'], member: string): TextEdit[] {
   const { type } = parameter
   const last = type.members.at(-1)
   if (!last) {
     const indent = indentOf(text, parameter)
-    return [{ at: type.getStart() + 1, text: `\n${indent}  ${member},\n${indent}` }]
+    return [{ from: type.getStart() + 1, text: `\n${indent}  ${member},\n${indent}` }]
   }
   // The last one without its separator, as some formatters leave it, takes one before the new one comes.
   const separated = /[,;]$/.test(text.slice(last.getStart(), last.getEnd()))
-  return [...separated ? [] : [{ at: last.getEnd(), text: ',' }], lineAfter(text, last, `${member},`)]
+  return [...separated ? [] : [{ from: last.getEnd(), text: ',' }], lineAfter(text, last, `${member},`)]
 }
 
 /** `private readonly name: Type` after the class's fields, or before its constructor when it has none. */
-function fieldEdit(text: string, fields: ts.PropertyDeclaration[], constructor: ts.ConstructorDeclaration, field: string): Edit {
+function fieldEdit(text: string, fields: ts.PropertyDeclaration[], constructor: ts.ConstructorDeclaration, field: string): TextEdit {
   const last = fields.at(-1)
   if (last) return lineAfter(text, last, field)
   const start = lineStartOf(text, constructor.getStart())
-  return { at: start, text: `${indentOf(text, constructor)}${field}\n\n` }
+  return { from: start, text: `${indentOf(text, constructor)}${field}\n\n` }
 }
 
 /**
@@ -118,9 +118,9 @@ export async function wireModule({ path, className, name, type, declaration, imp
     return notAsWritten(`${path} is not as newt wrote it, so newt did not change it: add ${what}`)
   }
   const { initialize, returned, given, fields, constructor, parameter, superCall } = found
-  const edits: Edit[] = []
+  const edits: TextEdit[] = []
   if (!initialize.body.statements.some(each => declares(each, name))) {
-    edits.push({ at: lineStartOf(text, returned.getStart()), text: `${indentOf(text, returned)}${declaration.trim()}\n` })
+    edits.push({ from: lineStartOf(text, returned.getStart()), text: `${indentOf(text, returned)}${declaration.trim()}\n` })
   }
   if (!given.properties.some(each => each.name !== undefined && isNamed(each.name, name))) {
     edits.push(givenEdit(text, given, name))
@@ -138,9 +138,6 @@ export async function wireModule({ path, className, name, type, declaration, imp
     edits.push(lineAfter(text, after, `this.${name} = ${parameter.name.text}.${name}`))
   }
   if (edits.length === 0 && addedImports(text, imports) === text) return UP_TO_DATE
-  const edited = edits
-    .sort((one, other) => other.at - one.at)
-    .reduce((current, edit) => `${current.slice(0, edit.at)}${edit.text}${current.slice(edit.at + (edit.length ?? 0))}`, text)
-  await files.write(path, addedImports(edited, imports))
+  await files.write(path, addedImports(appliedEdits(text, edits), imports))
   return UPDATED
 }

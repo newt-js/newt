@@ -1,12 +1,17 @@
-import { default as ts }            from 'typescript'
+import { default as ts }      from 'typescript'
 // --------------------------------------------------------
-import type { RemoveJsonKeyChange } from '../../commands/command'
-import { CREATED }                  from '../change-outcome'
-import type { ChangeOutcome }       from '../change-outcome'
-import { UPDATED }                  from '../change-outcome'
-import { UP_TO_DATE }               from '../change-outcome'
-import { nameOf }                   from '../code-changes/code-changes'
-import type { VirtualFiles }        from '../virtual-files/virtual-files'
+import { CREATED }            from '../change-outcome'
+import type { ChangeOutcome } from '../change-outcome'
+import { UPDATED }            from '../change-outcome'
+import { UP_TO_DATE }         from '../change-outcome'
+import { nameOf }             from '../code-changes/code-changes'
+import type { TextEdit }      from '../text-edits'
+import { appliedEdits }       from '../text-edits'
+import type { VirtualFiles }  from '../virtual-files/virtual-files'
+
+export type CompleteJsonChange = { action: 'complete-json', path: string, values: Record<string, unknown> }
+
+export type RemoveJsonKeyChange = { action: 'remove-json-key', path: string, in?: string, key: string, value: unknown, whenMissing: string }
 
 const DEFAULT_INDENT = '  '
 
@@ -122,20 +127,13 @@ function jsonInsertion(text: string, source: ts.SourceFile, container: Container
   const trailing = comma !== -1 && comma < end - 1 && text.slice(last.getEnd(), comma).trim() === ''
   const at = trailing ? comma + 1 : last.getEnd()
   if (!multiline) {
-    return { from: at, to: at, text: `${trailing ? ' ' : ', '}${entries.join(', ')}${trailing ? ',' : ''}` }
+    return { from: at, text: `${trailing ? ' ' : ', '}${entries.join(', ')}${trailing ? ',' : ''}` }
   }
   const indent = /([ \t]*)$/.exec(text.slice(0, last.getStart(source)))?.[1] ?? `${closing}${unit}`
-  return { from: at, to: at, text: `${trailing ? '' : ','}\n${indent}${entries.join(`,\n${indent}`)}${trailing ? ',' : ''}` }
+  return { from: at, text: `${trailing ? '' : ','}\n${indent}${entries.join(`,\n${indent}`)}${trailing ? ',' : ''}` }
 }
 
 /** The value a node of a JSON or JSONC file holds. */
 function jsonValue(text: string, node: ts.Node, source: ts.SourceFile): unknown {
   return (ts.parseConfigFileTextToJson('value.json', `{"value": ${text.slice(node.getStart(source), node.getEnd())}}`).config as { value: unknown }).value
-}
-
-type TextEdit = { from: number, to: number, text: string }
-
-/** `text` with each edit made, by the positions in the text as it was. */
-function appliedEdits(text: string, edits: TextEdit[]): string {
-  return edits.toSorted((a, b) => b.from - a.from).reduce((edited, { from, to, text: inserted }) => `${edited.slice(0, from)}${inserted}${edited.slice(to)}`, text)
 }

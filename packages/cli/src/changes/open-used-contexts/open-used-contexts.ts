@@ -1,13 +1,17 @@
-import { default as ts }               from 'typescript'
+import { default as ts }      from 'typescript'
 // --------------------------------------------------------
-import type { OpenUsedContextsChange } from '../../commands/command'
-import type { UsedContext }            from '../../commands/command'
-import { addedImports }                from '../added-imports/added-imports'
-import type { ChangeOutcome }          from '../change-outcome'
-import { UPDATED }                     from '../change-outcome'
-import { UP_TO_DATE }                  from '../change-outcome'
-import { notAsWritten }                from '../change-outcome'
-import type { VirtualFiles }           from '../virtual-files/virtual-files'
+import { addedImports }       from '../added-imports/added-imports'
+import type { ChangeOutcome } from '../change-outcome'
+import { UPDATED }            from '../change-outcome'
+import { UP_TO_DATE }         from '../change-outcome'
+import { notAsWritten }       from '../change-outcome'
+import type { VirtualFiles }  from '../virtual-files/virtual-files'
+
+/** A context another opens with, in a module's test: opened in memory before its context is initialized, and closed after it. */
+export type UsedContext = { type: string, camel: string, folder: string, uses: string[] }
+
+/** The contexts a module's test opens, in the order they are opened, and those its own context is initialized with. */
+export type OpenUsedContextsChange = { action: 'open-used-contexts', path: string, context: string, opened: UsedContext[], uses: string[], imports: string[] }
 
 const MAX = 80
 

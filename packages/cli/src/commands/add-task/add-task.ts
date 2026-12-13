@@ -1,5 +1,6 @@
 import { join }             from 'node:path'
 // --------------------------------------------------------
+import type { FileChange }  from '../../changes/apply-change/apply-change'
 import { useCaseNames }     from '../../names/names'
 import { classMembers }     from '../../project/project'
 import { findModule }       from '../../project/project'
@@ -11,7 +12,6 @@ import { taskFile }         from '../../templates/pieces/task-ts'
 import { taskTs }           from '../../templates/pieces/task-ts'
 import { BACKEND_OPTION }   from '../command'
 import { CommandError }     from '../command'
-import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
 
 const FIELDS = [
