@@ -1,12 +1,14 @@
-import { TSESLint }     from '@typescript-eslint/utils'
-import { TSESTree }     from '@typescript-eslint/utils'
-import { realpathSync } from 'node:fs'
-import { statSync }     from 'node:fs'
-import { basename }     from 'node:path'
-import { dirname }      from 'node:path'
-import { isAbsolute }   from 'node:path'
-import { posix }        from 'node:path'
-import { resolve }      from 'node:path'
+import { TSESLint }      from '@typescript-eslint/utils'
+import { TSESTree }      from '@typescript-eslint/utils'
+import { readFileSync }  from 'node:fs'
+import { realpathSync }  from 'node:fs'
+import { statSync }      from 'node:fs'
+import { basename }      from 'node:path'
+import { dirname }       from 'node:path'
+import { isAbsolute }    from 'node:path'
+import { posix }         from 'node:path'
+import { resolve }       from 'node:path'
+import { default as ts } from 'typescript'
 
 /** What a rule of newt is given: its options, the file and the source it reads. */
 export type Context = Readonly<TSESLint.RuleContext<string, readonly unknown[]>>
@@ -153,6 +155,28 @@ export function appPlaceOf(context: Context, folder: string): AppPlace | null {
   const app = `${contexts}/${own}/app/`
   const file = real(slashed(context.physicalFilename))
   return file.startsWith(app) ? { context: own, inside: file.slice(app.length) } : null
+}
+
+/**
+ * A reader of files that reads each one again only when it changes: `read` gets its text
+ * (`''` for a file that is not there) and its path.
+ */
+export function keptBy<T>(read: (text: string, file: string) => T): (file: string) => T {
+  const kept = new Map<string, { stamp: number, value: T }>()
+  return file => {
+    const stats = statSync(file, { throwIfNoEntry: false })
+    const stamp = stats?.isFile() ? stats.mtimeMs : 0
+    const known = kept.get(file)
+    if (known?.stamp === stamp) return known.value
+    const value = read(stamp ? readFileSync(file, 'utf8') : '', file)
+    kept.set(file, { stamp, value })
+    return value
+  }
+}
+
+/** The files a file's text imports by a relative path, as the paths they point at. */
+export function relativeImports(text: string, file: string): string[] {
+  return ts.preProcessFile(text, true, true).importedFiles.map(each => each.fileName).filter(specifier => specifier.startsWith('.')).map(specifier => target(file, specifier))
 }
 
 /** The file a relative import points at. */
