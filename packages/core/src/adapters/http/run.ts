@@ -58,6 +58,26 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
   if (withoutContexts && withoutContexts !== platform) {
     throw new Error(`platformWithoutContexts is not the platform of ${contexts.map(context => context.name).join(', ')}: give them the same, or none`)
   }
+  // Its site's app path takes its pages or its app, and they are set before it runs: once it does, setting them throws.
+  for (const context of contexts) {
+    const { site, app, pages } = context.base
+    if (pages && app) {
+      throw new Error(`${context.name} has both pages and an app: its site's app path takes one`)
+    }
+    if (pages && pages.prefix !== site.app) {
+      throw new Error(`${context.name}'s pages are at ${pages.prefix || '/'}: its site has its app at ${site.app || '/'}`)
+    }
+  }
+  for (const context of contexts) {
+    const { pages } = context.base
+    Object.defineProperty(context.base, 'pages', {
+      configurable: true,
+      get: () => pages,
+      set: () => {
+        throw new Error(`${context.name}'s pages are set after it runs: set them in open`)
+      },
+    })
+  }
   let server: Bun.Server<undefined> | undefined
   if (options.serve) {
     server = serveContexts({ ...options.serve, health: options.serve.health ?? true }, sitesOf(contexts))
@@ -140,18 +160,12 @@ export function siteOf(context: string, given: Partial<Site> = {}): Site {
 
 /**
  * Where serve answers each context. Two that answer at one path of one host stop it before anything starts; one under
- * the other is fine, as the longer path answers first. Its site's app path takes its pages or its app: both stop it too.
+ * the other is fine, as the longer path answers first.
  */
 function sitesOf(contexts: ContextToRun[]): ServedSite[] {
   const taken = new Map<string, string>()
   return contexts.map(context => {
     const { site, router, app, pages } = context.base
-    if (pages && app) {
-      throw new Error(`${context.name} has both pages and an app: its site's app path takes one`)
-    }
-    if (pages && pages.prefix !== site.app) {
-      throw new Error(`${context.name}'s pages are at ${pages.prefix || '/'}: its site has its app at ${site.app || '/'}`)
-    }
     const hosts = site.host ? (site.subdomains ? [site.host, `*.${site.host}`] : [site.host]) : []
     const paths = [site.api, ...app || pages ? [site.app] : []]
     for (const host of hosts.length > 0 ? hosts : ['']) {

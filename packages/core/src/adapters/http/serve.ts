@@ -127,15 +127,21 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (options.health && (path === HEALTH_PATH || here.some(({ name, router }) => router && path === `/${name}${HEALTH_PATH}`))) {
       return Response.json({ status: stopping ? 'stopping' : 'ok' }, { status: stopping ? 503 : 200 })
     }
-    // A route of their APIs or of their pages, or else, to a GET or a HEAD, the app at the longest path it is under.
-    const answered = answerOf(here.flatMap(routersOf), request)
-    if (answered) return answered
+    // The longest path it is under owns it, of their APIs, their pages and, to a GET or a HEAD, their apps: a route of
+    // a router, or the app; one under the other answers in its place.
+    const routers = here.flatMap(routersOf)
+    const holder = Math.max(-1, ...routers.filter(router => under(path, router.prefix)).map(router => router.prefix.length))
     const site = request.method === 'GET' || request.method === 'HEAD'
       ? here.filter(each => apps.has(each.name) && under(path, each.app)).sort((a, b) => b.app.length - a.app.length)[0]
       : undefined
+    if (site && site.app.length > holder) return apps.get(site.name)!(request, server)
+    const answered = answerOf(routers, request)
+    if (answered) return answered
     if (site) return apps.get(site.name)!(request, server)
     if (owned) return notFound()
     const frontend = frontends.find(({ prefix }) => under(path, prefix))
+    // Pages at the root hold what no route takes, but for serve's own routes and a frontend at a longer path.
+    if (here.some(({ pages }) => pages?.prefix === '')) return answerOf(own, request) ?? (frontend?.prefix ? frontend.answer(request, server) : notFound())
     return answerOf(own, request) ?? (frontend ? frontend.answer(request, server) : new Response('Not found', { status: 404 }))
   }
   const secured = (response: Response) => {

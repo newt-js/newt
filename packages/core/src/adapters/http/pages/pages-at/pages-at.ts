@@ -7,6 +7,7 @@ import type { HttpRequest }    from '../../../../application/http/request'
 import { HttpRouter }          from '../../../../application/http/router/http-router'
 import type { Authenticator }  from '../../../../application/http/session'
 import { runAsActor }          from '../../../../domain/actor/actor'
+import { takesGzip }           from '../../frontend'
 import { DONE }                from '../action/action'
 import { FORM }                from '../action/action'
 import { INPUT }               from '../action/action'
@@ -142,7 +143,7 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
     }, { public: true })
   }
   // Datastar, from newt and not a CDN: it works offline, and always at the version newt was tested with. Imported here,
-  // not at the top: @newt-js/html is optional, and a backend without pages never loads it.
+  // not at the top: @newt-js/html is a dependency, loaded only as a backend with pages runs.
   const { DATASTAR_FILE, DATASTAR_VERSION, Html } = await import('@newt-js/html')
   // Its version in the path, so a browser keeps it until it changes.
   const datastar = `/_newt/datastar@${DATASTAR_VERSION}.js`
@@ -290,15 +291,6 @@ async function sentSignalsOf(request: Request): Promise<unknown> {
 function ownSignalsOf(signals: unknown, name: string): Record<string, unknown> {
   const own = typeof signals === 'object' && signals !== null ? (signals as Record<string, unknown>)[name] : undefined
   return typeof own === 'object' && own !== null && !Array.isArray(own) ? own as Record<string, unknown> : {}
-}
-
-/** Whether an Accept-Encoding takes gzip: named, and not with q=0. */
-function takesGzip(header: string | null): boolean {
-  return (header ?? '').split(',').some((each) => {
-    const [coding, ...parameters] = each.split(';').map(part => part.trim().toLowerCase())
-    const q = parameters.find(part => part.startsWith('q='))
-    return coding === 'gzip' && (q === undefined || Number(q.slice(2)) > 0)
-  })
 }
 
 /** What the page sent with an action as it painted it, as its `post` put it in the query: an object, or a 400. */

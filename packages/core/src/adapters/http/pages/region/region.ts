@@ -142,7 +142,7 @@ export async function paintRegion(definition: RegionDefinition, given: unknown, 
   if (/\sid=/.test(opening[2]!)) {
     throw new Error(`The region ${name} paints an element with an id of its own: newt gives it its name, ${name}`)
   }
-  // Imported here: @newt-js/html is optional, and a backend without pages never loads it.
+  // Imported here: @newt-js/html is a dependency, loaded only as a backend with pages runs.
   const { Html } = await import('@newt-js/html')
   const endpoint = endpoints.get(definition)
   // Its items, each by its key: the one an event names is asked for alone, and said whether the page has it. With no
