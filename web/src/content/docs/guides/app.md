@@ -40,7 +40,7 @@ import { join } from 'node:path'
 
 The folder cannot be one that holds the backend, since everything in it would be served, `.env` included.
 
-An app at a path of its own, `{ path: '/spa', app }`, answers at `/tasks/spa/`, and its pages are told so; `/tasks/spa` without its `/` gets a 301 to it, so relative links in its page work. A path is `/` or segments of letters, digits, `-`, `_`, `~` and `.`, never `.` or `..`: anything else throws as it starts. Under an app or files, a method other than `GET` or `HEAD` is a 404. A route of the pages still answers first: pages at the root with `/:slug` take `/tasks/spa` itself, never what is under it. Two things at one path of one host, apps, files, pages or APIs, of one context or of two, throw before anything starts; one under another is fine, as the longer path answers first.
+An app at a path of its own, `{ path: '/spa', app }`, answers at `/tasks/spa/`, and its pages are told so; `/tasks/spa` without its `/` gets a 301 to it, so relative links in its page work. A path is `/` or segments of letters, digits and `- _ ~ . @ + ( ) ! $ & ' , ; =`, never `.` or `..`, nor anything to encode, `:` or `*`: anything else throws as it starts. Under an app or files, a method other than `GET` or `HEAD` is a 404. A route of the pages still answers first: pages at the root with `/:slug` take `/tasks/spa` itself, never what is under it. Two things at one path of one host, apps, files, pages or APIs, of one context or of two, throw before anything starts; one under another is fine, as the longer path answers first.
 
 ### Files as they are
 

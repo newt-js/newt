@@ -284,10 +284,22 @@ function atAppPath(list: ts.Expression | 'unread' | undefined, from: ts.Node): b
   })
 }
 
-/** Whether an object gives `files` a call, as `files: localFiles()`: the adapter of its storage, which is now `storage`. */
-const filesAsStorage = (object: ts.ObjectLiteralExpression | undefined) => (object?.properties ?? []).some(property =>
-  ts.isPropertyAssignment(property) && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) && property.name.text === 'files'
-  && ts.isCallExpression(unwrapped(property.initializer)))
+/** The names a file imports from newt's core, `@newt-js/core` or one of its entry points, as it calls them. */
+const coreImports = (source: ts.SourceFile) => new Set(source.statements.flatMap(statement =>
+  ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && /^@newt-js\/core(\/|$)/.test(statement.moduleSpecifier.text)
+  && statement.importClause?.namedBindings && ts.isNamedImports(statement.importClause.namedBindings)
+    ? statement.importClause.namedBindings.elements.map(each => each.name.text)
+    : []))
+
+/**
+ * Whether an object gives `files` the call of an adapter of newt's core, as `files: localFiles()`: the adapter of its
+ * storage, which is now `storage`. A call of its own, `files: docsFolders()`, is not.
+ */
+const filesAsStorage = (object: ts.ObjectLiteralExpression | undefined, fromCore: Set<string>) => (object?.properties ?? []).some(property => {
+  if (!ts.isPropertyAssignment(property) || !(ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) || property.name.text !== 'files') return false
+  const given = unwrapped(property.initializer)
+  return ts.isCallExpression(given) && ts.isIdentifier(given.expression) && fromCore.has(given.expression.text)
+})
 
 /** Whether an object gives `apps` or `files` one at its site's app path, or may: `apps: undefined`, `apps: []` or those at paths of their own are none. */
 const namesAtAppPath = (object: ts.ObjectLiteralExpression | undefined) => (object?.properties ?? []).some(property => {
@@ -323,14 +335,16 @@ const isBasePages = (node: ts.Expression) => ts.isPropertyAccessExpression(node)
  * is at that path. `apps: undefined`, an empty list and those at paths of their own are none. What it cannot see by
  * reading, a spread of the options, an alias of ContextBase, a computed key or an object made elsewhere, it leaves to
  * runContexts, which refuses both as it starts. A path is read as it is written or by the constant it names.
- * `filesAsStorage`, when it gives `files` a call, the adapter of its storage as it was named before. `pages`, when it gives its base its pages: a call to `pagesAt(…)`, or `base.pages`/`<x>.base.pages`
+ * `filesAsStorage`, when it gives `files` the call of an adapter it imports from newt's core, its storage as it was
+ * named before. `pages`, when it gives its base its pages: a call to `pagesAt(…)`, or `base.pages`/`<x>.base.pages`
  * assigned. `authenticate`, when it imports or declares one.
  */
 export function contextScreens(code: string): { atAppPath: boolean, filesAsStorage: boolean, pages: boolean, authenticate: boolean } {
   const source = ts.createSourceFile('context.ts', code, ts.ScriptTarget.Latest, true)
   const opens = (node: ts.Node): node is ts.CallExpression => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
     && node.expression.name.text === 'open' && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'ContextBase'
-  const storageGiven = firstIn(source, node => opens(node) && filesAsStorage(objectGiven(node, 0)) ? true : undefined) ?? false
+  const fromCore = coreImports(source)
+  const storageGiven = firstIn(source, node => opens(node) && filesAsStorage(objectGiven(node, 0), fromCore) ? true : undefined) ?? false
   const atAppPath = firstIn(source, node => {
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) || node.expression.name.text !== 'open') return undefined
     const { expression } = node.expression

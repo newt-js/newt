@@ -110,12 +110,17 @@ describe('contextScreens', () => {
     expect(atAppPath("// apps: [{ path: '/' }]\nawait ContextBase.open({ name: 'a' })")).toBe(false)
   })
 
-  test('the adapter of its storage given as files, as it was named before: a call, never a list', () => {
+  test('the adapter of its storage given as files, as it was named before: the call of one it imports from newt\'s core, never one of its own', () => {
     const asStorage = (code: string) => contextScreens(code).filesAsStorage
-    expect(asStorage("await ContextBase.open({ name: 'a', files: localFiles() })")).toBe(true)
-    expect(asStorage("const options = { files: s3Files() }\nawait ContextBase.open(options)")).toBe(true)
-    expect(asStorage("await ContextBase.open({ name: 'a', storage: localFiles(), files: [{ path: '/docs', folder: 'x' }] })")).toBe(false)
-    expect(asStorage("other.open({ files: localFiles() })")).toBe(false)
+    const local = "import { localFiles } from '@newt-js/core/files/local'\n"
+    expect(asStorage(`${local}await ContextBase.open({ name: 'a', files: localFiles() })`)).toBe(true)
+    expect(asStorage("import { s3Files } from '@newt-js/core/files/s3'\nconst options = { files: s3Files() }\nawait ContextBase.open(options)")).toBe(true)
+    expect(asStorage("import { memoryFiles } from '@newt-js/core'\nawait ContextBase.open({ files: memoryFiles() as never })")).toBe(true)
+    expect(asStorage(`${local}await ContextBase.open({ name: 'a', storage: localFiles(), files: [{ path: '/docs', folder: 'x' }] })`)).toBe(false)
+    expect(asStorage(`${local}await ContextBase.open({ files: docsFolders() })`)).toBe(false)
+    expect(asStorage(`${local}await ContextBase.open({ files: [{ path: '/docs', folder: 'x' }].map(each => each) })`)).toBe(false)
+    expect(asStorage("import { localFiles } from './mine'\nawait ContextBase.open({ files: localFiles() })")).toBe(false)
+    expect(asStorage(`${local}other.open({ files: localFiles() })`)).toBe(false)
   })
 
   test('pages given: pagesAt, or its base\'s pages assigned; never another pages', () => {

@@ -60,9 +60,11 @@ export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | fals
     if (!fallback) {
       const found = await fileAt(folder, pathname.endsWith('/') ? `${pathname}index.html` : pathname, { wellKnown: true })
       if (found) return answerWith(found, request)
-      // A folder asked for without its /: there, its page's relative links would miss.
-      const folderPage = pathname.endsWith('/') ? null : await fileAt(folder, `${pathname}/index.html`, { wellKnown: true })
-      return folderPage ? new Response(null, { status: 301, headers: { location: `${url.pathname}/${url.search}` } }) : null
+      // A folder asked for without its /: there, its page's relative links would miss. Only a path as plain as it is
+      // asked for moves, to a Location made from its own segments under the base: never another host.
+      const plain = pathname.endsWith('/') ? null : plainPath(pathname)
+      const folderPage = plain === null ? null : await fileAt(folder, `${plain}/index.html`, { wellKnown: true })
+      return folderPage ? new Response(null, { status: 301, headers: { location: `${base}${plain}/${url.search}` } }) : null
     }
     if (!(await index.exists())) {
       return new Response('The frontend is not built: its folder has no index.html', { status: 503 })
@@ -110,6 +112,21 @@ export function takesGzip(header: string | null): boolean {
     const q = parameters.find(part => part.startsWith('q='))
     return coding === 'gzip' && (q === undefined || Number(q.slice(2)) > 0)
   })
+}
+
+/**
+ * A path as it is, its segments decoded and encoded again: null for one that does not say the same so, with an empty
+ * segment, a `.` or `..`, an encoded `/` or a `\`, which a Location could take to another host.
+ */
+function plainPath(pathname: string): string | null {
+  try {
+    if (!pathname.startsWith('/') || /%2f|%5c|\\/i.test(pathname)) return null
+    const segments = pathname.slice(1).split('/').map(decodeURIComponent)
+    if (segments.some(segment => segment === '' || segment === '.' || segment === '..' || segment.includes('\0'))) return null
+    return `/${segments.map(encodeURIComponent).join('/')}`
+  } catch {
+    return null
+  }
 }
 
 /**

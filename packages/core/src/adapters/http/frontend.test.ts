@@ -151,6 +151,16 @@ describe('serveFrontend', () => {
     expect([moved.status, moved.headers.get('location')]).toEqual([301, '/docs/guide/?v=1'])
     expect(await (await get('/docs/.well-known/security.txt'))!.text()).toBe('Contact: x')
     expect(await get('/docs/guide/.well-known')).toBeNull()
+    // A Location is made of the path's own segments under its base: never another host, never a path that says it otherwise.
+    const atRoot = serveFrontend(folder, undefined, '', { fallback: false })
+    const raw = (path: string) => atRoot(new Request(`http://app.test${path}`))
+    for (const path of ['//evil.com/..%2f', '//evil.com/..%2F..%2Fguide', '///evil.com/..%2f', '/\\evil.com/..%2f', '/%5cevil.com/..%2fguide', '/guide/..%2f..%2fguide', '/guide%2f']) {
+      const answer = await raw(path)
+      expect([path, answer?.status ?? null, answer?.headers.get('location') ?? null]).toEqual([path, null, null])
+    }
+    expect((await raw('/guide?next=//evil.com'))!.headers.get('location')).toBe('/guide/?next=//evil.com')
+    await Bun.write(join(folder, 'a b', 'index.html'), 'spaced folder')
+    expect((await raw('/a%20b'))!.headers.get('location')).toBe('/a%20b/')
     // With its fallback, .well-known is a dotfolder as any other: the page.
     expect(await (await serveFrontend(folder)(new Request('http://app.test/.well-known/security.txt'))).text()).toBe('<div id="root"></div>')
     const empty = await mkdtemp(join(tmpdir(), 'newt-files-'))

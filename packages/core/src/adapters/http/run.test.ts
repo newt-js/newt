@@ -137,7 +137,7 @@ describe('runContexts', () => {
       import { runContexts } from '${join(import.meta.dir, 'run')}'
       import { Platform } from '${join(import.meta.dir, '../../application/platform/platform/platform')}'
       import { MemoryCluster } from '${join(import.meta.dir, '../../application/cluster/memory-cluster/memory-cluster')}'
-      const base = { platform: new Platform({ cluster: new MemoryCluster() }), apps: [], files: [] }
+      const base = { platform: new Platform({ cluster: new MemoryCluster() }), site: { app: '', api: '/api' }, apps: [], files: [] }
       const context = name => ({ name, base, start: () => console.log(name, 'started'), stopWorker: async () => {}, close: async () => console.log(name, 'stopped') })
       runContexts([context('auth'), context('shop')])
       process.kill(process.pid, 'SIGTERM')
@@ -154,7 +154,7 @@ describe('runContexts', () => {
       import { runContexts } from '${join(import.meta.dir, 'run')}'
       import { Platform } from '${join(import.meta.dir, '../../application/platform/platform/platform')}'
       import { MemoryCluster } from '${join(import.meta.dir, '../../application/cluster/memory-cluster/memory-cluster')}'
-      const base = { platform: new Platform({ cluster: new MemoryCluster() }), apps: [], files: [] }
+      const base = { platform: new Platform({ cluster: new MemoryCluster() }), site: { app: '', api: '/api' }, apps: [], files: [] }
       const context = name => ({ name, base, start: () => {}, stopWorker: async () => {}, close: async () => {
         console.log(name, 'closing')
         if (name === 'shop') throw new Error('shop would not close')
@@ -579,24 +579,58 @@ describe('runContexts, one server for every context', () => {
       expect(refused([context('panel', [], { apps: [{ path: '/spa', app: BUILT }], files: [{ path: '/spa/', folder: docs }], site })])).toThrow('panel\'s app at /spa and its files at /spa/ both answer at /spa')
       expect(refused([context('panel', [], { apps: [{ path: '/api', app: BUILT }], site })])).toThrow('panel\'s app at /api and its API both answer at /api')
       expect(refused([context('panel', [], { files: [{ path: '/notes', folder: docs }], site }), context('notes', [], { page: '/' })])).toThrow('panel and notes both answer at /notes')
-      for (const path of ['spa', '', '//', '/a//b', '/..', '/a/./b', '/.', '/ayuda/canción', '/ayuda/canci%C3%B3n', '/a b', '/a?b', '/a#b', '/*', '/:id']) {
-        expect(refused([context('panel', [], { apps: [{ path, app: BUILT }], site })])).toThrow(`panel's app path is ${path}: write / or its segments, each of letters, digits, -, _, ~ or . and never . or .., as /spa or /help/guides`)
+      for (const path of ['spa', '', '//', '/a//b', '/..', '/a/./b', '/.', '/ayuda/canción', '/ayuda/canci%C3%B3n', '/a b', '/a?b', '/a#b', '/*', '/:id', '/a\\b', '/a%2fb']) {
+        expect(refused([context('panel', [], { apps: [{ path, app: BUILT }], site })])).toThrow(`panel's app path is ${path}: write / or its segments, each of letters, digits and - _ ~ . @ + ( ) ! $ & ' , ; =, never . or .., as /spa or /help/guides`)
       }
       expect(refused([context('panel', [], { files: [{ path: '/a b', folder: docs }], site })])).toThrow('panel\'s files path is /a b: write /')
-      // A host and every subdomain of its parent meet at a request: two there at one path stop it too.
-      expect(refused([
-        context('auth', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'x.test', subdomains: true, app: '', api: '/api' } }),
-        context('shop', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'shop.x.test', app: '', api: '/shop/api' } }),
-      ])).toThrow('auth and shop both answer at *.x.test/docs and shop.x.test/docs')
-      expect(refused([
-        context('shop', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'shop.x.test', app: '', api: '/shop/api' } }),
-        context('auth', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'x.test', subdomains: true, app: '', api: '/api' } }),
-      ])).toThrow('shop and auth both answer at shop.x.test/docs and *.x.test/docs')
-      // At hosts of their own, the same path is fine; and a path with a / at its end is the path.
+      // So does a site's own path that is not one newt serves at.
+      expect(refused([context('panel', [], { site: { app: '/a b', api: '/api' } })])).toThrow(`panel's site's app path is /a b: write / or its segments, each of letters, digits and - _ ~ . @ + ( ) ! $ & ' , ; =, never . or .., as /spa or /help/guides`)
+      expect(refused([context('panel', [], { site: { app: '', api: '/api/:v' } })])).toThrow(`panel's site's API path is /api/:v: write / or its segments, each of letters, digits and - _ ~ . @ + ( ) ! $ & ' , ; =, never . or .., as /spa or /help/guides`)
+      // At hosts of their own, the same path is fine; a path with a / at its end is the path; and what needs no encoding is written as it is.
       await runContexts([
         context('panel', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'a.test', ...site } }),
-        context('shop', [], { files: [{ path: '/docs', folder: docs }, { path: '/a/', folder: docs }], site: { host: 'b.test', app: '', api: '/shop/api' } }),
+        context('shop', [], { files: [{ path: '/docs', folder: docs }, { path: '/a/', folder: docs }, { path: "/@team/a+b/(x)!/$&',;=/v1.2~_-", folder: docs }], site: { host: 'b.test', app: '', api: '/shop/api' } }),
       ], { signals: false, serve: { port: 0 } }).stop()
+    })
+
+    test('files at the root never send a browser to another host: a raw //evil.com/..%2f is a 404, not a 301', async () => {
+      const app = runContexts([
+        context('panel', [], { files: [{ path: '/', folder: docs }], site: { app: '', api: '/api' } }),
+      ], { signals: false, serve: { port: 0 } })
+      // fetch collapses //: the request goes over a socket of its own, as it is written.
+      const raw = async (path: string) => {
+        const { promise, resolve } = Promise.withResolvers<string>()
+        let text = ''
+        const socket = await Bun.connect({ hostname: 'localhost', port: app.server!.port!, socket: {
+          data: (_, chunk) => void (text += chunk.toString()),
+          close: () => resolve(text),
+          error: () => resolve(text),
+        } })
+        socket.write(`GET ${path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n`)
+        const answer = await promise
+        return { status: Number(answer.split(' ')[1]), location: /\r\nlocation: ([^\r]*)/i.exec(answer)?.[1] ?? null }
+      }
+
+      for (const path of ['//evil.com/..%2f', '//evil.com/..%2F', '///evil.com/..%2f', '//evil.com/%2e%2e%2f', '/%5cevil.com/..%2f', '/\\evil.com/..%2f']) {
+        expect([path, await raw(path)]).toEqual([path, { status: 404, location: null }])
+      }
+      expect(await raw('/intro')).toEqual({ status: 301, location: '/intro/' })
+      await app.stop()
+    })
+
+    test('a host given to a context answers before a subdomain another takes: at admin.x.test admin\'s app, at any other x.test\'s', async () => {
+      const app = runContexts([
+        context('panel', [], { path: '/who', apps: [{ path: '/', app: BUILT }], site: { host: 'x.test', subdomains: true, app: '', api: '/api' } }),
+        context('admin', [], { path: '/who', files: [{ path: '/', folder: docs }], site: { host: 'admin.x.test', app: '', api: '/api' } }),
+      ], { signals: false, serve: { port: 0 } })
+      const at = (path: string, host: string) => fetch(new URL(path, app.server!.url), { headers: { host, accept: 'text/html' } })
+
+      expect(await (await at('/guide.txt', 'admin.x.test')).text()).toBe('the guide')
+      expect(await (await at('/api/who', 'admin.x.test')).json()).toBe('admin')
+      expect(await (await at('/guide.txt', 'shop.x.test')).text()).toContain('A frontend for serve\'s test')
+      expect(await (await at('/api/who', 'shop.x.test')).json()).toBe('panel')
+      expect(await (await at('/guide.txt', 'x.test')).text()).toContain('A frontend for serve\'s test')
+      await app.stop()
     })
 
     test('at every subdomain of a context\'s host, its apps and files answer as at its host', async () => {
@@ -757,9 +791,13 @@ describe('siteOf', () => {
     expect(siteOf('sales-orders').app).toBe('/orders')
   })
 
-  test('refuses a path that does not start with /', () => {
+  test('refuses a path that is not one newt serves at, naming its variable', () => {
     Bun.env.SALES_API = 'api'
-
-    expect(() => siteOf('sales')).toThrow('SALES_API is api: a path starts with /')
+    expect(() => siteOf('sales')).toThrow('SALES_API is api: write / or its segments, each of letters, digits and - _ ~ . @ + ( ) ! $ & \' , ; =, never . or .., as /spa or /help/guides')
+    Bun.env.SALES_API = '/api'
+    Bun.env.SALES_APP = '/shop/../admin'
+    expect(() => siteOf('sales')).toThrow('SALES_APP is /shop/../admin: write /')
+    expect(() => siteOf('sales', { app: '/tienda/ñ' })).toThrow('SALES_APP is /tienda/ñ: write /')
+    expect(siteOf('sales', { app: '/shop/' }).app).toBe('/shop')
   })
 })
