@@ -7,7 +7,7 @@ import { MemoryDatabase }   from '../../../adapters/database/memory/memory-datab
 import type { EventRecord } from '../../../domain/events/event/event-record'
 import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
 import { log }              from '../../platform/log/log'
-import { unscopedLogs }     from '../../platform/unscoped-logs/unscoped-logs'
+import { unscopedLogs }     from '../../platform/log/log'
 import type { TestContext } from './test-context'
 import { testContext }      from './test-context'
 
