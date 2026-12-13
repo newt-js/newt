@@ -1,6 +1,6 @@
 export type { MigrationStatus }       from '../sql/migrations/migrations'
 export type { Migrations }            from '../sql/migrations/migrations'
 export { TransactionConflict }        from '../sql/transaction-conflict/transaction-conflict'
-export { sqlite }                     from './sqlite-adapter/sqlite-adapter'
 export { SqliteDatabase }             from './sqlite-database/sqlite-database'
 export type { SqliteDatabaseOptions } from './sqlite-database/sqlite-database'
+export { sqlite }                     from './sqlite-database/sqlite-database'

@@ -6,6 +6,9 @@ import { rm }                        from 'node:fs/promises'
 import { dirname }                   from 'node:path'
 import { join }                      from 'node:path'
 // --------------------------------------------------------
+import type { FilesAdapter }         from '../../../../application/data/data'
+import { envNameOf }                 from '../../../../application/data/data'
+import { requiredEnv }               from '../../../../application/data/data'
 import type { Clock }                from '../../../../domain/clock/clock'
 import { systemClock }               from '../../../../domain/clock/clock'
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
@@ -18,6 +21,7 @@ import type { StoredFile }           from '../../../../domain/file-storage/stora
 import type { UploadAddress }        from '../../../../domain/file-storage/storage-adapter'
 import type { UploadAddressOptions } from '../../../../domain/file-storage/storage-adapter'
 import { assertStorageKey }          from '../../../../domain/file-storage/storage-key/storage-key'
+import { MemoryStorage }             from '../../memory/memory-storage/memory-storage'
 
 export type LocalStorageOptions = {
   folder: string
@@ -230,5 +234,28 @@ export class LocalStorage implements StorageAdapter {
 
   private partPath(): string {
     return join(this.folder, PARTS, crypto.randomUUID())
+  }
+}
+
+const PATH = '/files'
+const MAX_UPLOAD = 100 * 1024 * 1024
+
+/**
+ * A context's files on disk: in <CONTEXT>_FILES, or data/files/<context>, served by its
+ * router at /files with URLs signed with FILES_SECRET; in memory for its tests.
+ */
+export function localFiles(): FilesAdapter {
+  return {
+    open: async (context, { router, place }) => {
+      if (place === 'memory') return { private: new MemoryStorage() }
+      const files = await LocalStorage.open({
+        folder: Bun.env[`${envNameOf(context)}_FILES`] ?? `data/files/${context}`,
+        baseUrl: `${router.publicUrl()}${PATH}`,
+        secret: requiredEnv('FILES_SECRET'),
+      })
+      router.get(`${PATH}/*`, request => files.handler(request), { public: true })
+      router.put(`${PATH}/*`, request => files.handler(request), { public: true, maxBodyBytes: MAX_UPLOAD })
+      return { private: files }
+    },
   }
 }

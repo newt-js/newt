@@ -2,7 +2,7 @@ import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
 // --------------------------------------------------------
-import { MemoryPublicStorage } from '../../../../adapters/files/memory/memory-public-storage/memory-public-storage'
+import { MemoryPublicStorage } from '../../../../adapters/files/memory'
 import { PublicFiles }         from './public-files'
 
 describe('PublicFiles', () => {

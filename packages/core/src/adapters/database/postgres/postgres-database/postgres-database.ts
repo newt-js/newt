@@ -1,6 +1,10 @@
 import { join }                          from 'node:path'
 // --------------------------------------------------------
+import type { DatabaseAdapter }          from '../../../../application/data/data'
+import { envNameOf }                     from '../../../../application/data/data'
+import { requiredEnv }                   from '../../../../application/data/data'
 import { GuardTimeout }                  from '../../../../domain/repository/transactions/transactions'
+import { MemoryDatabase }                from '../../memory/memory-database/memory-database'
 import { splitStatements }               from '../../sql/migrations/split-statements/split-statements'
 import { MIGRATION_TABLES }              from '../../sql/sql-dialect/sql-dialect'
 import type { SqlServerDialect }         from '../../sql/sql-dialect/sql-dialect'
@@ -148,4 +152,14 @@ const postgresDialect: SqlServerDialect = {
     ]
   },
   textHint: 'Make them COLLATE "C", or create the database with LOCALE \'C\' (CREATE DATABASE … TEMPLATE template0 LOCALE \'C\') and leave them plain TEXT.',
+}
+
+/** A context's database on the server <CONTEXT>_DATABASE_URL names; in memory for its tests. */
+export function postgres(): DatabaseAdapter {
+  return {
+    open: async (context, migrations, place) => {
+      if (place === 'memory') return new MemoryDatabase()
+      return PostgresDatabase.open({ url: requiredEnv(`${envNameOf(context)}_DATABASE_URL`), migrations })
+    },
+  }
 }

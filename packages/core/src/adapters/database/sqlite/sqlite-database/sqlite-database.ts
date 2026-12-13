@@ -7,6 +7,8 @@ import { tmpdir }                       from 'node:os'
 import { dirname }                      from 'node:path'
 import { join }                         from 'node:path'
 // --------------------------------------------------------
+import type { DatabaseAdapter }         from '../../../../application/data/data'
+import { envNameOf }                    from '../../../../application/data/data'
 import type { Database }                from '../../../../application/database/database'
 import { DuplicateValue }               from '../../../../domain/errors/errors'
 import type { Records }                 from '../../../../domain/repository/records'
@@ -315,4 +317,14 @@ const sqliteDialect: SqlDialect = {
     return [...new Set(odd.flat())]
   },
   textHint: 'Leave them as SQLite makes them (BINARY), with no COLLATE NOCASE nor RTRIM: for a comparison that ignores case, there is ieq.',
+}
+
+/** A context's database in a SQLite file: <CONTEXT>_DATABASE, or data/databases/<context>/<context>.sqlite; in memory for its tests. */
+export function sqlite(): DatabaseAdapter {
+  return {
+    open: (context, migrations, place) => {
+      const path = place === 'memory' ? ':memory:' : Bun.env[`${envNameOf(context)}_DATABASE`] ?? `data/databases/${context}/${context}.sqlite`
+      return SqliteDatabase.open({ path, migrations })
+    },
+  }
 }

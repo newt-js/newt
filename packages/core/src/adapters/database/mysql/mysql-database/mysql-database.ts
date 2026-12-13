@@ -1,6 +1,10 @@
 import { join }                          from 'node:path'
 // --------------------------------------------------------
+import type { DatabaseAdapter }          from '../../../../application/data/data'
+import { envNameOf }                     from '../../../../application/data/data'
+import { requiredEnv }                   from '../../../../application/data/data'
 import { GuardTimeout }                  from '../../../../domain/repository/transactions/transactions'
+import { MemoryDatabase }                from '../../memory/memory-database/memory-database'
 import { splitStatements }               from '../../sql/migrations/split-statements/split-statements'
 import { MIGRATION_TABLES }              from '../../sql/sql-dialect/sql-dialect'
 import type { SqlServerDialect }         from '../../sql/sql-dialect/sql-dialect'
@@ -132,4 +136,14 @@ const mysqlDialect: SqlServerDialect = {
     return rows.map(row => `${String(row.name)}.${String(row.col)} (${String(row.collation)})`)
   },
   textHint: 'Make them COLLATE utf8mb4_0900_bin, or create the database with it (CREATE DATABASE … CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin) and its tables take it.',
+}
+
+/** A context's database on the server <CONTEXT>_DATABASE_URL names; in memory for its tests. */
+export function mysql(): DatabaseAdapter {
+  return {
+    open: async (context, migrations, place) => {
+      if (place === 'memory') return new MemoryDatabase()
+      return MysqlDatabase.open({ url: requiredEnv(`${envNameOf(context)}_DATABASE_URL`), migrations })
+    },
+  }
 }

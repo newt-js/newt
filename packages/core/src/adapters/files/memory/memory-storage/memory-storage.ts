@@ -1,7 +1,9 @@
+import type { FilesAdapter }         from '../../../../application/data/data'
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
 import { mediaType }                 from '../../../../domain/file-storage/media-type/media-type'
 import type { DownloadUrlOptions }   from '../../../../domain/file-storage/storage-adapter'
 import type { OpenFile }             from '../../../../domain/file-storage/storage-adapter'
+import type { PublicStorageAdapter } from '../../../../domain/file-storage/storage-adapter'
 import type { PutOptions }           from '../../../../domain/file-storage/storage-adapter'
 import type { StorageAdapter }       from '../../../../domain/file-storage/storage-adapter'
 import type { StoredFile }           from '../../../../domain/file-storage/storage-adapter'
@@ -73,4 +75,15 @@ export class MemoryStorage implements StorageAdapter {
     }
     return new Response(kept.bytes, { headers: { 'content-type': url.searchParams.get('type')!, 'content-disposition': url.searchParams.get('disposition')! } })
   }
+}
+
+export class MemoryPublicStorage extends MemoryStorage implements PublicStorageAdapter {
+  url(key: string): string {
+    return `memory://public/${key}`
+  }
+}
+
+/** A context's files in memory, configured or not: lost on stop. */
+export function memoryFiles(): FilesAdapter {
+  return { open: async () => ({ private: new MemoryStorage() }) }
 }

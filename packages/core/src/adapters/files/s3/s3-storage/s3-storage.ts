@@ -1,5 +1,8 @@
 import { S3Client }                  from 'bun'
 // --------------------------------------------------------
+import type { FilesAdapter }         from '../../../../application/data/data'
+import { envNameOf }                 from '../../../../application/data/data'
+import { requiredEnv }               from '../../../../application/data/data'
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
 import type { DownloadUrlOptions }   from '../../../../domain/file-storage/storage-adapter'
 import type { OpenFile }             from '../../../../domain/file-storage/storage-adapter'
@@ -8,6 +11,7 @@ import type { StorageAdapter }       from '../../../../domain/file-storage/stora
 import type { StoredFile }           from '../../../../domain/file-storage/storage-adapter'
 import type { UploadAddress }        from '../../../../domain/file-storage/storage-adapter'
 import type { UploadAddressOptions } from '../../../../domain/file-storage/storage-adapter'
+import { MemoryStorage }             from '../../memory/memory-storage/memory-storage'
 import { withSignedLength }          from '../with-signed-length/with-signed-length'
 
 export type S3StorageOptions = {
@@ -97,5 +101,23 @@ export class S3Storage implements StorageAdapter {
       }
       throw new Error(`The bucket '${bucket}' cannot be reached: ${(error as Error).message}`, { cause: error })
     }
+  }
+}
+
+/** A context's files in the S3 bucket <CONTEXT>_S3_BUCKET names, reached with the S3_* variables; in memory for its tests. */
+export function s3Files(): FilesAdapter {
+  return {
+    open: async (context, { place }) => {
+      if (place === 'memory') return { private: new MemoryStorage() }
+      return {
+        private: await S3Storage.open({
+          bucket: requiredEnv(`${envNameOf(context)}_S3_BUCKET`),
+          accessKeyId: requiredEnv('S3_ACCESS_KEY_ID'),
+          secretAccessKey: requiredEnv('S3_SECRET_ACCESS_KEY'),
+          region: Bun.env.S3_REGION ?? 'us-east-1',
+          ...Bun.env.S3_ENDPOINT ? { endpoint: Bun.env.S3_ENDPOINT } : {},
+        }),
+      }
+    },
   }
 }
