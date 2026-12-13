@@ -69,8 +69,9 @@ export const flowSteps: TSESLint.RuleModule<'outside' | 'name' | 'repeated' | 'n
               context.report({ node: node.arguments[0] ?? node, messageId: 'name', data: { flow, step } })
             } else if (named.has(name)) {
               context.report({ node: node.arguments[0]!, messageId: 'repeated', data: { flow, name } })
+            } else {
+              named.add(name)
             }
-            if (name !== undefined) named.add(name)
             if (stepAround(node, step, body)) context.report({ node, messageId: 'nested', data: { flow } })
             continue
           }

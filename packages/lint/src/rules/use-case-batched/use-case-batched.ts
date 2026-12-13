@@ -40,16 +40,12 @@ function loopOf(loop: TSESTree.Node, child: TSESTree.Node): string | null {
 
 /** The loop, or the call that runs a callback once per item, a node runs in, within its method: `null` for none. */
 function perItem(node: TSESTree.Node): string | null {
-  let child: TSESTree.Node = node
-  let parent: TSESTree.Node | undefined = node.parent
-  while (parent) {
+  for (let child = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
     if (parent.type === 'MethodDefinition' || parent.type === 'PropertyDefinition') return null
     const loop = loopOf(parent, child)
     if (loop) return loop
     const method = perItemMethod(child, parent)
     if (method) return `.${method}()`
-    child = parent
-    parent = parent.parent
   }
   return null
 }

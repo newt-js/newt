@@ -20,10 +20,6 @@ const METHODS = new Set(['get', 'post', 'put', 'patch', 'delete'])
 const ROUTERS = new Set(['HttpRouter', 'HttpGroup'])
 
 /** Without types, a router is `router`, or a parameter given the type HttpRouter. */
-function isRouterByName(node: TSESTree.Node, routers: Set<string>): boolean {
-  return node.type === 'Identifier' && routers.has(node.name)
-}
-
 function isRouterParameter(node: TSESTree.Parameter): node is TSESTree.Identifier {
   if (node.type !== 'Identifier') return false
   const annotation = node.typeAnnotation?.typeAnnotation
@@ -110,7 +106,7 @@ export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]>
     const { checker, map } = typesOf(context)
     const routers = new Set(['router'])
     const isRouter = (node: TSESTree.Expression) => {
-      if (!checker || !map) return isRouterByName(node, routers)
+      if (!checker || !map) return node.type === 'Identifier' && routers.has(node.name)
       const type = checker.getTypeAtLocation(map.get(node))
       return ROUTERS.has((type.aliasSymbol ?? type.getSymbol())?.getName() ?? '')
     }

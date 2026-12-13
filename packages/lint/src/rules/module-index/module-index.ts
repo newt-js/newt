@@ -8,11 +8,6 @@ import { rootOf }      from '../../paths/paths'
 /** The fields of the entity: what it is inside, never what the module offers. */
 const CHECKS = /Fields$/
 
-/** The name a re-export offers each thing by. */
-function offered(specifier: TSESTree.ExportSpecifier): string {
-  return specifier.exported.type === 'Identifier' ? specifier.exported.name : specifier.exported.value
-}
-
 /**
  * A module's `index.ts` is what it offers the others, name by name, and the only file of it
  * they import (`newt/module-imports`). It only re-exports: as types, its module
@@ -62,7 +57,7 @@ export const moduleIndex: TSESLint.RuleModule<'statement' | 'all' | 'type' | 'ch
             continue
           }
           for (const specifier of node.specifiers) {
-            const name = offered(specifier)
+            const name = specifier.exported.type === 'Identifier' ? specifier.exported.name : specifier.exported.value
             if (CHECKS.test(name)) context.report({ node: specifier, messageId: 'check', data: { module, name } })
           }
         }

@@ -66,7 +66,6 @@ export const appSize: TSESLint.RuleModule<MessageId, [{ folder: string }]> = {
     const isComponentFile = COMPONENT_FILE.test(place.inside)
     const isServiceFile = SERVICE_FILE.test(place.inside)
     if (!isComponentFile && !isServiceFile) return {}
-    const text = context.sourceCode.getText()
     const report = (node: TSESTree.Node, messageId: MessageId, count: number, name = '') =>
       context.report({ node, messageId, data: { count, limit: LIMITS[messageId], name } })
 
@@ -83,12 +82,16 @@ export const appSize: TSESLint.RuleModule<MessageId, [{ folder: string }]> = {
       if (last.values > LIMITS.values) report(node, 'values', last.values, last.name)
     }
 
+    const program = {
+      Program(node: TSESTree.Program) {
+        const lines = linesOf(context.sourceCode.getText())
+        const limit = isServiceFile ? 'serviceLines' : 'componentLines'
+        if (lines > LIMITS[limit]) report(node, limit, lines)
+      },
+    }
     if (isServiceFile) {
       return {
-        Program(node) {
-          const lines = linesOf(text)
-          if (lines > LIMITS.serviceLines) report(node, 'serviceLines', lines)
-        },
+        ...program,
         ClassBody(node) {
           const name = node.parent.type === 'ClassDeclaration' ? node.parent.id?.name ?? 'This service' : 'This service'
           const methods = node.body.filter(member => member.type === 'MethodDefinition' && isPublic(member)).length
@@ -100,10 +103,7 @@ export const appSize: TSESLint.RuleModule<MessageId, [{ folder: string }]> = {
     }
 
     return {
-      Program(node) {
-        const lines = linesOf(text)
-        if (lines > LIMITS.componentLines) report(node, 'componentLines', lines)
-      },
+      ...program,
       JSXElement(node) {
         // Once per branch that goes too deep: at the first element past the limit.
         const depth = depthOf(node)

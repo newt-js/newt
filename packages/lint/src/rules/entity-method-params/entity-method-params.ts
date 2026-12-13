@@ -66,14 +66,13 @@ export const entityMethodParams: TSESLint.RuleModule<'dto' | 'props' | 'lines'> 
           const { node, type } = parameterOf(parameter)
           if (!type) continue
           if (type.type === 'TSTypeLiteral' && type.members.length > 1 && !oneByLine(type)) {
-            const literal = type
             const indent = ' '.repeat(member.loc.start.column)
-            const fields = literal.members.map(field => `${indent}  ${context.sourceCode.getText(field).replace(/[,;]$/, '')},`)
+            const fields = type.members.map(field => `${indent}  ${context.sourceCode.getText(field).replace(/[,;]$/, '')},`)
             context.report({
-              node: literal,
+              node: type,
               messageId: 'lines',
               data: { method, entity },
-              fix: fixer => fixer.replaceText(literal, `{\n${fields.join('\n')}\n${indent}}`),
+              fix: fixer => fixer.replaceText(type, `{\n${fields.join('\n')}\n${indent}}`),
             })
           }
           const all = [...names(type)]

@@ -108,8 +108,8 @@ export function functionName(node: FunctionNode): string | null {
   return node.parent.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier' ? node.parent.id.name : null
 }
 
-/** The name of a key in an object, written as a name or as a literal. */
-export function keyOf(property: TSESTree.Property): string | null {
+/** The name of a key in an object or a class, written as a name or as a literal. */
+export function keyOf(property: { key: TSESTree.Node }): string | null {
   if (property.key.type === 'Identifier') return property.key.name
   return property.key.type === 'Literal' ? String(property.key.value) : null
 }
