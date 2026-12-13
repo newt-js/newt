@@ -1,12 +1,12 @@
 import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
 // --------------------------------------------------------
+import { isDotted } from '../../ast/ast'
 import { nodes }    from '../../ast/ast'
 
 /** A call to `this.<name>(…)`. */
 const callsThis = (node: TSESTree.Node, name: string): node is TSESTree.CallExpression => node.type === 'CallExpression'
-  && node.callee.type === 'MemberExpression' && node.callee.object.type === 'ThisExpression'
-  && !node.callee.computed && node.callee.property.type === 'Identifier' && node.callee.property.name === name
+  && isDotted(node.callee, name) && node.callee.object.type === 'ThisExpression'
 
 /** `this.trackEvent(new <Entity>_Updated(…))`. */
 const tracksUpdated = (node: TSESTree.Node) => callsThis(node, 'trackEvent')

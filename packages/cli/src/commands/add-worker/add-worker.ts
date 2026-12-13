@@ -59,9 +59,7 @@ async function siblingEmitter(found: FoundModule, moduleFolder: string, given: s
   if (!modules.includes(moduleFolder)) {
     throw new CommandError(`${context.folder} has no module ${moduleFolder}: --on takes a module of its context and the event, as in --on customer/created`)
   }
-  if (moduleFolder === module.folder) {
-    throw new CommandError(OWN(module.folder))
-  }
+  if (moduleFolder === module.folder) throw new CommandError(OWN(module.folder))
   const emitter = moduleNames(moduleFolder)
   if (!await isGiven(found, emitter.module, cwd)) {
     throw new CommandError(`${module.folder} does not use ${moduleFolder}: let it with newt add deps ${given} ${moduleFolder}`)
@@ -119,40 +117,35 @@ export const ADD_WORKER = defineCommand({
     const event = pieceNames(on.at(-1)!, 'an event')
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const useCaseFound = useCaseOf(code, `${module.type}_Module`, useCase.camel)
-    if (!useCaseFound) {
-      throw new CommandError(`${module.type}_Module has no use case ${useCase.camel}: add it with newt add use-case ${given} ${name}`)
-    }
-    if (on.length === 1) {
-      throw new CommandError(OWN(module.folder))
-    }
+    if (!useCaseFound) throw new CommandError(`${module.type}_Module has no use case ${useCase.camel}: add it with newt add use-case ${given} ${name}`)
+    if (on.length === 1) throw new CommandError(OWN(module.folder))
     const emitter = on.length === 2 ? await siblingEmitter(found, on[0]!, given!, cwd) : await publishedEmitter(found, on[0]!, on[1]!, given!, cwd)
     if (!await Bun.file(join(cwd, emitter.folder, 'events', `${emitter.module}-${event.folder}.ts`)).exists()) {
       throw new CommandError(`${emitter.module} has no event ${event.folder}`)
     }
     const takesInput = useCaseFound.inputs > 0
     const contract = await Bun.file(join(cwd, file('.contract.ts'))).text().catch(() => '')
-    const emitterId = `${moduleNames(emitter.module).module}Id`
+    const emitting = moduleNames(emitter.module)
+    const emitterId = `${emitting.module}Id`
     const byEmitter = inputFields(contract, `${module.type}${useCase.type}Input`).includes(emitterId)
     const id = `${event.camel}.id.value`
     const input = !takesInput ? null : useCaseFound.input === 'string' ? id : `{ ${byEmitter ? emitterId : 'id'}: ${id} }`
-    const eventClass = `${moduleNames(emitter.module).type}_${event.type}`
+    const eventClass = `${emitting.type}_${event.type}`
     const worker: WorkerOn = { from: emitter.from, parts: emitter.parts, eventClass, eventFrom: emitter.index }
     const workerName = workerFile(module, useCase, worker, event)
     const className = workerClass(module, useCase, worker, event)
-    const creator = emitter.creator
-    const tested = event.folder === 'created' && creator !== null && !takesInput
+    const tested = event.folder === 'created' && emitter.creator !== null && !takesInput
     const exists = await Bun.file(join(cwd, folder, 'workers', `${name}.ts`)).exists()
     const changes: FileChange[] = [
       { action: 'create', path: join(folder, 'workers', `${workerName}.ts`), content: workerTs(module, useCase, worker, event, input) },
       ...takesInput ? [{ action: 'ensure-lines' as const, path: join(emitter.folder, 'index.ts'), lines: [`export type { ${eventClass} } from './events/${emitter.module}-${event.folder}'`] }] : [],
       { action: 'insert-lines', path: file('.module.ts'), anchor: '  readonly events', position: 'before', lines: [`  readonly ${workerField(className)} = new ${className}()`], imports: [`import { ${className} } from './workers/${workerName}'`] },
-      ...tested ? [{ action: 'append-block' as const, path: file('.module.test.ts'), block: workerTest(module, useCase, event, emitter.name, creator!), imports: [] }] : [],
+      ...tested ? [{ action: 'append-block' as const, path: file('.module.test.ts'), block: workerTest(module, useCase, event, emitter.name, emitter.creator!), imports: [] }] : [],
     ]
     const warnings = exists ? [] : [
       ...tested ? [] : [`newt cannot tell how to make ${event.folder} happen for ${useCase.camel}, so it wrote no test of ${useCase.camel} on it: write one in ${module.folder}.module.test.ts`],
       ...takesInput && !byEmitter ? [`${useCase.camel} is given the id of ${emitter.name}'s entity as its id: change what it takes from ${event.camel}, in workers/${workerName}.ts, as { ${emitterId}: ${event.camel}.id.value } when ${module.type}${useCase.type}Input takes ${emitterId}`] : [],
     ]
-    const nextSteps = [`bun test ${folder}`]
-    return { changes, warnings, nextSteps }
+    return { changes, warnings, nextSteps: [`bun test ${folder}`] }
   },
 })

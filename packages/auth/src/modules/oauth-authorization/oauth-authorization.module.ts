@@ -94,9 +94,7 @@ function problemOf(query: Record<string, string>): { error: string, error_descri
 /** An address with these parameters added to its query: a redirect_uri may already have one. */
 function withQuery(address: string, params: Record<string, string>): string {
   const url = new URL(address)
-  for (const [name, value] of Object.entries(params)) {
-    url.searchParams.set(name, value)
-  }
+  Object.entries(params).forEach(([name, value]) => url.searchParams.set(name, value))
   return url.href
 }
 
@@ -104,18 +102,14 @@ function withQuery(address: string, params: Record<string, string>): string {
 const TIMEOUT_MS = 10_000
 
 /** Whether a client took its logout token (OpenID Connect Back-Channel Logout §2.5). */
-async function sendLogoutToken({ address, token }: { address: string, token: string }): Promise<boolean> {
-  try {
-    const response = await fetch(address, {
-      method: 'POST',
-      body: new URLSearchParams({ logout_token: token }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
-    return response.ok
-  } catch {
-    return false
-  }
+function sendLogoutToken({ address, token }: { address: string, token: string }): Promise<boolean> {
+  const sending = fetch(address, {
+    method: 'POST',
+    body: new URLSearchParams({ logout_token: token }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  return sending.then(response => response.ok, () => false)
 }
 
 /** OpenID Connect for each application: code + PKCE only, as OAuth 2.1 asks. */
@@ -167,7 +161,7 @@ export class OauthAuthorization_Module extends Module {
       token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: ['RS256'],
-      scopes_supported: ['openid', 'email', 'profile'],
+      scopes_supported: SCOPES,
       claims_supported: ['iss', 'sub', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'amr', 'email', 'email_verified', 'name'],
       authorization_response_iss_parameter_supported: true,
       backchannel_logout_supported: true,
@@ -309,9 +303,7 @@ export class OauthAuthorization_Module extends Module {
     }
     const [user] = await this.deps.user.find({ id: new UserId(claims.sub).value, revokedAt: null })
     // A token of a client deleted since is worth nothing.
-    const clientId = ApplicationClientId.schema().safeParse(claims.client_id)
-    const [client] = clientId.success ? await this.deps.applicationClient.find({ id: clientId.data.value }) : []
-    if (!user || !client) {
+    if (!user || !await this.findClient(claims.client_id)) {
       throw new InvalidToken()
     }
     const scopes = typeof claims.scope === 'string' ? claims.scope.split(' ') : []
@@ -376,12 +368,16 @@ export class OauthAuthorization_Module extends Module {
 
   /** The client of a client_id; any other id, the same error as a redirect_uri it does not have. */
   private async clientOf(clientId: string | undefined): Promise<ApplicationClientDTO> {
-    const parsed = ApplicationClientId.schema().safeParse(clientId)
-    const [client] = parsed.success ? await this.deps.applicationClient.find({ id: parsed.data.value }) : []
+    const client = await this.findClient(clientId)
     if (!client) {
       throw new InvalidAuthorizationRequest()
     }
     return client
+  }
+
+  private async findClient(clientId: unknown): Promise<ApplicationClientDTO | undefined> {
+    const parsed = ApplicationClientId.schema().safeParse(clientId)
+    return parsed.success ? (await this.deps.applicationClient.find({ id: parsed.data.value }))[0] : undefined
   }
 
 }

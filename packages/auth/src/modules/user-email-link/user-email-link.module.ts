@@ -61,8 +61,6 @@ function accountExistsEmail(application: string, signIn: string): { subject: str
   }
 }
 
-type LinkToSend = { user: UserDTO, purpose: UserEmailLinkPurpose, email: LinkEmail, earlier?: UserEmailLink[] }
-
 /** Links sent by email that work once and expire. */
 export class UserEmailLink_Module extends Module {
 
@@ -96,8 +94,7 @@ export class UserEmailLink_Module extends Module {
   @UseCase()
   async sendAccessEmail(userId: string): Promise<void> {
     const user = await this.deps.user.get(userId)
-    const earlier = await this.linksOf(userId, UserEmailLinkPurpose.access)
-    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name), earlier })
+    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name) })
   }
 
   /** Writes to someone who signed up, with the link to set its password. Run when a sign-up makes a user. */
@@ -123,8 +120,7 @@ export class UserEmailLink_Module extends Module {
       await this.base.email.send({ to: email, from: { name: application.name }, ...accountExistsEmail(application.name, signIn) })
       return
     }
-    const earlier = await this.linksOf(user.id, UserEmailLinkPurpose.access)
-    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: signUpEmail(application.name), earlier })
+    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: signUpEmail(application.name) })
   }
 
   /**
@@ -138,8 +134,7 @@ export class UserEmailLink_Module extends Module {
     if (!user) {
       return
     }
-    const earlier = await this.linksOf(user.id, UserEmailLinkPurpose.reset)
-    await this.sendLink({ user, purpose: UserEmailLinkPurpose.reset, email: resetEmail(application.name), earlier })
+    await this.sendLink({ user, purpose: UserEmailLinkPurpose.reset, email: resetEmail(application.name) })
   }
 
   /**
@@ -156,8 +151,7 @@ export class UserEmailLink_Module extends Module {
     if (user.emailVerified) {
       throw new AccessAlreadyRedeemed()
     }
-    const earlier = await this.linksOf(userId.value, UserEmailLinkPurpose.access)
-    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name), earlier })
+    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name) })
   }
 
   /**
@@ -168,34 +162,28 @@ export class UserEmailLink_Module extends Module {
   async issue(input: UserEmailLinkIssueInput): Promise<UserEmailLinkIssueOutput> {
     const { userId, returnTo } = UserEmailLinkIssueInput.parse(input)
     const user = await this.deps.user.get(userId.value)
-    const now = this.base.clock.now()
-    const earlier = await this.linksOf(userId.value, UserEmailLinkPurpose.access)
-    for (const each of earlier) {
-      each.use(now)
-    }
-    const token = randomToken()
-    const link = UserEmailLink.create({ user, purpose: UserEmailLinkPurpose.access, tokenHash: hashOf(token), now })
-    await this.repository.persist([link, ...earlier])
+    const { token, links } = await this.newLink(user, UserEmailLinkPurpose.access)
+    await this.repository.persist(links)
     const page = await this.deps.application.accessUrl(user.application.slug)
     // The token and the email go in the fragment, which browsers never send to a server.
     return { address: `${page}?${new URLSearchParams({ new: '1', return_to: returnTo })}#${new URLSearchParams({ token, email: user.email! })}` }
   }
 
-  private async linksOf(userId: string, purpose: UserEmailLinkPurpose): Promise<UserEmailLink[]> {
-    return this.repository.find({ userId: new UserId(userId), purpose, usedAt: null })
+  /** A new link of a user, and its earlier ones for that purpose, spent: all to save. */
+  private async newLink(user: UserDTO, purpose: UserEmailLinkPurpose): Promise<{ token: string, links: UserEmailLink[] }> {
+    const now = this.base.clock.now()
+    const earlier = await this.repository.find({ userId: new UserId(user.id), purpose, usedAt: null })
+    earlier.forEach(each => each.use(now))
+    const token = randomToken()
+    return { token, links: [UserEmailLink.create({ user, purpose, tokenHash: hashOf(token), now }), ...earlier] }
   }
 
-  /** A new link, sent by email; `earlier` links of the user are spent with it. Whose access was taken away gets none. */
-  private async sendLink({ user, purpose, email, earlier = [] }: LinkToSend): Promise<void> {
+  /** A new link, sent by email; the earlier ones are spent with it. Whose access was taken away gets none. */
+  private async sendLink({ user, purpose, email }: { user: UserDTO, purpose: UserEmailLinkPurpose, email: LinkEmail }): Promise<void> {
     if (user.revokedAt !== null) {
       return
     }
-    const now = this.base.clock.now()
-    for (const each of earlier) {
-      each.use(now)
-    }
-    const token = randomToken()
-    const link = UserEmailLink.create({ user, purpose, tokenHash: hashOf(token), now })
+    const { token, links } = await this.newLink(user, purpose)
     // The token goes in the fragment, which browsers never send to a server.
     const page = await this.deps.application.accessUrl(user.application.slug)
     // Sent before the link is saved: a worker's first save takes its event as received, so a send that failed
@@ -207,7 +195,7 @@ export class UserEmailLink_Module extends Module {
       subject: email.subject,
       text: email.text(`${page}#token=${token}`),
     })
-    await this.repository.persist([link, ...earlier])
+    await this.repository.persist(links)
   }
 
   /** The link of a token while it works: for one of those purposes, unused, in time, and of a user with access. Any other token, `InvalidUserEmailLink`. */

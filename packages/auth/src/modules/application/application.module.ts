@@ -57,16 +57,6 @@ function pageOf(slug: string, app: string, page: string): string {
   return `${applicationUrlOf(slug)}${app.replace(/\/+$/, '')}/${page}`
 }
 
-/** auth's login page at an application's address, in auth's app at `app`. */
-function signInUrlOf(slug: string, app = '/'): string {
-  return pageOf(slug, app, 'sign-in')
-}
-
-/** auth's page to set a password from an email link, at an application's address: the token goes in the fragment. */
-function accessUrlOf(slug: string, app = '/'): string {
-  return pageOf(slug, app, 'access')
-}
-
 /** How many slugs made from a name are looked for at once. */
 const SLUGS_AT_ONCE = 10
 
@@ -163,8 +153,7 @@ export class Application_Module extends Module {
   }
 
   private async isTaken(slug: string): Promise<boolean> {
-    const found = await this.repository.find({ slug }, { limit: 1 })
-    return found.length > 0
+    return (await this.repository.find({ slug }, { limit: 1 })).length > 0
   }
 
   /** The slug made from the name or, when taken, the first free `-2`, `-3`… */
@@ -198,7 +187,7 @@ export class Application_Module extends Module {
   /** Where an application's people sign in: auth's login page, at its subdomain. */
   @UseCase()
   async signInUrl(slug: string): Promise<string> {
-    return signInUrlOf(slug, this.app)
+    return pageOf(slug, this.app, 'sign-in')
   }
 
   /** The address of an application: auth's own at its base, each other at a subdomain of it. */
@@ -207,10 +196,10 @@ export class Application_Module extends Module {
     return applicationUrlOf(slug)
   }
 
-  /** Where an application's people set their password from an email link: auth's page, at its subdomain. */
+  /** Where an application's people set their password from an email link: auth's page, at its subdomain; the token goes in the fragment. */
   @UseCase()
   async accessUrl(slug: string): Promise<string> {
-    return accessUrlOf(slug, this.app)
+    return pageOf(slug, this.app, 'access')
   }
 
 }

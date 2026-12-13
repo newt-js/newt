@@ -63,21 +63,14 @@ export class ApplicationClient_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<ApplicationClientDTO> {
-    const [client] = await this.repository.find({ id: new ApplicationClientId(id) }, { limit: 1 })
-    if (!client) {
-      throw new ApplicationClientNotFound()
-    }
-    return client.toDTO()
+    return (await this.load(new ApplicationClientId(id))).toDTO()
   }
 
   /** Changes its name or its addresses; its secret stays. */
   @UseCase()
   async update(input: ApplicationClientUpdateInput): Promise<ApplicationClientDTO> {
     const { id, ...changes } = ApplicationClientUpdateInput.parse(input)
-    const [client] = await this.repository.find({ id }, { limit: 1 })
-    if (!client) {
-      throw new ApplicationClientNotFound()
-    }
+    const client = await this.load(id)
     client.update(changes)
     await this.repository.persist(client)
     return client.toDTO()
@@ -86,10 +79,7 @@ export class ApplicationClient_Module extends Module {
   /** Deleted for good: its secret is refused, it authorizes no one, and the tokens given to it are worth nothing. */
   @UseCase()
   async delete(id: string): Promise<void> {
-    const [client] = await this.repository.find({ id: new ApplicationClientId(id) }, { limit: 1 })
-    if (!client) {
-      throw new ApplicationClientNotFound()
-    }
+    const client = await this.load(new ApplicationClientId(id))
     client.delete()
     await this.repository.persist(client)
   }
@@ -115,6 +105,14 @@ export class ApplicationClient_Module extends Module {
     }
     const [client] = await this.repository.find({ id: parsed.data.clientId }, { limit: 1 })
     return client?.hasSecret(hashOf(parsed.data.secret)) ? client.toDTO() : null
+  }
+
+  private async load(id: ApplicationClientId): Promise<ApplicationClient> {
+    const [client] = await this.repository.find({ id }, { limit: 1 })
+    if (!client) {
+      throw new ApplicationClientNotFound()
+    }
+    return client
   }
 
 }

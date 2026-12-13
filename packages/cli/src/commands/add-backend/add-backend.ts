@@ -25,13 +25,8 @@ import { storesOf }                from '../backend-options'
 import { CommandError }            from '../command'
 import { defineCommand }           from '../command'
 
+/** A new backend serves this far after the highest port in use, so backends added one after another never share one. */
 const PORT_STEP = 10
-
-/** The port after the highest one in use, so backends added one after another never share one. */
-function nextPort(used: Iterable<number>): number {
-  const ports = [...used]
-  return ports.length === 0 ? DEFAULT_PORT : Math.max(...ports) + PORT_STEP
-}
 
 const ENV_FILES = ['.env', '.env.local', '.env.example']
 
@@ -95,16 +90,12 @@ export const ADD_BACKEND = defineCommand({
     if (held) {
       throw new CommandError(`${given} holds the workspace ${relative(cwd, held)}: put the backend in a folder of its own beside it`)
     }
-    for (const other of others) {
-      if (other === folder) continue
-      const manifest = await Bun.file(join(other, 'package.json')).json().catch(() => ({})) as { name?: unknown }
-      if (manifest.name === name) {
-        throw new CommandError(`${relative(cwd, other)} is named ${name} already, and two packages of a monorepo never share a name: put the backend in a folder of another name`)
-      }
-    }
+    const names = await Promise.all(others.map(other => Bun.file(join(other, 'package.json')).json().then((manifest: { name?: unknown }) => manifest.name, () => undefined)))
+    const named = others.find((other, at) => other !== folder && names[at] === name)
+    if (named) throw new CommandError(`${relative(cwd, named)} is named ${name} already, and two packages of a monorepo never share a name: put the backend in a folder of another name`)
     const workspaces = workspacesChange(root, folder, cwd)
     const used = await usedPorts(root)
-    const port = options.port === undefined ? nextPort(used.keys()) : portOf(options.port)
+    const port = options.port !== undefined ? portOf(options.port) : used.size === 0 ? DEFAULT_PORT : Math.max(...used.keys()) + PORT_STEP
     const sharing = used.get(port)
     const versions = await templateVersions()
     const backend = backendTemplate({ folder: relative(cwd, folder), name, port, stores: storesOf(options), versions, inMonorepo: true })

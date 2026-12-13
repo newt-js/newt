@@ -2,17 +2,10 @@ import { TSESLint }    from '@typescript-eslint/utils'
 import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
 import { parameterOf } from '../../ast/ast'
+import { referenced }  from '../../ast/ast'
 import { modulePlace } from '../../paths/paths'
 import { pascalCase }  from '../../paths/paths'
 import { rootOf }      from '../../paths/paths'
-
-/** The name of the type a reference names (`Pick` for `Pick<…>`, `OrderDTO` for `m.OrderDTO`). */
-function referenced(node: TSESTree.Node): string | undefined {
-  if (node.type !== 'TSTypeReference') return undefined
-  const name = node.typeName
-  if (name.type === 'Identifier') return name.name
-  return name.type === 'TSQualifiedName' ? name.right.name : undefined
-}
 
 /** The names a type refers to, but not inside an object written in place: `{ customer: CustomerDTO }` names none. */
 function* names(node: TSESTree.Node): Generator<string> {
@@ -66,14 +59,13 @@ export const entityMethodParams: TSESLint.RuleModule<'dto' | 'props' | 'lines'> 
           const { node, type } = parameterOf(parameter)
           if (!type) continue
           if (type.type === 'TSTypeLiteral' && type.members.length > 1 && !oneByLine(type)) {
-            const literal = type
             const indent = ' '.repeat(member.loc.start.column)
-            const fields = literal.members.map(field => `${indent}  ${context.sourceCode.getText(field).replace(/[,;]$/, '')},`)
+            const fields = type.members.map(field => `${indent}  ${context.sourceCode.getText(field).replace(/[,;]$/, '')},`)
             context.report({
-              node: literal,
+              node: type,
               messageId: 'lines',
               data: { method, entity },
-              fix: fixer => fixer.replaceText(literal, `{\n${fields.join('\n')}\n${indent}}`),
+              fix: fixer => fixer.replaceText(type, `{\n${fields.join('\n')}\n${indent}}`),
             })
           }
           const all = [...names(type)]

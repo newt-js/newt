@@ -75,35 +75,30 @@ export const moduleImports: TSESLint.RuleModule<'private' | 'barrel' | 'cycle'> 
     const root = rootOf(context)
     const place = modulePlace(context.filename, root)
     const isTest = context.filename.endsWith('.test.ts')
-    /** What is wrong with naming `specifier`: nothing (`null`), or that it is the other module's own. */
-    const problemOf = (specifier: string) => {
+    /** The other module whose own file `specifier` names, else `null`. */
+    const ownedBy = (specifier: string) => {
       const path = resolved(context, specifier)
-      if (!path) return null
-      const imported = modulePlace(path, root)
-      if (!imported) return null
-      if (place && sameModule(imported, place)) return null
+      const imported = path && modulePlace(path, root)
       // Another context's modules are reached as it publishes them: newt/published-modules says so.
-      if (place && imported.context !== place.context) return null
-      if (isModuleEntry(imported.inside)) return null
+      if (!imported || (place && (sameModule(imported, place) || imported.context !== place.context)) || isModuleEntry(imported.inside)) return null
       // A test builds the modules its module uses, to hand them over as the context would.
-      if (isTest && imported.inside.replace(/\.[jt]s$/, '') === `${imported.module}.module`) return null
-      return { imported, messageId: 'private' as const }
+      return isTest && imported.inside.replace(/\.[jt]s$/, '') === `${imported.module}.module` ? null : imported.module
     }
     const dataOf = (path: string, module: string) => ({ path, module, camel: camelCase(module) })
     if (!place) {
       const reexport = (node: TSESTree.ExportAllDeclaration | TSESTree.ExportNamedDeclaration) => {
         if (node.source?.type !== 'Literal' || typeof node.source.value !== 'string') return
-        const problem = problemOf(node.source.value)
-        if (problem) context.report({ node: node.source, messageId: 'barrel', data: dataOf(node.source.value, problem.imported.module) })
+        const module = ownedBy(node.source.value)
+        if (module) context.report({ node: node.source, messageId: 'barrel', data: dataOf(node.source.value, module) })
       }
       return { ExportAllDeclaration: reexport, ExportNamedDeclaration: reexport }
     }
     const isDeps = place.inside === `${place.module}.deps.ts`
     const modules = posix.dirname(real(slashed(context.filename)).slice(0, -place.inside.length - 1))
     return importsOf((node, specifier) => {
-      const problem = problemOf(specifier)
-      if (problem) {
-        context.report({ node, messageId: problem.messageId, data: dataOf(specifier, problem.imported.module) })
+      const module = ownedBy(specifier)
+      if (module) {
+        context.report({ node, messageId: 'private', data: dataOf(specifier, module) })
         return
       }
       const path = resolved(context, specifier)

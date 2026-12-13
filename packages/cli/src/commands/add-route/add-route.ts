@@ -2,6 +2,7 @@ import { join }            from 'node:path'
 import { default as ts }   from 'typescript'
 // --------------------------------------------------------
 import type { FileChange } from '../../changes/apply-change/apply-change'
+import { firstIn }         from '../../changes/code-changes/code-changes'
 import { moduleNames }     from '../../names/names'
 import { useCaseNames }    from '../../names/names'
 import { findModule }      from '../../project/project'
@@ -21,17 +22,12 @@ const shapeOf = (path: string) => path.replace(/:[^/]+/g, ':')
 async function routeFileWith(src: string, method: string, path: string, on = 'router'): Promise<RegisteredRoute | null> {
   for await (const file of new Bun.Glob('**/*.routes.ts').scan(src)) {
     const source = ts.createSourceFile(file, await Bun.file(join(src, file)).text(), ts.ScriptTarget.Latest, true)
-    let handler: string | null = null
-    const visit = (node: ts.Node) => {
-      if (handler !== null) return
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === method && node.expression.expression.getText(source) === on) {
-        const [first, ...rest] = node.arguments
-        if (first && ts.isStringLiteralLike(first) && shapeOf(first.text) === shapeOf(path)) handler = rest.map(each => each.getText(source)).join(', ')
-      }
-      ts.forEachChild(node, visit)
-    }
-    visit(source)
-    if (handler !== null) return { file: join('src', file), handler }
+    const found = firstIn(source, node => {
+      if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) || node.expression.name.text !== method || node.expression.expression.getText(source) !== on) return undefined
+      const [first, ...rest] = node.arguments
+      return first && ts.isStringLiteralLike(first) && shapeOf(first.text) === shapeOf(path) ? { file: join('src', file), handler: rest.map(each => each.getText(source)).join(', ') } : undefined
+    })
+    if (found) return found
   }
   return null
 }
@@ -88,15 +84,10 @@ export const ADD_ROUTE = defineCommand({
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const routes = await Bun.file(join(cwd, file('.routes.ts'))).text().catch(() => '')
     const found = useCaseOf(code, `${module.type}_Module`, useCase.camel)
-    if (!found) {
-      throw new CommandError(`${module.type}_Module has no use case ${useCase.camel}: add it with newt add use-case ${given} ${name}`)
-    }
-    const parameters = found.inputs
-    if (parameters > 1) {
-      throw new CommandError(`${useCase.camel} takes ${parameters} inputs, and a route gives one: write its route by hand in ${module.folder}.routes.ts`)
-    }
+    if (!found) throw new CommandError(`${module.type}_Module has no use case ${useCase.camel}: add it with newt add use-case ${given} ${name}`)
+    if (found.inputs > 1) throw new CommandError(`${useCase.camel} takes ${found.inputs} inputs, and a route gives one: write its route by hand in ${module.folder}.routes.ts`)
     const hasId = params.includes(':id')
-    const shape = { method, path, takesInput: parameters === 1, takesId: found.input === 'string', returnsNothing: found.returnsNothing, on }
+    const shape = { method, path, takesInput: found.inputs === 1, takesId: found.input === 'string', returnsNothing: found.returnsNothing, on }
     if (shape.takesInput && !hasId && ['get', 'delete'].includes(method)) {
       throw new CommandError(`${useCase.camel} takes an input, and a ${method.toUpperCase()} has no body to give it: put :id in --path, or use post, put or patch`)
     }

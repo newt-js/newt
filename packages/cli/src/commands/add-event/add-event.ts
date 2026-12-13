@@ -31,8 +31,7 @@ export const ADD_EVENT = defineCommand({
       const plain = event.folder.slice(module.folder.length + 1)
       throw new CommandError(`'${name}' repeats the module: name it ${plain}, and it becomes ${module.type}_${pieceNames(plain, 'an event').type} in events/${module.folder}-${plain}.ts`)
     }
-    const fields = Bun.file(join(cwd, file('.fields.ts')))
-    const hasFields = await fields.exists() && (await fields.text()).includes(`export const ${module.type}Fields `)
+    const hasFields = (await Bun.file(join(cwd, file('.fields.ts'))).text().catch(() => '')).includes(`export const ${module.type}Fields `)
     const type = `${module.type}_${event.type}`
     return {
       changes: [

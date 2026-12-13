@@ -32,17 +32,15 @@ function isBackendName(text: string): boolean {
 
 /** The name, when it can name both a folder and a package; else a CommandError that says one that would. */
 export function checkedName(name: string): string {
-  if (!isBackendName(name)) {
-    throw new CommandError(`'${name}' cannot name a folder and a package: use lowercase letters, digits and - . _ ~, as in '${packageNameOf(name)}'`)
-  }
-  return name
+  if (isBackendName(name)) return name
+  throw new CommandError(`'${name}' cannot name a folder and a package: use lowercase letters, digits and - . _ ~, as in '${packageNameOf(name)}'`)
 }
 
 const FALLBACK = 'backend'
 
 /** A valid package name made from any text, a folder's name: `My Shop` is `my-shop`. */
 export function packageNameOf(text: string): string {
-  const name = text.toLowerCase().replace(/[^a-z0-9._~-]+/g, '-').replace(/^[._~-]+|[._~-]+$/g, '').slice(0, 214)
+  const name = text.toLowerCase().replace(/[^a-z0-9._~-]+/g, '-').replace(/^[._~-]+|[._~-]+$/g, '').slice(0, MAX_LENGTH)
   if (isBackendName(name)) return name
   const dashed = name.replace(/[._~]+/g, '-')
   return isBackendName(dashed) ? dashed : FALLBACK
@@ -52,14 +50,17 @@ export type ContextNames = { folder: string, type: string, camel: string, env: s
 
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
+const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1)
+
+const camel = (words: string[]) => words.map((word, at) => at === 0 ? word : capital(word)).join('')
+
 /** A context's names from its folder's, `web-session`: `WebSession`, `webSession` and `WEB_SESSION`. */
 export function contextNames(name: string): ContextNames {
   if (!KEBAB.test(name)) {
     throw new CommandError(`'${name}' cannot name a context: lowercase words joined by -, as in shop or web-session`)
   }
   const words = name.split('-')
-  const type = words.map(word => word[0]!.toUpperCase() + word.slice(1)).join('')
-  return { folder: name, type, camel: type[0]!.toLowerCase() + type.slice(1), env: words.join('_').toUpperCase() }
+  return { folder: name, type: words.map(capital).join(''), camel: camel(words), env: words.join('_').toUpperCase() }
 }
 
 /**
@@ -76,10 +77,6 @@ const MAX_TYPE = 50
 
 /** What a context already is, its name, its base and how it starts and stops: its modules are fields of it too. */
 const CONTEXT_MEMBERS = new Set(['name', 'base', 'start', 'stopWorker', 'close', 'stop'])
-
-const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1)
-
-const camel = (words: string[]) => words.map((word, at) => at === 0 ? word : capital(word)).join('')
 
 /** The plurals the rules below get wrong; any other is given with --plural. */
 const IRREGULAR: Record<string, string> = { child: 'children', person: 'people', man: 'men', woman: 'women', mouse: 'mice', goose: 'geese', foot: 'feet', tooth: 'teeth', quiz: 'quizzes', news: 'news', series: 'series', species: 'species' }
@@ -104,21 +101,20 @@ export function moduleNames(folder: string, given?: string): ModuleNames {
   const refuse = (why: string) => {
     throw new CommandError(`'${folder}' cannot name a module: ${why}`)
   }
-  if (RESERVED_WORDS.has(camel(words))) refuse('it is a word JavaScript keeps for itself; name it by what it holds')
-  if (TEMPLATE_VARIABLES.has(camel(words)) || TEMPLATE_VARIABLES.has(camel(plural)) || TEMPLATE_TYPES.has(capital(camel(words)))) {
+  const [module, type, table] = [camel(words), words.map(capital).join(''), words.join('_')]
+  if (RESERVED_WORDS.has(module)) refuse('it is a word JavaScript keeps for itself; name it by what it holds')
+  if (TEMPLATE_VARIABLES.has(module) || TEMPLATE_VARIABLES.has(camel(plural)) || TEMPLATE_TYPES.has(type)) {
     refuse("its code would take a name newt's generated code uses for something else; name it by what it holds")
   }
-  if (CONTEXT_MEMBERS.has(camel(words))) refuse(`its context holds each module as a field, and ${camel(words)} is already one of a context's; name it by what it holds`)
+  if (CONTEXT_MEMBERS.has(module)) refuse(`its context holds each module as a field, and ${module} is already one of a context's; name it by what it holds`)
   if (folder === 'newt' || folder.startsWith('newt-')) refuse("its table would start with newt_, and those tables are newt's own")
   if (plural.join('-') === 'files') refuse("its routes would be under /<context>/api/files, where the context's files are served; name it by what it holds")
-  const table = words.join('_')
   if (table.length > MAX_TABLE) refuse(`its table, ${table}, would have more than ${MAX_TABLE} characters, more than databases take`)
-  const type = capital(camel(words))
   if (type.length > MAX_TYPE) refuse(`its code would call it ${type}, of more than ${MAX_TYPE} characters, too long for lines of 160; name it in fewer words`)
   return {
     folder,
-    module: camel(words),
-    name: camel(words),
+    module,
+    name: module,
     type,
     table,
     migration: table,
@@ -145,8 +141,7 @@ export function pieceNames(name: string, kind: string): PieceNames {
     throw new CommandError(`'${name}' cannot name ${kind}: lowercase words joined by -, as in ${EXAMPLES[kind] ?? 'price-changed'}`)
   }
   const words = name.split('-')
-  const type = words.map(capital).join('')
-  return { folder: name, camel: type[0]!.toLowerCase() + type.slice(1), type, words: words.join(' ') }
+  return { folder: name, camel: camel(words), type: words.map(capital).join(''), words: words.join(' ') }
 }
 
 /** What every module has, from Module or from newt's template. */

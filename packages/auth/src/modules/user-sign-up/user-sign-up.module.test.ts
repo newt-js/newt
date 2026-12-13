@@ -6,8 +6,8 @@ import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 // --------------------------------------------------------
 import { Auth_Context }         from '../../auth.context'
-import { JSON_HEADERS }         from '../../testing'
 import { authTestContext }      from '../../testing'
+import { jsonRequest }          from '../../testing'
 import type { ApplicationDTO }  from '../application'
 import { InvalidUserEmailLink } from '../user-email-link'
 
@@ -34,7 +34,7 @@ async function openPanel(): Promise<ApplicationDTO> {
 }
 
 function signUp(body: unknown, host = 'panel.auth.test') {
-  return router.answer(new Request(`http://${host}/auth/api/user-sign-ups`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) }))
+  return router.answer(jsonRequest('POST', `http://${host}/auth/api/user-sign-ups`, body))
 }
 
 function usersOf(application: ApplicationDTO) {

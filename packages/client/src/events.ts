@@ -24,10 +24,9 @@ export class EventBus {
 
   /** Hears every event of that name, until the function it gives back is called: call it in the service's `dispose`. */
   on<PAYLOAD extends Json>(name: string, handler: (payload: PAYLOAD, event: AppEvent<PAYLOAD>) => void): () => void {
-    const named = this.handlers.get(name) ?? new Set<Handler>()
-    this.handlers.set(name, named)
     const listener: Handler = event => handler(event.payload as PAYLOAD, event as AppEvent<PAYLOAD>)
-    named.add(listener)
+    const named = (this.handlers.get(name) ?? new Set<Handler>()).add(listener)
+    this.handlers.set(name, named)
     return () => named.delete(listener)
   }
 

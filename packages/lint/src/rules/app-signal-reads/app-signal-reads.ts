@@ -3,6 +3,7 @@ import { TSESTree }          from '@typescript-eslint/utils'
 // --------------------------------------------------------
 import type { FunctionNode } from '../../ast/ast'
 import { functionName }      from '../../ast/ast'
+import { isDotted }          from '../../ast/ast'
 import { FOLDER_SCHEMA }     from '../../paths/paths'
 import { appPlaceOf }        from '../../paths/paths'
 import { typesOf }           from '../../paths/paths'
@@ -45,8 +46,7 @@ export const appSignalReads: TSESLint.RuleModule<'render', [{ folder: string }]>
     }
     return {
       MemberExpression(node) {
-        const isValue = !node.computed && node.property.type === 'Identifier' && node.property.name === 'value'
-        if (!isValue) return
+        if (!isDotted(node, 'value')) return
         const owner = functionOf(node)
         const name = owner && functionName(owner)
         if (!name || !COMPONENT_NAME.test(name) || !isSignal(node.object)) return

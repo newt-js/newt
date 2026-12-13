@@ -54,22 +54,15 @@ async function formOf(request: Request): Promise<Record<string, string>> {
   return singleParams((await request.formData()).entries())
 }
 
-/** An OAuth error; a client that failed to prove itself is told how to (RFC 6749 §5.2). */
-function oauthErrorOf(error: unknown): Response {
-  const response = toOauthErrorResponse(error, 'invalid_request', OAUTH_ERRORS)
-  if (response.status === 401) {
-    response.headers.set('www-authenticate', 'Basic realm="auth"')
+/** OAuth errors by these codes; a caller that failed to prove itself is told how to (RFC 6749 §5.2, RFC 6750 §3). */
+function oauthErrorsOf(codes: Record<string, string>, challenge: string): (error: unknown) => Response {
+  return error => {
+    const response = toOauthErrorResponse(error, 'invalid_request', codes)
+    if (response.status === 401) {
+      response.headers.set('www-authenticate', challenge)
+    }
+    return response
   }
-  return response
-}
-
-/** An error of a bearer token, as RFC 6750 §3 tells it. */
-function bearerErrorOf(error: unknown): Response {
-  const response = toOauthErrorResponse(error, 'invalid_request', { 'oauthAuthorization.invalid_token': 'invalid_token' })
-  if (response.status === 401) {
-    response.headers.set('www-authenticate', 'Bearer error="invalid_token"')
-  }
-  return response
 }
 
 /** OpenID's endpoints: public, since they are how one signs in. */
@@ -94,7 +87,7 @@ export function registerOauthAuthorizationRoutes(
     const form = await formOf(request)
     const exchanged = await oauthAuthorizations.exchange({ host: hostOf(request), ...clientCredentialsOf(request, form), form })
     return Response.json(exchanged, { headers: { 'cache-control': 'no-store', 'pragma': 'no-cache' } })
-  }, { public: true, crossOrigin: true, rateLimit: { limit: tokens, by: 'ip' }, onError: oauthErrorOf })
+  }, { public: true, crossOrigin: true, rateLimit: { limit: tokens, by: 'ip' }, onError: oauthErrorsOf(OAUTH_ERRORS, 'Basic realm="auth"') })
   // OpenID's UserInfo, by GET or POST, with the access token as a bearer (RFC 6750).
   const userInfo = async (request: Request) => {
     const [scheme, accessToken = ''] = (request.headers.get('authorization') ?? '').split(' ')
@@ -102,7 +95,7 @@ export function registerOauthAuthorizationRoutes(
     return Response.json(told, { headers: { 'cache-control': 'no-store' } })
   }
   const userInfos = rateLimits.define('oauthAuthorization.userInfos', { limit: 60, windowMs: 60_000 })
-  const userInfoOptions = { public: true, crossOrigin: true, rateLimit: { limit: userInfos, by: 'ip' as const }, onError: bearerErrorOf }
+  const userInfoOptions = { public: true, crossOrigin: true, rateLimit: { limit: userInfos, by: 'ip' as const }, onError: oauthErrorsOf({ 'oauthAuthorization.invalid_token': 'invalid_token' }, 'Bearer error="invalid_token"') }
   router.get('/oauth-authorizations/userinfo', userInfo, userInfoOptions)
   router.post('/oauth-authorizations/userinfo', userInfo, userInfoOptions)
   // OpenID's RP-Initiated Logout: this module checks where to go back, and the session is ended by its own module.

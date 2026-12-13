@@ -6,8 +6,8 @@ import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 // --------------------------------------------------------
 import { Auth_Context }         from '../../auth.context'
-import { JSON_HEADERS }         from '../../testing'
 import { authTestContext }      from '../../testing'
+import { jsonRequest }          from '../../testing'
 import type { ApplicationDTO }  from '../application'
 import { WrongCredentials }     from '../sign-in-attempt'
 import { SignInNotCompleted }   from '../sign-in-session'
@@ -57,7 +57,7 @@ async function evaInside() {
 }
 
 function call(method: string, path: string, body?: unknown, host = HOST) {
-  return router.answer(new Request(`http://${host}/auth/api${path}`, { method, headers: JSON_HEADERS, ...body === undefined ? {} : { body: JSON.stringify(body) } }))
+  return router.answer(jsonRequest(method, `http://${host}/auth/api${path}`, body))
 }
 
 async function revoke(id: string) {

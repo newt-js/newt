@@ -2,6 +2,7 @@ import { TSESLint }      from '@typescript-eslint/utils'
 import type { TSESTree } from '@typescript-eslint/utils'
 import { default as ts } from 'typescript'
 // --------------------------------------------------------
+import { isDotted }      from '../../ast/ast'
 import { textOf }        from '../../ast/ast'
 import { ROOT }          from '../../paths/paths'
 import { absolute }      from '../../paths/paths'
@@ -19,10 +20,6 @@ const METHODS = new Set(['get', 'post', 'put', 'patch', 'delete'])
 const ROUTERS = new Set(['HttpRouter', 'HttpGroup'])
 
 /** Without types, a router is `router`, or a parameter given the type HttpRouter. */
-function isRouterByName(node: TSESTree.Node, routers: Set<string>): boolean {
-  return node.type === 'Identifier' && routers.has(node.name)
-}
-
 function isRouterParameter(node: TSESTree.Parameter): node is TSESTree.Identifier {
   if (node.type !== 'Identifier') return false
   const annotation = node.typeAnnotation?.typeAnnotation
@@ -105,11 +102,11 @@ export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]>
     if (!own || own === '.' || own === ROOT) return {}
     // A module named as its context's singular starts its paths with its plural: `/tasks` answers at /tasks/api/tasks.
     const module = modulePlace(context.filename, root)?.module
-    const ofModule = module !== undefined && pluralsOf(module).includes(own)
+    if (module !== undefined && pluralsOf(module).includes(own)) return {}
     const { checker, map } = typesOf(context)
     const routers = new Set(['router'])
     const isRouter = (node: TSESTree.Expression) => {
-      if (!checker || !map) return isRouterByName(node, routers)
+      if (!checker || !map) return node.type === 'Identifier' && routers.has(node.name)
       const type = checker.getTypeAtLocation(map.get(node))
       return ROUTERS.has((type.aliasSymbol ?? type.getSymbol())?.getName() ?? '')
     }
@@ -125,15 +122,13 @@ export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]>
       },
       CallExpression(node: TSESTree.CallExpression) {
         const { callee } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return
+        if (!isDotted(callee)) return
         // Without types, a group's prefix is checked in the stead of its routes, which it cannot follow.
         if (!METHODS.has(callee.property.name) && (checker || callee.property.name !== 'group')) return
         if (!node.arguments[0] || !isRouter(callee.object)) return
         const path = pathOf(node, callee.object)
-        const repeatsContext = path === `/${own}` || path?.startsWith(`/${own}/`)
-        if (!path || !repeatsContext || ofModule) return
-        const without = path.slice(own.length + 1) || '/'
-        context.report({ node: node.arguments[0], messageId: 'context', data: { path, context: own, without } })
+        if (path !== `/${own}` && !path?.startsWith(`/${own}/`)) return
+        context.report({ node: node.arguments[0], messageId: 'context', data: { path, context: own, without: path.slice(own.length + 1) || '/' } })
       },
     }
   },

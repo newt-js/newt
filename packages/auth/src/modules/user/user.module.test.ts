@@ -12,6 +12,7 @@ import { ZodError }                from 'zod'
 import { Auth_Context }            from '../../auth.context'
 import { AUTH }                    from '../../testing'
 import { authTestContext }         from '../../testing'
+import { jsonRequest }             from '../../testing'
 import type { Application_Module } from '../application'
 import { SetupClosed }             from './errors/setup-closed'
 import { User }                    from './user'
@@ -59,11 +60,7 @@ async function anotherApplication(): Promise<string> {
 
 function call(method: string, path: string, body?: unknown) {
   const url = `http://backend.test${router.prefix}${path}`
-  const json = body === undefined ? {} : {
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  }
-  return router.answer(new Request(url, { method, ...json }))
+  return router.answer(jsonRequest(method, url, body))
 }
 
 const ADMIN = { email: 'Admin@Example.com', name: 'Admin' }

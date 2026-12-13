@@ -5,8 +5,10 @@ import { TSESTree }                               from '@typescript-eslint/utils
 import { posix }                                  from 'node:path'
 import { default as ts }                          from 'typescript'
 // --------------------------------------------------------
+import { isDotted }                               from '../../ast/ast'
 import { keyOf }                                  from '../../ast/ast'
 import { nodes }                                  from '../../ast/ast'
+import { referenced }                             from '../../ast/ast'
 import { textOf }                                 from '../../ast/ast'
 import { unwrap }                                 from '../../ast/ast'
 import { camelCase }                              from '../../paths/paths'
@@ -134,12 +136,6 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
       return null
     }
 
-    /** That a type annotation names the module's type, also qualified (`m.Order_Module`). */
-    const isType = (annotation: TSESTree.TypeNode) => {
-      const name = annotation.type === 'TSTypeReference' ? annotation.typeName : null
-      return (name?.type === 'Identifier' ? name.name : name?.type === 'TSQualifiedName' ? name.right.name : null) === type
-    }
-
     /** The type `this.<field>` is given in the class around `node`: a property's, or a constructor parameter's. */
     const fieldType = (node: TSESTree.Node, field: string) => {
       let around = node.parent
@@ -164,14 +160,14 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
       if (byType !== undefined) return byType
       if (object.type === 'ThisExpression') return place.inside.endsWith('.module.ts') || classOf(object)?.id?.name === type
       if (object.type === 'MemberExpression') {
-        if (object.computed || object.property.type !== 'Identifier') return false
+        if (!isDotted(object)) return false
         const annotation = object.object.type === 'ThisExpression' ? fieldType(object, object.property.name) : undefined
-        return annotation ? isType(annotation) : names.has(object.property.name)
+        return annotation ? referenced(annotation) === type : names.has(object.property.name)
       }
       if (object.type !== 'Identifier') return false
       const defined = ASTUtils.findVariable(context.sourceCode.getScope(object), object.name)?.defs[0]?.name
       const annotation = defined && 'typeAnnotation' in defined ? defined.typeAnnotation?.typeAnnotation : undefined
-      return annotation ? isType(annotation) : names.has(object.name)
+      return annotation ? referenced(annotation) === type : names.has(object.name)
     }
 
     /** What the callback runs: its body when written there or a function declared in the file, else `null`, and nothing is guessed. */
@@ -185,9 +181,9 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
     return {
       CallExpression(node) {
         const { callee, arguments: [callback, options] } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return
+        if (!isDotted(callee)) return
         // `<module>.on(event, '<use case>', …)`: its second argument names the use case, as a string.
-        if (callee.property.name === 'on' && node.arguments.length >= 2 && textOf(node.arguments[1]) !== undefined && textOf(node.arguments[0]) === undefined) {
+        if (callee.property.name === 'on' && textOf(node.arguments[1]) !== undefined && textOf(node.arguments[0]) === undefined) {
           if (!isModule(callee.object)) context.report({ node: callee.object, messageId: 'on', data: { module, file } })
           return
         }
@@ -203,8 +199,7 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
         const [, found = '', useCase = '', event = '', last = ''] = shape
         if (found !== module) context.report({ node: queue, messageId: 'module', data: { module, found, file } })
         const runs = bodyOf(callback)
-        const calls = runs && [...nodes(runs)].some(each => each.type === 'CallExpression' && each.callee.type === 'MemberExpression'
-          && !each.callee.computed && each.callee.property.type === 'Identifier' && each.callee.property.name === useCase && isModule(each.callee.object))
+        const calls = runs && [...nodes(runs)].some(each => each.type === 'CallExpression' && isDotted(each.callee, useCase) && isModule(each.callee.object))
         if (runs && !calls) context.report({ node: queue, messageId: 'useCase', data: { useCase, module } })
         if (types) {
           const told = types.eventName(callee.object)
@@ -213,9 +208,7 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
         }
         // Without a program, only the key it is read from in `events` says the event.
         const emitter = callee.object
-        const key = emitter.type === 'MemberExpression' && !emitter.computed && emitter.property.type === 'Identifier'
-          && emitter.object.type === 'MemberExpression' && !emitter.object.computed && emitter.object.property.type === 'Identifier'
-          && emitter.object.property.name === 'events' ? emitter.property.name : null
+        const key = isDotted(emitter) && isDotted(emitter.object, 'events') ? emitter.property.name : null
         if (key && last !== key) context.report({ node: queue, messageId: 'event', data: { on: '_on_', event: `….${key}` } })
       },
     }

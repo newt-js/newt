@@ -6,6 +6,6 @@ export type PageSite = { app: string, api: string }
  * `<meta name="newt:api">`. Without them, the root and /api.
  */
 export function siteOfPage(page: Pick<Document, 'querySelector'> = document): PageSite {
-  const meta = (name: string) => page.querySelector(`meta[name="newt:${name}"]`)?.getAttribute('content') ?? null
+  const meta = (name: string) => page.querySelector(`meta[name="newt:${name}"]`)?.getAttribute('content')
   return { app: meta('app') ?? '', api: meta('api') ?? '/api' }
 }

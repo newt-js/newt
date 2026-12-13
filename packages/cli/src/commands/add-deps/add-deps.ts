@@ -84,21 +84,16 @@ async function testChanges(backend: string, graph: Map<string, string[]>, contex
   const contexts = await backendContexts(join(cwd, backend))
   const opened = openedBefore(graph, context)
   const used: UsedContext[] = opened.map(each => ({ ...contextNames(each), uses: (graph.get(each) ?? []).map(name => contextNames(name).camel) }))
-  const modules = contexts.find(each => each.name === context)?.modules ?? []
-  const changes: FileChange[] = []
-  for (const module of modules) {
-    const path = join(backend, 'src/contexts', context, 'modules', module, `${module}.module.test.ts`)
-    if (!await Bun.file(join(cwd, path)).exists()) continue
-    changes.push({
-      action: 'open-used-contexts',
-      path,
-      context: contextNames(context).type,
-      opened: used,
-      uses: (graph.get(context) ?? []).map(name => contextNames(name).camel),
-      imports: used.map(each => `import { ${each.type}_Context } from '../../../${each.folder}/${each.folder}.context'`),
-    })
-  }
-  return changes
+  const tests = (contexts.find(each => each.name === context)?.modules ?? []).map(module => join(backend, 'src/contexts', context, 'modules', module, `${module}.module.test.ts`))
+  const there = await Promise.all(tests.map(path => Bun.file(join(cwd, path)).exists()))
+  return tests.filter((_, at) => there[at]).map(path => ({
+    action: 'open-used-contexts',
+    path,
+    context: contextNames(context).type,
+    opened: used,
+    uses: (graph.get(context) ?? []).map(name => contextNames(name).camel),
+    imports: used.map(each => `import { ${each.type}_Context } from '../../../${each.folder}/${each.folder}.context'`),
+  }))
 }
 
 /**
@@ -138,12 +133,11 @@ async function anotherContext(found: FoundModule, given: string, cwd: string) {
   for (const each of names.filter(name => name === context.folder || openedBefore(graph, name).includes(context.folder))) {
     changes.push(...await testChanges(backend, graph, each, cwd))
   }
-  const nextSteps = [
+  return { changes, nextSteps: [
     `call a module ${other.folder} publishes in a use case of ${module.folder}: this.deps.${other.camel}.<module>.<use case>`,
     `${other.folder} publishes a module with newt publish ${other.folder}/<module>`,
     `bun test ${found.folder}`,
-  ]
-  return { changes, nextSteps }
+  ] }
 }
 
 export const ADD_DEPS = defineCommand({

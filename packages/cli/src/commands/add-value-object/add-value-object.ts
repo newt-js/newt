@@ -29,9 +29,8 @@ export const ADD_VALUE_OBJECT = defineCommand({
     }
     const owner = modules.find(other => other !== module.folder && `${other}-id` === value.folder)
     if (owner) {
-      const path = join(folder, 'attributes', `${value.folder}.ts`)
       return {
-        changes: [{ action: 'create' as const, path, content: foreignIdTs(value) }],
+        changes: [{ action: 'create' as const, path: join(folder, 'attributes', `${value.folder}.ts`), content: foreignIdTs(value) }],
         nextSteps: [`keep it in the module's fields, ${value.type}.schema(), and give its value, .value, to the use cases of ${owner}`],
       }
     }

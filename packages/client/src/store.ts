@@ -29,8 +29,7 @@ export class Store<STATE extends object> {
   }
 
   update(change: (state: STATE) => Partial<STATE>): void {
-    const current = this.state.peek()
-    this.state.value = { ...current, ...change(current) }
+    this.patch(change(this.state.peek()))
   }
 
   reset(): void {

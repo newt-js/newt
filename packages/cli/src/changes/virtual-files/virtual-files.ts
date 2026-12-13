@@ -12,6 +12,11 @@ export type VirtualFiles = {
 export function virtualFiles(cwd: string): VirtualFiles {
   const written = new Map<string, string | null>()
   const crlf = new Set<string>()
+  // Deleted first, so that `changed` has it in the order of its last change.
+  const put = (path: string, content: string | null) => {
+    written.delete(path)
+    written.set(path, content)
+  }
   return {
     async read(path) {
       const known = written.get(path)
@@ -22,14 +27,8 @@ export function virtualFiles(cwd: string): VirtualFiles {
       if (text.includes('\r\n')) crlf.add(path)
       return text.replaceAll('\r\n', '\n')
     },
-    async write(path, content) {
-      written.delete(path)
-      written.set(path, content)
-    },
-    async remove(path) {
-      written.delete(path)
-      written.set(path, null)
-    },
+    write: async (path, content) => put(path, content),
+    remove: async path => put(path, null),
     changed: () => new Map([...written].map(([path, content]) => [path, content !== null && crlf.has(path) ? content.replaceAll('\n', '\r\n') : content])),
   }
 }
