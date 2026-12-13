@@ -22,7 +22,6 @@ let panel: ApplicationDTO
 let caller: string | null
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
   context = await authTestContext()
   router = context.base.router
   router.authenticateWith(async () => caller === null ? null : { userId: caller })

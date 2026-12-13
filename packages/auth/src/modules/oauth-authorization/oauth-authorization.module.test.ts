@@ -24,8 +24,6 @@ let composed: Auth_Context
 let backofficeId: string
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  Bun.env.AUTH_SIGNING_KEYS_SECRET = Buffer.alloc(32, 7).toString('base64url')
   context = await authTestContext()
   router = context.base.router
   router.authenticateWith(async () => null)

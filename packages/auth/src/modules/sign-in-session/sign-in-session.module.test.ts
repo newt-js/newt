@@ -28,7 +28,6 @@ let signInSessions: SignInSession_Module
 let adminId: string
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
   context = await authTestContext()
   router = context.base.router
   composed = Auth_Context.initialize(context.base)

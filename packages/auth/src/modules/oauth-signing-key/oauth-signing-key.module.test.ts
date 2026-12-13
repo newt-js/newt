@@ -23,7 +23,6 @@ let router: HttpRouter
 let oauthSigningKeys: OauthSigningKey_Module
 
 beforeEach(async () => {
-  Bun.env.AUTH_SIGNING_KEYS_SECRET = Buffer.alloc(32, 7).toString('base64url')
   context = await authTestContext()
   router = context.base.router
   router.authenticateWith(async () => null)

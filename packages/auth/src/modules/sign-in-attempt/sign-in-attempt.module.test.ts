@@ -29,7 +29,6 @@ let signedIn: boolean
 let adminId: string
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
   context = await authTestContext()
   router = context.base.router
   signedIn = true

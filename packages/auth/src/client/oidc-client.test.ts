@@ -40,8 +40,6 @@ function clientOf(settings: Partial<Parameters<typeof oidcClient>[0]> = {}): Oid
 }
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  Bun.env.AUTH_SIGNING_KEYS_SECRET = Buffer.alloc(32, 7).toString('base64url')
   context = await authTestContext()
   router = context.base.router
   router.authenticateWith(async () => null)
