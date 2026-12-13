@@ -11,6 +11,22 @@ function up(depth: number): string {
   return '../'.repeat(depth + 1)
 }
 
+/** The frame of every page of a context: its whole document, with the kit's stylesheet, Datastar and the page's live stream. */
+export function layoutTsx(title: string): string {
+  return `${aligned([
+    'import { layout } from \'@newt-js/core/http\'',
+    'import { Document } from \'@newt-js/html\'',
+  ])}
+
+/** The frame of every page of ${title}: its document, its title in the browser's tab. */
+export default layout(({ children, stylesheet, datastar, live }) => (
+  <Document lang="en" title="${title}" stylesheet={stylesheet} datastar={datastar} live={live}>
+    {children}
+  </Document>
+))
+`
+}
+
 /** A page, composed of the kit: its card, to fill with the kit's components and its regions. */
 export function pageTsx(title: string): string {
   return `${aligned([

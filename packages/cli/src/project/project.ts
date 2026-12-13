@@ -198,12 +198,17 @@ const SEGMENT = /^([a-z][a-z0-9]*(-[a-z0-9]+)*|\[[a-z][A-Za-z0-9]*\])$/
  * and the modules of the context.
  */
 export type FoundPages = {
+  /** The backend's folder, from `cwd`. */
+  backendFolder: string,
+  context: string,
   contextFolder: string,
   pages: string,
   inside: string,
   depth: number,
   modules: string[],
   hasPage: boolean,
+  /** Whether its `pages/` has the frame of every page, `layout.tsx`. */
+  hasLayout: boolean,
   /** Its context's file, from `cwd`, and what it says. */
   contextFile: string,
   contextCode: string,
@@ -263,12 +268,24 @@ export async function findPages(given: string | undefined, cwd: string, backendG
   const screens = contextScreens(contextCode)
   if (screens.app) throw new CommandError(`${context} has an app: a context's screens are pages or an app, never both`)
   const pages = join(contextFolder, 'pages')
-  if (!await Bun.file(join(cwd, pages, 'layout.tsx')).exists()) {
-    throw new CommandError(`The context ${context} has no pages: its pages/ has no layout.tsx, the frame of every page; write it first, as pages.md says`)
-  }
   const inside = segments.join('/')
   const hasPage = await Bun.file(join(cwd, pages, inside, 'page.tsx')).exists()
-  return { contextFolder, pages, inside, depth: segments.length, modules: found.modules, hasPage, contextFile, contextCode, wired: screens.pages, authenticates: screens.authenticate }
+  const hasLayout = await Bun.file(join(cwd, pages, 'layout.tsx')).exists()
+  return {
+    backendFolder: relative(cwd, backend),
+    context,
+    contextFolder,
+    pages,
+    inside,
+    depth: segments.length,
+    modules: found.modules,
+    hasPage,
+    hasLayout,
+    contextFile,
+    contextCode,
+    wired: screens.pages,
+    authenticates: screens.authenticate,
+  }
 }
 
 /** A region or an action is a page's: in a folder with no page.tsx, nothing would show it nor send it. */

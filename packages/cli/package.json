@@ -42,7 +42,9 @@
   "devDependencies": {
     "@newt-js/auth": "workspace:*",
     "@newt-js/core": "workspace:*",
+    "@newt-js/html": "workspace:*",
     "@newt-js/lint": "workspace:*",
+    "@newt-js/ui-basecoat": "workspace:*",
     "@types/bun": "1.4.4",
     "eslint": "10.12.0",
     "zod": "4.3.6"

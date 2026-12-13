@@ -1,13 +1,15 @@
-import { describe }      from 'bun:test'
-import { expect }        from 'bun:test'
-import { test }          from 'bun:test'
-import { join }          from 'node:path'
+import { describe }       from 'bun:test'
+import { expect }         from 'bun:test'
+import { test }           from 'bun:test'
+import { join }           from 'node:path'
 // --------------------------------------------------------
-import { moduleProject } from '../../testing/testing'
-import { run }           from '../../testing/testing'
-import { ADD_ACTION }    from '../add-action/add-action'
-import { ADD_REGION }    from '../add-region/add-region'
-import { ADD_PAGE }      from './add-page'
+import { checkGenerated } from '../../testing/testing'
+import { freePorts }      from '../../testing/testing'
+import { moduleProject }  from '../../testing/testing'
+import { run }            from '../../testing/testing'
+import { ADD_ACTION }     from '../add-action/add-action'
+import { ADD_REGION }     from '../add-region/add-region'
+import { ADD_PAGE }       from './add-page'
 
 const PAGES = 'src/contexts/sales/pages'
 
@@ -25,6 +27,47 @@ async function withPages(): Promise<string> {
 const read = (backend: string, file: string) => Bun.file(join(backend, PAGES, file)).text()
 
 describe('newt add page, region and action', () => {
+  test('a backend\'s first page makes it take pages: the kit, the JSX, its layout and its wiring; its lint, types and tests pass, and it serves it', async () => {
+    const backend = await moduleProject()
+    const output = (await run(ADD_PAGE, ['sales/orders'], backend)).text
+    expect(output).toStartWith([
+      '  updated  package.json',
+      '  updated  tsconfig.json',
+      '  created  src/contexts/sales/pages/layout.tsx',
+      '  created  src/contexts/sales/pages/orders/page.tsx',
+      '  updated  src/contexts/sales/sales.context.ts',
+      '',
+      'Next steps:',
+      '  bun install: the kit and the JSX its pages are written in',
+    ].join('\n'))
+    const manifest = await Bun.file(join(backend, 'package.json')).json() as { dependencies: Record<string, string> }
+    expect(manifest.dependencies['@newt-js/html']).toBe(manifest.dependencies['@newt-js/core'])
+    expect(manifest.dependencies['@newt-js/ui-basecoat']).toBe(manifest.dependencies['@newt-js/core'])
+    const tsconfig = await Bun.file(join(backend, 'tsconfig.json')).json() as { compilerOptions: Record<string, string>, include: string[] }
+    expect(tsconfig.compilerOptions).toMatchObject({ jsx: 'react-jsx', jsxImportSource: '@newt-js/html' })
+    expect(tsconfig.include).toEqual(['**/*.ts', '**/*.tsx'])
+    expect(await read(backend, 'layout.tsx')).toContain('<Document lang="en" title="Sales" stylesheet={stylesheet} datastar={datastar} live={live}>')
+
+    // The second, only its page: the rest takes pages already.
+    expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).toStartWith('  created  src/contexts/sales/pages/invoices/page.tsx\n\nNext steps:\n  compose it')
+
+    expect(await checkGenerated(backend)).toEqual([])
+    const port = freePorts()
+    const server = Bun.spawn([process.execPath, 'src/index.ts'], { cwd: backend, env: { ...Bun.env, PORT: String(port) }, stdout: 'ignore', stderr: 'ignore' })
+    try {
+      let page = ''
+      for (let attempt = 0; attempt < 50 && page === ''; attempt++) {
+        page = await fetch(`http://localhost:${port}/sales/orders`).then(response => response.text(), () => '')
+        if (page === '') await Bun.sleep(100)
+      }
+      expect(page).toStartWith('<!DOCTYPE html><html lang="en"><head>')
+      expect(page).toContain('<title>Sales</title>')
+      expect(page).toContain('<h2>Orders</h2>')
+    } finally {
+      server.kill()
+    }
+  }, 60_000)
+
   test('a page at its folders\' path, composed of the kit, with its region and an action that calls one use case', async () => {
     const backend = await withPages()
 
@@ -61,8 +104,6 @@ describe('newt add page, region and action', () => {
   })
 
   test('says what is wrong: no pages, a folder that is not one, a module or a use case that is not there', async () => {
-    const plain = await moduleProject()
-    expect((await run(ADD_PAGE, ['sales/orders'], plain)).text).toStartWith('The context sales has no pages')
     const backend = await withPages()
     expect((await run(ADD_REGION, ['sales/orders', 'order-lines'], backend)).text).toBe('orders has no page.tsx: add it first with newt add page sales/orders')
     expect((await run(ADD_PAGE, ['sales/orders'], backend)).code).toBe(0)

@@ -9,8 +9,10 @@ Pages are painted on the server: JSX that is HTML, never React; Datastar for wha
 components, \`@newt-js/ui-basecoat\`, for how they look. A page is a composition of the kit's components: it writes no
 HTML of its own and no styles.
 
-Write \`pages/layout.tsx\` first, the frame of every page. Then the first \`newt add page\` of a context wires its
-pages into its open, once the context is made, and the next ones leave it as it is:
+The first \`newt add page\` does all a context's pages need, and the next ones leave it as it is: the backend's
+package.json takes \`@newt-js/ui-basecoat\` and \`@newt-js/html\` (then \`bun install\`), its tsconfig.json reads
+\`.tsx\` with \`@newt-js/html\`'s JSX, the context gets \`pages/layout.tsx\`, the frame of every page, and its open
+gives its base its pages once the context is made:
 
 \`\`\`ts
 const PAGES = join(import.meta.dir, 'pages')
