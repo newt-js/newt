@@ -2,8 +2,8 @@ import { describe } from 'bun:test'
 import { expect }   from 'bun:test'
 import { test }     from 'bun:test'
 // --------------------------------------------------------
-import { inject }   from './inject'
 import { Injector } from './injector'
+import { inject }   from './injector'
 
 class Feature {
   disposed = false

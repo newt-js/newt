@@ -1,5 +1,10 @@
-import type { Disposable }   from './disposable'
-import type { ServiceClass } from './service-class'
+/** A service: any class built without arguments. What it needs comes from `inject`. */
+export type ServiceClass<T = unknown> = new () => T
+
+/** A service that holds something to release (a subscription, a timer) when it goes away. */
+export interface Disposable {
+  dispose(): void
+}
 
 /**
  * Hands out services. The root creates any service the first time it is asked for it; a child creates only
@@ -20,8 +25,7 @@ export class Injector {
   ) {}
 
   get<T>(service: ServiceClass<T>): T {
-    const providedElsewhere = this.parent && !this.provided?.includes(service)
-    if (providedElsewhere) return this.parent.get(service)
+    if (this.parent && !this.provided?.includes(service)) return this.parent.get(service)
     if (!this.instances.has(service)) this.instances.set(service, this.build(service))
     return this.instances.get(service) as T
   }
@@ -44,4 +48,12 @@ export class Injector {
       this.building.delete(service)
     }
   }
+}
+
+/** The app's injector: a service nobody provides lives here, one instance for the whole app. */
+export const rootInjector = new Injector()
+
+/** For a service: another service, from its own level or above. */
+export function inject<T>(service: ServiceClass<T>): T {
+  return (Injector.current ?? rootInjector).get(service)
 }

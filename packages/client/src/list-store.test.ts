@@ -2,9 +2,9 @@ import { describe }  from 'bun:test'
 import { expect }    from 'bun:test'
 import { test }      from 'bun:test'
 // --------------------------------------------------------
-import { ApiError }  from '../http/api-error'
+import { ApiError }  from './http'
 import { ListStore } from './list-store'
-import type { Page } from './page'
+import type { Page } from './list-store'
 
 type Filters = { status?: string }
 

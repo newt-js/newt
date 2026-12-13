@@ -1,9 +1,29 @@
 import type { ReadonlySignal } from '@preact/signals-core'
 // --------------------------------------------------------
-import { ApiError }            from '../http/api-error'
-import { Store }               from '../store/store'
-import type { StandardSchema } from './standard-schema'
-import { errorsOf }            from './standard-schema'
+import { ApiError }            from './http'
+import { Store }               from './store'
+
+/**
+ * What a form validates with: any schema of the Standard Schema spec (https://standardschema.dev), which zod,
+ * valibot and arktype all are. The app chooses the library; newt only asks this much of it.
+ */
+export type StandardSchema<INPUT, OUTPUT = INPUT> = {
+  readonly '~standard': {
+    readonly version: 1
+    readonly vendor: string
+    readonly validate: (value: unknown) => StandardResult<OUTPUT> | Promise<StandardResult<OUTPUT>>
+    readonly types?: { readonly input: INPUT, readonly output: OUTPUT } | undefined
+  }
+}
+
+type StandardResult<OUTPUT> =
+  | { readonly value: OUTPUT, readonly issues?: undefined }
+  | { readonly issues: readonly StandardIssue[] }
+
+type StandardIssue = {
+  readonly message: string
+  readonly path?: readonly (PropertyKey | { readonly key: PropertyKey })[] | undefined
+}
 
 type FormState<VALUES> = {
   values: VALUES
@@ -56,7 +76,12 @@ export class FormStore<VALUES extends Record<string, unknown>, OUTPUT = VALUES> 
     if (this.store.value.submitting) return null
     const checked = await this.schema['~standard'].validate(this.store.value.values)
     if (checked.issues) {
-      this.store.patch({ errors: errorsOf(checked.issues) })
+      // The first message of each field, by its path.
+      const errors: Record<string, string> = {}
+      for (const issue of checked.issues) {
+        errors[(issue.path ?? []).map(part => String(typeof part === 'object' ? part.key : part)).join('.')] ??= issue.message
+      }
+      this.store.patch({ errors })
       return null
     }
     this.store.patch({ submitting: true, errors: {} })

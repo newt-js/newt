@@ -1,9 +1,15 @@
 import type { ReadonlySignal } from '@preact/signals-core'
 import { computed }            from '@preact/signals-core'
 // --------------------------------------------------------
-import { ApiError }            from '../http/api-error'
-import { Store }               from '../store/store'
-import type { Page }           from './page'
+import { ApiError }            from './http'
+import { Store }               from './store'
+
+/** A page of a list, as newt's backend answers it: its items, the cursor of the next one and, sometimes, how many there are. */
+export type Page<ITEM> = {
+  items: ITEM[]
+  nextCursor?: string | undefined
+  total?: number | undefined
+}
 
 type ListState<ITEM> = {
   items: ITEM[]

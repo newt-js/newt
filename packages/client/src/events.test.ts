@@ -2,7 +2,7 @@ import { describe } from 'bun:test'
 import { expect }   from 'bun:test'
 import { test }     from 'bun:test'
 // --------------------------------------------------------
-import { EventBus } from './event-bus'
+import { EventBus } from './events'
 
 describe('EventBus', () => {
   test('tells those who listen to that name, with its payload', () => {

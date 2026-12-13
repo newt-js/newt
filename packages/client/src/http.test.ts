@@ -3,8 +3,8 @@ import { describe }  from 'bun:test'
 import { expect }    from 'bun:test'
 import { test }      from 'bun:test'
 // --------------------------------------------------------
-import { ApiError }  from './api-error'
-import { Requester } from './requester'
+import { ApiError }  from './http'
+import { Requester } from './http'
 
 class NotesApi extends Requester {
   protected readonly path = '/notes'

@@ -1,5 +1,12 @@
-import type { AppEvent } from './app-event'
-import type { Json }     from './json'
+/** What can travel as JSON: an event's payload, so it reads the same from another feature as from the server. */
+export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
+
+/** Something that happened, as the backend writes its events: `client.updated`, its payload and when. */
+export type AppEvent<PAYLOAD extends Json = Json> = {
+  name: string
+  payload: PAYLOAD
+  occurredAt: string
+}
 
 type Handler = (event: AppEvent) => void
 
@@ -17,7 +24,8 @@ export class EventBus {
 
   /** Hears every event of that name, until the function it gives back is called: call it in the service's `dispose`. */
   on<PAYLOAD extends Json>(name: string, handler: (payload: PAYLOAD, event: AppEvent<PAYLOAD>) => void): () => void {
-    const named = this.handlersOf(name)
+    const named = this.handlers.get(name) ?? new Set<Handler>()
+    this.handlers.set(name, named)
     const listener: Handler = event => handler(event.payload as PAYLOAD, event as AppEvent<PAYLOAD>)
     named.add(listener)
     return () => named.delete(listener)
@@ -32,7 +40,7 @@ export class EventBus {
   receive(event: AppEvent): void {
     if (!EVENT_NAME.test(event.name)) throw new Error(`'${event.name}' is not an event's name: <module>.<what-happened>`)
     const delivered = JSON.parse(JSON.stringify(event)) as AppEvent
-    for (const handler of [...this.handlersOf(event.name)]) {
+    for (const handler of [...this.handlers.get(event.name) ?? []]) {
       try {
         handler(delivered)
       } catch (error) {
@@ -42,11 +50,5 @@ export class EventBus {
         })
       }
     }
-  }
-
-  private handlersOf(name: string): Set<Handler> {
-    const named = this.handlers.get(name) ?? new Set<Handler>()
-    this.handlers.set(name, named)
-    return named
   }
 }

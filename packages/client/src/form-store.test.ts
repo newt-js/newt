@@ -3,8 +3,8 @@ import { expect }    from 'bun:test'
 import { test }      from 'bun:test'
 import { z }         from 'zod'
 // --------------------------------------------------------
-import { ApiError }  from '../http/api-error'
 import { FormStore } from './form-store'
+import { ApiError }  from './http'
 
 const schema = z.object({ name: z.string().min(2, 'Too short'), city: z.string() })
 
