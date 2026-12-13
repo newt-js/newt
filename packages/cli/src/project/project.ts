@@ -215,6 +215,8 @@ export type FoundPages = {
   wired: boolean,
   /** Whether its context has an `authenticate` its pages can know who asks with. */
   authenticates: boolean,
+  /** Its site's app path, '' for the root, when its file writes it as it is; none when newt cannot read it. */
+  siteApp: string | undefined,
 }
 
 /** An expression as it is, without what only types it: `x as const`, `x satisfies T`, `(x)`, `<T>x`. */
@@ -301,6 +303,43 @@ const filesAsStorage = (object: ts.ObjectLiteralExpression | undefined, fromCore
   return ts.isCallExpression(given) && ts.isIdentifier(given.expression) && fromCore.has(given.expression.text)
 })
 
+/** What a name starts as, when a `const` declares it where `from` is, by its scope; none for a `let`, a parameter or what it cannot find. */
+function constStarts(name: string, from: ts.Node): ts.Expression | undefined {
+  for (let node = from.parent; node as ts.Node | undefined; node = node.parent) {
+    if (ts.isFunctionLike(node) && node.parameters.some(each => binds(each.name, name))) return undefined
+    for (const statement of statementsOf(node)) {
+      if (!ts.isVariableStatement(statement)) continue
+      const found = statement.declarationList.declarations.find(each => binds(each.name, name))
+      if (found) return (statement.declarationList.flags & ts.NodeFlags.Const) !== 0 && ts.isIdentifier(found.name) && found.initializer ? unwrapped(found.initializer) : undefined
+    }
+    if (ts.isSourceFile(node)) return undefined
+  }
+  return undefined
+}
+
+/** An object written as it is: in place, or as the `const` it names starts; none for anything else, or one with a spread. */
+function literalObject(node: ts.Expression | undefined, from: ts.Node): ts.ObjectLiteralExpression | undefined {
+  const given = node && unwrapped(node)
+  const object = given && ts.isIdentifier(given) ? constStarts(given.text, from) : given
+  return object && ts.isObjectLiteralExpression(object) && !object.properties.some(ts.isSpreadAssignment) ? object : undefined
+}
+
+/**
+ * The app path of the site the one ContextBase.open of a context's file gives, when it is written as it is: an object, in
+ * place or by a `const`, whose `app` is a string, `''` for the root or a path from `/` with no `/` at its end, which is
+ * the prefix its pages take. None for anything else: `siteOf`, which .env moves, a `let`, a spread, two opens.
+ */
+function siteAppOf(opens: ts.CallExpression[]): string | undefined {
+  const [open] = opens
+  if (opens.length !== 1 || !open) return undefined
+  const options = literalObject(open.arguments[0], open)
+  const property = options?.properties.find(each => each.name !== undefined && (ts.isIdentifier(each.name) || ts.isStringLiteral(each.name)) && each.name.text === 'site')
+  const site = property && (ts.isPropertyAssignment(property) ? literalObject(property.initializer, property) : ts.isShorthandPropertyAssignment(property) ? literalObject(property.name, property) : undefined)
+  const app = site?.properties.find(each => each.name !== undefined && (ts.isIdentifier(each.name) || ts.isStringLiteral(each.name)) && each.name.text === 'app')
+  const value = app && ts.isPropertyAssignment(app) ? unwrapped(app.initializer) : undefined
+  return value && ts.isStringLiteralLike(value) && /^(|\/[^/]+(\/[^/]+)*)$/.test(value.text) ? value.text : undefined
+}
+
 /** Whether an object gives `apps` or `files` one at its site's app path, or may: `apps: undefined`, `apps: []` or those at paths of their own are none. */
 const namesAtAppPath = (object: ts.ObjectLiteralExpression | undefined) => (object?.properties ?? []).some(property => {
   const name = property.name
@@ -336,15 +375,18 @@ const isBasePages = (node: ts.Expression) => ts.isPropertyAccessExpression(node)
  * reading, a spread of the options, an alias of ContextBase, a computed key or an object made elsewhere, it leaves to
  * runContexts, which refuses both as it starts. A path is read as it is written or by the constant it names.
  * `filesAsStorage`, when it gives `files` the call of an adapter it imports from newt's core, its storage as it was
- * named before. `pages`, when it gives its base its pages: a call to `pagesAt(…)`, or `base.pages`/`<x>.base.pages`
+ * named before. `siteApp`, its site's app path, when it is written as it is. `pages`, when it gives its base its pages: a call to `pagesAt(…)`, or `base.pages`/`<x>.base.pages`
  * assigned. `authenticate`, when it imports or declares one.
  */
-export function contextScreens(code: string): { atAppPath: boolean, filesAsStorage: boolean, pages: boolean, authenticate: boolean } {
+export function contextScreens(code: string): { atAppPath: boolean, filesAsStorage: boolean, pages: boolean, authenticate: boolean, siteApp: string | undefined } {
   const source = ts.createSourceFile('context.ts', code, ts.ScriptTarget.Latest, true)
   const opens = (node: ts.Node): node is ts.CallExpression => ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)
     && node.expression.name.text === 'open' && ts.isIdentifier(node.expression.expression) && node.expression.expression.text === 'ContextBase'
   const fromCore = coreImports(source)
   const storageGiven = firstIn(source, node => opens(node) && filesAsStorage(objectGiven(node, 0), fromCore) ? true : undefined) ?? false
+  const calls: ts.CallExpression[] = []
+  firstIn(source, node => void (opens(node) && calls.push(node)))
+  const siteApp = siteAppOf(calls)
   const atAppPath = firstIn(source, node => {
     if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) || node.expression.name.text !== 'open') return undefined
     const { expression } = node.expression
@@ -359,7 +401,7 @@ export function contextScreens(code: string): { atAppPath: boolean, filesAsStora
   }) ?? false
   const authenticate = firstIn(source, node => (ts.isImportSpecifier(node) || ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node))
     && node.name !== undefined && ts.isIdentifier(node.name) && node.name.text === 'authenticate' ? true : undefined) ?? false
-  return { atAppPath, filesAsStorage: storageGiven, pages, authenticate }
+  return { atAppPath, filesAsStorage: storageGiven, pages, authenticate, siteApp }
 }
 
 /** A folder of a context's pages, from `<context>/<path>`: `ws/invoices/[id]`; `ws` alone, its first page. */
@@ -399,26 +441,13 @@ export async function findPages(given: string | undefined, cwd: string, backendG
     contextFile,
     wired: screens.pages,
     authenticates: screens.authenticate,
+    siteApp: screens.siteApp,
   }
 }
 
 /** A region or an action is a page's: in a folder with no page.tsx, nothing would show it nor send it. */
 export function needsPage({ hasPage, inside }: FoundPages, given: string): void {
   if (!hasPage) throw new CommandError(`${inside === '' ? 'The pages\' folder' : inside} has no page.tsx: add it first with newt add page ${given}`)
-}
-
-/**
- * The union of a context's `pages.gen.ts`, as it is and with one more path, as pagesAt would write it, so `href` takes
- * it at once; null when it has it already, or there is no such file yet, which pagesAt writes as it runs.
- */
-export async function pagesGenWith(file: string, path: string): Promise<{ line: string, with: string } | null> {
-  const text = await Bun.file(file).text().catch(() => null)
-  const found = text === null ? null : /export type PagePath =((?:\n {2}\| '[^']*')*| never)\n/.exec(text)
-  if (found === null) return null
-  const paths = [...found[1]!.matchAll(/'([^']*)'/g)].map(each => each[1]!)
-  if (paths.includes(path)) return null
-  const union = [...paths, path].sort().map(each => `\n  | '${each}'`).join('')
-  return { line: found[0].trim(), with: `export type PagePath =${union}` }
 }
 
 const kebab = (camel: string) => camel.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)

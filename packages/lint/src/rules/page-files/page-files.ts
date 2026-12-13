@@ -19,7 +19,7 @@ const FOLDER = /^([a-z][a-z0-9]*(-[a-z0-9]+)*|\[[a-z][A-Za-z0-9]*\])$/
 const KINDS = ['region.tsx', 'action.ts', 'dialog.tsx', 'form.tsx', 'tsx', 'ts'] as const
 
 /** The files `pagesAt` reads by their whole name, in any folder of pages. */
-const NAMED = new Set(['page.tsx', 'layout.tsx', 'guard.ts', 'pages.gen.ts'])
+const NAMED = new Set(['page.tsx', 'layout.tsx', 'guard.ts'])
 
 /** What every .tsx of pages starts with: its JSX is HTML, @newt-js/html's, whatever JSX the backend's other .tsx are. */
 const JSX_PRAGMA = '/** @jsxImportSource @newt-js/html */'
@@ -178,9 +178,7 @@ export const pageFiles: TSESLint.RuleModule<MessageId> = {
         const targetArea = areaOf(targetInside)
         const allowed = MAY_IMPORT[area]
         const sameFolder = area === 'page' && targetArea === 'page' && dirname(targetInside) === dirname(inside)
-        // The paths of every page, which pagesAt writes for href: any page links to any other.
-        const pagesGen = area === 'page' && /^pages\.gen(\.ts)?$/.test(targetInside)
-        if (sameFolder || pagesGen || allowed.includes(targetArea)) return
+        if (sameFolder || allowed.includes(targetArea)) return
         const what = area === 'page' ? 'a page' : `components/${area}/`
         const says = area === 'page' ? 'its own folder and components/' : allowed.map(each => `components/${each}/`).join(', ')
         context.report({ node, messageId: 'imports', data: { specifier, area: what, allowed: says } })

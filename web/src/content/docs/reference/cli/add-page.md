@@ -47,7 +47,7 @@ Next steps:
   bun install: the kit and the JSX its pages are written in
   compose it of the kit's components: @newt-js/ui-basecoat, never HTML nor styles of its own
   what it shows that changes on its own, newt add region; what it changes, newt add action
-  link to it with href('/orders'), from pages.gen.ts
+  link to it with its path as a string under its site's app path, which newt cannot read here (siteOf's is /sales unless SALES_HOST or SALES_APP say otherwise): `/orders`
 ```
 
 - `package.json` takes `@newt-js/ui-basecoat` and `@newt-js/html`, at the spec it gives `@newt-js/core`.
@@ -62,6 +62,7 @@ const PAGES_FOLDER = join(import.meta.dir, 'pages')
     return context
 ```
 
-- The page's path goes in `pages.gen.ts` at once, for `href`, when the file is there; until then, `pagesAt` writes it as it runs.
+- No file of paths is written: a link to the page is a string, its whole path with its site's app path in it. Next steps prints it whole when the context's open writes its site as it is, `site: { app: '/sales', … }`: `` `/sales/orders/${id}` `` for `orders/[id]`. A site made by `siteOf`, as here, is at `/<context>` unless `<CONTEXT>_HOST` or `<CONTEXT>_APP` say otherwise, and its links move with it: `/sales/orders` as `.env` leaves it. A param that is not an id newt makes, as a slug, goes through `encodeURIComponent`.
+- A backend with a `pages.gen.ts` from before deletes it, and writes each `href(…)` as its string: `href('/orders/:id', { id })` is `` `/sales/orders/${id}` ``.
 
 Running it again for the same page changes nothing.

@@ -31,7 +31,6 @@ context.base.pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: ba
 src/contexts/<context>/pages/
   layout.tsx                  the frame of every page: <Document … live />
   guard.ts                    who may open the pages of its folder
-  pages.gen.ts                their paths, for href(): pagesAt and add page write it, never by hand
   contacts/                   a page at /contacts; [id]/ is a param
     page.tsx                  the page: reads, and composes
     contact-rows.region.tsx   one region, ContactRows, named 'contact-rows'
@@ -99,8 +98,8 @@ What a page gives a region, \`<ContactSheet contactId={params.contactId} />\`, s
 again on its own, live or by \`refresh\`, it asks for itself with it.
 
 Every page open is told of every repaint its events name: of a context whose data is each actor's, check
-\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. A page links to another with \`href('/contacts/:contactId', { contactId })\` from
-pages.gen.ts, in the kit's \`<Link>\`.
+\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. A page links to another by its whole path, a string, in the kit's
+\`<Link>\`: \`\` <Link href={\`/contacts/\${contactId}\`}> \`\`, as Links says.
 
 ## The kit, and the exception
 
@@ -113,7 +112,19 @@ in its comment that a person approved, and its \`.css\`, which reads only the ki
 
 ## Links
 
-\`href('/contacts/:id', { id })\`, from \`pages.gen.ts\`: a page moved or gone is a link that does not compile.
+A link is a string: the page's whole path, its site's app path in it. Of a context at \`/\`, \`/contacts\` and
+\`\` \`/contacts/\${contact.id}\` \`\`; of one at \`/sales\`, \`/sales/orders\` and \`\` \`/sales/orders/\${order.id}\` \`\`.
+\`newt add page\` prints it whole when the context's open writes its site as it is, \`site: { app: '/sales', … }\`.
+A site made by \`siteOf\` is at \`/<context>\` unless \`<CONTEXT>_HOST\` or \`<CONTEXT>_APP\` say otherwise: moved, its
+links are written again.
+
+A param that is not an id newt makes, as a slug or a name, goes through \`encodeURIComponent\`:
+\`\` \`/tags/\${encodeURIComponent(tag.name)}\` \`\`.
+
+Nothing checks a link as it compiles: a test that opens it finds a page moved or gone.
+
+A backend with a \`pages.gen.ts\` of before deletes it, and writes each \`href(…)\` as its string:
+\`href('/contacts/:id', { id })\` is \`\` \`/contacts/\${id}\` \`\`.
 
 ## Tests
 
