@@ -3,18 +3,13 @@ import { $ }           from 'bun'
 import { join }        from 'node:path'
 // --------------------------------------------------------
 import { PACKAGES }    from './packages'
-import { publishedAt } from './published-at'
-
-const ROOT = join(import.meta.dir, '../..')
+import { ROOT }        from './packages'
+import { publishedAt } from './packages'
+import { refuse }      from './packages'
 
 const IDENTIFIER = '(?:0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)'
 
 const SEMVER = new RegExp(`^(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)\\.(?:0|[1-9]\\d*)(?:-${IDENTIFIER}(?:\\.${IDENTIFIER})*)?$`)
-
-const refuse = (why: string): never => {
-  console.error(why)
-  process.exit(1)
-}
 
 const [version] = Bun.argv.slice(2)
 if (!version || !SEMVER.test(version)) refuse('usage: bun run release:version <version>, as in 0.1.0')

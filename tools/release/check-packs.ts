@@ -6,8 +6,7 @@ import { tmpdir }   from 'node:os'
 import { join }     from 'node:path'
 // --------------------------------------------------------
 import { PACKAGES } from './packages'
-
-const ROOT = join(import.meta.dir, '../..')
+import { ROOT }     from './packages'
 
 /** What only newt's own tests use, which no package ships. */
 const TEST_ONLY = /\.test\.tsx?$|\/contract\/|\/fixtures[^/]*\/|\/database\/[^/]+\/testing\//
