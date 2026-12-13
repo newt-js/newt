@@ -461,6 +461,21 @@ describe('runContexts, one server for every context', () => {
     await rm(spa, { recursive: true })
   })
 
+  test('serve\'s frontend never takes what a router\'s prefix holds: under the API, the API\'s 404', async () => {
+    const docs = await mkdtemp(join(tmpdir(), 'newt-docs-'))
+    await Bun.write(join(docs, 'index.html'), '<p>the docs</p>')
+    const app = runContexts([
+      context('panel', [], { path: '/who', page: '/hello', site: { host: 'panel.test', app: '', api: '/api' } }),
+    ], { signals: false, serve: { port: 0, frontend: [{ path: '/api/docs', app: docs }] } })
+    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { host: 'panel.test', accept: 'text/html' } })
+
+    const missing = await at('/api/docs/intro')
+    expect([missing.status, missing.headers.get('content-type')]).toEqual([404, expect.stringContaining('application/json')])
+
+    await app.stop()
+    await rm(docs, { recursive: true })
+  })
+
   test('serve\'s frontend at the root never answers at a context\'s host', async () => {
     const app = runContexts([
       context('panel', [], { path: '/who', site: { host: 'panel.test', app: '/panel', api: '/api' } }),

@@ -239,6 +239,15 @@ describe('serve, its security headers', () => {
 })
 
 describe('serve, its frontends', () => {
+  test('a router\'s routes and its prefix\'s 404 win over a frontend at a longer path', async () => {
+    const root = new HttpRouter({ prefix: '' })
+    root.get('/spa/config', () => new Response('root config'), { public: true })
+    const at = started({ routers: [api(), root], frontend: [{ path: '/api', app: web }, { path: '/spa', app: backoffice }] })
+    expect((await at('/api/nope')).status).toBe(404)
+    expect(await (await at('/spa/config')).text()).toBe('root config')
+    expect(await (await at('/spa/other')).text()).toBe('<p>the backoffice</p>')
+  })
+
   test('each address goes to the one with the longest prefix it is under, each with its CSP; under none, a 404', async () => {
     const at = started({ routers: [api()], frontend: [{ path: '/', app: web }, { path: '/backoffice/', app: backoffice }] })
 
