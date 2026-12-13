@@ -3,6 +3,8 @@ import { Module }                                        from '@newt-js/core'
 import { UseCase }                                       from '@newt-js/core'
 import type { ContextBase }                              from '@newt-js/core/application'
 // --------------------------------------------------------
+import { hashOf }                                        from '../../tokens'
+import { randomToken }                                   from '../../tokens'
 import { ApplicationNotFound }                           from '../application'
 import { SignInAttemptExpired }                          from '../sign-in-attempt'
 import { SignInStep }                                    from './attributes/sign-in-step'
@@ -28,11 +30,6 @@ import { SignInSession_EndOf_On_User_AccessRevoked }     from './workers/sign-in
 
 /** auth's own application: its console is at a host of no other. */
 const AUTH_SLUG = 'auth'
-
-/** Only the hash of a token is kept: a leaked table opens no session. */
-function hashOf(token: string): string {
-  return new Bun.CryptoHasher('sha256').update(token).digest('hex')
-}
 
 /** The sessions of those who signed in: opened by a completed attempt, read back by its cookie. */
 export class SignInSession_Module extends Module {
@@ -73,7 +70,7 @@ export class SignInSession_Module extends Module {
     if (now >= new Date(attempt.expiresAt)) {
       throw new SignInAttemptExpired()
     }
-    const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+    const token = randomToken()
     const session = SignInSession.open({
       application: attempt.application,
       user: attempt.user!,

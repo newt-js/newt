@@ -1,23 +1,11 @@
 import type { ContextBase }           from '@newt-js/core/application'
 import type { HttpRouter }            from '@newt-js/core/http'
 import { bodyOf }                     from '@newt-js/core/http'
-import { requestHost }                from '@newt-js/core/http'
 // --------------------------------------------------------
+import { basicCredentials }           from '../../requests'
+import { hostOf }                     from '../../requests'
 import type { UserCredential_Deps }   from './user-credential.deps'
 import type { UserCredential_Module } from './user-credential.module'
-
-/** A client's id and secret in a Basic header, each half form-urlencoded first (RFC 6749 §2.3.1); empty when there are none. */
-function basicCredentials(request: Request): { clientId: string, clientSecret: string } {
-  const [scheme, encoded = ''] = (request.headers.get('authorization') ?? '').split(' ')
-  const decoded = scheme?.toLowerCase() === 'basic' ? Buffer.from(encoded, 'base64').toString() : ''
-  const colon = decoded.indexOf(':')
-  const unescape = (text: string) => decodeURIComponent(text.replaceAll('+', ' '))
-  try {
-    return { clientId: unescape(decoded.slice(0, Math.max(colon, 0))), clientSecret: unescape(decoded.slice(colon + 1)) }
-  } catch {
-    return { clientId: '', clientSecret: '' }
-  }
-}
 
 export function registerUserCredentialRoutes(
   router: HttpRouter,
@@ -49,8 +37,7 @@ export function registerUserCredentialRoutes(
   // module does its part: whether a password is needed, the user, and the link to choose it.
   const entrances = rateLimits.define('userCredential.entrances', { limit: 300, windowMs: 60_000 })
   router.post('/user-credentials/entrance', async request => {
-    const host = requestHost(request) ?? new URL(request.url).host
-    const given = await credentials.entrance({ ...await bodyOf(request), ...basicCredentials(request), host })
+    const given = await credentials.entrance({ ...await bodyOf(request), ...basicCredentials(request) ?? { clientId: '', clientSecret: '' }, host: hostOf(request) })
     if (!given.needsPassword) {
       return Response.json({ redirectTo: given.returnTo })
     }

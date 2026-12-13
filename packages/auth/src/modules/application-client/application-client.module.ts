@@ -6,6 +6,8 @@ import { UseCase }                              from '@newt-js/core'
 import { mapPage }                              from '@newt-js/core'
 import type { ContextBase }                     from '@newt-js/core/application'
 // --------------------------------------------------------
+import { hashOf }                               from '../../tokens'
+import { randomToken }                          from '../../tokens'
 import { ApplicationClient }                    from './application-client'
 import type { ApplicationClientDTO }            from './application-client.contract'
 import { ApplicationClientFilter }              from './application-client.contract'
@@ -22,11 +24,6 @@ import { ApplicationClientNotFound }            from './errors/application-clien
 import { ApplicationClient_Created }            from './events/application-client-created'
 import { ApplicationClient_Deleted }            from './events/application-client-deleted'
 import { ApplicationClient_Updated }            from './events/application-client-updated'
-
-/** A secret too long to guess needs no slow hash: SHA-256, as the tokens of sessions. */
-function hashOf(secret: string): string {
-  return new Bun.CryptoHasher('sha256').update(secret).digest('hex')
-}
 
 /** The programs that sign people in to an application. Its routes are the admin's. */
 export class ApplicationClient_Module extends Module {
@@ -58,7 +55,7 @@ export class ApplicationClient_Module extends Module {
   async register(input: ApplicationClientRegisterInput): Promise<ApplicationClientRegisterOutput> {
     const { applicationId, postLogoutRedirectUris = [], backchannelLogoutUri = null, ...props } = ApplicationClientRegisterInput.parse(input)
     const application = await this.deps.application.get(applicationId.value)
-    const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+    const secret = randomToken()
     const client = ApplicationClient.register({ application, postLogoutRedirectUris, backchannelLogoutUri, secretHash: hashOf(secret), ...props })
     await this.repository.persist(client)
     return { client: client.toDTO(), secret }

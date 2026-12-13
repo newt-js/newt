@@ -4,6 +4,8 @@ import { StaleVersion }                                            from '@newt-j
 import { UseCase }                                                 from '@newt-js/core'
 import type { ContextBase }                                        from '@newt-js/core/application'
 // --------------------------------------------------------
+import { hashOf }                                                  from '../../tokens'
+import { randomToken }                                             from '../../tokens'
 import type { ApplicationClientDTO }                               from '../application-client'
 import type { UserDTO }                                            from '../user'
 import { ApplicationClientId }                                     from './attributes/application-client-id'
@@ -32,11 +34,6 @@ import { OauthAuthorization_Repository }                           from './oauth
 import { registerOauthAuthorizationRoutes }                        from './oauth-authorization.routes'
 import { OauthAuthorization_SendLogout_On_UserCredential_Updated } from './workers/oauth-authorization.send-logout.on.user-credential.updated'
 import { OauthAuthorization_SendLogout_On_User_AccessRevoked }     from './workers/oauth-authorization.send-logout.on.user.access-revoked'
-
-/** Codes are long and random: SHA-256 is enough, as for the tokens of sessions. */
-function hashOf(code: string): string {
-  return new Bun.CryptoHasher('sha256').update(code).digest('hex')
-}
 
 /** Tokens are used and thrown away: five minutes, so taking access away takes five minutes at most. */
 const TOKEN_LIFETIME_S = 5 * 60
@@ -214,7 +211,7 @@ export class OauthAuthorization_Module extends Module {
       const signIn = await this.deps.application.signInUrl(application.slug)
       return { redirectTo: withQuery(signIn, { return_to: returnTo, ...hint === undefined ? {} : { login_hint: hint } }) }
     }
-    const code = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+    const code = randomToken()
     const authorization = OauthAuthorization.issue({
       client,
       user: session.user,

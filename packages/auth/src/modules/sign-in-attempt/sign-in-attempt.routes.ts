@@ -1,8 +1,8 @@
 import type { ContextBase }              from '@newt-js/core/application'
 import type { HttpRouter }               from '@newt-js/core/http'
 import { bodyOf }                        from '@newt-js/core/http'
-import { requestHost }                   from '@newt-js/core/http'
 // --------------------------------------------------------
+import { hostOf }                        from '../../requests'
 import type { SignInAttemptAnswerInput } from './sign-in-attempt.contract'
 import type { SignInAttemptStartInput }  from './sign-in-attempt.contract'
 import type { SignInAttempt_Module }     from './sign-in-attempt.module'
@@ -14,8 +14,7 @@ export function registerSignInAttemptRoutes(router: HttpRouter, signInAttempts: 
   router.post('/sign-in-attempts', async request => {
     const body = await bodyOf(request)
     // As given, but for the host the request came to, never one in the body: it says the application.
-    const host = requestHost(request) ?? new URL(request.url).host
-    const started = await signInAttempts.start({ ...body as SignInAttemptStartInput, host })
+    const started = await signInAttempts.start({ ...body as SignInAttemptStartInput, host: hostOf(request) })
     return Response.json(started, { status: 201 })
   }, { public: true, rateLimit })
   router.post('/sign-in-attempts/:id/steps', async request => {
