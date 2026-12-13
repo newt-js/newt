@@ -1,6 +1,6 @@
 import type { EventBus }     from '../../events/bus/event-bus'
 import { queueOf }           from '../../events/event-of-queue/event-of-queue'
-import type { EventMeta }    from '../../events/event/event-meta'
+import type { EventMeta }    from '../../events/event/event-record'
 import type { Json }         from '../../events/event/json'
 import type { EventSource }  from '../../events/subscription/event-source'
 import type { HandlerQueue } from '../../events/subscription/subscription'

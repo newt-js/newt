@@ -3,7 +3,7 @@ import { expect }       from 'bun:test'
 import { test }         from 'bun:test'
 import { z }            from 'zod'
 // --------------------------------------------------------
-import { InvalidEvent } from './invalid-event'
+import { InvalidEvent } from './domain-event'
 
 describe('InvalidEvent', () => {
   test('is a programming error that names each field that fails, with zod error as its cause', () => {

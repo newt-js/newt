@@ -1,4 +1,4 @@
-import type { EventMeta }    from '../../events/event/event-meta'
+import type { EventMeta }    from '../../events/event/event-record'
 import type { HandlerQueue } from '../../events/subscription/subscription'
 
 export type Reaction<UseCase, TPayload, TSeen extends TPayload> =

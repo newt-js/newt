@@ -9,8 +9,8 @@ import { Uuid }               from '../../value-objects/uuid/uuid'
 import type { EventBus }      from '../bus/event-bus'
 import type { EventHandler }  from '../bus/event-handler'
 import { DomainEventEmitter } from '../domain-event-emitter/domain-event-emitter'
-import { InvalidEvent }       from '../invalid-event/invalid-event'
 import { DomainEvent }        from './domain-event'
+import { InvalidEvent }       from './domain-event'
 
 const OrderSchema = z.object({ id: z.string(), total: z.number() })
 
