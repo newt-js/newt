@@ -5,6 +5,7 @@ import { relative }                from 'node:path'
 import { resolve }                 from 'node:path'
 import { sep }                     from 'node:path'
 // --------------------------------------------------------
+import type { CompleteJsonChange } from '../../changes/json-changes/json-changes'
 import { checkedName }             from '../../names/names'
 import type { WorkspaceRoot }      from '../../project/project'
 import { envValues }               from '../../project/project'
@@ -22,7 +23,6 @@ import { eslintWarnings }          from '../backend-options'
 import { portOf }                  from '../backend-options'
 import { storesOf }                from '../backend-options'
 import { CommandError }            from '../command'
-import type { CompleteJsonChange } from '../command'
 import { defineCommand }           from '../command'
 
 const PORT_STEP = 10

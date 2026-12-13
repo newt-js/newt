@@ -6,6 +6,7 @@ import type { Step }                                   from '@newt-js/core'
 import { UseCase }                                     from '@newt-js/core'
 import type { ContextBase }                            from '@newt-js/core/application'
 // --------------------------------------------------------
+import { AUTH_SLUG }                                   from '../../own-application'
 import { InvalidUserEmailLink }                        from '../user-email-link'
 import { UserCredentialKind }                          from './attributes/user-credential-kind'
 import { UserEmailLinkId }                             from './attributes/user-email-link-id'
@@ -35,9 +36,6 @@ import { UserCredential_Delete_On_User_AccessRevoked } from './workers/user-cred
 
 /** A hash no password matches: checked when there is no credential, as slow. */
 const NO_PASSWORD = Bun.password.hash(crypto.randomUUID())
-
-/** The slug of auth's own application: its users are its admins. */
-const AUTH_SLUG = 'auth'
 
 /** How users prove who they are. Only the setup reaches it by a route; sign-in, from within. */
 export class UserCredential_Module extends Module {

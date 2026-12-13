@@ -1,6 +1,6 @@
+import { mkdtempSync }            from 'node:fs'
+import { realpathSync }           from 'node:fs'
 import { mkdir }                  from 'node:fs/promises'
-import { mkdtemp }                from 'node:fs/promises'
-import { realpath }               from 'node:fs/promises'
 import { rm }                     from 'node:fs/promises'
 import { symlink }                from 'node:fs/promises'
 import { tmpdir }                 from 'node:os'
@@ -17,10 +17,16 @@ import { runCommand }             from '../run/run'
 import { BUN_INIT_INDEX_TS }      from '../templates/backend/bun-init/bun-init'
 import { BUN_INIT_TSCONFIG_JSON } from '../templates/backend/bun-init/bun-init'
 
+/** Runs a command in `cwd`, as a terminal that never asks. */
+export const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
+
+/** A new empty folder, in the tests' temporary one, by its real path. */
+export const emptyFolder = () => realpathSync(mkdtempSync(join(tmpdir(), 'newt-cli-')))
+
 /** Runs the command in a new empty folder, in the tests' temporary one, and returns that folder. */
 export async function generate(command: Command, args: string[] = []): Promise<string> {
-  const folder = await realpath(await mkdtemp(join(tmpdir(), 'newt-cli-generated-')))
-  const output = await runCommand(command, args, { cwd: folder, ask: null })
+  const folder = emptyFolder()
+  const output = await run(command, args, folder)
   if (output.code !== 0) throw new Error(output.text)
   return folder
 }
@@ -47,7 +53,7 @@ export const ORDER_MODULE = 'src/contexts/sales/modules/order'
 export async function moduleProject(): Promise<string> {
   const backend = join(await generate(INIT, ['shop']), 'shop')
   for (const [command, args] of [[ADD_CONTEXT, ['sales']], [ADD_MODULE, ['sales/order']]] as const) {
-    const output = await runCommand(command, [...args], { cwd: backend, ask: null })
+    const output = await run(command, [...args], backend)
     if (output.code !== 0) throw new Error(output.text)
   }
   return backend
@@ -57,7 +63,7 @@ export const UTILS_INDEX_TS = 'export const sum = (a: number, b: number) => a + 
 
 /** A monorepo newt did not make: its root with workspaces, and a package of its own in packages/utils. */
 export async function monorepoProject(workspaces: unknown = ['packages/*']): Promise<string> {
-  const root = await realpath(await mkdtemp(join(tmpdir(), 'newt-cli-monorepo-')))
+  const root = emptyFolder()
   await Bun.write(join(root, 'package.json'), `${JSON.stringify({ name: 'acme', private: true, workspaces }, null, 2)}\n`)
   await Bun.write(join(root, 'packages/utils/package.json'), `${JSON.stringify({ name: 'utils', type: 'module' }, null, 2)}\n`)
   await Bun.write(join(root, 'packages/utils/index.ts'), UTILS_INDEX_TS)
@@ -152,7 +158,7 @@ export async function checkGenerated(folder: string, { tests = true, lint = true
 
 /** A new temporary folder with a file at `path`, or with nothing when `content` is null. */
 export async function folderWith(path: string, content: string | null): Promise<string> {
-  const cwd = await mkdtemp(join(tmpdir(), 'newt-cli-'))
+  const cwd = emptyFolder()
   if (content !== null) await Bun.write(join(cwd, path), content)
   return cwd
 }

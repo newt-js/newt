@@ -1,6 +1,6 @@
 import { join }                  from 'node:path'
 // --------------------------------------------------------
-import type { FileChange }       from '../../../commands/command'
+import type { FileChange }       from '../../../changes/apply-change/apply-change'
 import { contextNames }          from '../../../names/names'
 import { CONTEXTS_FOLDER }       from '../../../project/project'
 import { openingLines }          from '../../context/context-template/context-template'

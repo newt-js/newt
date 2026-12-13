@@ -1,5 +1,7 @@
 import { join }                  from 'node:path'
 // --------------------------------------------------------
+import type { FileChange }       from '../../changes/apply-change/apply-change'
+import type { UsedContext }      from '../../changes/open-used-contexts/open-used-contexts'
 import { contextNames }          from '../../names/names'
 import { moduleNames }           from '../../names/names'
 import type { FoundModule }      from '../../project/project'
@@ -18,8 +20,6 @@ import { routesHead }            from '../../templates/module/files/routes-ts'
 import { depsTs }                from '../../templates/pieces/deps-ts'
 import { BACKEND_OPTION }        from '../command'
 import { CommandError }          from '../command'
-import type { FileChange }       from '../command'
-import type { UsedContext }      from '../command'
 import { defineCommand }         from '../command'
 
 /** The modules from `from` to `to` through what each uses, or null when `from` never reaches `to`. */

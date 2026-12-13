@@ -1,22 +1,18 @@
 import type { TestContext }        from '@newt-js/core/application/testing'
-import { testContext }             from '@newt-js/core/application/testing'
-import { MemoryCluster }           from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }          from '@newt-js/core/database/sqlite'
 import { HttpRouter }              from '@newt-js/core/http'
 import { afterEach }               from 'bun:test'
 import { beforeEach }              from 'bun:test'
 import { expect }                  from 'bun:test'
 import { test }                    from 'bun:test'
-import { join }                    from 'node:path'
 import { ZodError }                from 'zod'
 // --------------------------------------------------------
 import { Auth_Context }            from '../../auth.context'
+import { JSON_HEADERS }            from '../../testing'
+import { authTestContext }         from '../../testing'
 import type { Application_Module } from './application.module'
 import { ApplicationNotFound }     from './errors/application-not-found'
 import { SlugTaken }               from './errors/slug-taken'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-const JSON_HEADERS = { 'content-type': 'application/json' }
 const HOME = 'https://backoffice.test/'
 const BACK_OFFICE = { slug: 'backoffice', name: 'Back office', homeUrl: HOME }
 
@@ -27,12 +23,7 @@ let applications: Application_Module
 let signedIn: boolean
 
 beforeEach(async () => {
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
@@ -191,16 +182,12 @@ test('auth\'s own application is at the host of the base itself, and not at a su
 })
 
 test('auth\'s pages are at each application\'s address, at the root when auth\'s app is', async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-
   expect(await applications.signInUrl('auth')).toBe('http://auth.test/sign-in')
   expect(await applications.accessUrl('ws')).toBe('http://ws.auth.test/access')
 })
 
 test.each(['/auth', '/auth/'])('auth\'s pages are in auth\'s app when it is at %p', async app => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  const database = await SqliteDatabase.open({ path: ':memory:', migrations: MIGRATIONS })
-  const atPath = testContext({ name: 'auth', cluster: new MemoryCluster(), database })
+  const atPath = await authTestContext()
   const atApp = Auth_Context.initialize(atPath.base, { app })['application']
 
   expect(await atApp.signInUrl('auth')).toBe('http://auth.test/auth/sign-in')

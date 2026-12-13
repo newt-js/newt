@@ -1,20 +1,14 @@
 import type { ContextBase }               from '@newt-js/core/application'
 import type { HttpRouter }                from '@newt-js/core/http'
 import { clearSessionCookie }             from '@newt-js/core/http'
-import { requestHost }                    from '@newt-js/core/http'
 import { toOauthErrorResponse }           from '@newt-js/core/http'
 // --------------------------------------------------------
+import { SECURE_COOKIES }                 from '../../http'
+import { basicCredentials }               from '../../http'
+import { hostOf }                         from '../../http'
 import type { SignInSession_Module }      from '../sign-in-session'
 import { MalformedOauthRequest }          from './errors/malformed-oauth-request'
 import type { OauthAuthorization_Module } from './oauth-authorization.module'
-
-/** Secure unless `.env` says otherwise, as the cookies of sessions are set. */
-const SECURE = Bun.env.AUTH_COOKIE_SECURE !== 'false'
-
-/** The host a request came to, which says the application. */
-function hostOf(request: Request): string {
-  return requestHost(request) ?? new URL(request.url).host
-}
 
 /** The OAuth error of each of this module's errors; any other, `invalid_request`. */
 const OAUTH_ERRORS = {
@@ -26,23 +20,15 @@ const OAUTH_ERRORS = {
 
 /** A client's id and secret: in a Basic header (client_secret_basic), or else in the form (client_secret_post). */
 function clientCredentialsOf(request: Request, form: Record<string, string>): { clientId: string, clientSecret: string } {
-  const [scheme, encoded = ''] = (request.headers.get('authorization') ?? '').split(' ')
-  if (scheme?.toLowerCase() !== 'basic') {
+  const basic = basicCredentials(request)
+  if (basic === null) {
     return { clientId: form.client_id ?? '', clientSecret: form.client_secret ?? '' }
   }
   // One way to prove itself per request (RFC 6749 §2.3).
   if (form.client_secret !== undefined) {
     throw new MalformedOauthRequest()
   }
-  const decoded = Buffer.from(encoded, 'base64').toString()
-  const colon = decoded.indexOf(':')
-  // Each half is form-urlencoded first (RFC 6749 §2.3.1).
-  const unescape = (text: string) => decodeURIComponent(text.replaceAll('+', ' '))
-  try {
-    return { clientId: unescape(decoded.slice(0, colon)), clientSecret: unescape(decoded.slice(colon + 1)) }
-  } catch {
-    return { clientId: '', clientSecret: '' }
-  }
+  return basic
 }
 
 /** Parameters by name; one that comes twice is refused, as OAuth says (RFC 6749 §3.1). */
@@ -126,7 +112,7 @@ export function registerOauthAuthorizationRoutes(
     const cookies = Object.fromEntries(request.cookies.entries())
     const { endedCookie } = await signInSessions.endCurrent({ cookies, applicationSlug, userId })
     if (endedCookie !== null) {
-      clearSessionCookie(request, endedCookie, { secure: SECURE })
+      clearSessionCookie(request, endedCookie, { secure: SECURE_COOKIES })
     }
     if (redirectTo === null) {
       return Response.json({ signedOut: true }, { headers: { 'cache-control': 'no-store' } })

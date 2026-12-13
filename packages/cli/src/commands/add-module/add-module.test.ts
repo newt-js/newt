@@ -3,19 +3,16 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { runCommand }       from '../../run/run'
 import { checkGenerated }   from '../../testing/testing'
 import { generate }         from '../../testing/testing'
 import { linkDependencies } from '../../testing/testing'
+import { run }              from '../../testing/testing'
 import { ADD_CONTEXT }      from '../add-context/add-context'
 import { ADD_DEPS }         from '../add-deps/add-deps'
 import { ADD_ROUTE }        from '../add-route/add-route'
 import { ADD_USE_CASE }     from '../add-use-case/add-use-case'
-import type { Command }     from '../command'
 import { INIT }             from '../init/init'
 import { ADD_MODULE }       from './add-module'
-
-const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
 
 async function backendWithContext(db = 'sqlite'): Promise<string> {
   const backend = join(await generate(INIT, ['shop', '--db', db]), 'shop')

@@ -3,6 +3,8 @@ import { Module }                                                    from '@newt
 import { UseCase }                                                   from '@newt-js/core'
 import type { ContextBase }                                          from '@newt-js/core/application'
 // --------------------------------------------------------
+import { hashOf }                                                    from '../../tokens'
+import { randomToken }                                               from '../../tokens'
 import type { UserDTO }                                              from '../user'
 import { UserHasNoAccess }                                           from '../user'
 import { UserEmailLinkId }                                           from './attributes/user-email-link-id'
@@ -60,11 +62,6 @@ function accountExistsEmail(application: string, signIn: string): { subject: str
 }
 
 type LinkToSend = { user: UserDTO, purpose: UserEmailLinkPurpose, email: LinkEmail, earlier?: UserEmailLink[] }
-
-/** A token too long to guess. */
-function newToken(): string {
-  return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
-}
 
 /** Links sent by email that work once and expire. */
 export class UserEmailLink_Module extends Module {
@@ -176,8 +173,8 @@ export class UserEmailLink_Module extends Module {
     for (const each of earlier) {
       each.use(now)
     }
-    const token = newToken()
-    const link = UserEmailLink.create({ user, purpose: UserEmailLinkPurpose.access, tokenHash: this.hashOf(token), now })
+    const token = randomToken()
+    const link = UserEmailLink.create({ user, purpose: UserEmailLinkPurpose.access, tokenHash: hashOf(token), now })
     await this.repository.persist([link, ...earlier])
     const page = await this.deps.application.accessUrl(user.application.slug)
     // The token and the email go in the fragment, which browsers never send to a server.
@@ -197,8 +194,8 @@ export class UserEmailLink_Module extends Module {
     for (const each of earlier) {
       each.use(now)
     }
-    const token = newToken()
-    const link = UserEmailLink.create({ user, purpose, tokenHash: this.hashOf(token), now })
+    const token = randomToken()
+    const link = UserEmailLink.create({ user, purpose, tokenHash: hashOf(token), now })
     // The token goes in the fragment, which browsers never send to a server.
     const page = await this.deps.application.accessUrl(user.application.slug)
     // Sent before the link is saved: a worker's first save takes its event as received, so a send that failed
@@ -218,7 +215,7 @@ export class UserEmailLink_Module extends Module {
   async redeemable(input: UserEmailLinkRedeemableInput): Promise<UserEmailLinkDTO> {
     const parsed = UserEmailLinkRedeemableInput.safeParse(input)
     const [link] = parsed.success
-      ? await this.repository.find({ tokenHash: this.hashOf(parsed.data.token), purpose: { in: parsed.data.purposes } }, { limit: 1 })
+      ? await this.repository.find({ tokenHash: hashOf(parsed.data.token), purpose: { in: parsed.data.purposes } }, { limit: 1 })
       : []
     const dto = link?.isUsable(this.base.clock.now()) ? link.toDTO() : undefined
     if (dto?.user.revokedAt !== null) {
@@ -235,11 +232,6 @@ export class UserEmailLink_Module extends Module {
       link.use(this.base.clock.now())
       await this.repository.persist(link)
     }
-  }
-
-  /** A token too long to guess needs no slow hash: SHA-256, as the tokens of sessions. */
-  private hashOf(token: string): string {
-    return new Bun.CryptoHasher('sha256').update(token).digest('hex')
   }
 
 }

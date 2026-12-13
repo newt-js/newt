@@ -5,6 +5,8 @@ import { UPDATED }            from '../change-outcome'
 import { UP_TO_DATE }         from '../change-outcome'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
+export type OrderModulesChange = { action: 'order-modules', path: string }
+
 type Initialized = { statement: ts.VariableStatement, name: string, uses: string[] }
 
 /** A module's initialize, `Order_Module.initialize`, or the open of a context, `Auth_Context.open`. */

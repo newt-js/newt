@@ -1,14 +1,13 @@
 import { describe }               from 'bun:test'
 import { expect }                 from 'bun:test'
 import { test }                   from 'bun:test'
-import { mkdtempSync }            from 'node:fs'
-import { tmpdir }                 from 'node:os'
 import { join }                   from 'node:path'
 // --------------------------------------------------------
-import type { EnsureBlockChange } from '../../commands/command'
 import { diskFiles }              from '../../testing/testing'
+import { emptyFolder }            from '../../testing/testing'
 import { folderWith }             from '../../testing/testing'
 import { virtualFiles }           from '../virtual-files/virtual-files'
+import type { EnsureBlockChange } from './text-changes'
 import { appendBlock }            from './text-changes'
 import { completeEnv }            from './text-changes'
 import { createFile }             from './text-changes'
@@ -57,7 +56,7 @@ describe('removeUnchanged', () => {
   })
 
   test('skips a file that is not there', async () => {
-    expect((await removeUnchanged(CHANGE, virtualFiles(mkdtempSync(join(tmpdir(), 'newt-cli-remove-'))))).status).toBe('skipped')
+    expect((await removeUnchanged(CHANGE, virtualFiles(emptyFolder()))).status).toBe('skipped')
   })
 
   test('a dry run removes nothing', async () => {
@@ -85,7 +84,7 @@ describe('ensureLines', () => {
   })
 
   test('creates the file when it is not there', async () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-lines-'))
+    const cwd = emptyFolder()
     expect((await ensureLines({ action: 'ensure-lines', path: '.gitignore', lines: ['data', '.env'] }, diskFiles(cwd))).status).toBe('created')
     expect(await Bun.file(join(cwd, '.gitignore')).text()).toBe('data\n.env\n')
   })
@@ -110,7 +109,7 @@ describe('completeEnv', () => {
   })
 
   test('creates the file when it is not there', async () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-env-'))
+    const cwd = emptyFolder()
     expect((await completeEnv({ action: 'complete-env', path: '.env.test', variables: { SHOP_DATABASE: ':memory:' } }, diskFiles(cwd))).status).toBe('created')
     expect(await Bun.file(join(cwd, '.env.test')).text()).toBe('SHOP_DATABASE=:memory:\n')
   })
@@ -162,7 +161,7 @@ describe('appendBlock', () => {
   })
 
   test('says what to add to a file that is not there', async () => {
-    const outcome = await appendBlock({ action: 'append-block', path: 'f.ts', block: 'export const b = 2', imports: [] }, virtualFiles(mkdtempSync(join(tmpdir(), 'newt-cli-append-'))))
+    const outcome = await appendBlock({ action: 'append-block', path: 'f.ts', block: 'export const b = 2', imports: [] }, virtualFiles(emptyFolder()))
     expect(outcome.warnings).toEqual(['f.ts is not there, so newt did not add to it:\nexport const b = 2'])
   })
 })

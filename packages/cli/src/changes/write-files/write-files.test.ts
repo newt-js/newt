@@ -2,14 +2,11 @@ import { expect }      from 'bun:test'
 import { test }        from 'bun:test'
 import { chmodSync }   from 'node:fs'
 import { existsSync }  from 'node:fs'
-import { mkdtempSync } from 'node:fs'
 import { symlinkSync } from 'node:fs'
-import { tmpdir }      from 'node:os'
 import { join }        from 'node:path'
 // --------------------------------------------------------
+import { emptyFolder } from '../../testing/testing'
 import { writeFiles }  from './write-files'
-
-const emptyFolder = () => mkdtempSync(join(tmpdir(), 'newt-cli-write-'))
 
 test('writes and removes each file', async () => {
   const cwd = emptyFolder()

@@ -1,13 +1,10 @@
 import { describe }     from 'bun:test'
 import { expect }       from 'bun:test'
 import { test }         from 'bun:test'
-import { mkdtempSync }  from 'node:fs'
-import { tmpdir }       from 'node:os'
 import { join }         from 'node:path'
 // --------------------------------------------------------
+import { emptyFolder }  from '../../testing/testing'
 import { virtualFiles } from './virtual-files'
-
-const emptyFolder = () => mkdtempSync(join(tmpdir(), 'newt-cli-virtual-'))
 
 describe('virtualFiles', () => {
   test('reads what is on disk, and null for what is not', async () => {

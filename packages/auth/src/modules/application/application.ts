@@ -2,6 +2,7 @@ import { Entity }                          from '@newt-js/core'
 import type { EntityInput }                from '@newt-js/core'
 import type { z }                          from 'zod'
 // --------------------------------------------------------
+import { AUTH_SLUG }                       from '../../own-application'
 import type { ApplicationDTO }             from './application.contract'
 import { ApplicationFields }               from './application.fields'
 import { ApplicationRegistration }         from './attributes/application-registration'
@@ -11,9 +12,6 @@ import { Application_Created }             from './events/application-created'
 import { Application_RegistrationChanged } from './events/application-registration-changed'
 import { Application_Renamed }             from './events/application-renamed'
 import { Application_Updated }             from './events/application-updated'
-
-/** auth's own application: the one its admins sign in to. */
-const AUTH_SLUG = 'auth'
 
 export class Application extends Entity<typeof ApplicationFields> {
 

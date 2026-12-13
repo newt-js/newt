@@ -1,14 +1,13 @@
 import { describe }                     from 'bun:test'
 import { expect }                       from 'bun:test'
 import { test }                         from 'bun:test'
-import { mkdtempSync }                  from 'node:fs'
-import { tmpdir }                       from 'node:os'
 import { join }                         from 'node:path'
 // --------------------------------------------------------
-import type { AddObjectPropertyChange } from '../../commands/command'
 import { diskFiles }                    from '../../testing/testing'
+import { emptyFolder }                  from '../../testing/testing'
 import { folderWith }                   from '../../testing/testing'
 import { virtualFiles }                 from '../virtual-files/virtual-files'
+import type { AddObjectPropertyChange } from './code-changes'
 import { addClassMember }               from './code-changes'
 import { addObjectProperty }            from './code-changes'
 import { addReturnedItem }              from './code-changes'
@@ -65,7 +64,7 @@ describe('addObjectProperty', () => {
   const CHANGE = { action: 'add-object-property' as const, path: 'm.ts', call: 'build', argument: 1, key: 'shipped', value: 'Order_Shipped', imports: ["import { Order_Shipped } from './events/order-shipped'"] }
 
   async function edited(content: string, change: AddObjectPropertyChange = CHANGE): Promise<string> {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-property-'))
+    const cwd = emptyFolder()
     await Bun.write(join(cwd, 'm.ts'), content)
     await addObjectProperty(change, diskFiles(cwd))
     return Bun.file(join(cwd, 'm.ts')).text()
@@ -102,14 +101,14 @@ describe('addObjectProperty', () => {
   })
 
   test('without the field, changes nothing and says what to add', async () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-property-'))
+    const cwd = emptyFolder()
     await Bun.write(join(cwd, 'm.ts'), 'export const x = 1\n')
     const change = { action: 'add-object-property' as const, path: 'm.ts', field: 'events', key: 'shipped', value: 'X', imports: [] }
     expect((await addObjectProperty(change, diskFiles(cwd))).warnings).toEqual(['m.ts has no field events that starts as an object, so newt did not change it: add shipped: X to it'])
   })
 
   test('without the call, changes nothing and says what to add', async () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-property-'))
+    const cwd = emptyFolder()
     await Bun.write(join(cwd, 'm.ts'), 'export const x = 1\n')
     expect((await addObjectProperty(CHANGE, diskFiles(cwd))).warnings).toEqual(['m.ts calls no build with an object, so newt did not change it: add shipped: Order_Shipped to it'])
   })
@@ -147,7 +146,7 @@ describe('addTypeProperty', () => {
   const CHANGE = { action: 'add-type-property' as const, path: 'd.ts', type: 'Deps', key: 'auth', value: 'Auth_Context', imports: [] }
 
   async function edited(content: string, change = CHANGE): Promise<string> {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-type-'))
+    const cwd = emptyFolder()
     await Bun.write(join(cwd, 'd.ts'), content)
     await addTypeProperty(change, diskFiles(cwd))
     return Bun.file(join(cwd, 'd.ts')).text()
@@ -168,7 +167,7 @@ describe('addTypeProperty', () => {
   })
 
   test('without the type, changes nothing and says what to add', async () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-type-'))
+    const cwd = emptyFolder()
     await Bun.write(join(cwd, 'd.ts'), 'export const x = 1\n')
     expect((await addTypeProperty(CHANGE, diskFiles(cwd))).warnings).toEqual(['d.ts has no type Deps = { … }, so newt did not change it: add auth: Auth_Context to it'])
   })
@@ -177,7 +176,7 @@ describe('addReturnedItem', () => {
   const CHANGE = { action: 'add-returned-item' as const, path: 'c.ts', function: 'openContexts', item: 'sales' }
 
   async function edited(content: string, change = CHANGE): Promise<string> {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-returned-'))
+    const cwd = emptyFolder()
     await Bun.write(join(cwd, 'c.ts'), content)
     await addReturnedItem(change, diskFiles(cwd))
     return Bun.file(join(cwd, 'c.ts')).text()
@@ -203,7 +202,7 @@ describe('addReturnedItem', () => {
   })
 
   test('without the function, changes nothing and says what to add', async () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-returned-'))
+    const cwd = emptyFolder()
     await Bun.write(join(cwd, 'c.ts'), 'export const x = 1\n')
     expect((await addReturnedItem(CHANGE, diskFiles(cwd))).warnings).toEqual(['c.ts has no function openContexts that returns a list, so newt did not change it: add sales to the list it returns'])
   })

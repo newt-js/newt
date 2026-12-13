@@ -1,23 +1,18 @@
 import type { TestContext }     from '@newt-js/core/application/testing'
-import { testContext }          from '@newt-js/core/application/testing'
-import { MemoryCluster }        from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }       from '@newt-js/core/database/sqlite'
 import { HttpRouter }           from '@newt-js/core/http'
 import { afterEach }            from 'bun:test'
 import { beforeEach }           from 'bun:test'
 import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
-import { join }                 from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }         from '../../auth.context'
+import { JSON_HEADERS }         from '../../testing'
+import { authTestContext }      from '../../testing'
 import type { ApplicationDTO }  from '../application'
 import { WrongCredentials }     from '../sign-in-attempt'
 import { SignInNotCompleted }   from '../sign-in-session'
 import { InvalidUserEmailLink } from '../user-email-link'
 import { UserHasNoAccess }      from './errors/user-has-no-access'
-
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-const JSON_HEADERS = { 'content-type': 'application/json' }
 
 let context: TestContext
 let router: HttpRouter
@@ -27,13 +22,7 @@ let panel: ApplicationDTO
 let caller: string | null
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   router.authenticateWith(async () => caller === null ? null : { userId: caller })
   composed = Auth_Context.initialize(context.base)

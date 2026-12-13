@@ -1,19 +1,17 @@
 import { mkdirSync }     from 'node:fs'
-import { mkdtempSync }   from 'node:fs'
-import { realpathSync }  from 'node:fs'
 import { writeFileSync } from 'node:fs'
-import { tmpdir }        from 'node:os'
 import { dirname }       from 'node:path'
 import { join }          from 'node:path'
 // --------------------------------------------------------
 import { MODULE }        from '../../testing/testing'
 import { TEMPLATE }      from '../../testing/testing'
 import { asRule }        from '../../testing/testing'
+import { emptyFolder }   from '../../testing/testing'
 import { tester }        from '../../testing/testing'
 import { moduleImports } from './module-imports'
 
 /** A context loop whose modules a and b use each other, and c, which uses a. */
-const LOOP = join(realpathSync(mkdtempSync(join(tmpdir(), 'newt-lint-module-uses-'))), 'src/contexts/loop/modules')
+const LOOP = join(emptyFolder(), 'src/contexts/loop/modules')
 const FILES: Record<string, string> = {
   'a/a.deps.ts': "import type { B_Module } from '../b'\n",
   'b/b.deps.ts': "import type { A_Module } from '../a'\n",

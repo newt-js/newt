@@ -1,23 +1,19 @@
 import { NotFoundError }                 from '@newt-js/core'
 import type { RowOf }                    from '@newt-js/core'
 import type { TestContext }              from '@newt-js/core/application/testing'
-import { testContext }                   from '@newt-js/core/application/testing'
-import { MemoryCluster }                 from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }                from '@newt-js/core/database/sqlite'
 import { HttpRouter }                    from '@newt-js/core/http'
 import { afterEach }                     from 'bun:test'
 import { beforeEach }                    from 'bun:test'
 import { expect }                        from 'bun:test'
 import { test }                          from 'bun:test'
-import { join }                          from 'node:path'
 import { ZodError }                      from 'zod'
 // --------------------------------------------------------
 import { Auth_Context }                  from '../../auth.context'
+import { JSON_HEADERS }                  from '../../testing'
+import { authTestContext }               from '../../testing'
 import type { ApplicationClient }        from './application-client'
 import type { ApplicationClient_Module } from './application-client.module'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-const JSON_HEADERS = { 'content-type': 'application/json' }
 const CALLBACK = 'https://backoffice.example.com/api/callback'
 
 let context: TestContext
@@ -28,12 +24,7 @@ let signedIn: boolean
 let backofficeId: string
 
 beforeEach(async () => {
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)

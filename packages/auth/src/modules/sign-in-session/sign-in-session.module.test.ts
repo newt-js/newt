@@ -1,24 +1,19 @@
 import { DuplicateValue }            from '@newt-js/core'
 import type { TestContext }          from '@newt-js/core/application/testing'
-import { testContext }               from '@newt-js/core/application/testing'
-import { MemoryCluster }             from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }            from '@newt-js/core/database/sqlite'
 import { HttpRouter }                from '@newt-js/core/http'
 import { afterEach }                 from 'bun:test'
 import { beforeEach }                from 'bun:test'
 import { expect }                    from 'bun:test'
 import { test }                      from 'bun:test'
-import { join }                      from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }              from '../../auth.context'
+import { AUTH }                      from '../../testing'
+import { JSON_HEADERS }              from '../../testing'
+import { authTestContext }           from '../../testing'
 import { SignInAttemptExpired }      from '../sign-in-attempt'
 import { SignInNotCompleted }        from './errors/sign-in-not-completed'
 import type { SignInSession_Module } from './sign-in-session.module'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-const JSON_HEADERS = { 'content-type': 'application/json' }
-/** auth's own application, which the first migration creates. */
-const AUTH = '01a1f4f7-41e3-755d-adb7-298eb0bc0198'
 /** Where auth's own application is, as AUTH_APPLICATIONS_URL says in these tests. */
 const AUTH_HOST = 'auth.test'
 const ADMIN = { email: 'admin@example.com', name: 'Admin' }
@@ -33,13 +28,7 @@ let signInSessions: SignInSession_Module
 let adminId: string
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   composed = Auth_Context.initialize(context.base)
   signInSessions = composed['signInSession']

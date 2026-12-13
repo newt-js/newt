@@ -1,21 +1,30 @@
-import type { AppendBlockChange }     from '../../commands/command'
-import type { CompleteEnvChange }     from '../../commands/command'
-import type { CreateChange }          from '../../commands/command'
-import type { EnsureBlockChange }     from '../../commands/command'
-import type { EnsureLinesChange }     from '../../commands/command'
-import type { InsertLinesChange }     from '../../commands/command'
-import type { RemoveUnchangedChange } from '../../commands/command'
-import type { ReplaceLineChange }     from '../../commands/command'
-import { envValues }                  from '../../project/project'
-import { addedImports }               from '../added-imports/added-imports'
-import { CREATED }                    from '../change-outcome'
-import type { ChangeOutcome }         from '../change-outcome'
-import { UPDATED }                    from '../change-outcome'
-import { UP_TO_DATE }                 from '../change-outcome'
-import { notAsWritten }               from '../change-outcome'
-import { codeTokens }                 from '../code-tokens/code-tokens'
-import { indexOfTokens }              from '../code-tokens/code-tokens'
-import type { VirtualFiles }          from '../virtual-files/virtual-files'
+import { envValues }          from '../../project/project'
+import { addedImports }       from '../added-imports/added-imports'
+import { CREATED }            from '../change-outcome'
+import type { ChangeOutcome } from '../change-outcome'
+import { UPDATED }            from '../change-outcome'
+import { UP_TO_DATE }         from '../change-outcome'
+import { notAsWritten }       from '../change-outcome'
+import { codeTokens }         from '../code-tokens/code-tokens'
+import { indexOfTokens }      from '../code-tokens/code-tokens'
+import type { VirtualFiles }  from '../virtual-files/virtual-files'
+
+export type CreateChange = { action: 'create', path: string, content: string, kept?: { needs: string[], warning: string } }
+
+export type EnsureLinesChange = { action: 'ensure-lines', path: string, lines: string[] }
+
+/** A block of its own at the top of a file, between `<!-- name:start -->` and `<!-- name:end -->`; `rest` follows it in a new file. */
+export type EnsureBlockChange = { action: 'ensure-block', path: string, name: string, block: string, rest: string }
+
+export type RemoveUnchangedChange = { action: 'remove-unchanged', path: string, content: string, why: string }
+
+export type CompleteEnvChange = { action: 'complete-env', path: string, variables: Record<string, string> }
+
+export type InsertLinesChange = { action: 'insert-lines', path: string, anchor: string, position: 'before' | 'after', lines: string[], imports: string[] }
+
+export type ReplaceLineChange = { action: 'replace-line', path: string, line: string, with: string, imports: string[] }
+
+export type AppendBlockChange = { action: 'append-block', path: string, block: string, imports: string[] }
 
 /** Creates a file that is not there; one that is there is kept, with a warning when it lacks what newt needs of it. */
 export async function createFile({ path, content, kept }: CreateChange, files: VirtualFiles): Promise<ChangeOutcome> {

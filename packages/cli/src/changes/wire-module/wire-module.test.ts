@@ -1,11 +1,10 @@
 import { describe }    from 'bun:test'
 import { expect }      from 'bun:test'
 import { test }        from 'bun:test'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir }      from 'node:os'
 import { join }        from 'node:path'
 // --------------------------------------------------------
 import { diskFiles }   from '../../testing/testing'
+import { emptyFolder } from '../../testing/testing'
 import { wireModule }  from './wire-module'
 
 const CHANGE = {
@@ -53,7 +52,7 @@ const WITH_ORDER = `export class Shop_Context extends BoundedContext {
 `
 
 async function edited(content: string): Promise<{ text: string, status: string, warnings: string[] }> {
-  const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-wire-'))
+  const cwd = emptyFolder()
   await Bun.write(join(cwd, 'm.ts'), content)
   const { status, warnings } = await wireModule(CHANGE, diskFiles(cwd))
   return { text: await Bun.file(join(cwd, 'm.ts')).text(), status, warnings }

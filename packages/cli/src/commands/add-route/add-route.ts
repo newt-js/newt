@@ -1,6 +1,7 @@
 import { join }            from 'node:path'
 import { default as ts }   from 'typescript'
 // --------------------------------------------------------
+import type { FileChange } from '../../changes/apply-change/apply-change'
 import { moduleNames }     from '../../names/names'
 import { useCaseNames }    from '../../names/names'
 import { findModule }      from '../../project/project'
@@ -10,7 +11,6 @@ import { routeLine }       from '../../templates/pieces/route-ts'
 import { routeTest }       from '../../templates/pieces/route-ts'
 import { BACKEND_OPTION }  from '../command'
 import { CommandError }    from '../command'
-import type { FileChange } from '../command'
 import { defineCommand }   from '../command'
 
 type RegisteredRoute = { file: string, handler: string }

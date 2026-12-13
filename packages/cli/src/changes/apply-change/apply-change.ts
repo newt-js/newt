@@ -1,33 +1,68 @@
-import { join }               from 'node:path'
-import { default as ts }      from 'typescript'
+import { join }                         from 'node:path'
+import { default as ts }                from 'typescript'
 // --------------------------------------------------------
-import { CommandError }       from '../../commands/command'
-import type { CommandResult } from '../../commands/command'
-import type { FileChange }    from '../../commands/command'
-import type { ChangeOutcome } from '../change-outcome'
-import type { FileReport }    from '../change-outcome'
-import type { Report }        from '../change-outcome'
-import { addClassMember }     from '../code-changes/code-changes'
-import { addObjectProperty }  from '../code-changes/code-changes'
-import { addReturnedItem }    from '../code-changes/code-changes'
-import { addTypeProperty }    from '../code-changes/code-changes'
-import { completeJson }       from '../json-changes/json-changes'
-import { removeJsonKey }      from '../json-changes/json-changes'
-import { linted }             from '../lint-fixes/lint-fixes'
-import { openUsedContexts }   from '../open-used-contexts/open-used-contexts'
-import { orderModules }       from '../order-modules/order-modules'
-import { appendBlock }        from '../text-changes/text-changes'
-import { completeEnv }        from '../text-changes/text-changes'
-import { createFile }         from '../text-changes/text-changes'
-import { ensureBlock }        from '../text-changes/text-changes'
-import { ensureLines }        from '../text-changes/text-changes'
-import { insertLines }        from '../text-changes/text-changes'
-import { removeUnchanged }    from '../text-changes/text-changes'
-import { replaceLine }        from '../text-changes/text-changes'
-import type { VirtualFiles }  from '../virtual-files/virtual-files'
-import { virtualFiles }       from '../virtual-files/virtual-files'
-import { wireModule }         from '../wire-module/wire-module'
-import { writeFiles }         from '../write-files/write-files'
+import { CommandError }                 from '../../commands/command'
+import type { CommandResult }           from '../../commands/command'
+import type { ChangeOutcome }           from '../change-outcome'
+import type { FileReport }              from '../change-outcome'
+import type { Report }                  from '../change-outcome'
+import type { AddClassMemberChange }    from '../code-changes/code-changes'
+import type { AddObjectPropertyChange } from '../code-changes/code-changes'
+import type { AddReturnedItemChange }   from '../code-changes/code-changes'
+import type { AddTypePropertyChange }   from '../code-changes/code-changes'
+import { addClassMember }               from '../code-changes/code-changes'
+import { addObjectProperty }            from '../code-changes/code-changes'
+import { addReturnedItem }              from '../code-changes/code-changes'
+import { addTypeProperty }              from '../code-changes/code-changes'
+import type { CompleteJsonChange }      from '../json-changes/json-changes'
+import type { RemoveJsonKeyChange }     from '../json-changes/json-changes'
+import { completeJson }                 from '../json-changes/json-changes'
+import { removeJsonKey }                from '../json-changes/json-changes'
+import { linted }                       from '../lint-fixes/lint-fixes'
+import type { OpenUsedContextsChange }  from '../open-used-contexts/open-used-contexts'
+import { openUsedContexts }             from '../open-used-contexts/open-used-contexts'
+import type { OrderModulesChange }      from '../order-modules/order-modules'
+import { orderModules }                 from '../order-modules/order-modules'
+import type { AppendBlockChange }       from '../text-changes/text-changes'
+import type { CompleteEnvChange }       from '../text-changes/text-changes'
+import type { CreateChange }            from '../text-changes/text-changes'
+import type { EnsureBlockChange }       from '../text-changes/text-changes'
+import type { EnsureLinesChange }       from '../text-changes/text-changes'
+import type { InsertLinesChange }       from '../text-changes/text-changes'
+import type { RemoveUnchangedChange }   from '../text-changes/text-changes'
+import type { ReplaceLineChange }       from '../text-changes/text-changes'
+import { appendBlock }                  from '../text-changes/text-changes'
+import { completeEnv }                  from '../text-changes/text-changes'
+import { createFile }                   from '../text-changes/text-changes'
+import { ensureBlock }                  from '../text-changes/text-changes'
+import { ensureLines }                  from '../text-changes/text-changes'
+import { insertLines }                  from '../text-changes/text-changes'
+import { removeUnchanged }              from '../text-changes/text-changes'
+import { replaceLine }                  from '../text-changes/text-changes'
+import type { VirtualFiles }            from '../virtual-files/virtual-files'
+import { virtualFiles }                 from '../virtual-files/virtual-files'
+import type { WireModuleChange }        from '../wire-module/wire-module'
+import { wireModule }                   from '../wire-module/wire-module'
+import { writeFiles }                   from '../write-files/write-files'
+
+export type FileChange =
+  | CreateChange
+  | CompleteJsonChange
+  | EnsureLinesChange
+  | EnsureBlockChange
+  | RemoveUnchangedChange
+  | RemoveJsonKeyChange
+  | CompleteEnvChange
+  | InsertLinesChange
+  | ReplaceLineChange
+  | AddClassMemberChange
+  | AddObjectPropertyChange
+  | AppendBlockChange
+  | OrderModulesChange
+  | WireModuleChange
+  | AddTypePropertyChange
+  | AddReturnedItemChange
+  | OpenUsedContextsChange
 
 export function applyChange(change: FileChange, files: VirtualFiles): Promise<ChangeOutcome> {
   switch (change.action) {

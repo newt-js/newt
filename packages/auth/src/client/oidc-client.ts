@@ -2,6 +2,9 @@ import { createRemoteJWKSet } from 'jose'
 import { customFetch }        from 'jose'
 import { jwtVerify }          from 'jose'
 import { z }                  from 'zod'
+// --------------------------------------------------------
+import { challengeOf }        from '../tokens'
+import { randomToken }        from '../tokens'
 
 /** Who a context is to auth, and where it is: one client of one application. */
 export type OidcClientSettings = {
@@ -79,16 +82,6 @@ const LOGOUT_CLAIMS = z.object({
 const TIMEOUT_MS = 10_000
 
 const DEFAULT_SCOPE = 'openid email profile'
-
-/** A random value of 32 bytes, as base64url: for state, nonce and the PKCE verifier. */
-function randomValue(): string {
-  return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
-}
-
-/** PKCE's S256 challenge of a verifier. */
-function challengeOf(verifier: string): string {
-  return new Bun.CryptoHasher('sha256').update(verifier).digest('base64url')
-}
 
 /** A path of the context to go back to, never another site: `//evil.test` and `/\evil.test` are, to a browser. */
 function localPath(returnTo: string | undefined): string {
@@ -246,9 +239,9 @@ export function oidcClient(settings: OidcClientSettings): OidcClient {
     async start({ returnTo, loginHint, now = new Date() } = {}) {
       const { authorization_endpoint } = await metadata()
       const pending = {
-        state: randomValue(),
-        nonce: randomValue(),
-        codeVerifier: randomValue(),
+        state: randomToken(),
+        nonce: randomToken(),
+        codeVerifier: randomToken(),
         returnTo: localPath(returnTo),
         expiresAt: now.getTime() + PENDING_LIFETIME_MS,
       }

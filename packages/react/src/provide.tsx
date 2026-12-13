@@ -1,5 +1,5 @@
-import type { ServiceClass } from '@newt-js/client'
 import { Injector }          from '@newt-js/client'
+import type { ServiceClass } from '@newt-js/client'
 import { rootInjector }      from '@newt-js/client'
 import type { ReactNode }    from 'react'
 import { createContext }     from 'react'

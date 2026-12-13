@@ -1,6 +1,6 @@
 import { join }                  from 'node:path'
 // --------------------------------------------------------
-import type { FileChange }       from '../../../commands/command'
+import type { FileChange }       from '../../../changes/apply-change/apply-change'
 import { CLUSTERS }              from '../../stores/stores'
 import { STORE_FILES }           from '../../stores/stores'
 import type { Stores }           from '../../stores/stores'
