@@ -38,6 +38,8 @@ tester.run('imports-and-exports', importsAndExports, {
     ),
     lines(`// a comment on the file`, ``, `export { a } from './a'`),
     lines(`export { a } from './a'`, `export *     from './errors'`),
+    // By code points, not by locale: an upper case letter before every lower case one.
+    lines(`import { Z } from './a'`, `import { a } from './a'`),
   ],
   invalid: [
     {
