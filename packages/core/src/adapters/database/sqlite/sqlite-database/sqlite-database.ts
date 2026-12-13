@@ -1,5 +1,6 @@
 import { Database as SqliteConnection } from 'bun:sqlite'
 import type { SQLQueryBindings }        from 'bun:sqlite'
+import type { Statement }               from 'bun:sqlite'
 import { realpathSync }                 from 'node:fs'
 import { mkdir }                        from 'node:fs/promises'
 import { rm }                           from 'node:fs/promises'
@@ -13,8 +14,6 @@ import type { Database }                from '../../../../application/database/d
 import { DuplicateValue }               from '../../../../domain/errors/errors'
 import type { Records }                 from '../../../../domain/repository/records'
 import type { StoredRow }               from '../../../../domain/repository/records'
-import type { GuardOptions }            from '../../../../domain/repository/transactions/transactions'
-import type { SaveInProgress }          from '../../../../domain/repository/transactions/transactions'
 import type { Migrations }              from '../../sql/migrations/database-migrations/database-migrations'
 import { databaseMigrations }           from '../../sql/migrations/database-migrations/database-migrations'
 import { migrated }                     from '../../sql/migrations/database-migrations/database-migrations'
@@ -25,9 +24,7 @@ import type { SqlRow }                  from '../../sql/sql-dialect/sql-dialect'
 import type { SqlRun }                  from '../../sql/sql-dialect/sql-dialect'
 import { assertCodePointText }          from '../../sql/sql-dialect/sql-dialect'
 import { quoted }                       from '../../sql/sql-dialect/sql-dialect'
-import { JOB_COLUMNS }                  from '../../sql/sql-outbox/sql-outbox'
 import { SqlOutbox }                    from '../../sql/sql-outbox/sql-outbox'
-import { byRunAfter }                   from '../../sql/sql-outbox/sql-outbox'
 import type { SqlExecutor }             from '../../sql/sql-records/sql-records'
 import { SqlRecords }                   from '../../sql/sql-records/sql-records'
 import { Lane }                         from '../../transaction-scope/transaction-scope'
@@ -79,7 +76,7 @@ export class SqliteDatabase extends TransactionScope<undefined> implements Datab
       transaction: (_, fn) => this.run(() => fn(async (sql, params = []) => {
         const statement = this.writer.prepare(sql)
         try {
-          return exactIntegers(statement.all(...params as SQLQueryBindings[]) as SqlRow[])
+          return rowsOf(statement, params)
         } finally {
           statement.finalize()
         }
@@ -98,36 +95,16 @@ export class SqliteDatabase extends TransactionScope<undefined> implements Datab
     const temporary = options.path === ':memory:' ? join(tmpdir(), `newt-sqlite-${crypto.randomUUID()}.db`) : null
     const path = temporary ?? options.path
     await mkdir(dirname(path), { recursive: true })
-    const writer = connection(path, false)
-    return new SqliteDatabase(writer, connection(path, true), realPathOf(path), temporary, options)
+    // By its real path, made by the writer, so two links to one file share its lane.
+    return new SqliteDatabase(connection(path, false), connection(path, true), realpathSync(path), temporary, options)
   }
 
   checkText(): Promise<void> {
     return assertCodePointText(sqliteDialect, this.read)
   }
 
-  override run<T>(fn: () => T | Promise<T>): Promise<T> {
-    return this.told(() => super.run(fn))
-  }
-
-  override save<T>(fn: (save: SaveInProgress) => Promise<T>): Promise<T> {
-    return this.told(() => super.save(fn))
-  }
-
-  async guard(_keys: string[], _options?: GuardOptions): Promise<void> {
-    this.assertNotEnded()
-    if (!this.inTransaction) {
-      throw new Error('A guard is taken inside a transaction')
-    }
-  }
-
   records<Row extends StoredRow>(name: string): Records<Row> {
-    let records = this.byName.get(name)
-    if (!records) {
-      records = new SqlRecords<StoredRow>(name, this.executor, sqliteDialect, this.schema)
-      this.byName.set(name, records)
-    }
-    return records as unknown as Records<Row>
+    return this.byName.getOrInsertComputed(name, () => new SqlRecords<StoredRow>(name, this.executor, sqliteDialect, this.schema)) as unknown as Records<Row>
   }
 
   async query(sql: string, params: unknown[] = []): Promise<SqlRow[]> {
@@ -173,12 +150,8 @@ export class SqliteDatabase extends TransactionScope<undefined> implements Datab
     }
   }
 
-  private async told<T>(fn: () => Promise<T>): Promise<T> {
-    try {
-      return await fn()
-    } catch (error) {
-      throw sqliteDialect.isCollision(error) ? new DuplicateValue() : error
-    }
+  protected override told(error: unknown): unknown {
+    return sqliteDialect.isCollision(error) ? new DuplicateValue() : error
   }
 
   private on(): SqliteConnection {
@@ -193,10 +166,10 @@ export class SqliteDatabase extends TransactionScope<undefined> implements Datab
   }
 
   /** Reads outside a transaction, on the connection that reads. */
-  private readonly read: SqlRun = async (sql, params = []) => exactIntegers(this.reader.query(sql).all(...params as SQLQueryBindings[]) as SqlRow[])
+  private readonly read: SqlRun = async (sql, params) => rowsOf(this.reader.query(sql), params)
 
   private readonly executor: SqlExecutor = {
-    all: async (sql, params) => exactIntegers(this.on().query(sql).all(...params as SQLQueryBindings[]) as SqlRow[]),
+    all: async (sql, params) => rowsOf(this.on().query(sql), params),
     run: async (sql, params) => {
       if (!this.inTransaction) {
         throw new Error('A write runs inside a transaction')
@@ -237,18 +210,9 @@ function whenNotBusy(fn: () => void): void {
   }
 }
 
-/** The real path of a file, so two links to it name the same file; the path as it came when there is none. */
-function realPathOf(path: string): string {
-  try {
-    return realpathSync(path)
-  } catch {
-    return path
-  }
-}
-
-/** A whole number a double holds as a number, a bigger one as its exact digits. */
-function exactIntegers(rows: SqlRow[]): SqlRow[] {
-  return rows.map(row => Object.fromEntries(Object.entries(row).map(([name, value]) => {
+/** The rows a statement reads: a whole number a double holds as a number, a bigger one as its exact digits. */
+function rowsOf(statement: Statement, params: unknown[] = []): SqlRow[] {
+  return (statement.all(...params as SQLQueryBindings[]) as SqlRow[]).map(row => Object.fromEntries(Object.entries(row).map(([name, value]) => {
     if (typeof value !== 'bigint') {
       return [name, value]
     }
@@ -289,16 +253,6 @@ const sqliteDialect: SqlDialect = {
   },
   isConflict: () => false,
   forUpdate: '',
-  claim: async (run, queues, limit, worker, leaseUntil, now) => (await run(`
-    UPDATE newt_job SET status = 'running', locked_by = ?, locked_until = ?, attempts = attempts + 1, updated_at = ?
-    WHERE id IN (
-      SELECT id FROM newt_job
-      WHERE queue IN (${queues.map(() => '?').join(', ')})
-        AND ((status = 'pending' AND run_after <= ?) OR (status = 'running' AND locked_until < ?))
-      ORDER BY run_after, id
-      LIMIT ${limit}
-    )
-    RETURNING ${JOB_COLUMNS.join(', ')}`, [worker, leaseUntil, now, ...queues, now, now])).sort(byRunAfter),
   upsertQueue: `
     INSERT INTO newt_job_queue (name, event, attempts, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT (name) DO UPDATE SET event = excluded.event, attempts = excluded.attempts, last_seen_at = excluded.last_seen_at`,

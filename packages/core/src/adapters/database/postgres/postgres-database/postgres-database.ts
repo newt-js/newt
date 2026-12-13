@@ -1,19 +1,15 @@
 import { join }                          from 'node:path'
 // --------------------------------------------------------
 import type { DatabaseAdapter }          from '../../../../application/data/data'
-import { envNameOf }                     from '../../../../application/data/data'
-import { requiredEnv }                   from '../../../../application/data/data'
 import { GuardTimeout }                  from '../../../../domain/repository/transactions/transactions'
-import { MemoryDatabase }                from '../../memory/memory-database/memory-database'
 import { splitStatements }               from '../../sql/migrations/split-statements/split-statements'
 import { MIGRATION_TABLES }              from '../../sql/sql-dialect/sql-dialect'
 import type { SqlServerDialect }         from '../../sql/sql-dialect/sql-dialect'
 import { errorCode }                     from '../../sql/sql-dialect/sql-dialect'
 import { quoted }                        from '../../sql/sql-dialect/sql-dialect'
-import { JOB_COLUMNS }                   from '../../sql/sql-outbox/sql-outbox'
-import { byRunAfter }                    from '../../sql/sql-outbox/sql-outbox'
 import { SqlServerDatabase }             from '../../sql/sql-server-database/sql-server-database'
 import type { SqlServerDatabaseOptions } from '../../sql/sql-server-database/sql-server-database'
+import { onServer }                      from '../../sql/sql-server-database/sql-server-database'
 
 const FRAMEWORK = join(import.meta.dir, '..', 'migrations')
 
@@ -41,6 +37,9 @@ export const escapedKey = (key: string) => key.replaceAll('\\', '\\\\').replaceA
 
 /** A text with A to Z alone in lower case: no other letter folds into one of them. */
 const foldingAToZ = (text: string) => `translate(${text}, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'abcdefghijklmnopqrstuvwxyz')`
+
+/** The placeholders of the migrations' tables. */
+const MIGRATIONS = MIGRATION_TABLES.map((_, i) => `$${i + 1}`).join(', ')
 
 const COLUMNS = `
   SELECT attname AS name, NOT (attnotnull OR typnotnull) AS nullable,
@@ -111,17 +110,6 @@ const postgresDialect: SqlServerDialect = {
     await run('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key])
   },
   forUpdate: ' FOR UPDATE',
-  claim: (run, queues, limit, worker, leaseUntil, now) => run(`
-    UPDATE newt_job SET status = 'running', locked_by = $1, locked_until = $2, attempts = attempts + 1, updated_at = $3
-    WHERE id IN (
-      SELECT id FROM newt_job
-      WHERE queue IN (${queues.map((_, i) => `$${i + 5}`).join(', ')})
-        AND ((status = 'pending' AND run_after <= $4) OR (status = 'running' AND locked_until < $4))
-      ORDER BY run_after, id
-      LIMIT ${limit}
-      FOR UPDATE SKIP LOCKED
-    )
-    RETURNING ${JOB_COLUMNS.join(', ')}`, [worker, leaseUntil, now, now, ...queues]).then(rows => rows.sort(byRunAfter)),
   upsertQueue: `
     INSERT INTO newt_job_queue (name, event, attempts, created_at, last_seen_at) VALUES ($1, $2, $3, $4, $5)
     ON CONFLICT (name) DO UPDATE SET event = EXCLUDED.event, attempts = EXCLUDED.attempts, last_seen_at = EXCLUDED.last_seen_at`,
@@ -133,7 +121,7 @@ const postgresDialect: SqlServerDialect = {
       FROM information_schema.columns c CROSS JOIN pg_database d
       WHERE d.datname = current_database() AND c.table_schema = current_schema()
         AND (c.data_type IN ('text', 'character varying', 'character') OR c.udt_name = 'citext')
-        AND c.table_name NOT IN (${MIGRATION_TABLES.map((_, i) => `$${i + 1}`).join(', ')})
+        AND c.table_name NOT IN (${MIGRATIONS})
       ORDER BY c.table_name, c.ordinal_position`, MIGRATION_TABLES)
     const indexed = await run(`
       SELECT t.relname AS "table", i.relname AS "index", co.collname AS "collation"
@@ -144,7 +132,7 @@ const postgresDialect: SqlServerDialect = {
         CROSS JOIN LATERAL unnest(x.indcollation::oid[]) WITH ORDINALITY AS used(oid, position)
         JOIN pg_collation co ON co.oid = used.oid
       WHERE n.nspname = current_schema() AND co.collname <> 'default'
-        AND t.relname NOT IN (${MIGRATION_TABLES.map((_, i) => `$${i + 1}`).join(', ')})
+        AND t.relname NOT IN (${MIGRATIONS})
       ORDER BY t.relname, i.relname, used.position`, MIGRATION_TABLES)
     return [
       ...rows.filter(row => row.citext || !codePoint(row)).map(row => `${String(row.table)}.${String(row.column)} (${row.citext ? 'citext' : String(row.collation ?? `the database's ${String(row.provider === 'c' ? row.databaseCollation : row.databaseLocale)}`)})`),
@@ -156,10 +144,5 @@ const postgresDialect: SqlServerDialect = {
 
 /** A context's database on the server <CONTEXT>_DATABASE_URL names; in memory for its tests. */
 export function postgres(): DatabaseAdapter {
-  return {
-    open: async (context, migrations, place) => {
-      if (place === 'memory') return new MemoryDatabase()
-      return PostgresDatabase.open({ url: requiredEnv(`${envNameOf(context)}_DATABASE_URL`), migrations })
-    },
-  }
+  return onServer(PostgresDatabase)
 }

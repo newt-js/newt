@@ -56,25 +56,39 @@ export class SqlOutbox implements Outbox {
     if (queues.length === 0 || limit < 1) {
       return []
     }
-    return this.transaction(async run => (await this.dialect.claim(run, queues, Math.floor(limit), worker, leaseUntil, now)).map(toJob))
+    return this.transaction(async run => {
+      if (this.dialect.claim) {
+        return (await this.dialect.claim(run, queues, Math.floor(limit), worker, leaseUntil, now)).map(toJob)
+      }
+      const params: unknown[] = []
+      const param = (value: unknown) => this.p(params.push(value))
+      const rows = await run(`
+        UPDATE newt_job SET status = 'running', locked_by = ${param(worker)}, locked_until = ${param(leaseUntil)}, attempts = attempts + 1, updated_at = ${param(now)}
+        WHERE id IN (
+          SELECT id FROM newt_job
+          WHERE queue IN (${queues.map(param).join(', ')})
+            AND ((status = 'pending' AND run_after <= ${param(now)}) OR (status = 'running' AND locked_until < ${param(now)}))
+          ORDER BY run_after, id
+          LIMIT ${Math.floor(limit)}${this.dialect.forUpdate && `${this.dialect.forUpdate} SKIP LOCKED`}
+        )
+        RETURNING ${JOB_COLUMNS.join(', ')}`, params)
+      return rows.sort(byRunAfter).map(toJob)
+    })
   }
 
   renew(claimed: Job, leaseUntil: string, now: string): Promise<boolean> {
-    return this.onClaim(claimed, ['locked_until'], [leaseUntil], now)
+    return this.onClaim(claimed, { locked_until: leaseUntil }, now)
   }
 
   close(claimed: Job, closing: JobClosing, now: string): Promise<boolean> {
-    const columns = ['status', 'last_error', 'locked_by', 'locked_until']
-    const values: unknown[] = [closing.status, closing.lastError, null, null]
-    if (closing.runAfter) {
-      columns.push('run_after')
-      values.push(closing.runAfter)
-    }
-    if (closing.giveBack) {
-      columns.push('attempts')
-      values.push(claimed.attempts - 1)
-    }
-    return this.onClaim(claimed, columns, values, now)
+    return this.onClaim(claimed, {
+      status: closing.status,
+      last_error: closing.lastError,
+      locked_by: null,
+      locked_until: null,
+      ...closing.runAfter ? { run_after: closing.runAfter } : {},
+      ...closing.giveBack ? { attempts: claimed.attempts - 1 } : {},
+    }, now)
   }
 
   retry(id: string, now: string): Promise<boolean> {
@@ -105,18 +119,17 @@ export class SqlOutbox implements Outbox {
   async list({ status, after, limit }: JobQuery = {}): Promise<Job[]> {
     const params: unknown[] = []
     const param = (value: unknown) => this.p(params.push(value))
+    const where = status === undefined ? [] : [`status = ${param(status)}`]
     if (after !== undefined) {
       const [from] = await this.read(`SELECT created_at, id FROM newt_job WHERE id = ${this.p(1)}`, [after])
       if (!from) {
         return []
       }
-      const where = [
-        ...(status === undefined ? [] : [`status = ${param(status)}`]),
-        `(created_at > ${param(from.created_at)} OR (created_at = ${param(from.created_at)} AND id > ${param(from.id)}))`,
-      ]
-      return this.listed(where, params, limit)
+      where.push(`(created_at > ${param(from.created_at)} OR (created_at = ${param(from.created_at)} AND id > ${param(from.id)}))`)
     }
-    return this.listed(status === undefined ? [] : [`status = ${param(status)}`], params, limit)
+    const filter = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''
+    const page = limit === undefined ? '' : ` LIMIT ${Math.floor(limit)}`
+    return (await this.read(`SELECT ${JOB_COLUMNS.join(', ')} FROM newt_job${filter} ORDER BY created_at, id${page}`, params)).map(toJob)
   }
 
   async get(id: string): Promise<Job | undefined> {
@@ -155,21 +168,17 @@ export class SqlOutbox implements Outbox {
     return rows.map(row => ({ name: String(row.name), event: String(row.event), attempts: Number(row.attempts), lastSeenAt: String(row.last_seen_at) }))
   }
 
-  private async listed(where: string[], params: unknown[], limit: number | undefined): Promise<Job[]> {
-    const filter = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : ''
-    const page = limit === undefined ? '' : ` LIMIT ${Math.floor(limit)}`
-    return (await this.read(`SELECT ${JOB_COLUMNS.join(', ')} FROM newt_job${filter} ORDER BY created_at, id${page}`, params)).map(toJob)
-  }
-
-  private onClaim(claimed: Job, columns: string[], values: unknown[], now: string): Promise<boolean> {
-    const sets = [...columns, 'updated_at'].map((column, i) => `${column} = ${this.p(i + 1)}`).join(', ')
-    const n = columns.length + 1
+  /** Changes a job's columns while the claim on it holds. */
+  private onClaim(claimed: Job, changes: Record<string, unknown>, now: string): Promise<boolean> {
+    const values = [...Object.values(changes), now]
+    const sets = [...Object.keys(changes), 'updated_at'].map((column, i) => `${column} = ${this.p(i + 1)}`).join(', ')
+    const n = values.length
     return this.transaction(async run => {
       const [held] = await run(`SELECT id FROM newt_job WHERE id = ${this.p(1)} AND status = 'running' AND locked_by = ${this.p(2)} AND attempts = ${this.p(3)}${this.dialect.forUpdate}`, [claimed.id, claimed.lockedBy, claimed.attempts])
       if (!held) {
         return false
       }
-      await run(`UPDATE newt_job SET ${sets} WHERE id = ${this.p(n + 1)} AND status = 'running' AND locked_by = ${this.p(n + 2)} AND attempts = ${this.p(n + 3)}`, [...values, now, claimed.id, claimed.lockedBy, claimed.attempts])
+      await run(`UPDATE newt_job SET ${sets} WHERE id = ${this.p(n + 1)} AND status = 'running' AND locked_by = ${this.p(n + 2)} AND attempts = ${this.p(n + 3)}`, [...values, claimed.id, claimed.lockedBy, claimed.attempts])
       return true
     })
   }

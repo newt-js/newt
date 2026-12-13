@@ -31,7 +31,8 @@ export type SqlDialect = {
   collidingColumns(error: unknown, run: SqlRun, table: string): Promise<string[]>
   isConflict(error: unknown): boolean
   forUpdate: string
-  claim(run: SqlRun, queues: string[], limit: number, worker: string, leaseUntil: string, now: string): Promise<SqlRow[]>
+  /** Claims jobs its own way, for a database without UPDATE … RETURNING. */
+  claim?(run: SqlRun, queues: string[], limit: number, worker: string, leaseUntil: string, now: string): Promise<SqlRow[]>
   upsertQueue: string
   statements(script: string): string[]
   tableExists(run: SqlRun, table: string): Promise<boolean>

@@ -111,7 +111,7 @@ export class MemoryOutbox implements Outbox {
         counts.set(job.queue, (counts.get(job.queue) ?? 0) + 1)
       }
     }
-    return [...counts].sort(([a], [b]) => (a < b ? -1 : 1)).map(([queue, jobs]) => ({ queue, jobs }))
+    return [...counts].sort(([a], [b]) => compareText(a, b)).map(([queue, jobs]) => ({ queue, jobs }))
   }
 
   async depth(now: string): Promise<QueueDepth[]> {
@@ -121,7 +121,7 @@ export class MemoryOutbox implements Outbox {
       if (job.status === 'done') {
         continue
       }
-      const depth = depths.get(job.queue) ?? { queue: job.queue, ready: 0, retrying: 0, running: 0, dead: 0, oldestDueAt: null }
+      const depth = depths.getOrInsertComputed(job.queue, queue => ({ queue, ready: 0, retrying: 0, running: 0, dead: 0, oldestDueAt: null }))
       if (job.status === 'pending') {
         depth[job.attempts === 0 ? 'ready' : 'retrying']++
         if (job.runAfter <= now && (depth.oldestDueAt === null || job.runAfter < depth.oldestDueAt)) {
@@ -130,14 +130,13 @@ export class MemoryOutbox implements Outbox {
       } else {
         depth[job.status]++
       }
-      depths.set(job.queue, depth)
     }
-    return [...depths.values()].sort((a, b) => (a.queue < b.queue ? -1 : 1))
+    return [...depths.values()].sort((a, b) => compareText(a.queue, b.queue))
   }
 
   async queues(): Promise<SeenQueue[]> {
     this.transactions.assertNotEnded()
-    return [...this.seenQueues.values()].sort((a, b) => (a.name < b.name ? -1 : 1)).map(queue => ({ ...queue }))
+    return [...this.seenQueues.values()].sort((a, b) => compareText(a.name, b.name)).map(queue => ({ ...queue }))
   }
 
   private onClaim(claimed: Job, changes: Partial<Job>, now: string): Promise<boolean> {

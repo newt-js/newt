@@ -48,9 +48,8 @@ export class SqlRecords<Row extends StoredRow> implements Records<Row> {
     }
     const columns = await this.columns()
     const params: unknown[] = []
-    const quote = (field: string) => this.dialect.quote(columnName(field))
     const order = (options.orderBy?.length ? options.orderBy : [{ field: 'id', direction: 'asc' as const }])
-      .map(({ field, direction }) => this.ordered(quote(field), columnName(field), direction, columns))
+      .map(({ field, direction }) => this.ordered(field, direction, columns))
       .join(', ')
     const limit = options.limit === undefined ? '' : ` LIMIT ${options.limit}`
     const rows = await this.executor.all(`SELECT * FROM ${this.table}${this.where(criteria, params, columns)} ORDER BY ${order}${limit}`, params)
@@ -75,7 +74,7 @@ export class SqlRecords<Row extends StoredRow> implements Records<Row> {
     this.executor.read(this.name)
     const params: unknown[] = []
     const grouped = fields.map(field => this.dialect.quote(columnName(field))).join(', ')
-    const ordered = fields.map(field => this.ordered(this.dialect.quote(columnName(field)), columnName(field), 'asc', columns)).join(', ')
+    const ordered = fields.map(field => this.ordered(field, 'asc', columns)).join(', ')
     const counted = this.dialect.quote('#count')
     const rows = await this.executor.all(`SELECT ${grouped}, COUNT(*) AS ${counted} FROM ${this.table}${this.where(criteria, params, columns)} GROUP BY ${grouped} ORDER BY ${ordered}`, params)
     return rows.map(({ '#count': count, ...values }) => ({ ...this.decode(values, columns), count: Number(count) }) as RowCount<Row, K>)
@@ -133,13 +132,11 @@ export class SqlRecords<Row extends StoredRow> implements Records<Row> {
     return this.dialect.quote(this.name)
   }
 
-  private ordered(quoted: string, name: string, direction: 'asc' | 'desc' | undefined, columns: TableColumns): string {
+  private ordered(field: string, direction: 'asc' | 'desc' | undefined, columns: TableColumns): string {
+    const name = columnName(field)
+    const nulls = this.dialect.nullsLast && (!columns.all.has(name) || columns.nullable.has(name))
     const descending = direction === 'desc'
-    const mayBeNull = !columns.all.has(name) || columns.nullable.has(name)
-    if (!this.dialect.nullsLast || !mayBeNull) {
-      return `${quoted} ${descending ? 'DESC' : 'ASC'}`
-    }
-    return `${quoted} ${descending ? 'DESC NULLS LAST' : 'ASC NULLS FIRST'}`
+    return `${this.dialect.quote(name)} ${descending ? 'DESC' : 'ASC'}${!nulls ? '' : descending ? ' NULLS LAST' : ' NULLS FIRST'}`
   }
 
   private param(name: string, n: number, columns: TableColumns): string {

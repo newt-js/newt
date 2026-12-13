@@ -1,10 +1,7 @@
 import { join }                          from 'node:path'
 // --------------------------------------------------------
 import type { DatabaseAdapter }          from '../../../../application/data/data'
-import { envNameOf }                     from '../../../../application/data/data'
-import { requiredEnv }                   from '../../../../application/data/data'
 import { GuardTimeout }                  from '../../../../domain/repository/transactions/transactions'
-import { MemoryDatabase }                from '../../memory/memory-database/memory-database'
 import { splitStatements }               from '../../sql/migrations/split-statements/split-statements'
 import { MIGRATION_TABLES }              from '../../sql/sql-dialect/sql-dialect'
 import type { SqlServerDialect }         from '../../sql/sql-dialect/sql-dialect'
@@ -12,6 +9,7 @@ import { errorCode }                     from '../../sql/sql-dialect/sql-dialect
 import { JOB_COLUMNS }                   from '../../sql/sql-outbox/sql-outbox'
 import { SqlServerDatabase }             from '../../sql/sql-server-database/sql-server-database'
 import type { SqlServerDatabaseOptions } from '../../sql/sql-server-database/sql-server-database'
+import { onServer }                      from '../../sql/sql-server-database/sql-server-database'
 
 const FRAMEWORK = join(import.meta.dir, '..', 'migrations')
 
@@ -31,7 +29,9 @@ const COLUMNS = `
   FROM information_schema.COLUMNS
   WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`
 
-const GUARD_LOCK = "CONCAT('cg:', LEFT(SHA2(CONCAT(IFNULL(DATABASE(), ''), ':', ?), 256), 60))"
+/** The name of a lock on a key, of this database alone: cg: for a guard's, cm: for the migrations'. */
+const lockOf = (kind: 'cg' | 'cm') => `CONCAT('${kind}:', LEFT(SHA2(CONCAT(IFNULL(DATABASE(), ''), ':', ?), 256), 60))`
+const GUARD_LOCK = lockOf('cg')
 
 const mysqlDialect: SqlServerDialect = {
   begin: ['SET TRANSACTION ISOLATION LEVEL READ COMMITTED', 'START TRANSACTION'],
@@ -100,7 +100,7 @@ const mysqlDialect: SqlServerDialect = {
     await connection.unsafe('SELECT RELEASE_ALL_LOCKS()')
   },
   migrationLock: async (run, key) => {
-    const [row] = await run("SELECT GET_LOCK(CONCAT('cm:', LEFT(SHA2(CONCAT(IFNULL(DATABASE(), ''), ':', ?), 256), 60)), -1) AS got", [key])
+    const [row] = await run(`SELECT GET_LOCK(${lockOf('cm')}, -1) AS got`, [key])
     if (Number(row?.got) !== 1) {
       throw new Error(`The lock on ${key} could not be taken`)
     }
@@ -140,10 +140,5 @@ const mysqlDialect: SqlServerDialect = {
 
 /** A context's database on the server <CONTEXT>_DATABASE_URL names; in memory for its tests. */
 export function mysql(): DatabaseAdapter {
-  return {
-    open: async (context, migrations, place) => {
-      if (place === 'memory') return new MemoryDatabase()
-      return MysqlDatabase.open({ url: requiredEnv(`${envNameOf(context)}_DATABASE_URL`), migrations })
-    },
-  }
+  return onServer(MysqlDatabase)
 }

@@ -1,4 +1,3 @@
-import { createHash }      from 'node:crypto'
 import { readdir }         from 'node:fs/promises'
 import { join }            from 'node:path'
 // --------------------------------------------------------
@@ -44,7 +43,9 @@ export function databaseMigrations(target: MigrationTarget, framework: string, o
   }
 }
 
-type Applied = { version: number, name: string, checksum: string }
+type Named = { version: number, name: string }
+
+type Applied = Named & { checksum: string }
 
 type Script = MigrationPair & { upSql: string, downSql: string }
 
@@ -62,19 +63,21 @@ class MigrationRunner implements Migrations {
       await this.prepare(run)
       const applied = await this.applied(run)
       const last = applied.at(-1)
-      if (last && !scripts.some(script => script.version === last.version && script.name === last.name)) {
-        throw new Error(`Last applied migration ${migrationName(last.version, last.name)} is not in the migrations folder`)
+      if (last && !scripts.some(script => same(script, last))) {
+        throw new Error(`Last applied migration ${migrationName(last)} is not in the migrations folder`)
       }
-      this.verifyChecksums(applied, scripts)
-      const done = new Set(applied.map(record => record.version))
-      const pending = scripts.filter(script => !done.has(script.version))
+      const [edited] = changed(applied, scripts)
+      if (edited) {
+        throw new Error(`Migration ${migrationName(edited)} was changed after it was applied: put its up file back as it was, and make the change a new migration`)
+      }
+      const pending = pendingOf(applied, scripts)
       for (const script of pending) {
         for (const statement of this.target.dialect.statements(script.upSql)) {
           await run(statement)
         }
         await run(`INSERT INTO ${this.quoted} (version, name, checksum) VALUES (${this.target.dialect.param(1)}, ${this.target.dialect.param(2)}, ${this.target.dialect.param(3)})`, [script.version, script.name, migrationChecksum(script.upSql)])
       }
-      return pending.map(script => migrationName(script.version, script.name))
+      return pending.map(migrationName)
     })
   }
 
@@ -86,29 +89,25 @@ class MigrationRunner implements Migrations {
       if (!last) {
         return null
       }
-      const script = scripts.find(each => each.version === last.version && each.name === last.name)
+      const script = scripts.find(each => same(each, last))
       if (!script) {
-        throw new Error(`Migration file for ${migrationName(last.version, last.name)} not found`)
+        throw new Error(`Migration file for ${migrationName(last)} not found`)
       }
       for (const statement of this.target.dialect.statements(script.downSql)) {
         await run(statement)
       }
       await run(`DELETE FROM ${this.quoted} WHERE version = ${this.target.dialect.param(1)}`, [script.version])
-      return migrationName(script.version, script.name)
+      return migrationName(script)
     })
   }
 
   async status(): Promise<MigrationStatus> {
     const scripts = await this.scripts()
     const applied = await this.target.dialect.tableExists(this.target.read, this.table) ? await this.applied(this.target.read) : []
-    const done = new Set(applied.map(record => record.version))
-    const changed = applied
-      .filter(record => scripts.some(script => script.version === record.version && script.name === record.name && migrationChecksum(script.upSql) !== record.checksum))
-      .map(record => migrationName(record.version, record.name))
     return {
-      applied: applied.map(record => migrationName(record.version, record.name)),
-      pending: scripts.filter(script => !done.has(script.version)).map(script => migrationName(script.version, script.name)),
-      changed,
+      applied: applied.map(migrationName),
+      pending: pendingOf(applied, scripts).map(migrationName),
+      changed: changed(applied, scripts).map(migrationName),
     }
   }
 
@@ -126,15 +125,6 @@ class MigrationRunner implements Migrations {
     }
   }
 
-  private verifyChecksums(applied: Applied[], scripts: Script[]): void {
-    for (const record of applied) {
-      const script = scripts.find(each => each.version === record.version && each.name === record.name)
-      if (script && migrationChecksum(script.upSql) !== record.checksum) {
-        throw new Error(`Migration ${migrationName(record.version, record.name)} was changed after it was applied: put its up file back as it was, and make the change a new migration`)
-      }
-    }
-  }
-
   private async applied(run: SqlRun): Promise<Applied[]> {
     const rows = await run(`SELECT version, name, checksum FROM ${this.quoted} ORDER BY version`)
     return rows.map(row => ({ version: Number(row.version), name: String(row.name), checksum: String(row.checksum) }))
@@ -147,17 +137,23 @@ class MigrationRunner implements Migrations {
 }
 
 /** Its version, five digits, and its name. */
-function migrationName(version: number, name: string): string {
+function migrationName({ version, name }: Named): string {
   return `${String(version).padStart(5, '0')}_${name}`
 }
 
+const same = (a: Named, b: Named) => a.version === b.version && a.name === b.name
+
 /** The SHA-256 of a script, whatever its line ends. */
-function migrationChecksum(script: string): string {
-  return createHash('sha256').update(script.replaceAll('\r\n', '\n')).digest('hex')
-}
+const migrationChecksum = (script: string) => new Bun.CryptoHasher('sha256').update(script.replaceAll('\r\n', '\n')).digest('hex')
+
+/** The applied ones whose up file changed since. */
+const changed = (applied: Applied[], scripts: Script[]) =>
+  applied.filter(record => scripts.some(script => same(script, record) && migrationChecksum(script.upSql) !== record.checksum))
+
+const pendingOf = (applied: Applied[], scripts: Script[]) => scripts.filter(script => !applied.some(record => record.version === script.version))
 
 /** The up and down scripts of each version in the folder, in order: none for no folder. */
-type MigrationPair = { version: number, name: string, up: string, down: string }
+type MigrationPair = Named & { up: string, down: string }
 
 async function migrationFiles(folder: string | undefined): Promise<MigrationPair[]> {
   if (!folder) {
@@ -180,14 +176,14 @@ async function migrationFiles(folder: string | undefined): Promise<MigrationPair
     const version = Number.parseInt(versionText, 10)
     const pair = byVersion.get(version) ?? { version, name }
     if (pair.name !== name) {
-      throw new Error(`Migrations ${migrationName(version, pair.name!)} and ${migrationName(version, name)} have the same number`)
+      throw new Error(`Migrations ${migrationName({ version, name: pair.name! })} and ${migrationName({ version, name })} have the same number`)
     }
     pair[direction] = join(folder, fileName)
     byVersion.set(version, pair)
   }
   return [...byVersion.values()].map(pair => {
     if (!pair.up || !pair.down) {
-      throw new Error(`Migration ${migrationName(pair.version!, pair.name!)} is missing its ${pair.up ? 'down' : 'up'} file`)
+      throw new Error(`Migration ${migrationName(pair as Named)} is missing its ${pair.up ? 'down' : 'up'} file`)
     }
     return pair as MigrationPair
   }).sort((a, b) => a.version - b.version)
