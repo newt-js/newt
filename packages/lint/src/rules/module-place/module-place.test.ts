@@ -1,16 +1,14 @@
 import { mkdirSync }     from 'node:fs'
-import { mkdtempSync }   from 'node:fs'
-import { realpathSync }  from 'node:fs'
 import { writeFileSync } from 'node:fs'
-import { tmpdir }        from 'node:os'
 import { join }          from 'node:path'
 // --------------------------------------------------------
 import { asRule }        from '../../testing/testing'
+import { emptyFolder }   from '../../testing/testing'
 import { tester }        from '../../testing/testing'
 import { modulePlace }   from './module-place'
 
 /** A context sales with a module order: its folder, with its order.module.ts. */
-const CONTEXTS = join(realpathSync(mkdtempSync(join(tmpdir(), 'newt-lint-place-'))), 'src/contexts')
+const CONTEXTS = join(emptyFolder(), 'src/contexts')
 mkdirSync(join(CONTEXTS, 'sales/modules/order'), { recursive: true })
 writeFileSync(join(CONTEXTS, 'sales/modules/order/order.module.ts'), '')
 

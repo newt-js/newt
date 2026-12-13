@@ -2,7 +2,7 @@ import { describe }          from 'bun:test'
 import { expect }            from 'bun:test'
 import { test }              from 'bun:test'
 // --------------------------------------------------------
-import { ReferenceNotFound } from '../../errors/reference-not-found/reference-not-found'
+import { ReferenceNotFound } from '../../errors/errors'
 import { referenced }        from './referenced'
 
 type Product = { id: 'p1' | 'p2', name: string }

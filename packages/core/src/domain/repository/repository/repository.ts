@@ -1,27 +1,59 @@
-import { now }                     from '../../clock/now/now'
-import { allOf }                   from '../../criteria/all-of/all-of'
-import type { Criteria }           from '../../criteria/criteria/criteria'
-import type { EntitySchema }       from '../../entity/entity-schema'
-import { Entity }                  from '../../entity/entity/entity'
-import { forRepository }           from '../../entity/for-repository/for-repository'
-import type { Resolved }           from '../../module/resolve-reference/resolve-reference'
-import { resolveReference }        from '../../module/resolve-reference/resolve-reference'
-import type { Page }               from '../../pagination/page'
-import type { PageRequest }        from '../../pagination/page-request'
-import { toPage }                  from '../../pagination/to-page/to-page'
-import { plain }                   from '../../value-objects/plain/plain'
-import { BaseRepository }          from '../base-repository/base-repository'
-import type { ReadOptions }        from '../read-options'
-import type { FindOptions }        from '../records/find-options'
-import type { NewRow }             from '../records/new-row'
-import type { Records }            from '../records/records'
-import type { Row }                from '../records/row'
-import type { RowCount }           from '../records/row-count'
-import type { StoredRow }          from '../records/stored-row'
-import type { RepositoryCriteria } from '../repository-criteria'
-import type { RepositoryDeps }     from '../repository-deps'
-import type { RepositoryOptions }  from '../repository-options'
-import type { SaveHooks }          from '../save-hooks'
+import { now }                 from '../../clock/clock'
+import type { Criteria }       from '../../criteria/criteria/criteria'
+import { allOf }               from '../../criteria/criteria/criteria'
+import { Entity }              from '../../entity/entity/entity'
+import type { EntitySchema }   from '../../entity/entity/entity'
+import { forRepository }       from '../../entity/entity/entity'
+import type { EventPublisher } from '../../events/event-bus'
+import type { Loads }          from '../../module/resolve-reference/resolve-reference'
+import type { Resolved }       from '../../module/resolve-reference/resolve-reference'
+import { resolveReference }    from '../../module/resolve-reference/resolve-reference'
+import type { Page }           from '../../pagination/pagination'
+import type { PageRequest }    from '../../pagination/pagination'
+import { toPage }              from '../../pagination/pagination'
+import { UseCaseRunner }       from '../../use-case/use-case-runner/use-case-runner'
+import type { ValueOf }        from '../../value-objects/plain/plain'
+import { plain }               from '../../value-objects/plain/plain'
+import type { Primitive }      from '../../value-objects/value-object/value-object'
+import type { ValueObject }    from '../../value-objects/value-object/value-object'
+import { BaseRepository }      from '../base-repository/base-repository'
+import type { SaveHooks }      from '../base-repository/base-repository'
+import type { FindOptions }    from '../records'
+import type { NewRow }         from '../records'
+import type { Records }        from '../records'
+import type { Row }            from '../records'
+import type { RowCount }       from '../records'
+import type { StoredRow }      from '../records'
+import type { Transactions }   from '../transactions/transactions'
+
+export type RepositoryDeps = {
+  /** Where a repository reads its table: the context's database. */
+  readonly database: { records<Row extends StoredRow>(table: string): Records<Row> }
+  readonly transactions: Transactions
+  readonly bus: EventPublisher
+  readonly useCaseRunner?: UseCaseRunner | undefined
+}
+
+export type ReadOptions<Row> = FindOptions<Row> & { everyScope?: boolean | undefined }
+
+/** The value object a field holds the value of, by its brand: an OrderId for an order's `id`. */
+type ObjectOf<V> = V extends ValueOf<infer O extends ValueObject<Primitive>> ? O : never
+
+/** A field's value, or the value object it holds the value of: `{ id: orderId }`. */
+type Given<Row> = { [K in keyof Row]: Row[K] | ObjectOf<Row[K]> }
+
+/** What a repository is asked for: criteria of its rows, with value objects where their values go. */
+export type RepositoryCriteria<Row> = Criteria<Given<Row>>
+
+export type RepositoryScope<Row extends StoredRow = StoredRow> = { field: Extract<keyof Row, string>, current: () => string }
+
+export type RepositoryOptions<Row extends StoredRow = StoredRow, References = {}> = {
+  softDelete?: boolean | undefined
+  scope: RepositoryScope<Row> | 'none'
+} & ([keyof References] extends [never]
+  ? { references?: undefined }
+  /** How each entity its entity references loads, through the other module's use case: every read resolves them. */
+  : { references: Loads<References> })
 
 type SoftDeletedRow = StoredRow & { deletedAt: string | null, updatedAt: string }
 
@@ -60,9 +92,8 @@ export abstract class Repository<
   }
 
   protected toChanges(entity: E): Partial<NewRow<Row>> {
-    const changes = Object.entries(entity.getChanges() ?? {}).map(([field, value]) => [field, value === undefined ? null : value])
-    const row: Record<string, unknown> = { ...Object.fromEntries(changes), updatedAt: entity[forRepository].storedFields().updatedAt }
-    return row as Partial<NewRow<Row>>
+    const changes = Object.entries(entity.getChanges() ?? {}).map(([field, value]) => [field, value ?? null])
+    return { ...Object.fromEntries(changes), updatedAt: entity[forRepository].storedFields().updatedAt } as Partial<NewRow<Row>>
   }
 
   async find(criteria: RepositoryCriteria<Row> = {}, options: ReadOptions<Row> = {}): Promise<E[]> {

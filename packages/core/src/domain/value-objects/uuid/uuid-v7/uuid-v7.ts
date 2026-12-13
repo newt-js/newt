@@ -6,14 +6,11 @@ let sequence = 0
 export function uuidV7(): string {
   const bytes = randomBytes(16)
   const ms = Date.now()
-  if (ms > lastMs) {
-    lastMs = ms
+  if (ms > lastMs || sequence >= 0xfff) {
+    lastMs = Math.max(ms, lastMs + 1)
     sequence = bytes.readUInt16BE(6) & 0x7ff
-  } else if (sequence < 0xfff) {
-    sequence++
   } else {
-    lastMs++
-    sequence = bytes.readUInt16BE(6) & 0x7ff
+    sequence++
   }
   bytes.writeUIntBE(lastMs, 0, 6)
   bytes[6] = 0x70 | (sequence >> 8)

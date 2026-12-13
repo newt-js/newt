@@ -6,6 +6,7 @@ import type { Step }                                   from '@newt-js/core'
 import { UseCase }                                     from '@newt-js/core'
 import type { ContextBase }                            from '@newt-js/core/application'
 // --------------------------------------------------------
+import { AUTH_SLUG }                                   from '../../own-application'
 import { InvalidUserEmailLink }                        from '../user-email-link'
 import { UserCredentialKind }                          from './attributes/user-credential-kind'
 import { UserEmailLinkId }                             from './attributes/user-email-link-id'
@@ -36,19 +37,15 @@ import { UserCredential_Delete_On_User_AccessRevoked } from './workers/user-cred
 /** A hash no password matches: checked when there is no credential, as slow. */
 const NO_PASSWORD = Bun.password.hash(crypto.randomUUID())
 
-/** The slug of auth's own application: its users are its admins. */
-const AUTH_SLUG = 'auth'
+/** The credentials of any of those users. */
+const ofUsers = (users: { id: string }[]) => ({ userId: { in: users.map(each => new UserId(each.id)) } })
 
 /** How users prove who they are. Only the setup reaches it by a route; sign-in, from within. */
 export class UserCredential_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: UserCredential_Deps,
-  ): UserCredential_Module {
+  static initialize(base: ContextBase, deps: UserCredential_Deps): UserCredential_Module {
     const repository = new UserCredential_Repository(base, deps)
-    const module = new UserCredential_Module(base, repository, deps)
-    return module
+    return new UserCredential_Module(base, repository, deps)
   }
 
   readonly deleteOnUserAccessRevoked = new UserCredential_Delete_On_User_AccessRevoked()
@@ -80,16 +77,9 @@ export class UserCredential_Module extends Module {
     const { userId, password } = UserCredentialPasswordInput.parse(input)
     const user = await this.deps.user.get(userId.value)
     const secretHash = await Bun.password.hash(password)
-    const [current] = await this.repository.find(
-      { userId, kind: UserCredentialKind.password },
-      { limit: 1 },
-    )
-    if (current) {
-      current.changeSecret(secretHash)
-    }
-    const credential = current
-      ?? UserCredential.password({ user, secretHash })
-    await this.repository.persist(credential)
+    const [current] = await this.repository.find({ userId, kind: UserCredentialKind.password }, { limit: 1 })
+    current?.changeSecret(secretHash)
+    await this.repository.persist(current ?? UserCredential.password({ user, secretHash }))
   }
 
   /**
@@ -105,8 +95,7 @@ export class UserCredential_Module extends Module {
     if (!first) {
       return { step: 'admin', signIn }
     }
-    const ofAdmins = { userId: { in: admins.map(each => new UserId(each.id)) } }
-    const [withPassword] = await this.repository.find(ofAdmins, { limit: 1 })
+    const [withPassword] = await this.repository.find(ofUsers(admins), { limit: 1 })
     return withPassword ? { step: 'done', signIn } : { step: 'password', admin: first, signIn }
   }
 
@@ -118,10 +107,7 @@ export class UserCredential_Module extends Module {
     if (user.application.slug !== AUTH_SLUG) {
       throw new SetupClosed()
     }
-    const admins = await this.deps.user.find({
-      applicationId: user.application.id,
-    })
-    const ofAdmins = { userId: { in: admins.map(each => new UserId(each.id)) } }
+    const ofAdmins = ofUsers(await this.deps.user.find({ applicationId: user.application.id }))
     const [withPassword] = await this.repository.find(ofAdmins, { limit: 1 })
     if (withPassword) {
       throw new SetupClosed()
@@ -196,9 +182,7 @@ export class UserCredential_Module extends Module {
   async delete(input: UserCredentialDeleteInput): Promise<void> {
     const { userId, setUntil } = UserCredentialDeleteInput.parse(input)
     const credentials = await this.repository.find({ userId, updatedAt: { lte: setUntil } })
-    for (const credential of credentials) {
-      credential.delete()
-    }
+    credentials.forEach(each => each.delete())
     await this.repository.persist(credentials)
   }
 
@@ -212,12 +196,8 @@ export class UserCredential_Module extends Module {
   @UseCase()
   async verify(input: UserCredentialVerifyInput): Promise<boolean> {
     const { userId, password } = UserCredentialVerifyInput.parse(input)
-    const [credential] = await this.repository.find(
-      { userId, kind: UserCredentialKind.password },
-      { limit: 1 },
-    )
-    const hash = credential?.secretHash ?? await NO_PASSWORD
-    const matches = await Bun.password.verify(password, hash)
+    const [credential] = await this.repository.find({ userId, kind: UserCredentialKind.password }, { limit: 1 })
+    const matches = await Bun.password.verify(password, credential?.secretHash ?? await NO_PASSWORD)
     return matches && credential !== undefined
   }
 

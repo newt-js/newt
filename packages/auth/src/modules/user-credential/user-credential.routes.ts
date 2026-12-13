@@ -1,9 +1,9 @@
 import type { ContextBase }           from '@newt-js/core/application'
 import type { HttpRouter }            from '@newt-js/core/http'
 import { bodyOf }                     from '@newt-js/core/http'
-import { requestHost }                from '@newt-js/core/http'
 // --------------------------------------------------------
-import { basicCredentials }           from './services/basic-credentials'
+import { basicCredentials }           from '../../http'
+import { hostOf }                     from '../../http'
 import type { UserCredential_Deps }   from './user-credential.deps'
 import type { UserCredential_Module } from './user-credential.module'
 
@@ -37,8 +37,7 @@ export function registerUserCredentialRoutes(
   // module does its part: whether a password is needed, the user, and the link to choose it.
   const entrances = rateLimits.define('userCredential.entrances', { limit: 300, windowMs: 60_000 })
   router.post('/user-credentials/entrance', async request => {
-    const host = requestHost(request) ?? new URL(request.url).host
-    const given = await credentials.entrance({ ...await bodyOf(request), ...basicCredentials(request), host })
+    const given = await credentials.entrance({ ...await bodyOf(request), ...basicCredentials(request) ?? { clientId: '', clientSecret: '' }, host: hostOf(request) })
     if (!given.needsPassword) {
       return Response.json({ redirectTo: given.returnTo })
     }

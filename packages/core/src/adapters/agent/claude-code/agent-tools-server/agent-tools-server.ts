@@ -20,16 +20,12 @@ export type AgentToolsServerProps = {
 /** The tools of one turn over MCP, on this computer only, for who has its token. Closed with the turn. */
 export class AgentToolsServer {
 
-  static open(props: AgentToolsServerProps): AgentToolsServer {
-    return new AgentToolsServer(props)
-  }
-
   readonly url: string
   readonly token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
 
   private readonly server: Server<undefined>
 
-  private constructor(private readonly props: AgentToolsServerProps) {
+  constructor(private readonly props: AgentToolsServerProps) {
     this.server = Bun.serve({ hostname: '127.0.0.1', port: 0, idleTimeout: 0, fetch: request => this.answer(request) })
     this.url = `http://127.0.0.1:${this.server.port}/mcp`
   }

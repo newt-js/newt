@@ -1,10 +1,11 @@
 import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
 // --------------------------------------------------------
+import { isDotted } from '../../ast/ast'
 import { textOf }   from '../../ast/ast'
 
 /** The prefix of newt's tables. */
-export const PREFIX = 'newt_'
+const PREFIX = 'newt_'
 
 /** The calls that name a table by their first argument: a database's `records`. */
 const NAMING = new Set(['records'])
@@ -44,8 +45,7 @@ export const frameworkTables: TSESLint.RuleModule<'reserved'> = {
           if (table?.startsWith(PREFIX)) report(node.arguments[1]!, table)
           return
         }
-        const method = callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier' ? callee.property.name : undefined
-        if (method === undefined || !NAMING.has(method)) return
+        if (!isDotted(callee) || !NAMING.has(callee.property.name)) return
         const name = textOf(node.arguments[0])
         if (name?.startsWith(PREFIX)) report(node.arguments[0]!, name)
       },

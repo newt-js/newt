@@ -1,26 +1,38 @@
 import { join }                  from 'node:path'
 // --------------------------------------------------------
-import { contextNames }          from '../../names/context-names/context-names'
-import { moduleNames }           from '../../names/module-names/module-names'
-import { backendContexts }       from '../../project/backend-contexts/backend-contexts'
-import { contextDepsGraph }      from '../../project/context-deps-graph/context-deps-graph'
-import { openedBefore }          from '../../project/context-deps-graph/context-deps-graph'
-import { dependencyPath }        from '../../project/dependency-path/dependency-path'
-import type { FoundModule }      from '../../project/find-module/find-module'
-import { findModule }            from '../../project/find-module/find-module'
-import { moduleDepsGraph }       from '../../project/module-deps-graph/module-deps-graph'
+import type { FileChange }       from '../../changes/apply-change/apply-change'
+import type { UsedContext }      from '../../changes/open-used-contexts/open-used-contexts'
+import { contextNames }          from '../../names/names'
+import { moduleNames }           from '../../names/names'
+import type { FoundModule }      from '../../project/project'
+import { backendContexts }       from '../../project/project'
+import { contextDepsGraph }      from '../../project/project'
+import { findModule }            from '../../project/project'
+import { moduleDepsGraph }       from '../../project/project'
+import { openedBefore }          from '../../project/project'
 import { contextClassHead }      from '../../templates/context/files/context-ts'
 import { contextInitializeCall } from '../../templates/context/files/context-ts'
 import { contextInitializeHead } from '../../templates/context/files/context-ts'
 import { contextOpenHead }       from '../../templates/context/files/context-ts'
 import { contextUsesHead }       from '../../templates/context/files/context-ts'
+import { moduleLines }           from '../../templates/module/files/module-ts'
 import { routesHead }            from '../../templates/module/files/routes-ts'
-import { moduleLines }           from '../../templates/module/module-lines/module-lines'
 import { depsTs }                from '../../templates/pieces/deps-ts'
-import type { FileChange }       from '../command'
-import type { UsedContext }      from '../command'
+import { BACKEND_OPTION }        from '../command'
+import { CommandError }          from '../command'
 import { defineCommand }         from '../command'
-import { CommandError }          from '../command-error/command-error'
+
+/** The modules from `from` to `to` through what each uses, or null when `from` never reaches `to`. */
+function dependencyPath(graph: Map<string, string[]>, from: string, to: string, seen = new Set<string>()): string[] | null {
+  if (from === to) return [to]
+  if (seen.has(from)) return null
+  seen.add(from)
+  for (const next of graph.get(from) ?? []) {
+    const rest = dependencyPath(graph, next, to, seen)
+    if (rest) return [from, ...rest]
+  }
+  return null
+}
 
 const USAGE = 'newt add deps takes the module and what it uses: another module of its context, by its name, or another context whole, by its name, as in newt add deps sales/order invoice, or sales/order auth'
 
@@ -28,8 +40,7 @@ const USAGE = 'newt add deps takes the module and what it uses: another module o
 type Used = { key: string, type: string, from: string }
 
 /** The changes that give a module what it uses, through its <m>.deps.ts, and that let its code and its routes reach it. */
-function moduleChanges({ folder, module }: FoundModule, used: Used): FileChange[] {
-  const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
+function moduleChanges({ module, file }: FoundModule, used: Used): FileChange[] {
   const before = moduleLines(module, false)
   const after = moduleLines(module, true)
   const deps = [`import type { ${module.type}_Deps } from './${module.folder}.deps'`]
@@ -62,7 +73,7 @@ async function moduleOfItsContext(found: FoundModule, other: string, cwd: string
 
 /** That a key of a module's deps names one thing: a module of its context or another context, never both. */
 async function refuseClash(found: FoundModule, key: string, cwd: string): Promise<void> {
-  const text = await Bun.file(join(cwd, found.folder, `${found.module.folder}.deps.ts`)).text().catch(() => '')
+  const text = await Bun.file(join(cwd, found.file('.deps.ts'))).text().catch(() => '')
   if (new RegExp(`^\\s*${key}: \\w+_Context\\b`, 'm').test(text)) {
     throw new CommandError(`${found.module.folder} uses the context ${key} already, by that name: a module of its context cannot take it too`)
   }
@@ -73,21 +84,16 @@ async function testChanges(backend: string, graph: Map<string, string[]>, contex
   const contexts = await backendContexts(join(cwd, backend))
   const opened = openedBefore(graph, context)
   const used: UsedContext[] = opened.map(each => ({ ...contextNames(each), uses: (graph.get(each) ?? []).map(name => contextNames(name).camel) }))
-  const modules = contexts.find(each => each.name === context)?.modules ?? []
-  const changes: FileChange[] = []
-  for (const module of modules) {
-    const path = join(backend, 'src/contexts', context, 'modules', module, `${module}.module.test.ts`)
-    if (!await Bun.file(join(cwd, path)).exists()) continue
-    changes.push({
-      action: 'open-used-contexts',
-      path,
-      context: contextNames(context).type,
-      opened: used,
-      uses: (graph.get(context) ?? []).map(name => contextNames(name).camel),
-      imports: used.map(each => `import { ${each.type}_Context } from '../../../${each.folder}/${each.folder}.context'`),
-    })
-  }
-  return changes
+  const tests = (contexts.find(each => each.name === context)?.modules ?? []).map(module => join(backend, 'src/contexts', context, 'modules', module, `${module}.module.test.ts`))
+  const there = await Promise.all(tests.map(path => Bun.file(join(cwd, path)).exists()))
+  return tests.filter((_, at) => there[at]).map(path => ({
+    action: 'open-used-contexts',
+    path,
+    context: contextNames(context).type,
+    opened: used,
+    uses: (graph.get(context) ?? []).map(name => contextNames(name).camel),
+    imports: used.map(each => `import { ${each.type}_Context } from '../../../${each.folder}/${each.folder}.context'`),
+  }))
 }
 
 /**
@@ -127,12 +133,11 @@ async function anotherContext(found: FoundModule, given: string, cwd: string) {
   for (const each of names.filter(name => name === context.folder || openedBefore(graph, name).includes(context.folder))) {
     changes.push(...await testChanges(backend, graph, each, cwd))
   }
-  const nextSteps = [
+  return { changes, nextSteps: [
     `call a module ${other.folder} publishes in a use case of ${module.folder}: this.deps.${other.camel}.<module>.<use case>`,
     `${other.folder} publishes a module with newt publish ${other.folder}/<module>`,
     `bun test ${found.folder}`,
-  ]
-  return { changes, nextSteps }
+  ] }
 }
 
 export const ADD_DEPS = defineCommand({
@@ -140,7 +145,7 @@ export const ADD_DEPS = defineCommand({
   summary: 'Lets a module use another module of its context, or another context whole, which it reaches through the modules that context publishes',
   args: '<context>/<module> <module | context>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, other, ...rest] = args

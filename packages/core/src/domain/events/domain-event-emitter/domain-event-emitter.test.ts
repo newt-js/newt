@@ -3,14 +3,16 @@ import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
 import { z }                   from 'zod'
 // --------------------------------------------------------
-import type { EventBus }       from '../bus/event-bus'
-import type { EventHandler }   from '../bus/event-handler'
+import type { EventBus }       from '../event-bus'
+import type { EventHandler }   from '../event-bus'
+import type { EventSource }    from '../event-bus'
+import type { HandlerQueue }   from '../event-bus'
+import type { Subscription }   from '../event-bus'
 import type { EventRecord }    from '../event/event-record'
-import type { PublishedEvent } from '../event/published-event'
-import type { EventSource }    from '../subscription/event-source'
-import type { HandlerQueue }   from '../subscription/subscription'
-import type { Subscription }   from '../subscription/subscription'
+import type { PublishedEvent } from '../event/event-record'
 import { DomainEventEmitter }  from './domain-event-emitter'
+import { EVENT_EMITTER_BRAND } from './domain-event-emitter'
+import { isEventEmitter }      from './domain-event-emitter'
 
 class Placed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.placed'
@@ -225,5 +227,18 @@ describe('an EventSource', () => {
     placed.subscribe(() => {}, { strategy: 'fire-and-forget' })
     expect(subscriptions).toHaveLength(1)
     expect([standIn, other]).toHaveLength(2)
+  })
+})
+
+describe('isEventEmitter', () => {
+  test('sees the brand, whichever copy of the framework made it', () => {
+    expect(isEventEmitter({ name: 'order.placed', [EVENT_EMITTER_BRAND]: true })).toBe(true)
+    expect(isEventEmitter({ name: 'order.placed', [Symbol.for('@newt-js/core/event-emitter')]: true })).toBe(true)
+  })
+
+  test('is false for anything without it', () => {
+    expect(isEventEmitter({ name: 'order.placed' })).toBe(false)
+    expect(isEventEmitter(null)).toBe(false)
+    expect(isEventEmitter('order.placed')).toBe(false)
   })
 })

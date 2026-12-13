@@ -2,7 +2,8 @@ import { describe }           from 'bun:test'
 import { expect }             from 'bun:test'
 import { test }               from 'bun:test'
 // --------------------------------------------------------
-import { InvalidSecretToken } from './invalid-secret-token/invalid-secret-token'
+import { ValidationError }    from '../../errors/errors'
+import { InvalidSecretToken } from './secret-token'
 import { SecretToken }        from './secret-token'
 
 describe('SecretToken', () => {
@@ -40,5 +41,16 @@ describe('SecretToken', () => {
 
   test('hashes with SHA-256: stored hashes depend on it never changing', () => {
     expect(new SecretToken('A'.repeat(43)).hash()).toBe('0f007385b6f9d4b7eeb2748605afe1a984a0a3bfa3f014d09e2a784ce9e5cd1a')
+  })
+})
+
+describe('InvalidSecretToken', () => {
+  test('is a validation error that says what was wrong', () => {
+    const error = new InvalidSecretToken()
+
+    expect(error).toBeInstanceOf(ValidationError)
+    expect(error.code).toBe('invalid_secret_token')
+    expect(error.message).toBe('The token is not valid')
+    expect(error.params).toEqual({})
   })
 })

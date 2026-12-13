@@ -1,6 +1,19 @@
-import type { RegisteredModule }       from '../registered-module'
-import type { RegisteredSubscription } from '../registered-subscription'
+export type RegisteredModule = {
+  instance: { readonly name: string }
+  className: string
+  deps: object | undefined
+  useCases: Map<string, object>
+}
 
+export type RegisteredSubscription = {
+  event: string
+  strategy: 'handler' | 'fire-and-forget'
+  queue: string | null
+  attempts: number | null
+  filtered: boolean | null
+}
+
+/** What a context holds: its modules and their use cases, the crons of its schedules, and the subscriptions to its events. */
 export class ContextRegistry {
 
   private readonly modules = new Map<string, RegisteredModule>()
@@ -14,12 +27,10 @@ export class ContextRegistry {
   }
 
   useCase(instance: { readonly name: string }, name: string, options: object = {}): void {
-    let module = this.modules.get(instance.name)
-    if (module?.instance !== instance) {
+    if (this.modules.get(instance.name)?.instance !== instance) {
       this.module(instance)
-      module = this.modules.get(instance.name)!
     }
-    module.useCases.set(name, options)
+    this.modules.get(instance.name)!.useCases.set(name, options)
   }
 
   isUseCase(name: string): boolean {

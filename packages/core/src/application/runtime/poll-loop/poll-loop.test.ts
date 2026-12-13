@@ -1,7 +1,7 @@
 import { expect }       from 'bun:test'
 import { test }         from 'bun:test'
 // --------------------------------------------------------
-import { captureLines } from '../../platform/capture-lines/capture-lines'
+import { captureLines } from '../../platform/log/log'
 import { PollLoop }     from './poll-loop'
 
 test('a pass that fails is logged, and the loop goes on at its next look', async () => {

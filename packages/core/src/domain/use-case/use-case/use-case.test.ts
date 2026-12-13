@@ -2,9 +2,9 @@ import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
 // --------------------------------------------------------
-import { ConcurrencyConflict } from '../../errors/concurrency-conflict/concurrency-conflict'
-import { DuplicateValue }      from '../../errors/duplicate-value/duplicate-value'
-import { StaleVersion }        from '../../errors/stale-version/stale-version'
+import { ConcurrencyConflict } from '../../errors/errors'
+import { DuplicateValue }      from '../../errors/errors'
+import { StaleVersion }        from '../../errors/errors'
 import { UseCaseRunner }       from '../use-case-runner/use-case-runner'
 import { UseCase }             from './use-case'
 

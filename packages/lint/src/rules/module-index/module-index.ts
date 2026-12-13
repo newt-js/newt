@@ -1,21 +1,12 @@
 import { TSESLint }    from '@typescript-eslint/utils'
 import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
+import { isTypeOnly }  from '../../ast/ast'
 import { modulePlace } from '../../paths/paths'
 import { rootOf }      from '../../paths/paths'
 
 /** The fields of the entity: what it is inside, never what the module offers. */
 const CHECKS = /Fields$/
-
-/** Whether a re-export brings its names as types alone: `export type { … }`, or each name `type`. */
-function isTypeOnly(node: TSESTree.ExportNamedDeclaration): boolean {
-  return node.exportKind === 'type' || (node.specifiers.length > 0 && node.specifiers.every(specifier => specifier.exportKind === 'type'))
-}
-
-/** The name a re-export offers each thing by. */
-function offered(specifier: TSESTree.ExportSpecifier): string {
-  return specifier.exported.type === 'Identifier' ? specifier.exported.name : specifier.exported.value
-}
 
 /**
  * A module's `index.ts` is what it offers the others, name by name, and the only file of it
@@ -61,12 +52,12 @@ export const moduleIndex: TSESLint.RuleModule<'statement' | 'all' | 'type' | 'ch
             context.report({ node: node.source, messageId: 'source', data: { module, path } })
             continue
           }
-          if (!isTypeOnly(node)) {
+          if (!isTypeOnly(node.source)) {
             context.report({ node, messageId: 'type', data: { path } })
             continue
           }
           for (const specifier of node.specifiers) {
-            const name = offered(specifier)
+            const name = specifier.exported.type === 'Identifier' ? specifier.exported.name : specifier.exported.value
             if (CHECKS.test(name)) context.report({ node: specifier, messageId: 'check', data: { module, name } })
           }
         }

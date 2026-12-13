@@ -1,34 +1,23 @@
 import type { TestContext }     from '@newt-js/core/application/testing'
-import { testContext }          from '@newt-js/core/application/testing'
-import { MemoryCluster }        from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }       from '@newt-js/core/database/sqlite'
 import { HttpRouter }           from '@newt-js/core/http'
 import { afterEach }            from 'bun:test'
 import { beforeEach }           from 'bun:test'
 import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
-import { join }                 from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }         from '../../auth.context'
+import { authTestContext }      from '../../testing'
+import { jsonRequest }          from '../../testing'
 import type { ApplicationDTO }  from '../application'
 import { WrongCredentials }     from '../sign-in-attempt'
 import { InvalidUserEmailLink } from '../user-email-link'
-
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-const JSON_HEADERS = { 'content-type': 'application/json' }
 
 let context: TestContext
 let router: HttpRouter
 let composed: Auth_Context
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   router.authenticateWith(async () => null)
   composed = Auth_Context.initialize(context.base)
@@ -62,7 +51,7 @@ async function evaWithPassword() {
 }
 
 function post(path: string, body: unknown, host = HOST) {
-  return router.answer(new Request(`http://${host}/auth/api${path}`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) }))
+  return router.answer(jsonRequest('POST', `http://${host}/auth/api${path}`, body))
 }
 
 async function ask(body: unknown = { email: EVA.email }, host = HOST) {

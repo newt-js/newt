@@ -1,13 +1,11 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import { TSESTree }                               from '@typescript-eslint/utils'
-import { posix }                                  from 'node:path'
-import { default as ts }                          from 'typescript'
+import { TSESLint }      from '@typescript-eslint/utils'
+import { TSESTree }      from '@typescript-eslint/utils'
+import { default as ts } from 'typescript'
 // --------------------------------------------------------
-import { extendsModule }                          from '../../ast/ast'
-import { importedAs }                             from '../../ast/ast'
-import { isUseCase }                              from '../../ast/ast'
-import { slashed }                                from '../../paths/paths'
+import { extendsNewt }   from '../../ast/ast'
+import { importedAs }    from '../../ast/ast'
+import { isDecorator }   from '../../ast/ast'
+import { typesOf }       from '../../paths/paths'
 
 /** How deep into what a use case returns the rule looks: an entity, its lists, the entities resolved in them. */
 const DEPTH = 6
@@ -59,17 +57,15 @@ export const useCaseResolved: TSESLint.RuleModule<'stored'> = {
     schema: [],
   },
   create(context) {
-    if (!posix.basename(slashed(context.filename)).endsWith('.module.ts')) return {}
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    if (!context.filename.endsWith('.module.ts')) return {}
+    const { checker, map } = typesOf(context)
     if (!checker || !map) return {}
 
     const check = (node: TSESTree.ClassDeclaration | TSESTree.ClassExpression) => {
-      if (!extendsModule(node, importedAs(context.sourceCode.ast, 'Module'))) return
+      if (!extendsNewt(node, importedAs(context.sourceCode.ast, 'Module'), 'Module')) return
       const useCases = importedAs(context.sourceCode.ast, 'UseCase')
       for (const member of node.body.body) {
-        if (member.type !== 'MethodDefinition' || !member.decorators.some(decorator => isUseCase(decorator, useCases))) continue
+        if (member.type !== 'MethodDefinition' || !member.decorators.some(decorator => isDecorator(decorator, useCases, 'UseCase'))) continue
         const signature = checker.getSignatureFromDeclaration(map.get(member.value) as ts.SignatureDeclaration)
         if (!signature) continue
         const returned = checker.getAwaitedType(checker.getReturnTypeOfSignature(signature))

@@ -1,8 +1,9 @@
-import { join }          from 'node:path'
+import { join }           from 'node:path'
 // --------------------------------------------------------
-import { findModule }    from '../../project/find-module/find-module'
-import { defineCommand } from '../command'
-import { CommandError }  from '../command-error/command-error'
+import { findModule }     from '../../project/project'
+import { BACKEND_OPTION } from '../command'
+import { CommandError }   from '../command'
+import { defineCommand }  from '../command'
 
 const USAGE = 'newt publish takes the context and the module it publishes, as in newt publish panel/workspace'
 
@@ -14,7 +15,7 @@ export const PUBLISH = defineCommand({
   summary: 'Publishes a module of a context: the other contexts that use it reach its use cases and its events',
   args: '<context>/<module>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, ...rest] = args

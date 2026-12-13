@@ -56,13 +56,12 @@ export class PollLoop {
 
   private pause(): Promise<void> {
     return new Promise(resolve => {
-      let timer: ReturnType<typeof setTimeout> | undefined = undefined
       const done = () => {
         clearTimeout(timer)
         this.signal = null
         resolve()
       }
-      timer = setTimeout(done, Math.max(this.pauseMs(), 0))
+      const timer = setTimeout(done, Math.max(this.pauseMs(), 0))
       this.signal = done
     })
   }

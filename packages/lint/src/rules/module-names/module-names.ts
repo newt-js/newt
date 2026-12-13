@@ -1,12 +1,13 @@
-import { TSESLint }      from '@typescript-eslint/utils'
-import { TSESTree }      from '@typescript-eslint/utils'
+import { TSESLint }    from '@typescript-eslint/utils'
+import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
-import { extendsModule } from '../../ast/ast'
-import { importedAs }    from '../../ast/ast'
-import { textOf }        from '../../ast/ast'
-import { camelCase }     from '../../paths/paths'
-import { modulePlace }   from '../../paths/paths'
-import { rootOf }        from '../../paths/paths'
+import { extendsNewt } from '../../ast/ast'
+import { importedAs }  from '../../ast/ast'
+import { isDotted }    from '../../ast/ast'
+import { textOf }      from '../../ast/ast'
+import { camelCase }   from '../../paths/paths'
+import { modulePlace } from '../../paths/paths'
+import { rootOf }      from '../../paths/paths'
 
 /** The calls that define a name of a module's: its schedules and its rate limits (`base.schedules.define('…', …)`). */
 const DEFINES = new Set(['schedules', 'rateLimits'])
@@ -49,7 +50,7 @@ export const moduleNames: TSESLint.RuleModule<'module' | 'name'> = {
         }
         return
       }
-      if (!extendsModule(node, modules)) return
+      if (!extendsNewt(node, modules, 'Module')) return
       for (const member of node.body.body) {
         if (member.type !== 'MethodDefinition' || member.kind !== 'constructor') continue
         for (const statement of member.value.body?.body ?? []) {
@@ -65,9 +66,7 @@ export const moduleNames: TSESLint.RuleModule<'module' | 'name'> = {
       ClassExpression: checkClass,
       CallExpression(node) {
         const { callee } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || callee.property.name !== 'define') return
-        const owner = callee.object
-        if (owner.type === 'MemberExpression' && !owner.computed && owner.property.type === 'Identifier' && DEFINES.has(owner.property.name)) named(node.arguments[0])
+        if (isDotted(callee, 'define') && isDotted(callee.object) && DEFINES.has(callee.object.property.name)) named(node.arguments[0])
       },
     }
   },

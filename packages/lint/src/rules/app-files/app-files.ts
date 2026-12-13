@@ -1,8 +1,9 @@
-import { TSESLint }   from '@typescript-eslint/utils'
-import { posix }      from 'node:path'
+import { TSESLint }      from '@typescript-eslint/utils'
+import { posix }         from 'node:path'
 // --------------------------------------------------------
-import { isTypeOnly } from '../../ast/ast'
-import { appPlaceOf } from '../../paths/paths'
+import { isTypeOnly }    from '../../ast/ast'
+import { FOLDER_SCHEMA } from '../../paths/paths'
+import { appPlaceOf }    from '../../paths/paths'
 
 /** What an app's root holds: its start, and one folder for each kind of piece. */
 const ROOT_FILES = new Set(['main.tsx', 'app.tsx', 'app.routes.tsx', 'base.ts'])
@@ -70,7 +71,7 @@ export const appFiles: TSESLint.RuleModule<'root' | 'kind' | 'kinds' | 'loose' |
       lazy: "'{{inside}}' imports the feature {{other}} as it starts: a feature is downloaded only when it is opened, so app.routes.tsx reaches it with lazy(() => import('./features/{{other}}/{{other}}')).",
       requester: 'Only an api file (`<name>.api.ts`, beside its service) talks to the backend: extend Requester there. main.tsx alone sets where requests go.',
     },
-    schema: [{ type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false }],
+    schema: FOLDER_SCHEMA,
   },
   create(context) {
     const [{ folder }] = context.options
@@ -110,19 +111,18 @@ export const appFiles: TSESLint.RuleModule<'root' | 'kind' | 'kinds' | 'loose' |
         }
       },
       ImportDeclaration(node) {
+        const local = node.source.value.startsWith('.')
+        const reachedPath = posix.join(posix.dirname(inside), node.source.value)
         const kind = kindOf(inside)
-        const reached = node.source.value.startsWith('.') ? kindOf(posix.join(posix.dirname(inside), node.source.value)) : null
+        const reached = local ? kindOf(reachedPath) : null
         const allowed = kind === null ? undefined : KINDS.get(kind)
         if (allowed && reached !== null && reached !== kind && !allowed.has(reached)) {
           const may = [...allowed].map(each => `${each}/`).join(', ')
           context.report({ node, messageId: 'kinds', data: { inside, other: reached, kind, allowed: may ? `the kit and ${may} alone` : 'the kit alone' } })
         }
-        const other = featureOf(posix.join(posix.dirname(inside), node.source.value))
-        if (top === 'features' && node.source.value.startsWith('.') && other !== null && other !== segments[1]) {
-          context.report({ node, messageId: 'feature', data: { inside, other } })
-        }
-        if (top !== 'features' && node.source.value.startsWith('.') && other !== null && node.importKind !== 'type') {
-          context.report({ node, messageId: 'lazy', data: { inside, other } })
+        const other = local ? featureOf(reachedPath) : null
+        if (other !== null && (top === 'features' ? other !== segments[1] : node.importKind !== 'type')) {
+          context.report({ node, messageId: top === 'features' ? 'feature' : 'lazy', data: { inside, other } })
         }
         if (mayRequest || node.source.value !== '@newt-js/client' || isTypeOnly(node.source)) return
         for (const specifier of node.specifiers) {

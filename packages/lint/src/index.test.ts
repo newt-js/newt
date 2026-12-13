@@ -5,16 +5,15 @@ import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 import { ESLint }        from 'eslint'
 import { mkdir }         from 'node:fs/promises'
-import { mkdtemp }       from 'node:fs/promises'
 import { rm }            from 'node:fs/promises'
 import { writeFile }     from 'node:fs/promises'
-import { tmpdir }        from 'node:os'
 import { dirname }       from 'node:path'
 import { join }          from 'node:path'
 import { pathToFileURL } from 'node:url'
 // --------------------------------------------------------
 import { newt }          from './index'
 import { SEPARATOR }     from './rules/imports-and-exports/imports-and-exports'
+import { emptyFolder }   from './testing/testing'
 
 let root: string
 let eslint: ESLint
@@ -34,7 +33,7 @@ async function allComplaints(path: string, code: string, linter = eslint): Promi
 }
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'newt-lint-'))
+  root = emptyFolder()
   await writeFile(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, module: 'ESNext', moduleResolution: 'bundler', paths: { '@/*': ['./src/*'] } }, include: ['**/*.ts'] }))
   eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: newt({ contexts: { folder: 'src/contexts', uses: { auth: [], ws: ['auth'], cs: ['auth'] } } }) })
   // A module is a folder with its <module>.module.ts: these are the modules the tests write files in.
@@ -216,7 +215,7 @@ describe('the preset of newt', () => {
   })
 
   test('reads where a module is from the project, not from the folders above it', async () => {
-    const outer = await mkdtemp(join(tmpdir(), 'newt-lint-'))
+    const outer = emptyFolder()
     const project = join(outer, 'modules', 'proj', 'modules', 'x')
     await mkdir(join(project, 'shop/modules/order'), { recursive: true })
     await writeFile(join(project, 'tsconfig.json'), JSON.stringify({ include: ['**/*.ts'] }))
@@ -247,7 +246,7 @@ describe('the preset of newt', () => {
   })
 
   test('keeps contexts a tree from any folder ESLint runs in, with the folder written either way', async () => {
-    const outer = await mkdtemp(join(tmpdir(), 'newt-lint-'))
+    const outer = emptyFolder()
     const preset = JSON.stringify(pathToFileURL(join(import.meta.dirname, 'index.ts')).href)
     // A project with its own eslint.config.ts, linted from `inside` it.
     const lint = async (name: string, folder: string, inside: string) => {

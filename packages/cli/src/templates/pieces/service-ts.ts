@@ -1,5 +1,5 @@
-import type { ModuleNames } from '../../names/module-names/module-names'
-import type { PieceNames }  from '../../names/piece-names/piece-names'
+import type { ModuleNames } from '../../names/names'
+import type { PieceNames }  from '../../names/names'
 
 /** A service of a module: a function its use cases share, on the module's DTO when it has the contract newt writes. */
 export function serviceTs(module: ModuleNames, service: PieceNames, hasDTO: boolean): string {

@@ -3,18 +3,15 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../../run/run-command/run-command'
-import { checkGenerated } from '../../testing/check-generated/check-generated'
-import { generate }       from '../../testing/generate/generate'
-import { moduleProject }  from '../../testing/module-project/module-project'
+import { checkGenerated } from '../../testing/testing'
+import { generate }       from '../../testing/testing'
+import { moduleProject }  from '../../testing/testing'
+import { run }            from '../../testing/testing'
 import { ADD_CONTEXT }    from '../add-context/add-context'
 import { ADD_DEPS }       from '../add-deps/add-deps'
 import { ADD_MODULE }     from '../add-module/add-module'
-import type { Command }   from '../command'
 import { INIT }           from '../init/init'
 import { ADD_AUTH }       from './add-auth'
-
-const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
 
 const read = (backend: string, path: string) => Bun.file(join(backend, path)).text()
 

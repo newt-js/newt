@@ -4,9 +4,8 @@ import { describe }             from 'bun:test'
 import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 // --------------------------------------------------------
-import { ConcurrencyConflict }  from '../../../../domain/errors/concurrency-conflict/concurrency-conflict'
+import { ConcurrencyConflict }  from '../../../../domain/errors/errors'
 import { uuidV7 }               from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import { pause }                from '../../../testing/pause/pause'
 import type { Database }        from '../../database'
 import type { DatabaseFixture } from '../database-fixture'
 
@@ -273,10 +272,10 @@ export function describeOutboxContract(name: string, fixture: DatabaseFixture): 
       await database.outbox.add([{ ...job('a.b_on_c'), updatedAt: at(-60_000) }])
       const [claimed] = await database.outbox.claim(['a.b_on_c'], 1, 'w1', lease(), at(0))
       const claimedAt = (await database.outbox.list())[0]!.updatedAt
-      await pause(5)
+      await Bun.sleep(5)
       await database.outbox.renew(claimed!, lease(), at(0))
       const renewedAt = (await database.outbox.list())[0]!.updatedAt
-      await pause(5)
+      await Bun.sleep(5)
       await database.outbox.close(claimed!, { status: 'done', lastError: null }, at(0))
 
       expect(renewedAt > claimedAt).toBe(true)
@@ -292,7 +291,7 @@ export function describeOutboxContract(name: string, fixture: DatabaseFixture): 
     test('a queue seen again says what it is now, and when', async () => {
       await database.outbox.seen([{ name: 'a.b_on_c', event: 'c', attempts: 3 }], at(0))
       const [first] = await database.outbox.queues()
-      await pause(5)
+      await Bun.sleep(5)
       await database.outbox.seen([{ name: 'a.b_on_c', event: 'c.*', attempts: 5 }], at(0))
 
       const [again] = await database.outbox.queues()

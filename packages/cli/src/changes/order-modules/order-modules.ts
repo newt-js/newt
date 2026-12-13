@@ -1,7 +1,12 @@
 import { default as ts }      from 'typescript'
 // --------------------------------------------------------
 import type { ChangeOutcome } from '../change-outcome'
+import { UPDATED }            from '../change-outcome'
+import { UP_TO_DATE }         from '../change-outcome'
+import { spliced }            from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
+
+export type OrderModulesChange = { action: 'order-modules', path: string }
 
 type Initialized = { statement: ts.VariableStatement, name: string, uses: string[] }
 
@@ -42,10 +47,7 @@ function sorted(modules: Initialized[]): Initialized[] {
   const visit = (module: Initialized, path: Set<string>) => {
     if (result.includes(module) || path.has(module.name)) return
     path.add(module.name)
-    for (const name of module.uses) {
-      const used = byName.get(name)
-      if (used) visit(used, path)
-    }
+    module.uses.flatMap(name => byName.get(name) ?? []).forEach(used => visit(used, path))
     result.push(module)
   }
   for (const module of modules) visit(module, new Set())
@@ -58,17 +60,15 @@ export async function orderModules(path: string, files: VirtualFiles): Promise<C
   const source = ts.createSourceFile(path, text ?? '', ts.ScriptTarget.Latest, true)
   const modules = initializedIn(source)
   const order = sorted(modules)
-  if (text === null || order.every((each, at) => each === modules[at])) {
-    return { status: 'skipped', note: 'up to date', warnings: [] }
-  }
+  if (text === null || order.every((each, at) => each === modules[at])) return UP_TO_DATE
   // A statement moves with the comments above it.
   const startOf = (statement: ts.Statement) => ts.getLeadingCommentRanges(text, statement.getFullStart())?.[0]?.pos ?? statement.getStart(source)
   let edited = text
   for (let at = modules.length - 1; at >= 0; at--) {
     const slot = modules[at]!.statement
     const moved = order[at]!.statement
-    edited = `${edited.slice(0, startOf(slot))}${text.slice(startOf(moved), moved.getEnd())}${edited.slice(slot.getEnd())}`
+    edited = spliced(edited, startOf(slot), slot.getEnd(), text.slice(startOf(moved), moved.getEnd()))
   }
   await files.write(path, edited)
-  return { status: 'updated', warnings: [] }
+  return UPDATED
 }

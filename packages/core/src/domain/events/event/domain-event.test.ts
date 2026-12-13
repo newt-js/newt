@@ -4,13 +4,13 @@ import { test }               from 'bun:test'
 import { z }                  from 'zod'
 // --------------------------------------------------------
 import type { Clock }         from '../../clock/clock'
-import { clockScope }         from '../../clock/clock-scope/clock-scope'
+import { clockScope }         from '../../clock/clock'
 import { Uuid }               from '../../value-objects/uuid/uuid'
-import type { EventBus }      from '../bus/event-bus'
-import type { EventHandler }  from '../bus/event-handler'
 import { DomainEventEmitter } from '../domain-event-emitter/domain-event-emitter'
-import { InvalidEvent }       from '../invalid-event/invalid-event'
+import type { EventBus }      from '../event-bus'
+import type { EventHandler }  from '../event-bus'
 import { DomainEvent }        from './domain-event'
+import { InvalidEvent }       from './domain-event'
 
 const OrderSchema = z.object({ id: z.string(), total: z.number() })
 

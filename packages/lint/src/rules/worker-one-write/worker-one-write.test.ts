@@ -1,15 +1,14 @@
 import { mkdirSync }      from 'node:fs'
-import { mkdtempSync }    from 'node:fs'
 import { writeFileSync }  from 'node:fs'
-import { tmpdir }         from 'node:os'
 import { join }           from 'node:path'
 // --------------------------------------------------------
 import { asRule }         from '../../testing/testing'
+import { emptyFolder }    from '../../testing/testing'
 import { tester }         from '../../testing/testing'
 import { workerOneWrite } from './worker-one-write'
 
 // A module whose worker runs `sendEmail` and whose task runs `spend`, on disk: the rule reads their files' names.
-const folder = mkdtempSync(join(tmpdir(), 'worker-one-write-'))
+const folder = emptyFolder()
 mkdirSync(join(folder, 'workers'))
 mkdirSync(join(folder, 'tasks'))
 writeFileSync(join(folder, 'workers', 'link.send-email.on.user.created.ts'), '')

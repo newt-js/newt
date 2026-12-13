@@ -1,8 +1,10 @@
-import { describe } from 'bun:test'
-import { expect }   from 'bun:test'
-import { test }     from 'bun:test'
+import { describe }        from 'bun:test'
+import { expect }          from 'bun:test'
+import { test }            from 'bun:test'
 // --------------------------------------------------------
-import { Uuid }     from './uuid'
+import { ValidationError } from '../../errors/errors'
+import { InvalidUuid }     from './uuid'
+import { Uuid }            from './uuid'
 
 describe('Uuid', () => {
   test('takes a UUID v7, the id an entity is given', () => {
@@ -21,5 +23,16 @@ describe('Uuid', () => {
 
     expect(new Uuid(id.value)).toEqual(id)
     expect(Uuid.generate().equals(id)).toBe(false)
+  })
+})
+
+describe('InvalidUuid', () => {
+  test('is a validation error that says what was wrong', () => {
+    const error = new InvalidUuid('BoardId')
+
+    expect(error).toBeInstanceOf(ValidationError)
+    expect(error.code).toBe('invalid_uuid')
+    expect(error.message).toBe('That is not a valid BoardId')
+    expect(error.params).toEqual({ type: 'BoardId' })
   })
 })

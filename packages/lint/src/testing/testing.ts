@@ -4,6 +4,10 @@ import { describe }            from 'bun:test'
 import { it }                  from 'bun:test'
 import type { Rule }           from 'eslint'
 import { RuleTester }          from 'eslint'
+import { mkdtempSync }         from 'node:fs'
+import { realpathSync }        from 'node:fs'
+import { tmpdir }              from 'node:os'
+import { join }                from 'node:path'
 import { default as ts }       from 'typescript'
 import { default as tseslint } from 'typescript-eslint'
 
@@ -16,6 +20,9 @@ RuleTester.itOnly = (text: string, method: () => void) => it.only(text, method)
 
 /** A rule as ESLint's RuleTester takes it: typescript-eslint's types of a rule are not ESLint's, though ESLint runs it. */
 export const asRule = (rule: TSESLint.RuleModule<string, readonly unknown[]>) => rule as unknown as Rule.RuleModule
+
+/** A new empty folder, in the tests' temporary one, by its real path: for the files a rule reads on disk. */
+export const emptyFolder = () => realpathSync(mkdtempSync(join(tmpdir(), 'newt-lint-')))
 
 /** A tester that reads TypeScript, with no program: the rules by what is written. */
 export const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } })

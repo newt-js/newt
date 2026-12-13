@@ -3,6 +3,7 @@ import type { EntityInput }                  from '@newt-js/core'
 import type { Resolved }                     from '@newt-js/core'
 import type { z }                            from 'zod'
 // --------------------------------------------------------
+import { challengeOf }                       from '../../tokens'
 import type { ApplicationClientDTO }         from '../application-client'
 import type { UserDTO }                      from '../user'
 import { OauthAuthorization_Created }        from './events/oauth-authorization-created'
@@ -59,13 +60,12 @@ export class OauthAuthorization
     codeVerifier: string,
     now: Date,
   }): boolean {
-    const challenge = new Bun.CryptoHasher('sha256').update(codeVerifier).digest('base64url')
     return this.data.usedAt === null
       && now < new Date(this.data.expiresAt)
       && this.data.clientId.value === clientId
       && this.data.redirectUri === redirectUri
       && CODE_VERIFIER.test(codeVerifier)
-      && challenge === this.data.codeChallenge
+      && challengeOf(codeVerifier) === this.data.codeChallenge
   }
 
   /** Exchanged: the code never works again. */

@@ -4,15 +4,23 @@ import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
 // --------------------------------------------------------
-import { ConcurrencyConflict } from '../../../errors/concurrency-conflict/concurrency-conflict'
-import { StaleVersion }        from '../../../errors/stale-version/stale-version'
-import { TextWithNul }         from '../../text-with-nul/text-with-nul'
-import { GuardTimeout }        from '../../transactions/guard-timeout/guard-timeout'
-import { TransactionSpoiled }  from '../../transactions/transaction-spoiled/transaction-spoiled'
-import { pause }               from '../pause/pause'
-import type { RecordsFixture } from '../records-fixture'
-import type { RecordsWorld }   from '../records-fixture'
-import { row }                 from '../row/row'
+import { ConcurrencyConflict } from '../../../errors/errors'
+import { StaleVersion }        from '../../../errors/errors'
+import type { Records }        from '../../records'
+import { TextWithNul }         from '../../records'
+import { GuardTimeout }        from '../../transactions/transactions'
+import { TransactionSpoiled }  from '../../transactions/transactions'
+import type { Transactions }   from '../../transactions/transactions'
+
+export type ContractRow = { id: string, version: number, name: string, size: number, tag: string | null }
+
+export type RecordsWorld = { records: Records<ContractRow>, transactions: Transactions }
+
+export type RecordsFixture = {
+  serial?: boolean | undefined
+  open(): Promise<RecordsWorld>
+  close?(world: RecordsWorld): Promise<void>
+}
 
 export function describeRecordsContract(name: string, fixture: RecordsFixture): void {
   describe(`${name} keeps the Records and Transactions contract`, () => {
@@ -322,4 +330,12 @@ export function describeRecordsContract(name: string, fixture: RecordsFixture): 
       await expect(world.transactions.guard(['k'])).rejects.toThrow()
     })
   })
+}
+
+function pause(ms = 10): Promise<unknown> {
+  return new Promise(resolve => setTimeout(resolve, ms))
+}
+
+function row(id: string, over: Partial<Omit<ContractRow, 'id' | 'version'>> = {}) {
+  return { id, name: id, size: 1, tag: null, ...over }
 }

@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 
 /** What a module's entity is: its fields and the rules of each, which the entity checks on every change. */
 export function fieldsTs({ folder, type }: ModuleNames): string {

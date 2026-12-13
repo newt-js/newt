@@ -1,9 +1,10 @@
+import { ASTUtils }     from '@typescript-eslint/utils'
 import { TSESLint }     from '@typescript-eslint/utils'
 import { TSESTree }     from '@typescript-eslint/utils'
-import { posix }        from 'node:path'
 // --------------------------------------------------------
+import { isDotted }     from '../../ast/ast'
+import { keyOf }        from '../../ast/ast'
 import type { Context } from '../../paths/paths'
-import { slashed }      from '../../paths/paths'
 
 /** The methods of a route that writes: a GET only reads. */
 const WRITES = new Set(['post', 'put', 'patch', 'delete'])
@@ -12,18 +13,9 @@ const WRITES = new Set(['post', 'put', 'patch', 'delete'])
 function optionsOf(context: Context, node: TSESTree.Node | undefined): TSESTree.ObjectExpression | null {
   if (node?.type === 'ObjectExpression') return node
   if (node?.type !== 'Identifier') return null
-  for (let scope: TSESLint.Scope.Scope | null = context.sourceCode.getScope(node); scope; scope = scope.upper) {
-    const variable = scope.set.get(node.name)
-    if (variable) {
-      const def = variable.defs[0]?.node
-      return def?.type === 'VariableDeclarator' && def.init?.type === 'ObjectExpression' ? def.init : null
-    }
-  }
-  return null
+  const def = ASTUtils.findVariable(context.sourceCode.getScope(node), node.name)?.defs[0]?.node
+  return def?.type === 'VariableDeclarator' && def.init?.type === 'ObjectExpression' ? def.init : null
 }
-
-const keyOf = (property: TSESTree.Property): string | null =>
-  property.key.type === 'Identifier' ? property.key.name : property.key.type === 'Literal' ? String(property.key.value) : null
 
 /**
  * A public route that writes takes a rate limit: anyone can call it without a session, and each call writes, so with no
@@ -41,11 +33,11 @@ export const routePublicRateLimit: TSESLint.RuleModule<'limit'> = {
     schema: [],
   },
   create(context) {
-    if (!posix.basename(slashed(context.filename)).endsWith('.routes.ts')) return {}
+    if (!context.filename.endsWith('.routes.ts')) return {}
     return {
       CallExpression(node) {
         const { callee } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return
+        if (!isDotted(callee)) return
         const method = callee.property.name
         if (!WRITES.has(method) || node.arguments.length < 3) return
         const options = optionsOf(context, node.arguments[2])

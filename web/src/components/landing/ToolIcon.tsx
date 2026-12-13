@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react'
-import { ActivityIcon } from '@/components/ui/animated/activity'
+import { ActivityIcon }       from '@/components/ui/animated/activity'
 import { GitPullRequestIcon } from '@/components/ui/animated/git-pull-request'
-import { LayersIcon } from '@/components/ui/animated/layers'
-import { RouteIcon } from '@/components/ui/animated/route'
+import { LayersIcon }         from '@/components/ui/animated/layers'
+import { RouteIcon }          from '@/components/ui/animated/route'
+import { useEffect }          from 'react'
+import { useRef }             from 'react'
 
 /** The icon of each tool, in the loop's order: plan, framework, review, monitor. */
 const icons = [RouteIcon, LayersIcon, GitPullRequestIcon, ActivityIcon]

@@ -1,15 +1,15 @@
 import { compare }            from '../../../../domain/criteria/compare/compare'
 import type { Criteria }      from '../../../../domain/criteria/criteria/criteria'
 import { matches }            from '../../../../domain/criteria/matches/matches'
-import { DuplicateValue }     from '../../../../domain/errors/duplicate-value/duplicate-value'
-import { StaleVersion }       from '../../../../domain/errors/stale-version/stale-version'
-import { holdsNul }           from '../../../../domain/repository/holds-nul/holds-nul'
-import type { FindOptions }   from '../../../../domain/repository/records/find-options'
-import type { NewRow }        from '../../../../domain/repository/records/new-row'
-import type { Records }       from '../../../../domain/repository/records/records'
-import type { RowCount }      from '../../../../domain/repository/records/row-count'
-import type { StoredRow }     from '../../../../domain/repository/records/stored-row'
-import { TextWithNul }        from '../../../../domain/repository/text-with-nul/text-with-nul'
+import { DuplicateValue }     from '../../../../domain/errors/errors'
+import { StaleVersion }       from '../../../../domain/errors/errors'
+import type { FindOptions }   from '../../../../domain/repository/records'
+import type { NewRow }        from '../../../../domain/repository/records'
+import type { Records }       from '../../../../domain/repository/records'
+import type { RowCount }      from '../../../../domain/repository/records'
+import type { StoredRow }     from '../../../../domain/repository/records'
+import { TextWithNul }        from '../../../../domain/repository/records'
+import { holdsNul }           from '../../../../domain/repository/records'
 import { MemoryTransactions } from '../memory-transactions/memory-transactions'
 
 export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
@@ -26,16 +26,7 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
     if (options.limit !== undefined && !(Number.isInteger(options.limit) && options.limit >= 0)) {
       throw new Error(`A limit is a whole number, 0 or more: not ${options.limit}`)
     }
-    const order = options.orderBy?.length ? options.orderBy : [{ field: 'id' as keyof Row & string }]
-    const found = this.matching(criteria).sort((a, b) => {
-      for (const { field, direction } of order) {
-        const compared = compare(a[field] ?? null, b[field] ?? null)
-        if (compared !== 0) {
-          return direction === 'desc' ? -compared : compared
-        }
-      }
-      return 0
-    })
+    const found = this.matching(criteria).sort(byFields(options.orderBy?.length ? options.orderBy : [{ field: 'id' }]))
     return found.slice(0, options.limit).map(row => structuredClone(row))
   }
 
@@ -49,21 +40,10 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
     }
     const groups = new Map<string, RowCount<Row, K>>()
     for (const row of this.matching(criteria)) {
-      const values = Object.fromEntries(fields.map(field => [field, row[field] ?? null])) as Pick<Row, K>
-      const key = JSON.stringify(fields.map(field => row[field] ?? null))
-      const group = groups.get(key) ?? { ...values, count: 0 }
-      group.count++
-      groups.set(key, group)
+      const values = fields.map(field => row[field] ?? null)
+      groups.getOrInsertComputed(JSON.stringify(values), () => ({ ...Object.fromEntries(fields.map((field, i) => [field, values[i]])), count: 0 }) as RowCount<Row, K>).count++
     }
-    return [...groups.values()].sort((a, b) => {
-      for (const field of fields) {
-        const compared = compare(a[field], b[field])
-        if (compared !== 0) {
-          return compared
-        }
-      }
-      return 0
-    })
+    return [...groups.values()].sort(byFields(fields.map(field => ({ field }))))
   }
 
   async insert(row: NewRow<Row>): Promise<void> {
@@ -71,7 +51,7 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
       throw new TextWithNul()
     }
     await this.transactions.run(() => {
-      if (this.row(row.id)) {
+      if (this.transactions.view(this.rows).has(row.id)) {
         throw new DuplicateValue(['id'])
       }
       this.set(row.id, { ...structuredClone(row), version: 1 } as Row)
@@ -109,53 +89,32 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
   private matching(criteria?: Criteria<Row>): Row[] {
     this.transactions.assertNotEnded()
     this.transactions.reading(this.name)
-    const changes = this.changes()
-    if (!changes?.size) {
-      return [...this.rows.values()].filter(row => matches(row, criteria))
-    }
-    const rows = new Map(this.rows)
-    for (const [id, row] of changes) {
-      if (row) {
-        rows.set(id, row)
-      } else {
-        rows.delete(id)
-      }
-    }
-    return [...rows.values()].filter(row => matches(row, criteria))
-  }
-
-  private row(id: string): Row | undefined {
-    const changes = this.changes()
-    return changes?.has(id) ? changes.get(id) : this.rows.get(id)
+    return [...this.transactions.view(this.rows).values()].filter(row => matches(row, criteria))
   }
 
   private atVersion(id: string, version: number): Row {
-    const row = this.row(id)
+    const changes = this.transactions.changes(this.rows)
+    const row = changes?.has(id) ? changes.get(id) : this.rows.get(id)
     if (!row || row.version !== version) {
       throw new StaleVersion()
     }
     return row
   }
 
-  private changes(): Map<string, Row | undefined> | undefined {
-    return this.transactions.staged(this, () => {
-      const changes = new Map<string, Row | undefined>()
-      return {
-        changes,
-        apply: () => {
-          for (const [id, row] of changes) {
-            if (row) {
-              this.rows.set(id, row)
-            } else {
-              this.rows.delete(id)
-            }
-          }
-        },
-      }
-    })?.changes
-  }
-
   private set(id: string, row: Row | undefined): void {
-    this.changes()!.set(id, row)
+    this.transactions.changes(this.rows)!.set(id, row)
+  }
+}
+
+/** Rows in the order of these fields, the first that differs deciding; a missing value is null. */
+function byFields(order: readonly { field: string, direction?: 'asc' | 'desc' | undefined }[]) {
+  return (a: Record<string, unknown>, b: Record<string, unknown>) => {
+    for (const { field, direction } of order) {
+      const compared = compare(a[field] ?? null, b[field] ?? null)
+      if (compared !== 0) {
+        return direction === 'desc' ? -compared : compared
+      }
+    }
+    return 0
   }
 }

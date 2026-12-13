@@ -4,10 +4,10 @@ import { test }                from 'bun:test'
 import { z }                   from 'zod'
 // --------------------------------------------------------
 import { MemoryDatabase }      from '../../../adapters/database/memory/memory-database/memory-database'
-import { now }                 from '../../../domain/clock/now/now'
+import { now }                 from '../../../domain/clock/clock'
 import { DomainEventEmitter }  from '../../../domain/events/domain-event-emitter/domain-event-emitter'
+import type { EventSource }    from '../../../domain/events/event-bus'
 import type { EventRecord }    from '../../../domain/events/event/event-record'
-import type { EventSource }    from '../../../domain/events/subscription/event-source'
 import { Module }              from '../../../domain/module/module/module'
 import { UseCase }             from '../../../domain/use-case/use-case/use-case'
 import { MemoryCluster }       from '../../cluster/memory-cluster/memory-cluster'
@@ -157,11 +157,15 @@ describe('describeApplication', () => {
         super('copy', base, deps)
       }
     }
-    new Copy_Module(shop, { billing: { tax: elsewhere }, changed: told })
+    const panel = { name: 'panel', [Symbol.for('@newt-js/core/context')]: true }
+    const paid = { name: 'tax.paid', [Symbol.for('@newt-js/core/event-emitter')]: true }
+    new Copy_Module(shop, { billing: { tax: elsewhere }, changed: told, taxes: { told, paid }, panel })
 
     expect(describeApplication([shop]).contexts[0]!.modules[0]!.deps).toEqual([
       { name: 'billing.tax', kind: 'module', target: 'billing/tax' },
       { name: 'changed', kind: 'events', target: null, events: ['tax.changed'] },
+      { name: 'taxes', kind: 'events', target: null, events: ['tax.changed', 'tax.paid'] },
+      { name: 'panel', kind: 'context', target: 'panel' },
     ])
   })
 

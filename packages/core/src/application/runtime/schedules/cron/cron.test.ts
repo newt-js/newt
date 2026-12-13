@@ -56,5 +56,8 @@ describe('Cron', () => {
     expect(() => Cron.parse('1-2-3 * * * *')).toThrow()
     expect(() => Cron.parse('a * * * *')).toThrow()
     expect(() => Cron.parse('0 0 31 2 *').next(new Date())).toThrow('never due')
+    for (const part of ['60', 'x', '*/0', '1/2/3', '10-5', '1-2-3', '1,']) {
+      expect(() => Cron.parse(`${part} * * * *`)).toThrow(`'${part}' is not a minute (0-59) in the cron expression '${part} * * * *'`)
+    }
   })
 })

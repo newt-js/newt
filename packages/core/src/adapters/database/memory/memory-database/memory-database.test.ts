@@ -4,8 +4,8 @@ import { test }                    from 'bun:test'
 // --------------------------------------------------------
 import { describeFlowsContract }   from '../../../../application/database/contract/describe-flows-contract/describe-flows-contract'
 import { describeInboxContract }   from '../../../../application/database/contract/describe-inbox-contract/describe-inbox-contract'
+import type { ContractRow }        from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
 import { describeRecordsContract } from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
-import type { ContractRow }        from '../../../../domain/repository/contract/records-fixture'
 import { MemoryDatabase }          from './memory-database'
 
 describeRecordsContract('MemoryDatabase', {

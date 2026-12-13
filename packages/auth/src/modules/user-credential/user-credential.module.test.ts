@@ -1,18 +1,17 @@
 import { DuplicateValue }             from '@newt-js/core'
 import type { TestContext }           from '@newt-js/core/application/testing'
-import { testContext }                from '@newt-js/core/application/testing'
-import { MemoryCluster }              from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }             from '@newt-js/core/database/sqlite'
 import { HttpRouter }                 from '@newt-js/core/http'
 import { afterEach }                  from 'bun:test'
 import { beforeEach }                 from 'bun:test'
 import { expect }                     from 'bun:test'
 import { spyOn }                      from 'bun:test'
 import { test }                       from 'bun:test'
-import { join }                       from 'node:path'
 import { ZodError }                   from 'zod'
 // --------------------------------------------------------
 import { Auth_Context }               from '../../auth.context'
+import { AUTH }                       from '../../testing'
+import { authTestContext }            from '../../testing'
+import { jsonRequest }                from '../../testing'
 import type { Application_Module }    from '../application'
 import { UserNotFound }               from '../user'
 import { InvalidUserEmailLink }       from '../user-email-link'
@@ -25,9 +24,6 @@ import { UserCredential }             from './user-credential'
 import type { UserCredential_Module } from './user-credential.module'
 import { UserCredential_Repository }  from './user-credential.repository'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-/** auth's own application, which the first migration creates. */
-const AUTH = '01a1f4f7-41e3-755d-adb7-298eb0bc0198'
 const PASSWORD = 'correct horse battery staple'
 
 const HOME = 'https://backoffice.test/'
@@ -43,12 +39,7 @@ let userId: string
 let signedIn: boolean
 
 beforeEach(async () => {
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
@@ -235,11 +226,7 @@ async function abelWithLink(): Promise<{ abelId: string, token: string }> {
 }
 
 function setFromLink(token: string, password = PASSWORD) {
-  return router.answer(new Request('http://backend.test/auth/api/user-credentials', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token, password }),
-  }))
+  return router.answer(jsonRequest('POST', 'http://backend.test/auth/api/user-credentials', { token, password }))
 }
 
 test('the link of an access email sets the first password, and proves the email', async () => {
@@ -333,11 +320,7 @@ type Proof = { clientId: string, clientSecret: string }
 async function entrance({ clientId, clientSecret }: Proof, body: object): Promise<Response> {
   signedIn = false
   const authorization = `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`
-  return (await router.answer(new Request(`http://${PANEL_HOST}/auth/api/user-credentials/entrance`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', authorization },
-    body: JSON.stringify(body),
-  })))!
+  return (await router.answer(jsonRequest('POST', `http://${PANEL_HOST}/auth/api/user-credentials/entrance`, body, { authorization })))!
 }
 
 async function entranceAddress(proof: Proof, email: string): Promise<URL> {
@@ -348,11 +331,7 @@ async function entranceAddress(proof: Proof, email: string): Promise<URL> {
 
 function setWithName(address: URL, name?: string) {
   const token = new URLSearchParams(address.hash.slice(1)).get('token')!
-  return router.answer(new Request('http://backend.test/auth/api/user-credentials', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ token, password: PASSWORD, ...name === undefined ? {} : { name } }),
-  }))
+  return router.answer(jsonRequest('POST', 'http://backend.test/auth/api/user-credentials', { token, password: PASSWORD, ...name === undefined ? {} : { name } }))
 }
 
 test('who has no account gets one, proved, and where to choose its name and password, without an email', async () => {

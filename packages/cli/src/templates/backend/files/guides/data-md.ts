@@ -1,4 +1,4 @@
-import type { DatabaseKind } from '../../../stores/store-databases'
+import type { DatabaseKind } from '../../../stores/stores'
 import type { Stores }       from '../../../stores/stores'
 
 const NEXT_PAIR = `3. Write the next migration pair in \`src/contexts/<context>/migrations/\`: \`<number>_<name>_up.sql\` and

@@ -40,3 +40,24 @@ export type AgentReply = { text: string, usage: AgentUsage | null }
 export type Agent = {
   answer(conversation: AgentConversation): Promise<AgentReply>
 }
+
+export type AgentToolProps<Input extends z.ZodObject> = {
+  name: string
+  description: string
+  input: Input
+  run: (input: z.output<Input>) => Promise<unknown>
+}
+
+/** A tool that runs only with an input of its schema. */
+export function agentTool<Input extends z.ZodObject>({ run, ...tool }: AgentToolProps<Input>): AgentTool {
+  return { ...tool, run: async input => run(tool.input.parse(input)) }
+}
+
+/** Where there is no agent: what it is asked fails. */
+export class NoAgent implements Agent {
+
+  async answer(): Promise<AgentReply> {
+    throw new Error('There is no agent here')
+  }
+
+}

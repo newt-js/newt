@@ -3,16 +3,17 @@ import { expect }             from 'bun:test'
 import { test }               from 'bun:test'
 import { z }                  from 'zod'
 // --------------------------------------------------------
-import type { EventBus }      from '../../events/bus/event-bus'
-import type { EventHandler }  from '../../events/bus/event-handler'
 import { DomainEventEmitter } from '../../events/domain-event-emitter/domain-event-emitter'
+import type { EventBus }      from '../../events/event-bus'
+import type { EventHandler }  from '../../events/event-bus'
+import type { Subscription }  from '../../events/event-bus'
 import { DomainEvent }        from '../../events/event/domain-event'
-import type { Subscription }  from '../../events/subscription/subscription'
 import { UseCaseRunner }      from '../../use-case/use-case-runner/use-case-runner'
-import { isModule }           from '../is-module/is-module'
 import { Task }               from '../task/task'
 import { Worker }             from '../worker/worker'
+import { MODULE_BRAND }       from './module'
 import { Module }             from './module'
+import { isModule }           from './module'
 
 const PlacedSchema = z.object({ id: z.string(), total: z.number() })
 
@@ -236,7 +237,41 @@ describe('a module', () => {
     }
   })
 
+  test('says what to write instead of a name that is not one word in camelCase, when it can tell', () => {
+    class Named extends Module {
+      constructor(name: string) {
+        super(name, { useCaseRunner: new UseCaseRunner(), bus: recordingBus().bus })
+      }
+    }
+
+    expect(new Named('newt').name).toBe('newt')
+    expect(new Named('newtban').name).toBe('newtban')
+    for (const [name, says] of [
+      ['order-line', ": write 'orderLine'"],
+      ['order_line', ": write 'orderLine'"],
+      ['OrderLine', ": write 'orderLine'"],
+      ['sales[order]', ": write 'salesOrder'"],
+      ['sales.order', ": write 'salesOrder'"],
+      ['newtOutbox', ": newt… names newt's own tables"],
+      ['1a', ''],
+    ]) {
+      expect(() => new Named(name!)).toThrow(new Error(`A module is named with one word in camelCase, as 'oauthSigningKey': '${name}' is not${says}`))
+    }
+  })
+
   test('carries the brand of a module', () => {
     expect(isModule(new Orders())).toBe(true)
+  })
+})
+
+describe('isModule', () => {
+  test('sees the brand, whichever copy of the framework made it', () => {
+    expect(isModule({ name: 'order', [MODULE_BRAND]: true })).toBe(true)
+    expect(isModule({ name: 'order', [Symbol.for('@newt-js/core/module')]: true })).toBe(true)
+  })
+
+  test('is false for anything without it', () => {
+    expect(isModule({ name: 'order' })).toBe(false)
+    expect(isModule(null)).toBe(false)
   })
 })

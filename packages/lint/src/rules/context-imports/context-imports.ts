@@ -1,24 +1,20 @@
-import { TSESLint }      from '@typescript-eslint/utils'
-import { readFileSync }  from 'node:fs'
-import { readdirSync }   from 'node:fs'
-import { statSync }      from 'node:fs'
-import { posix }         from 'node:path'
-import { default as ts } from 'typescript'
+import { TSESLint }        from '@typescript-eslint/utils'
+import { readdirSync }     from 'node:fs'
+import { posix }           from 'node:path'
 // --------------------------------------------------------
-import { ROOT }          from '../../paths/paths'
-import { absolute }      from '../../paths/paths'
-import { contextOf }     from '../../paths/paths'
-import { importsOf }     from '../../paths/paths'
-import { real }          from '../../paths/paths'
-import { resolved }      from '../../paths/paths'
-import { rootOf }        from '../../paths/paths'
-import { slashed }       from '../../paths/paths'
-import { target }        from '../../paths/paths'
+import { ROOT }            from '../../paths/paths'
+import { absolute }        from '../../paths/paths'
+import { contextOf }       from '../../paths/paths'
+import { importsOf }       from '../../paths/paths'
+import { keptBy }          from '../../paths/paths'
+import { real }            from '../../paths/paths'
+import { relativeImports } from '../../paths/paths'
+import { resolved }        from '../../paths/paths'
+import { rootOf }          from '../../paths/paths'
+import { slashed }         from '../../paths/paths'
 
 /** Every context, each with the contexts it uses. */
 export type Uses = Record<string, string[]>
-
-export type ContextImportsOptions = { folder: string, uses?: Uses }
 
 /** That `uses` says a tree: every context it names is one of its keys, and none uses itself, directly or through others. */
 export function assertUsesTree(uses: Uses): void {
@@ -40,31 +36,22 @@ export function assertUsesTree(uses: Uses): void {
   for (const name of Object.keys(uses)) visit(name, [])
 }
 
-/** What each folder of contexts declares, kept while its context files are as they were read. */
-const declared = new Map<string, { stamp: string, uses: Uses }>()
+/** The contexts a `<name>/<name>.context.ts` imports, but its own. */
+const importedContexts = keptBy((text, file) => {
+  const folder = posix.dirname(posix.dirname(file))
+  const name = posix.basename(posix.dirname(file))
+  const others = relativeImports(text, file).map(path => contextOf(path, folder)).filter(other => other !== null && other !== ROOT && other !== name)
+  return [...new Set(others as string[])].sort()
+})
 
 /**
  * What the code of the contexts in `folder` (absolute) says each one uses: the contexts
  * its `<name>/<name>.context.ts` imports, where it is opened with what it uses. A context
- * folder with no such file uses none. Read again whenever one of those files changes.
+ * folder with no such file uses none.
  */
-export function declaredUses(folder: string): Uses {
+function declaredUses(folder: string): Uses {
   const names = readdirSync(folder, { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
-  const files = names.map(name => posix.join(real(folder), name, `${name}.context.ts`))
-  // Each name with its time: a folder renamed keeps its file's time.
-  const stamp = files.map(file => `${file}:${statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0}`).join(' ')
-  const known = declared.get(folder)
-  if (known?.stamp === stamp) return known.uses
-  const uses: Uses = {}
-  names.forEach((name, at) => {
-    const file = files[at]!
-    const text = statSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file, 'utf8') : ''
-    const imported = ts.preProcessFile(text, true, true).importedFiles.map(each => each.fileName).filter(specifier => specifier.startsWith('.'))
-    const others = imported.map(specifier => contextOf(target(file, specifier), folder)).filter(other => other !== null && other !== ROOT && other !== name)
-    uses[name] = [...new Set(others as string[])].sort()
-  })
-  declared.set(folder, { stamp, uses })
-  return uses
+  return Object.fromEntries(names.map(name => [name, importedContexts(posix.join(real(folder), name, `${name}.context.ts`))]))
 }
 
 /** That a file is the list of the contexts the backend opens: contexts.ts, in the folder of the contexts. */
@@ -77,7 +64,7 @@ const isContextsList = (file: string, folder: string) => real(slashed(file)) ===
  * no context imports it. But for the list of the contexts the backend opens, `contexts.ts`,
  * which imports each one's `<name>.context.ts`.
  */
-export const contextImports: TSESLint.RuleModule<'other' | 'declared' | 'root' | 'fromRoot' | 'tree', [ContextImportsOptions]> = {
+export const contextImports: TSESLint.RuleModule<'other' | 'declared' | 'root' | 'fromRoot' | 'tree', [{ folder: string, uses?: Uses }]> = {
   defaultOptions: [{ folder: 'src/contexts' }],
   meta: {
     type: 'problem',
@@ -117,13 +104,11 @@ export const contextImports: TSESLint.RuleModule<'other' | 'declared' | 'root' |
       if (!other || other === own || allowed.includes(other)) return
       if (other === ROOT) {
         context.report({ node, messageId: 'root', data: { path: specifier } })
-      } else if (own === ROOT && isContextsList(context.physicalFilename, folder) && real(path) === posix.join(real(folder), other, `${other}.context`)) {
-        return
-      } else if (own === ROOT) {
-        context.report({ node, messageId: 'fromRoot', data: { path: specifier, other } })
-      } else {
+      } else if (own !== ROOT) {
         const data = { path: specifier, other, context: own, uses: allowed.length ? allowed.join(', ') : 'no other context' }
         context.report({ node, messageId: given ? 'other' : 'declared', data })
+      } else if (!isContextsList(context.physicalFilename, folder) || real(path) !== posix.join(real(folder), other, `${other}.context`)) {
+        context.report({ node, messageId: 'fromRoot', data: { path: specifier, other } })
       }
     })
   },

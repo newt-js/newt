@@ -16,12 +16,8 @@ export async function findLocalCli(cwd: string, self: string): Promise<LocalCli>
       const root = await realpath(dirname(manifest.name!))
       if (root === own) return none()
       const passed = (why: string) => none(`${manifest.name} ${why}, so this newt runs instead`)
-      let json: { bin?: string | Record<string, string> }
-      try {
-        json = await manifest.json() as typeof json
-      } catch {
-        return passed('is not valid JSON')
-      }
+      const json = await manifest.json().catch(() => undefined) as { bin?: string | Record<string, string> } | undefined
+      if (json === undefined) return passed('is not valid JSON')
       const bin = typeof json.bin === 'string' ? json.bin : json.bin?.newt
       if (!bin) return none()
       const path = join(root, bin)

@@ -1,14 +1,13 @@
 import { expect }             from 'bun:test'
 import { test }               from 'bun:test'
 // --------------------------------------------------------
-import { version }            from '../../version/version'
 import { PROJECT_TYPESCRIPT } from './template-versions'
 import { templateVersions }   from './template-versions'
 
 test("newt's packages at the cli's version, the others at the cli's own", async () => {
-  const { dependencies, devDependencies } = await Bun.file(new URL('../../../package.json', import.meta.url)).json() as { dependencies: Record<string, string>, devDependencies: Record<string, string> }
+  const { version, dependencies, devDependencies } = await Bun.file(new URL('../../../package.json', import.meta.url)).json() as { version: string, dependencies: Record<string, string>, devDependencies: Record<string, string> }
   expect(await templateVersions()).toEqual({
-    newt: `^${await version()}`,
+    newt: `^${version}`,
     zod: devDependencies.zod!,
     eslint: devDependencies.eslint!,
     bunTypes: devDependencies['@types/bun']!,

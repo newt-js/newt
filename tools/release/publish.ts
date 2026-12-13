@@ -3,16 +3,11 @@ import { $ }           from 'bun'
 import { join }        from 'node:path'
 // --------------------------------------------------------
 import { PACKAGES }    from './packages'
-import { publishedAt } from './published-at'
-
-const ROOT = join(import.meta.dir, '../..')
+import { ROOT }        from './packages'
+import { publishedAt } from './packages'
+import { refuse }      from './packages'
 
 const publishing = Bun.argv.includes('--publish')
-
-const refuse = (why: string): never => {
-  console.error(why)
-  process.exit(1)
-}
 
 const versions = await Promise.all(PACKAGES.map(async ({ folder }) => (await Bun.file(join(ROOT, folder, 'package.json')).json() as { version: string }).version))
 if (new Set(versions).size !== 1) refuse(`The packages are not at one version (${versions.join(', ')}): bun run release:version <version>`)

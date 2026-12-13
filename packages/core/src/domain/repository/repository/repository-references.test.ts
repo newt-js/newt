@@ -5,10 +5,10 @@ import { z }                 from 'zod'
 // --------------------------------------------------------
 import { MemoryDatabase }    from '../../../adapters/database/memory/memory-database/memory-database'
 import { Entity }            from '../../entity/entity/entity'
-import { ReferenceNotFound } from '../../errors/reference-not-found/reference-not-found'
+import { ReferenceNotFound } from '../../errors/errors'
 import type { Loads }        from '../../module/resolve-reference/resolve-reference'
 import { resolveReference }  from '../../module/resolve-reference/resolve-reference'
-import type { Records }      from '../records/records'
+import type { Records }      from '../records'
 import { Repository }        from './repository'
 import type { ResolvedRow }  from './repository'
 

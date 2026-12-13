@@ -1,2 +1,2 @@
-export * from './define-scope'
-export * from './scope'
+export type { Scope }  from './scope'
+export { defineScope } from './scope'

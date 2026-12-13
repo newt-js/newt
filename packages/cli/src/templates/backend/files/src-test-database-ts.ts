@@ -1,4 +1,4 @@
-import type { DatabaseKind } from '../../stores/store-databases'
+import type { DatabaseKind } from '../../stores/stores'
 
 const SERVERS = {
   postgres: { constants: '', className: 'PostgresDatabase', module: 'postgres', create: '`CREATE DATABASE "${name}"`', drop: '`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`' },

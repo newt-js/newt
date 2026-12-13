@@ -1,6 +1,6 @@
-import type { ModuleNames } from '../../names/module-names/module-names'
-import type { PieceNames }  from '../../names/piece-names/piece-names'
-import { fittedCall }       from '../fitted-call/fitted-call'
+import type { ModuleNames } from '../../names/names'
+import type { PieceNames }  from '../../names/names'
+import { fittedCall }       from '../code/code'
 
 /** The input of a use case, in the module's contract: its schema, with the fields it takes from the entity's, and its type under it. */
 export function useCaseInput({ type }: ModuleNames, useCase: PieceNames): string {

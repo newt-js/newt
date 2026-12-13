@@ -13,7 +13,7 @@ async function call(params: unknown): Promise<unknown> {
 const used = script.call === undefined ? null : await call(script.call)
 await Bun.sleep(script.wait ?? 0)
 const guide = await Bun.file(after('--system-prompt-file')).text()
-const said = JSON.stringify({ guide, used, args, env: Object.keys(Bun.env), folder: process.cwd() })
+const said = JSON.stringify({ guide, prompt, used, args, env: Object.keys(Bun.env), folder: process.cwd() })
 console.log(script.print ?? JSON.stringify({ type: 'result', subtype: 'success', is_error: script.isError ?? false, result: said }))
 
 export {}

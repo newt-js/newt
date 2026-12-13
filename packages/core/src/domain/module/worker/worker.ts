@@ -1,5 +1,5 @@
-import type { EventMeta }   from '../../events/event/event-meta'
-import type { EventSource } from '../../events/subscription/event-source'
+import type { EventSource } from '../../events/event-bus'
+import type { EventMeta }   from '../../events/event/event-record'
 
 /**
  * What a module runs on an event of another: one use case of its own, given what the event carries. A class of

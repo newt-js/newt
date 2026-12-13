@@ -3,7 +3,6 @@ import type { RedisOptions } from 'bun'
 // --------------------------------------------------------
 import type { Cluster }      from '../../../../application/cluster/cluster'
 import { log }               from '../../../../application/platform/log/log'
-import { pause }             from '../pause/pause'
 
 const INCREMENT = `local value = redis.call('INCRBY', KEYS[1], ARGV[1])
 redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -99,7 +98,7 @@ export class ValkeyCluster implements Cluster {
       log.warn('[ValkeyCluster] lost its connection, connecting again', { error })
       void (async () => {
         for (let wait = RECONNECT_FIRST_MS; !this.closing && !client.connected; wait = Math.min(wait * 2, RECONNECT_MOST_MS)) {
-          await pause(wait)
+          await Bun.sleep(wait)
           if (!this.closing && !client.connected) {
             await client.connect().catch(() => {})
           }

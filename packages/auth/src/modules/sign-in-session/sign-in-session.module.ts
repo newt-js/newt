@@ -3,6 +3,9 @@ import { Module }                                        from '@newt-js/core'
 import { UseCase }                                       from '@newt-js/core'
 import type { ContextBase }                              from '@newt-js/core/application'
 // --------------------------------------------------------
+import { AUTH_SLUG }                                     from '../../own-application'
+import { hashOf }                                        from '../../tokens'
+import { randomToken }                                   from '../../tokens'
 import { ApplicationNotFound }                           from '../application'
 import { SignInAttemptExpired }                          from '../sign-in-attempt'
 import { SignInStep }                                    from './attributes/sign-in-step'
@@ -26,21 +29,12 @@ import { sessionCookieOf }                               from './sign-in-session
 import { SignInSession_EndOf_On_UserCredential_Updated } from './workers/sign-in-session.end-of.on.user-credential.updated'
 import { SignInSession_EndOf_On_User_AccessRevoked }     from './workers/sign-in-session.end-of.on.user.access-revoked'
 
-/** auth's own application: its console is at a host of no other. */
-const AUTH_SLUG = 'auth'
-
-/** Only the hash of a token is kept: a leaked table opens no session. */
-function hashOf(token: string): string {
-  return new Bun.CryptoHasher('sha256').update(token).digest('hex')
-}
-
 /** The sessions of those who signed in: opened by a completed attempt, read back by its cookie. */
 export class SignInSession_Module extends Module {
 
   static initialize(base: ContextBase, deps: SignInSession_Deps): SignInSession_Module {
     const repository = new SignInSession_Repository(base, deps)
-    const module = new SignInSession_Module(base, repository, deps)
-    return module
+    return new SignInSession_Module(base, repository, deps)
   }
 
   readonly endOfOnUserCredentialUpdated = new SignInSession_EndOf_On_UserCredential_Updated()
@@ -74,7 +68,7 @@ export class SignInSession_Module extends Module {
     if (now >= new Date(attempt.expiresAt)) {
       throw new SignInAttemptExpired()
     }
-    const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+    const token = randomToken()
     const session = SignInSession.open({
       application: attempt.application,
       user: attempt.user!,
@@ -153,9 +147,7 @@ export class SignInSession_Module extends Module {
     const { userId, openedUntil } = SignInSessionEndOfInput.parse(input)
     const now = this.base.clock.now()
     const alive = await this.repository.find({ userId, endedAt: null, createdAt: { lte: openedUntil }, expiresAt: { gt: now.toISOString() } })
-    for (const session of alive) {
-      session.end(now)
-    }
+    alive.forEach(each => each.end(now))
     await this.repository.persist(alive)
   }
 

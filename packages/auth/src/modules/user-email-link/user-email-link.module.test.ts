@@ -1,21 +1,18 @@
 import type { RowOf }           from '@newt-js/core'
 import type { TestContext }     from '@newt-js/core/application/testing'
-import { testContext }          from '@newt-js/core/application/testing'
-import { MemoryCluster }        from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }       from '@newt-js/core/database/sqlite'
 import { HttpRouter }           from '@newt-js/core/http'
 import { afterEach }            from 'bun:test'
 import { beforeEach }           from 'bun:test'
 import { expect }               from 'bun:test'
 import { spyOn }                from 'bun:test'
 import { test }                 from 'bun:test'
-import { join }                 from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }         from '../../auth.context'
+import { authTestContext }      from '../../testing'
+import { jsonRequest }          from '../../testing'
 import { InvalidUserEmailLink } from './errors/invalid-user-email-link'
 import type { UserEmailLink }   from './user-email-link'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
 const THREE_DAYS = 3 * 24 * 60 * 60 * 1000
 
 let context: TestContext
@@ -23,13 +20,7 @@ let router: HttpRouter
 let composed: Auth_Context
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   router.authenticateWith(async () => ({ userId: 'tester' }))
   composed = Auth_Context.initialize(context.base)
@@ -92,11 +83,7 @@ test('an email that fails to go is sent again, and only the link that went is ke
 })
 
 function resend(userId: string) {
-  return router.answer(new Request('http://backend.test/auth/api/user-email-links', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ userId }),
-  }))
+  return router.answer(jsonRequest('POST', 'http://backend.test/auth/api/user-email-links', { userId }))
 }
 
 test('an admin sends a new access email once the link expired, and only the new link works', async () => {

@@ -6,10 +6,10 @@ import { z }                      from 'zod'
 // --------------------------------------------------------
 import type { Agent }             from '../../../../domain/agent/agent/agent'
 import type { AgentConversation } from '../../../../domain/agent/agent/agent'
+import type { AgentMessage }      from '../../../../domain/agent/agent/agent'
 import type { AgentReply }        from '../../../../domain/agent/agent/agent'
 import type { AgentUsage }        from '../../../../domain/agent/agent/agent'
 import { AgentToolsServer }       from '../agent-tools-server/agent-tools-server'
-import { promptOf }               from '../prompt-of/prompt-of'
 
 /** Of our environment, what it needs to run and to find its own sign-in: the rest has our secrets. */
 const ENVIRONMENT = ['HOME', 'LANG', 'LOGNAME', 'PATH', 'TMPDIR', 'USER']
@@ -52,27 +52,15 @@ export type ClaudeCodeAgentOptions = {
 /** Claude Code without a screen (claude -p), with the sign-in of this computer: alone in an empty folder, with our tools and none of its own. */
 export class ClaudeCodeAgent implements Agent {
 
-  private readonly model: string | undefined
-  private readonly effort: ClaudeCodeAgentOptions['effort']
-  private readonly command: string[]
-  private readonly minutes: number
-  private readonly usd: number
-
-  constructor({ model, effort, command = ['claude'], minutes = 20, usd = 5 }: ClaudeCodeAgentOptions = {}) {
-    this.model = model
-    this.effort = effort
-    this.command = command
-    this.minutes = minutes
-    this.usd = usd
-  }
+  constructor(private readonly options: ClaudeCodeAgentOptions = {}) {}
 
   async answer(conversation: AgentConversation): Promise<AgentReply> {
     conversation.signal?.throwIfAborted()
     const folder = await mkdtemp(join(tmpdir(), 'newt-agent-'))
     const failed = new AbortController()
-    const server = AgentToolsServer.open({ tools: conversation.tools, onFailure: error => failed.abort(error) })
+    const server = new AgentToolsServer({ tools: conversation.tools, onFailure: error => failed.abort(error) })
     try {
-      const signals = [failed.signal, AbortSignal.timeout(this.minutes * 60_000), ...conversation.signal ? [conversation.signal] : []]
+      const signals = [failed.signal, AbortSignal.timeout((this.options.minutes ?? 20) * 60_000), ...conversation.signal ? [conversation.signal] : []]
       return await this.run(conversation, folder, server, AbortSignal.any(signals))
     } finally {
       await server.close()
@@ -86,10 +74,11 @@ export class ClaudeCodeAgent implements Agent {
     const headers = { Authorization: `Bearer ${server.token}` }
     await Bun.write(guideFile, guide)
     await Bun.write(toolsFile, JSON.stringify({ mcpServers: { newt: { type: 'http', url: server.url, headers } } }))
+    const { model, effort, command = ['claude'], usd = 5 } = this.options
     const child = Bun.spawn([
-      ...this.command, '-p',
-      ...this.model ? ['--model', this.model] : [],
-      ...this.effort ? ['--effort', this.effort] : [],
+      ...command, '-p',
+      ...model ? ['--model', model] : [],
+      ...effort ? ['--effort', effort] : [],
       '--system-prompt-file', guideFile,
       '--tools', '',
       '--strict-mcp-config', '--mcp-config', toolsFile,
@@ -97,7 +86,7 @@ export class ClaudeCodeAgent implements Agent {
       '--setting-sources', '',
       '--disable-slash-commands',
       '--no-session-persistence',
-      '--max-budget-usd', String(this.usd),
+      '--max-budget-usd', String(usd),
       '--output-format', 'json',
     ], { cwd: folder, env: environment(), stdin: new Blob([promptOf(messages)]), stdout: 'pipe', stderr: 'pipe' })
     const started = performance.now()
@@ -155,4 +144,13 @@ function jsonIn(out: string): unknown {
   } catch {
     return null
   }
+}
+
+/** A conversation as one prompt, which is all the CLI is told: each message in a line, so that none passes for another. */
+function promptOf(messages: AgentMessage[]): string {
+  const lines = messages.map(({ author, text }) => JSON.stringify({ from: author ?? 'you', text }))
+  const before = lines.slice(0, -1)
+  const last = lines.at(-1) ?? ''
+  const said = before.length === 0 ? [] : ['The conversation so far, a message in each line, the oldest first:', before.join('\n')]
+  return [...said, 'The message you answer:', last].join('\n\n')
 }

@@ -1,6 +1,6 @@
 import { z }           from 'zod'
 // --------------------------------------------------------
-import { now }         from '../../clock/now/now'
+import { now }         from '../../clock/clock'
 import { ValueObject } from '../value-object/value-object'
 
 const DAY_MS = 24 * 60 * 60 * 1000

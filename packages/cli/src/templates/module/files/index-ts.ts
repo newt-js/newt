@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 
 /** What a module offers the others, name by name: the type of its module, its DTOs and its errors. */
 export function indexTs({ folder, type }: ModuleNames): string {

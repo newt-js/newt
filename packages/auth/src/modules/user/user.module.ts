@@ -7,6 +7,7 @@ import { currentActor }                      from '@newt-js/core'
 import { mapPage }                           from '@newt-js/core'
 import type { ContextBase }                  from '@newt-js/core/application'
 // --------------------------------------------------------
+import { AUTH_SLUG }                         from '../../own-application'
 import { ApplicationId }                     from './attributes/application-id'
 import { UserId }                            from './attributes/user-id'
 import { OwnAccess }                         from './errors/own-access'
@@ -31,18 +32,11 @@ import { User_Repository }                   from './user.repository'
 import { registerUserRoutes }                from './user.routes'
 import { User_SignUp_On_UserSignUp_Created } from './workers/user.sign-up.on.user-sign-up.created'
 
-/** The slug of auth's own application, which its first migration creates. */
-const AUTH_SLUG = 'auth'
-
 export class User_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: User_Deps,
-  ): User_Module {
+  static initialize(base: ContextBase, deps: User_Deps): User_Module {
     const repository = new User_Repository(base, deps)
-    const module = new User_Module(base, repository, deps)
-    return module
+    return new User_Module(base, repository, deps)
   }
 
   readonly signUpOnUserSignUpCreated = new User_SignUp_On_UserSignUp_Created()
@@ -84,10 +78,7 @@ export class User_Module extends Module {
   /** An admin takes someone's access to its application away. Its row stays: let in again, it is the same user. */
   @UseCase()
   async revokeAccess(id: string): Promise<void> {
-    const [user] = await this.repository.find({ id: new UserId(id) }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+    const user = await this.load(new UserId(id))
     if (user.id === currentActor().userId) {
       throw new OwnAccess()
     }
@@ -128,10 +119,7 @@ export class User_Module extends Module {
   @UseCase()
   async rename(input: UserRenameInput): Promise<void> {
     const { id, name } = UserRenameInput.parse(input)
-    const [user] = await this.repository.find({ id }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+    const user = await this.load(id)
     user.rename(name)
     await this.repository.persist(user)
   }
@@ -139,10 +127,7 @@ export class User_Module extends Module {
   /** The user proved the email is its own. Verifying twice changes nothing. */
   @UseCase()
   async verifyEmail(id: string): Promise<void> {
-    const [user] = await this.repository.find({ id: new UserId(id) }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+    const user = await this.load(new UserId(id))
     user.verifyEmail()
     await this.repository.persist(user)
   }
@@ -172,14 +157,7 @@ export class User_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<UserDTO> {
-    const [user] = await this.repository.find(
-      { id: new UserId(id) },
-      { limit: 1 },
-    )
-    if (!user) {
-      throw new UserNotFound()
-    }
-    return user.toDTO()
+    return (await this.load(new UserId(id))).toDTO()
   }
 
   @UseCase()
@@ -205,6 +183,14 @@ export class User_Module extends Module {
       { newestFirst: true },
     )
     return mapPage(found, each => each.toDTO())
+  }
+
+  private async load(id: UserId): Promise<User> {
+    const [user] = await this.repository.find({ id }, { limit: 1 })
+    if (!user) {
+      throw new UserNotFound()
+    }
+    return user
   }
 
 }

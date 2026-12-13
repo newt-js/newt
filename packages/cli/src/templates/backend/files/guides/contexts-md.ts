@@ -1,5 +1,5 @@
-import type { DatabaseKind } from '../../../stores/store-databases'
-import type { FilesKind }    from '../../../stores/store-files'
+import type { DatabaseKind } from '../../../stores/stores'
+import type { FilesKind }    from '../../../stores/stores'
 import type { Stores }       from '../../../stores/stores'
 
 const DATABASE_ROWS: Record<DatabaseKind, string[]> = {

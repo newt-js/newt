@@ -1,4 +1,4 @@
-import { ReferenceNotFound } from '../../errors/reference-not-found/reference-not-found'
+import { ReferenceNotFound } from '../../errors/errors'
 import { plain }             from '../../value-objects/plain/plain'
 import type { ValueObject }  from '../../value-objects/value-object/value-object'
 

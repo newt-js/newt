@@ -1,6 +1,6 @@
 import { z }           from 'zod'
 // --------------------------------------------------------
-import { now }         from '../../clock/now/now'
+import { now }         from '../../clock/clock'
 import { ValueObject } from '../value-object/value-object'
 
 /** A moment, in ISO 8601 and UTC, `2026-12-31T23:59:59.000Z`, to extend: `class ShippedAt extends Instant`. */

@@ -2,9 +2,12 @@ import { describe }      from 'bun:test'
 import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 // --------------------------------------------------------
-import { indexOfTokens } from '../index-of-tokens/index-of-tokens'
-import { sameCode }      from '../same-code/same-code'
 import { codeTokens }    from './code-tokens'
+import { indexOfTokens } from './code-tokens'
+
+const texts = (code: string) => codeTokens(code).map(token => token.text)
+
+const sameCode = (one: string, other: string) => Bun.deepEquals(texts(one), texts(other))
 
 describe('codeTokens', () => {
   test('quotes, semicolons, spaces and last commas do not count', () => {

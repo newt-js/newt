@@ -4,10 +4,10 @@ import { test }             from 'bun:test'
 import { dirname }          from 'node:path'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import type { FileChange }  from '../../../commands/command'
+import type { FileChange }  from '../../../changes/apply-change/apply-change'
 import { defineCommand }    from '../../../commands/command'
-import { checkGenerated }   from '../../../testing/check-generated/check-generated'
-import { generate }         from '../../../testing/generate/generate'
+import { checkGenerated }   from '../../../testing/testing'
+import { generate }         from '../../../testing/testing'
 import { templateVersions } from '../../template-versions/template-versions'
 import { backendTemplate }  from './backend-template'
 

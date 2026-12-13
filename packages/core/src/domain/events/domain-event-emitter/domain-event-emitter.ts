@@ -1,15 +1,22 @@
 import type { z }                from 'zod'
 // --------------------------------------------------------
 import type { Plain }            from '../../value-objects/plain/plain'
-import type { EventBus }         from '../bus/event-bus'
+import type { EventBus }         from '../event-bus'
+import type { Subscription }     from '../event-bus'
 import { eventOfQueue }          from '../event-of-queue/event-of-queue'
+import type { DomainEventClass } from '../event/domain-event'
 import type { EventSchema }      from '../event/domain-event'
-import type { DomainEventClass } from '../event/domain-event-class'
-import type { EventMeta }        from '../event/event-meta'
-import type { Json }             from '../event/json'
-import type { PublishedEvent }   from '../event/published-event'
-import { EVENT_EMITTER_BRAND }   from '../is-event-emitter/is-event-emitter'
-import type { Subscription }     from '../subscription/subscription'
+import type { EventMeta }        from '../event/event-record'
+import type { Json }             from '../event/event-record'
+import type { PublishedEvent }   from '../event/event-record'
+
+export const EVENT_EMITTER_BRAND: unique symbol = Symbol.for('@newt-js/core/event-emitter')
+
+export type BrandedEventEmitter = { readonly name: string }
+
+export function isEventEmitter(value: unknown): value is BrandedEventEmitter {
+  return typeof value === 'object' && value !== null && (value as { [EVENT_EMITTER_BRAND]?: unknown })[EVENT_EMITTER_BRAND] === true
+}
 
 /** What a handler is given of an event of the class `C`: what its schema makes of a payload. */
 export type PayloadOf<C> = C extends DomainEventClass<infer P> ? P : never

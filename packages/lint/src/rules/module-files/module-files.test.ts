@@ -1,17 +1,16 @@
 import { mkdirSync }     from 'node:fs'
-import { mkdtempSync }   from 'node:fs'
 import { writeFileSync } from 'node:fs'
-import { tmpdir }        from 'node:os'
 import { join }          from 'node:path'
 // --------------------------------------------------------
 import { MODULE }        from '../../testing/testing'
 import { TEMPLATE }      from '../../testing/testing'
 import { asRule }        from '../../testing/testing'
+import { emptyFolder }   from '../../testing/testing'
 import { tester }        from '../../testing/testing'
 import { moduleFiles }   from './module-files'
 
 /** A module whose other entity, a board's counter, has its repository beside it; its orphan has none. */
-const CARD = join(mkdtempSync(join(tmpdir(), 'newt-lint-files-')), 'src/contexts/boards/modules/card')
+const CARD = join(emptyFolder(), 'src/contexts/boards/modules/card')
 mkdirSync(CARD, { recursive: true })
 for (const file of ['card-counter.ts', 'card-counter.repository.ts', 'card-orphan.ts']) writeFileSync(join(CARD, file), '')
 

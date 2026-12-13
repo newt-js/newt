@@ -2,8 +2,8 @@ import { describe }          from 'bun:test'
 import { expect }            from 'bun:test'
 import { test }              from 'bun:test'
 // --------------------------------------------------------
-import { MAX_IN }            from '../../criteria/filter/max-in'
-import { ReferenceNotFound } from '../../errors/reference-not-found/reference-not-found'
+import { MAX_IN }            from '../../criteria/filter/define-filter/define-filter'
+import { ReferenceNotFound } from '../../errors/errors'
 import { resolveReference }  from './resolve-reference'
 
 type Project = { id: string, name: string }

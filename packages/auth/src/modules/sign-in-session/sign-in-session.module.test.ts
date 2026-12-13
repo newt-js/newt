@@ -1,25 +1,19 @@
 import { DuplicateValue }            from '@newt-js/core'
 import type { TestContext }          from '@newt-js/core/application/testing'
-import { testContext }               from '@newt-js/core/application/testing'
-import { MemoryCluster }             from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }            from '@newt-js/core/database/sqlite'
 import { HttpRouter }                from '@newt-js/core/http'
 import { afterEach }                 from 'bun:test'
 import { beforeEach }                from 'bun:test'
 import { expect }                    from 'bun:test'
 import { test }                      from 'bun:test'
-import { join }                      from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }              from '../../auth.context'
-import { authenticate }              from '../../authenticate'
+import { AUTH }                      from '../../testing'
+import { authTestContext }           from '../../testing'
+import { jsonRequest }               from '../../testing'
 import { SignInAttemptExpired }      from '../sign-in-attempt'
 import { SignInNotCompleted }        from './errors/sign-in-not-completed'
 import type { SignInSession_Module } from './sign-in-session.module'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-const JSON_HEADERS = { 'content-type': 'application/json' }
-/** auth's own application, which the first migration creates. */
-const AUTH = '01a1f4f7-41e3-755d-adb7-298eb0bc0198'
 /** Where auth's own application is, as AUTH_APPLICATIONS_URL says in these tests. */
 const AUTH_HOST = 'auth.test'
 const ADMIN = { email: 'admin@example.com', name: 'Admin' }
@@ -34,17 +28,11 @@ let signInSessions: SignInSession_Module
 let adminId: string
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   composed = Auth_Context.initialize(context.base)
   signInSessions = composed['signInSession']
-  router.authenticateWith(authenticate(signInSessions))
+  router.authenticateWith(composed.authenticator())
   const admin = await composed['user'].createFirstAdmin(ADMIN)
   adminId = admin.id
   const firstPassword = { userId: admin.id, password: PASSWORD }
@@ -56,9 +44,7 @@ afterEach(() => context.close())
 /** A request to auth, at the subdomain of an application: auth's own unless told. */
 function call(method: string, path: string, body?: unknown, cookie?: string, host = AUTH_HOST) {
   const url = `http://${host}${router.prefix}${path}`
-  const headers = { ...body === undefined ? {} : JSON_HEADERS, ...cookie ? { cookie } : {} }
-  const init = { method, headers, ...body === undefined ? {} : { body: JSON.stringify(body) } }
-  return router.answer(new Request(url, init))
+  return router.answer(jsonRequest(method, url, body, cookie ? { cookie } : {}))
 }
 
 /** The id of an attempt of the admin, with every step done unless told otherwise. */

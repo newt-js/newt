@@ -1,28 +1,20 @@
-import { afterAll }                    from 'bun:test'
 import { describe }                    from 'bun:test'
 import { expect }                      from 'bun:test'
 import { test }                        from 'bun:test'
 import { mkdtempSync }                 from 'node:fs'
-import { rmSync }                      from 'node:fs'
 import { tmpdir }                      from 'node:os'
 import { join }                        from 'node:path'
 // --------------------------------------------------------
 import { describeFlowsContract }       from '../../../../application/database/contract/describe-flows-contract/describe-flows-contract'
 import { describeInboxContract }       from '../../../../application/database/contract/describe-inbox-contract/describe-inbox-contract'
 import { describeOutboxContract }      from '../../../../application/database/contract/describe-outbox-contract/describe-outbox-contract'
+import type { ContractRow }            from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
 import { describeRecordsContract }     from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
-import type { ContractRow }            from '../../../../domain/repository/contract/records-fixture'
 import { describeSqlDatabaseContract } from '../../sql/contract/describe-sql-database-contract/describe-sql-database-contract'
 import { SqliteDatabase }              from './sqlite-database'
 
 const migrations = join(import.meta.dir, '..', 'testing', 'fixtures')
-const folders: string[] = []
-const newFile = () => {
-  const folder = mkdtempSync(join(tmpdir(), 'newt-sqlite-'))
-  folders.push(folder)
-  return join(folder, 'data.db')
-}
-afterAll(() => folders.forEach(folder => rmSync(folder, { recursive: true, force: true })))
+const newFile = () => join(mkdtempSync(join(tmpdir(), 'newt-sqlite-')), 'data.db')
 
 describeRecordsContract('SqliteDatabase', {
   serial: true,

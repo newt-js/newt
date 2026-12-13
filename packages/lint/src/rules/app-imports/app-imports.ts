@@ -3,16 +3,14 @@ import { isBuiltin }       from 'node:module'
 // --------------------------------------------------------
 import { fromNewt }        from '../../ast/ast'
 import { isTypeOnly }      from '../../ast/ast'
-import { ROOT }            from '../../paths/paths'
 import { absolute }        from '../../paths/paths'
-import { contextOf }       from '../../paths/paths'
+import { appPlaceOf }      from '../../paths/paths'
 import { importsOf }       from '../../paths/paths'
 import { isModuleEntry }   from '../../paths/paths'
 import { moduleOfContext } from '../../paths/paths'
 import { real }            from '../../paths/paths'
 import { resolved }        from '../../paths/paths'
 import { rootOf }          from '../../paths/paths'
-import { slashed }         from '../../paths/paths'
 
 /**
  * A context's app imports its own files, the UI every app of the project shares (`ui`, when it has one), and only
@@ -33,12 +31,12 @@ export const appImports: TSESLint.RuleModule<'outside' | 'module' | 'server' | '
   },
   create(context) {
     const [{ folder: written, ui: writtenUi }] = context.options
+    const place = appPlaceOf(context, written)
+    if (!place) return {}
+    const own = place.context
     const folder = real(absolute(written, rootOf(context)))
     const ui = writtenUi === undefined ? null : real(absolute(writtenUi, rootOf(context)))
-    const own = contextOf(context.physicalFilename, folder)
-    if (!own || own === ROOT) return {}
     const app = `${folder}/${own}/app`
-    if (!real(slashed(context.physicalFilename)).startsWith(`${app}/`)) return {}
     return importsOf((node, specifier) => {
       const path = resolved(context, specifier)
       const data = { path: specifier, context: own }

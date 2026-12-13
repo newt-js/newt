@@ -1,10 +1,17 @@
-import type { EntitySchema }   from '../../entity/entity-schema'
 import { Entity }              from '../../entity/entity/entity'
-import { forRepository }       from '../../entity/for-repository/for-repository'
-import type { FlowCall }       from '../../flow/flow-call'
-import type { Flows }          from '../../flow/flows'
-import type { RepositoryDeps } from '../repository-deps'
-import type { SaveHooks }      from '../save-hooks'
+import type { EntitySchema }   from '../../entity/entity/entity'
+import { forRepository }       from '../../entity/entity/entity'
+import type { FlowCall }       from '../../flow/flows'
+import type { RepositoryDeps } from '../repository/repository'
+
+export type SaveHooks = {
+  before?: () => void | Promise<void>
+  /** Flows of its module to run once it commits, kept in its transaction: each one apart from the others. */
+  defer?: readonly FlowCall[] | undefined
+} & (
+  | { after?: undefined, guard?: string[] | undefined }
+  | { after: () => void | Promise<void>, guard: string[] }
+)
 
 /**
  * `<context>.<module>.<name>`: a guard's key is shared by the whole database, so it says whose it is.
@@ -37,10 +44,7 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
       await hooks.after?.()
       for (const entity of entities) {
         const events = entity[forRepository].takeEvents()
-        if (!changed.has(entity)) {
-          continue
-        }
-        for (const event of events) {
+        for (const event of changed.has(entity) ? events : []) {
           await this.deps.bus.publish(event)
         }
       }
@@ -53,7 +57,10 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
   }
 
   private async saving(guarded: string[] = [], defer: readonly FlowCall[] = [], fn: () => void | Promise<void>): Promise<void> {
-    const flows = defer.length > 0 ? this.flows() : undefined
+    const flows = defer.length > 0 ? this.deps.useCaseRunner?.flows : undefined
+    if (defer.length > 0 && !flows) {
+      throw new Error('A save defers flows in a context, which keeps them')
+    }
     const guard = flows ? [...guarded, ...flows.guardsOf(defer)] : guarded
     const misnamed = guard.find(key => !GUARD_KEY.test(key))
     if (misnamed !== undefined) {
@@ -71,13 +78,5 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
         this.deps.useCaseRunner?.checkGuardRule([...save.read])
       }
     })
-  }
-
-  private flows(): Flows {
-    const flows = this.deps.useCaseRunner?.flows
-    if (!flows) {
-      throw new Error('A save defers flows in a context, which keeps them')
-    }
-    return flows
   }
 }

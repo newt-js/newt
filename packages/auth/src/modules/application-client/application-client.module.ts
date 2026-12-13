@@ -6,6 +6,8 @@ import { UseCase }                              from '@newt-js/core'
 import { mapPage }                              from '@newt-js/core'
 import type { ContextBase }                     from '@newt-js/core/application'
 // --------------------------------------------------------
+import { hashOf }                               from '../../tokens'
+import { randomToken }                          from '../../tokens'
 import { ApplicationClient }                    from './application-client'
 import type { ApplicationClientDTO }            from './application-client.contract'
 import { ApplicationClientFilter }              from './application-client.contract'
@@ -23,21 +25,12 @@ import { ApplicationClient_Created }            from './events/application-clien
 import { ApplicationClient_Deleted }            from './events/application-client-deleted'
 import { ApplicationClient_Updated }            from './events/application-client-updated'
 
-/** A secret too long to guess needs no slow hash: SHA-256, as the tokens of sessions. */
-function hashOf(secret: string): string {
-  return new Bun.CryptoHasher('sha256').update(secret).digest('hex')
-}
-
 /** The programs that sign people in to an application. Its routes are the admin's. */
 export class ApplicationClient_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: ApplicationClient_Deps,
-  ): ApplicationClient_Module {
+  static initialize(base: ContextBase, deps: ApplicationClient_Deps): ApplicationClient_Module {
     const repository = new ApplicationClient_Repository(base, deps)
-    const module = new ApplicationClient_Module(base, repository, deps)
-    return module
+    return new ApplicationClient_Module(base, repository, deps)
   }
 
   readonly events = {
@@ -62,7 +55,7 @@ export class ApplicationClient_Module extends Module {
   async register(input: ApplicationClientRegisterInput): Promise<ApplicationClientRegisterOutput> {
     const { applicationId, postLogoutRedirectUris = [], backchannelLogoutUri = null, ...props } = ApplicationClientRegisterInput.parse(input)
     const application = await this.deps.application.get(applicationId.value)
-    const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+    const secret = randomToken()
     const client = ApplicationClient.register({ application, postLogoutRedirectUris, backchannelLogoutUri, secretHash: hashOf(secret), ...props })
     await this.repository.persist(client)
     return { client: client.toDTO(), secret }
@@ -70,21 +63,14 @@ export class ApplicationClient_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<ApplicationClientDTO> {
-    const [client] = await this.repository.find({ id: new ApplicationClientId(id) }, { limit: 1 })
-    if (!client) {
-      throw new ApplicationClientNotFound()
-    }
-    return client.toDTO()
+    return (await this.load(new ApplicationClientId(id))).toDTO()
   }
 
   /** Changes its name or its addresses; its secret stays. */
   @UseCase()
   async update(input: ApplicationClientUpdateInput): Promise<ApplicationClientDTO> {
     const { id, ...changes } = ApplicationClientUpdateInput.parse(input)
-    const [client] = await this.repository.find({ id }, { limit: 1 })
-    if (!client) {
-      throw new ApplicationClientNotFound()
-    }
+    const client = await this.load(id)
     client.update(changes)
     await this.repository.persist(client)
     return client.toDTO()
@@ -93,10 +79,7 @@ export class ApplicationClient_Module extends Module {
   /** Deleted for good: its secret is refused, it authorizes no one, and the tokens given to it are worth nothing. */
   @UseCase()
   async delete(id: string): Promise<void> {
-    const [client] = await this.repository.find({ id: new ApplicationClientId(id) }, { limit: 1 })
-    if (!client) {
-      throw new ApplicationClientNotFound()
-    }
+    const client = await this.load(new ApplicationClientId(id))
     client.delete()
     await this.repository.persist(client)
   }
@@ -122,6 +105,14 @@ export class ApplicationClient_Module extends Module {
     }
     const [client] = await this.repository.find({ id: parsed.data.clientId }, { limit: 1 })
     return client?.hasSecret(hashOf(parsed.data.secret)) ? client.toDTO() : null
+  }
+
+  private async load(id: ApplicationClientId): Promise<ApplicationClient> {
+    const [client] = await this.repository.find({ id }, { limit: 1 })
+    if (!client) {
+      throw new ApplicationClientNotFound()
+    }
+    return client
   }
 
 }

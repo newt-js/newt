@@ -6,8 +6,7 @@ import { tmpdir }   from 'node:os'
 import { join }     from 'node:path'
 // --------------------------------------------------------
 import { PACKAGES } from './packages'
-
-const ROOT = join(import.meta.dir, '../..')
+import { ROOT }     from './packages'
 
 /** What only newt's own tests use, which no package ships. */
 const TEST_ONLY = /\.test\.tsx?$|\/contract\/|\/fixtures[^/]*\/|\/database\/[^/]+\/testing\//
@@ -33,9 +32,7 @@ async function fromTarballs(project: string, tarballs: Record<string, string>): 
   const file = Bun.file(join(project, 'package.json'))
   const manifest = await file.json() as Manifest
   for (const field of ['dependencies', 'devDependencies'] as const) {
-    for (const name of Object.keys(manifest[field] ?? {})) {
-      if (tarballs[name]) manifest[field]![name] = tarballs[name]
-    }
+    for (const name of Object.keys(manifest[field] ?? {})) if (tarballs[name]) manifest[field]![name] = tarballs[name]
   }
   await Bun.write(file, `${JSON.stringify({ ...manifest, overrides: { ...manifest.overrides, ...tarballs } }, null, 2)}\n`)
 }
@@ -57,13 +54,9 @@ try {
   const app = join(work, 'shop')
   await fromTarballs(app, tarballs)
   await $`bun install`.cwd(app).quiet()
-  for (const args of [['add', 'context', 'sales'], ['add', 'module', 'sales/order'], ['add', 'use-case', 'sales/order', 'mark-paid']]) {
-    await $`bunx newt ${args}`.cwd(app).quiet()
-  }
+  for (const args of [['add', 'context', 'sales'], ['add', 'module', 'sales/order'], ['add', 'use-case', 'sales/order', 'mark-paid']]) await $`bunx newt ${args}`.cwd(app).quiet()
   await topTypescriptIs7(app)
-  for (const script of ['typecheck', 'test', 'lint']) {
-    await $`bun run ${script}`.cwd(app)
-  }
+  for (const script of ['typecheck', 'test', 'lint']) await $`bun run ${script}`.cwd(app)
   // A monorepo, hoisted as an older lockfile or linker = "hoisted" leaves it.
   await $`${join(tool, 'node_modules/.bin/create-newt')} mono --monorepo --backend apps/api`.cwd(work).quiet()
   const mono = join(work, 'mono')
@@ -72,9 +65,7 @@ try {
   await $`bun install --linker hoisted`.cwd(mono).quiet()
   await topTypescriptIs7(mono)
   await $`bunx newt add context sales`.cwd(join(mono, 'apps/api')).quiet()
-  for (const script of ['typecheck', 'test', 'lint']) {
-    await $`bun run ${script}`.cwd(mono)
-  }
+  for (const script of ['typecheck', 'test', 'lint']) await $`bun run ${script}`.cwd(mono)
   console.log(`The packed packages make a backend and a monorepo that pass their checks, with TypeScript 7 too${keep ? `: ${work}` : ''}`)
 } finally {
   if (!keep) await rm(work, { recursive: true, force: true })

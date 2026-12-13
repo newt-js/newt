@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 
 export function eventCreatedTs({ folder, name, type }: ModuleNames): string {
   return `import { DomainEvent } from '@newt-js/core'

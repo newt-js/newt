@@ -6,21 +6,35 @@ import { rm }                        from 'node:fs/promises'
 import { dirname }                   from 'node:path'
 import { join }                      from 'node:path'
 // --------------------------------------------------------
+import type { FilesAdapter }         from '../../../../application/data/data'
+import { envNameOf }                 from '../../../../application/data/data'
+import { requiredEnv }               from '../../../../application/data/data'
 import type { Clock }                from '../../../../domain/clock/clock'
-import { systemClock }               from '../../../../domain/clock/system-clock/system-clock'
-import type { DownloadUrlOptions }   from '../../../../domain/file-storage/adapter/download-url-options'
-import type { OpenFile }             from '../../../../domain/file-storage/adapter/open-file'
-import type { PutOptions }           from '../../../../domain/file-storage/adapter/put-options'
-import type { StorageAdapter }       from '../../../../domain/file-storage/adapter/storage-adapter'
-import type { StoredFile }           from '../../../../domain/file-storage/adapter/stored-file'
-import type { UploadAddress }        from '../../../../domain/file-storage/adapter/upload-address'
-import type { UploadAddressOptions } from '../../../../domain/file-storage/adapter/upload-address-options'
-import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
-import { mediaType }                 from '../../../../domain/file-storage/media-type/media-type'
-import { assertStorageKey }          from '../../../../domain/file-storage/storage-key/storage-key'
-import { NEVER_RUNS }                from '../answer/answer'
-import { answer }                    from '../answer/answer'
-import type { LocalStorageOptions }  from '../local-storage-options'
+import { systemClock }               from '../../../../domain/clock/clock'
+import { contentDisposition }        from '../../../../domain/file-storage/content-type/content-type'
+import { mediaType }                 from '../../../../domain/file-storage/content-type/content-type'
+import type { DownloadUrlOptions }   from '../../../../domain/file-storage/storage-adapter'
+import type { OpenFile }             from '../../../../domain/file-storage/storage-adapter'
+import type { PublicStorageAdapter } from '../../../../domain/file-storage/storage-adapter'
+import type { PutOptions }           from '../../../../domain/file-storage/storage-adapter'
+import type { StorageAdapter }       from '../../../../domain/file-storage/storage-adapter'
+import type { StoredFile }           from '../../../../domain/file-storage/storage-adapter'
+import type { UploadAddress }        from '../../../../domain/file-storage/storage-adapter'
+import type { UploadAddressOptions } from '../../../../domain/file-storage/storage-adapter'
+import { assertStorageKey }          from '../../../../domain/file-storage/storage-adapter'
+import { MemoryStorage }             from '../../memory/memory-storage/memory-storage'
+
+export type LocalStorageOptions = {
+  folder: string
+  baseUrl: string
+  secret: string
+  clock?: Clock | undefined
+}
+
+/** What it answers never runs: no sniffing, sandboxed. */
+const NEVER_RUNS = { 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'" }
+
+const answer = (status: number) => new Response(null, { status, headers: NEVER_RUNS })
 
 const MIN_SECRET = 32
 const TYPES = '.types'
@@ -28,6 +42,7 @@ const PARTS = '.parts'
 const OCTETS = 'application/octet-stream'
 const KEPT = '~'
 
+/** Files in a folder, served by its handler at addresses it signs with its secret. */
 export class LocalStorage implements StorageAdapter {
 
   protected readonly folder: string
@@ -158,21 +173,17 @@ export class LocalStorage implements StorageAdapter {
     const writer = Bun.file(part).writer()
     let size = 0
     try {
-      if (request.body) {
-        for await (const chunk of request.body) {
-          size += chunk.byteLength
-          if (size > expected) {
-            await writer.end()
-            await rm(part, { force: true })
-            return answer(413)
-          }
-          await writer.write(chunk)
+      for await (const chunk of request.body ?? []) {
+        size += chunk.byteLength
+        if (size > expected) {
+          break
         }
+        await writer.write(chunk)
       }
       await writer.end()
       if (size !== expected) {
         await rm(part, { force: true })
-        return answer(400)
+        return answer(size > expected ? 413 : 400)
       }
       await this.keep(part, key, contentType)
       return answer(200)
@@ -220,5 +231,52 @@ export class LocalStorage implements StorageAdapter {
 
   private partPath(): string {
     return join(this.folder, PARTS, crypto.randomUUID())
+  }
+}
+
+const PATH = '/files'
+const MAX_UPLOAD = 100 * 1024 * 1024
+
+/**
+ * A context's files on disk: in <CONTEXT>_FILES, or data/files/<context>, served by its
+ * router at /files with URLs signed with FILES_SECRET; in memory for its tests.
+ */
+export function localFiles(): FilesAdapter {
+  return {
+    open: async (context, { router, place }) => {
+      if (place === 'memory') return { private: new MemoryStorage() }
+      const files = await LocalStorage.open({
+        folder: Bun.env[`${envNameOf(context)}_FILES`] ?? `data/files/${context}`,
+        baseUrl: `${router.publicUrl()}${PATH}`,
+        secret: requiredEnv('FILES_SECRET'),
+      })
+      router.get(`${PATH}/*`, request => files.handler(request), { public: true })
+      router.put(`${PATH}/*`, request => files.handler(request), { public: true, maxBodyBytes: MAX_UPLOAD })
+      return { private: files }
+    },
+  }
+}
+
+/** Files in a folder anyone may read, at their address unsigned. */
+export class LocalPublicStorage extends LocalStorage implements PublicStorageAdapter {
+
+  static override async open(options: LocalStorageOptions): Promise<LocalPublicStorage> {
+    const storage = new LocalPublicStorage(options)
+    await storage.prepared()
+    return storage
+  }
+
+  url(key: string): string {
+    return `${this.baseUrl}/${key}`
+  }
+
+  protected override async serveUnsigned(key: string): Promise<Response> {
+    const stored = await this.stat(key)
+    const contentType = stored?.contentType ?? OCTETS
+    return this.serve(key, {
+      'content-type': contentType,
+      'content-disposition': contentDisposition(contentType, 'inline'),
+      'cache-control': 'public, max-age=86400',
+    })
   }
 }

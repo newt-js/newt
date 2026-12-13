@@ -2,14 +2,23 @@ import type { Rule }    from 'eslint'
 // --------------------------------------------------------
 import type { Context } from '../../paths/paths'
 import { isAlias }      from '../../paths/paths'
-import { compare }      from './compare/compare'
-import { isPackage }    from './is-package/is-package'
 
 type Statement = Rule.Node
 type Kind = 'import' | 'export'
 type Line = { kind: Kind, head: string, tail: string, path: string, name: string, alias: boolean }
 
 export const SEPARATOR = '// --------------------------------------------------------'
+
+const isPackage = (line: Line) => !line.path.startsWith('.')
+
+/** Texts by their code points, not by locale. */
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+/** Packages first; then local files, the ones that climb more folders first; then by path, then by name. */
+function compare(a: Line, b: Line): number {
+  const climbs = (line: Line) => (isPackage(line) ? 0 : -line.path.match(/^(\.\.\/)*/)![0].length / 3)
+  return Number(!isPackage(a)) - Number(!isPackage(b)) || climbs(a) - climbs(b) || byText(a.path, b.path) || byText(a.name, b.name)
+}
 
 export const importsAndExports: Rule.RuleModule = {
   meta: {

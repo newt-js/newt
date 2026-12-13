@@ -4,6 +4,8 @@ import { StaleVersion }                                            from '@newt-j
 import { UseCase }                                                 from '@newt-js/core'
 import type { ContextBase }                                        from '@newt-js/core/application'
 // --------------------------------------------------------
+import { hashOf }                                                  from '../../tokens'
+import { randomToken }                                             from '../../tokens'
 import type { ApplicationClientDTO }                               from '../application-client'
 import type { UserDTO }                                            from '../user'
 import { ApplicationClientId }                                     from './attributes/application-client-id'
@@ -30,15 +32,8 @@ import type { OauthAuthorizationUserInfoOutput }                   from './oauth
 import type { OauthAuthorization_Deps }                            from './oauth-authorization.deps'
 import { OauthAuthorization_Repository }                           from './oauth-authorization.repository'
 import { registerOauthAuthorizationRoutes }                        from './oauth-authorization.routes'
-import { sendLogoutToken }                                         from './services/send-logout-token'
 import { OauthAuthorization_SendLogout_On_UserCredential_Updated } from './workers/oauth-authorization.send-logout.on.user-credential.updated'
 import { OauthAuthorization_SendLogout_On_User_AccessRevoked }     from './workers/oauth-authorization.send-logout.on.user.access-revoked'
-
-
-/** Codes are long and random: SHA-256 is enough, as for the tokens of sessions. */
-function hashOf(code: string): string {
-  return new Bun.CryptoHasher('sha256').update(code).digest('hex')
-}
 
 /** Tokens are used and thrown away: five minutes, so taking access away takes five minutes at most. */
 const TOKEN_LIFETIME_S = 5 * 60
@@ -99,10 +94,22 @@ function problemOf(query: Record<string, string>): { error: string, error_descri
 /** An address with these parameters added to its query: a redirect_uri may already have one. */
 function withQuery(address: string, params: Record<string, string>): string {
   const url = new URL(address)
-  for (const [name, value] of Object.entries(params)) {
-    url.searchParams.set(name, value)
-  }
+  Object.entries(params).forEach(([name, value]) => url.searchParams.set(name, value))
   return url.href
+}
+
+/** How long a client has to take it. */
+const TIMEOUT_MS = 10_000
+
+/** Whether a client took its logout token (OpenID Connect Back-Channel Logout §2.5). */
+function sendLogoutToken({ address, token }: { address: string, token: string }): Promise<boolean> {
+  const sending = fetch(address, {
+    method: 'POST',
+    body: new URLSearchParams({ logout_token: token }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  return sending.then(response => response.ok, () => false)
 }
 
 /** OpenID Connect for each application: code + PKCE only, as OAuth 2.1 asks. */
@@ -110,8 +117,7 @@ export class OauthAuthorization_Module extends Module {
 
   static initialize(base: ContextBase, deps: OauthAuthorization_Deps): OauthAuthorization_Module {
     const repository = new OauthAuthorization_Repository(base, deps)
-    const module = new OauthAuthorization_Module(base, repository, deps)
-    return module
+    return new OauthAuthorization_Module(base, repository, deps)
   }
 
   readonly sendLogoutOnUserAccessRevoked = new OauthAuthorization_SendLogout_On_User_AccessRevoked()
@@ -139,7 +145,8 @@ export class OauthAuthorization_Module extends Module {
   /** The OpenID configuration of the application at a host: each one has its own issuer. */
   @UseCase()
   async discovery(host: string): Promise<OauthAuthorizationDiscoveryOutput> {
-    const issuer = await this.issuerAt(host)
+    const { url } = await this.deps.application.fromHost(host)
+    const issuer = `${url}${this.prefix}`
     return {
       issuer,
       authorization_endpoint: `${issuer}/oauth-authorizations/authorize`,
@@ -154,7 +161,7 @@ export class OauthAuthorization_Module extends Module {
       token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: ['RS256'],
-      scopes_supported: ['openid', 'email', 'profile'],
+      scopes_supported: SCOPES,
       claims_supported: ['iss', 'sub', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'amr', 'email', 'email_verified', 'name'],
       authorization_response_iss_parameter_supported: true,
       backchannel_logout_supported: true,
@@ -198,7 +205,7 @@ export class OauthAuthorization_Module extends Module {
       const signIn = await this.deps.application.signInUrl(application.slug)
       return { redirectTo: withQuery(signIn, { return_to: returnTo, ...hint === undefined ? {} : { login_hint: hint } }) }
     }
-    const code = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+    const code = randomToken()
     const authorization = OauthAuthorization.issue({
       client,
       user: session.user,
@@ -296,9 +303,7 @@ export class OauthAuthorization_Module extends Module {
     }
     const [user] = await this.deps.user.find({ id: new UserId(claims.sub).value, revokedAt: null })
     // A token of a client deleted since is worth nothing.
-    const clientId = ApplicationClientId.schema().safeParse(claims.client_id)
-    const [client] = clientId.success ? await this.deps.applicationClient.find({ id: clientId.data.value }) : []
-    if (!user || !client) {
+    if (!user || !await this.findClient(claims.client_id)) {
       throw new InvalidToken()
     }
     const scopes = typeof claims.scope === 'string' ? claims.scope.split(' ') : []
@@ -363,17 +368,16 @@ export class OauthAuthorization_Module extends Module {
 
   /** The client of a client_id; any other id, the same error as a redirect_uri it does not have. */
   private async clientOf(clientId: string | undefined): Promise<ApplicationClientDTO> {
-    const parsed = ApplicationClientId.schema().safeParse(clientId)
-    const [client] = parsed.success ? await this.deps.applicationClient.find({ id: parsed.data.value }) : []
+    const client = await this.findClient(clientId)
     if (!client) {
       throw new InvalidAuthorizationRequest()
     }
     return client
   }
 
-  private async issuerAt(host: string): Promise<string> {
-    const { url } = await this.deps.application.fromHost(host)
-    return `${url}${this.prefix}`
+  private async findClient(clientId: unknown): Promise<ApplicationClientDTO | undefined> {
+    const parsed = ApplicationClientId.schema().safeParse(clientId)
+    return parsed.success ? (await this.deps.applicationClient.find({ id: parsed.data.value }))[0] : undefined
   }
 
 }

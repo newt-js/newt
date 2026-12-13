@@ -1,4 +1,4 @@
-import type { UseCaseOptions } from '../use-case-options'
+import type { UseCaseOptions } from '../use-case-runner/use-case-runner'
 import { UseCaseRunner }       from '../use-case-runner/use-case-runner'
 
 export function UseCase(options?: UseCaseOptions) {

@@ -1,8 +1,15 @@
-import { createHash }         from 'node:crypto'
-import { z }                  from 'zod'
+import { createHash }      from 'node:crypto'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { Text }               from '../text/text'
-import { InvalidSecretToken } from './invalid-secret-token/invalid-secret-token'
+import { ValidationError } from '../../errors/errors'
+import { Text }            from '../text/text'
+
+export class InvalidSecretToken extends ValidationError {
+  readonly code = 'invalid_secret_token'
+  constructor() {
+    super('The token is not valid')
+  }
+}
 
 /** A random secret, as a sign-in token: 43 characters of base64url. Keep its `hash()`, never it. */
 export class SecretToken extends Text {

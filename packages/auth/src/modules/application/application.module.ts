@@ -6,6 +6,7 @@ import { UseCase }                         from '@newt-js/core'
 import { mapPage }                         from '@newt-js/core'
 import type { ContextBase }                from '@newt-js/core/application'
 // --------------------------------------------------------
+import { AUTH_SLUG }                       from '../../own-application'
 import { Application }                     from './application'
 import { ApplicationCreateInput }          from './application.contract'
 import type { ApplicationDTO }             from './application.contract'
@@ -23,10 +24,38 @@ import { Application_Created }             from './events/application-created'
 import { Application_RegistrationChanged } from './events/application-registration-changed'
 import { Application_Renamed }             from './events/application-renamed'
 import { Application_Updated }             from './events/application-updated'
-import { accessUrlOf }                     from './services/application-urls'
-import { applicationUrlOf }                from './services/application-urls'
-import { signInUrlOf }                     from './services/application-urls'
-import { slugAtHost }                      from './services/application-urls'
+
+/**
+ * Where applications are: auth's own at this address, and each other at a subdomain of it. The public address of the
+ * backend unless `.env` gives another, as auth's own is the people of whoever uses auth in its process.
+ */
+function base(): URL {
+  return new URL(Bun.env.AUTH_APPLICATIONS_URL || Bun.env.PUBLIC_URL || 'http://localhost:3000')
+}
+
+/** The slug of the application a host is of, or null when the host is neither the base's nor one subdomain of it. */
+function slugAtHost(host: string): string | null {
+  const lower = host.trim().toLowerCase()
+  if (lower === base().host) {
+    return AUTH_SLUG
+  }
+  const suffix = `.${base().host}`
+  const slug = lower.endsWith(suffix) ? lower.slice(0, -suffix.length) : ''
+  // auth's own is only at the base: at a subdomain too, it would have two addresses, and two sessions.
+  const isOtherApplication = slug !== AUTH_SLUG && /^[a-z0-9][a-z0-9-]*$/.test(slug)
+  return isOtherApplication ? slug : null
+}
+
+/** The address of an application: the base's for auth's own, a subdomain of it for any other. */
+function applicationUrlOf(slug: string): string {
+  const url = base()
+  return slug === AUTH_SLUG ? url.origin : `${url.protocol}//${slug}.${url.host}`
+}
+
+/** Where auth's app is at each address: `/auth` gives `/auth/sign-in`; the root, `/sign-in`. */
+function pageOf(slug: string, app: string, page: string): string {
+  return `${applicationUrlOf(slug)}${app.replace(/\/+$/, '')}/${page}`
+}
 
 /** How many slugs made from a name are looked for at once. */
 const SLUGS_AT_ONCE = 10
@@ -39,8 +68,7 @@ export class Application_Module extends Module {
     { app = '/' }: { app?: string } = {},
   ): Application_Module {
     const repository = new Application_Repository(base)
-    const module = new Application_Module(base, repository, app)
-    return module
+    return new Application_Module(base, repository, app)
   }
 
   readonly events = {
@@ -125,8 +153,7 @@ export class Application_Module extends Module {
   }
 
   private async isTaken(slug: string): Promise<boolean> {
-    const found = await this.repository.find({ slug }, { limit: 1 })
-    return found.length > 0
+    return (await this.repository.find({ slug }, { limit: 1 })).length > 0
   }
 
   /** The slug made from the name or, when taken, the first free `-2`, `-3`… */
@@ -160,7 +187,7 @@ export class Application_Module extends Module {
   /** Where an application's people sign in: auth's login page, at its subdomain. */
   @UseCase()
   async signInUrl(slug: string): Promise<string> {
-    return signInUrlOf(slug, this.app)
+    return pageOf(slug, this.app, 'sign-in')
   }
 
   /** The address of an application: auth's own at its base, each other at a subdomain of it. */
@@ -169,10 +196,10 @@ export class Application_Module extends Module {
     return applicationUrlOf(slug)
   }
 
-  /** Where an application's people set their password from an email link: auth's page, at its subdomain. */
+  /** Where an application's people set their password from an email link: auth's page, at its subdomain; the token goes in the fragment. */
   @UseCase()
   async accessUrl(slug: string): Promise<string> {
-    return accessUrlOf(slug, this.app)
+    return pageOf(slug, this.app, 'access')
   }
 
 }

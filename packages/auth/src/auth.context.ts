@@ -9,23 +9,21 @@ import type { Authenticator }        from '@newt-js/core/http'
 import type { Site }                 from '@newt-js/core/http'
 import { join }                      from 'node:path'
 // --------------------------------------------------------
-import { authenticate }              from './authenticate'
 import { ApplicationClient_Module }  from './modules/application-client/application-client.module'
 import { Application_Module }        from './modules/application/application.module'
 import { OauthAuthorization_Module } from './modules/oauth-authorization/oauth-authorization.module'
 import { OauthSigningKey_Module }    from './modules/oauth-signing-key/oauth-signing-key.module'
 import { SignInAttempt_Module }      from './modules/sign-in-attempt/sign-in-attempt.module'
 import { SignInSession_Module }      from './modules/sign-in-session/sign-in-session.module'
+import { sentCookieOf }              from './modules/sign-in-session/sign-in-session.routes'
 import { UserCredential_Module }     from './modules/user-credential/user-credential.module'
 import { UserEmailLink_Module }      from './modules/user-email-link/user-email-link.module'
 import { UserPasswordReset_Module }  from './modules/user-password-reset/user-password-reset.module'
 import { UserSignUp_Module }         from './modules/user-sign-up/user-sign-up.module'
 import { User_Module }               from './modules/user/user.module'
+import { AUTH_SLUG }                 from './own-application'
 
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
-
-/** auth's own application: the people of whoever uses auth in its process, as studio's panel does. */
-const OWN_SLUG = 'auth'
 
 /** Someone of auth's own application, as the context that uses it in its process copies it. */
 export type Auth_Person = { id: string, email: string | null, emailVerified: boolean, name: string }
@@ -38,42 +36,14 @@ export class Auth_Context extends BoundedContext {
     { app = '/' }: { app?: string } = {},
   ): Auth_Context {
     const application = Application_Module.initialize(base, { app })
-    const userSignUp = UserSignUp_Module.initialize(base, {
-      application,
-    })
-    const userPasswordReset = UserPasswordReset_Module.initialize(base, {
-      application,
-    })
-    const user = User_Module.initialize(base, {
-      application,
-      userSignUp,
-    })
-    const userEmailLink = UserEmailLink_Module.initialize(base, {
-      application,
-      user,
-      userPasswordReset,
-      userSignUp,
-    })
-    const applicationClient = ApplicationClient_Module.initialize(base, {
-      application,
-    })
-    const userCredential = UserCredential_Module.initialize(base, {
-      application,
-      applicationClient,
-      user,
-      userEmailLink,
-    })
-    const signInAttempt = SignInAttempt_Module.initialize(base, {
-      application,
-      user,
-      userCredential,
-    })
-    const signInSession = SignInSession_Module.initialize(base, {
-      signInAttempt,
-      application,
-      user,
-      userCredential,
-    })
+    const userSignUp = UserSignUp_Module.initialize(base, { application })
+    const userPasswordReset = UserPasswordReset_Module.initialize(base, { application })
+    const user = User_Module.initialize(base, { application, userSignUp })
+    const userEmailLink = UserEmailLink_Module.initialize(base, { application, user, userPasswordReset, userSignUp })
+    const applicationClient = ApplicationClient_Module.initialize(base, { application })
+    const userCredential = UserCredential_Module.initialize(base, { application, applicationClient, user, userEmailLink })
+    const signInAttempt = SignInAttempt_Module.initialize(base, { application, user, userCredential })
+    const signInSession = SignInSession_Module.initialize(base, { signInAttempt, application, user, userCredential })
     const oauthSigningKey = OauthSigningKey_Module.initialize(base)
     const oauthAuthorization = OauthAuthorization_Module.initialize(base, {
       application,
@@ -92,7 +62,9 @@ export class Auth_Context extends BoundedContext {
       signInSession,
       applicationClient,
       userEmailLink,
-      oauthSigningKey, oauthAuthorization, userSignUp,
+      oauthSigningKey,
+      oauthAuthorization,
+      userSignUp,
       userPasswordReset,
     })
   }
@@ -158,13 +130,16 @@ export class Auth_Context extends BoundedContext {
     const context = this.initialize(base, { app: site.app })
     // Tokens are signed by a key made here, once: signing one never writes.
     await context.oauthSigningKey.ensureActiveKey()
-    base.router.authenticateWith(authenticate(context.signInSession))
+    base.router.authenticateWith(context.authenticator())
     return context
   }
 
   /** Who is calling a context that uses auth in its process: the user of the session of auth's own application in its cookie. */
   authenticator(): Authenticator {
-    return authenticate(this.signInSession)
+    return async request => {
+      const token = request.cookies.get(sentCookieOf(AUTH_SLUG))
+      return token ? this.signInSession.actorOf({ token, applicationSlug: AUTH_SLUG }) : null
+    }
   }
 
   /** Someone of auth's own application, as it is now. */
@@ -179,13 +154,13 @@ export class Auth_Context extends BoundedContext {
    * it. Either goes on to `returnTo`.
    */
   async entrance({ email, returnTo }: { email: string, returnTo: string }): Promise<{ redirectTo: string }> {
-    const [own] = await this.application.find({ slug: OWN_SLUG })
+    const [own] = await this.application.find({ slug: AUTH_SLUG })
     const user = await this.user.proveEmail({ applicationId: own!.id, email })
     const credentials = await this.userCredential.find({ userId: user.id })
     if (credentials.length === 0) {
       return { redirectTo: (await this.userEmailLink.issue({ userId: user.id, returnTo })).address }
     }
-    const signIn = await this.application.signInUrl(OWN_SLUG)
+    const signIn = await this.application.signInUrl(AUTH_SLUG)
     return { redirectTo: `${signIn}?${new URLSearchParams({ login_hint: email, return_to: returnTo })}` }
   }
 

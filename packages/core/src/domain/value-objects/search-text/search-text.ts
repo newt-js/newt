@@ -1,9 +1,16 @@
-import { z }                 from 'zod'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { Text }              from '../text/text'
-import { InvalidSearchText } from './invalid-search-text/invalid-search-text'
+import { ValidationError } from '../../errors/errors'
+import { Text }            from '../text/text'
 
 const MAX_LENGTH = 100
+
+export class InvalidSearchText extends ValidationError<{ max: number }> {
+  readonly code = 'invalid_search_text'
+  constructor(max: number) {
+    super(`A search takes at most ${max} characters`, { max })
+  }
+}
 
 /** What someone types in a search box: trimmed, at most 100 characters, and empty too. */
 export class SearchText extends Text {

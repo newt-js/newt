@@ -2,28 +2,23 @@ import { DuplicateValue }          from '@newt-js/core'
 import { InvalidEntity }           from '@newt-js/core'
 import { NotFoundError }           from '@newt-js/core'
 import type { TestContext }        from '@newt-js/core/application/testing'
-import { testContext }             from '@newt-js/core/application/testing'
-import { MemoryCluster }           from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }          from '@newt-js/core/database/sqlite'
 import { HttpRouter }              from '@newt-js/core/http'
 import { afterEach }               from 'bun:test'
 import { beforeEach }              from 'bun:test'
 import { expect }                  from 'bun:test'
 import { test }                    from 'bun:test'
-import { join }                    from 'node:path'
 import { ZodError }                from 'zod'
 // --------------------------------------------------------
 import { Auth_Context }            from '../../auth.context'
+import { AUTH }                    from '../../testing'
+import { authTestContext }         from '../../testing'
+import { jsonRequest }             from '../../testing'
 import type { Application_Module } from '../application'
 import { SetupClosed }             from './errors/setup-closed'
 import { User }                    from './user'
 import type { UserDTO }            from './user.contract'
 import type { User_Module }        from './user.module'
 import { User_Repository }         from './user.repository'
-
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-/** auth's own application, which the first migration creates. */
-const AUTH = '01a1f4f7-41e3-755d-adb7-298eb0bc0198'
 
 const HOME = 'https://backoffice.test/'
 
@@ -35,12 +30,7 @@ let repository: User_Repository
 let signedIn: boolean
 
 beforeEach(async () => {
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
+  context = await authTestContext()
   router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
@@ -70,11 +60,7 @@ async function anotherApplication(): Promise<string> {
 
 function call(method: string, path: string, body?: unknown) {
   const url = `http://backend.test${router.prefix}${path}`
-  const json = body === undefined ? {} : {
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  }
-  return router.answer(new Request(url, { method, ...json }))
+  return router.answer(jsonRequest(method, url, body))
 }
 
 const ADMIN = { email: 'Admin@Example.com', name: 'Admin' }

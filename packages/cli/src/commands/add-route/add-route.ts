@@ -1,16 +1,36 @@
 import { join }            from 'node:path'
+import { default as ts }   from 'typescript'
 // --------------------------------------------------------
-import { moduleNames }     from '../../names/module-names/module-names'
-import { useCaseNames }    from '../../names/use-case-names/use-case-names'
-import { findModule }      from '../../project/find-module/find-module'
-import { routeFileWith }   from '../../project/route-file-with/route-file-with'
-import { useCaseOf }       from '../../project/use-case-of/use-case-of'
+import type { FileChange } from '../../changes/apply-change/apply-change'
+import { firstIn }         from '../../changes/code-changes/code-changes'
+import { moduleNames }     from '../../names/names'
+import { useCaseNames }    from '../../names/names'
+import { findModule }      from '../../project/project'
+import { useCaseOf }       from '../../project/project'
 import { routesHead }      from '../../templates/module/files/routes-ts'
 import { routeLine }       from '../../templates/pieces/route-ts'
 import { routeTest }       from '../../templates/pieces/route-ts'
-import type { FileChange } from '../command'
+import { BACKEND_OPTION }  from '../command'
+import { CommandError }    from '../command'
 import { defineCommand }   from '../command'
-import { CommandError }    from '../command-error/command-error'
+
+type RegisteredRoute = { file: string, handler: string }
+
+const shapeOf = (path: string) => path.replace(/:[^/]+/g, ':')
+
+/** The routes file under `src` that registers `method` at a path of the shape of `path`, whatever its params are called, with its handler's code; null when none does. `on`: the router or group it is on, `deps.workspace.routes.one`. */
+async function routeFileWith(src: string, method: string, path: string, on = 'router'): Promise<RegisteredRoute | null> {
+  for await (const file of new Bun.Glob('**/*.routes.ts').scan(src)) {
+    const source = ts.createSourceFile(file, await Bun.file(join(src, file)).text(), ts.ScriptTarget.Latest, true)
+    const found = firstIn(source, node => {
+      if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) || node.expression.name.text !== method || node.expression.expression.getText(source) !== on) return undefined
+      const [first, ...rest] = node.arguments
+      return first && ts.isStringLiteralLike(first) && shapeOf(first.text) === shapeOf(path) ? { file: join('src', file), handler: rest.map(each => each.getText(source)).join(', ') } : undefined
+    })
+    if (found) return found
+  }
+  return null
+}
 
 const USAGE = 'newt add route takes the module and the use case it calls, as in newt add route sales/order mark-paid'
 
@@ -32,14 +52,14 @@ export const ADD_ROUTE = defineCommand({
   options: {
     method: { type: 'string', value: 'method', description: `${METHODS.join(', ')}; post by default` },
     path: { type: 'string', value: 'path', description: "Its path under /<context>/api; /<module's plural>/:id/<use-case> by default" },
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args
     if (name === undefined || rest.length > 0) throw new CommandError(USAGE)
     const method = (options.method ?? 'post').toLowerCase()
     if (!METHODS.includes(method)) throw new CommandError(`'${options.method}' is not a method: ${METHODS.join(', ')}`)
-    const { backend, folder, module, context, modules } = await findModule(given, cwd, options.backend, USAGE)
+    const { backend, folder, module, context, modules, file } = await findModule(given, cwd, options.backend, USAGE)
     const useCase = useCaseNames(name)
     const full = options.path ?? `/${module.path}/:id/${useCase.folder}`
     if (!PATH.test(full)) throw new CommandError(`'${full}' is not a path: it starts with / and has letters, digits and / : _ - alone`)
@@ -55,25 +75,19 @@ export const ADD_ROUTE = defineCommand({
     // Under another module's thing, it hangs from that module's group, given by its deps.
     const parent = parentOf(full, module.folder, modules)
     if (parent && parent.rest === '') throw new CommandError(`'${full}' is ${parent.names.folder}'s own path: give the route a path under it, as ${full}/${module.path}`)
-    const deps = await Bun.file(join(cwd, folder, `${module.folder}.deps.ts`)).text().catch(() => '')
+    const deps = await Bun.file(join(cwd, file('.deps.ts'))).text().catch(() => '')
     if (parent && !new RegExp(`^\\s*${parent.names.module}\\s*:`, 'm').test(deps)) {
       throw new CommandError(`'${full}' is under ${parent.names.folder}, and ${module.folder} does not use it: let it with newt add deps ${given} ${parent.names.folder}, and newt hangs the route from its group`)
     }
     const on = parent ? `deps.${parent.names.module}.routes.one` : 'router'
     const path = parent ? parent.rest : full
-    const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const routes = await Bun.file(join(cwd, file('.routes.ts'))).text().catch(() => '')
     const found = useCaseOf(code, `${module.type}_Module`, useCase.camel)
-    if (!found) {
-      throw new CommandError(`${module.type}_Module has no use case ${useCase.camel}: add it with newt add use-case ${given} ${name}`)
-    }
-    const parameters = found.inputs
-    if (parameters > 1) {
-      throw new CommandError(`${useCase.camel} takes ${parameters} inputs, and a route gives one: write its route by hand in ${module.folder}.routes.ts`)
-    }
+    if (!found) throw new CommandError(`${module.type}_Module has no use case ${useCase.camel}: add it with newt add use-case ${given} ${name}`)
+    if (found.inputs > 1) throw new CommandError(`${useCase.camel} takes ${found.inputs} inputs, and a route gives one: write its route by hand in ${module.folder}.routes.ts`)
     const hasId = params.includes(':id')
-    const shape = { method, path, takesInput: parameters === 1, takesId: found.input === 'string', returnsNothing: found.returnsNothing, on }
+    const shape = { method, path, takesInput: found.inputs === 1, takesId: found.input === 'string', returnsNothing: found.returnsNothing, on }
     if (shape.takesInput && !hasId && ['get', 'delete'].includes(method)) {
       throw new CommandError(`${useCase.camel} takes an input, and a ${method.toUpperCase()} has no body to give it: put :id in --path, or use post, put or patch`)
     }
