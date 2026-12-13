@@ -111,7 +111,7 @@ export class DatabaseFlows implements Flows {
         return steps[name]!.value
       }
       signal.throwIfAborted()
-      const given = await this.runner().run(`${flow.name}.${name}`, () => this.database.run(async () => {
+      const given = await this.served!.runner.run(`${flow.name}.${name}`, () => this.database.run(async () => {
         const value = await fn()
         await this.rows().update(id, version, { steps: { ...steps, [name]: value === undefined ? {} : { value } }, updatedAt: this.clock.now().toISOString() })
         return value
@@ -158,10 +158,6 @@ export class DatabaseFlows implements Flows {
 
   private onWorker(name: string): void {
     this.served!.worker.registerFlow(name, { run: (id, signal) => this.run(id, signal), fail: id => this.fail(id) })
-  }
-
-  private runner(): UseCaseRunner {
-    return this.served!.runner
   }
 
   private guardOf(name: string, key: string): string {

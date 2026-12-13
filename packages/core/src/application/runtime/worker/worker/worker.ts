@@ -189,29 +189,31 @@ export class Worker {
     })
   }
 
+  /**
+   * Claims no more, and waits for the jobs it runs until the deadline; then aborts their signals, and waits a grace
+   * more for those that heed it. Those that still run then are left to run out their lease.
+   */
   stop(deadlineMs = STOP_TIMEOUT_MS): Promise<void> {
-    return platformScope.run(this.platform, () => this.stopWithin(deadlineMs))
-  }
-
-  private async stopWithin(deadlineMs: number): Promise<void> {
-    const epoch = this.epoch
-    const stopped = (async () => {
-      await this.loop.stop()
-      await Promise.all(this.runsOf(epoch))
-    })()
-    if (await settlesWithin(stopped, deadlineMs)) {
-      return
-    }
-    for (const [controller, started] of this.running) {
-      if (started === epoch) {
-        controller.abort(new WorkerStopped())
+    return platformScope.run(this.platform, async () => {
+      const epoch = this.epoch
+      const stopped = (async () => {
+        await this.loop.stop()
+        await Promise.all(this.runsOf(epoch))
+      })()
+      if (await settlesWithin(stopped, deadlineMs)) {
+        return
       }
-    }
-    if (await settlesWithin(stopped, ABORTED_GRACE_MS)) {
-      return
-    }
-    const jobs = this.runsOf(epoch).length
-    log.warn(`[Worker] ${jobs} job(s) still run after the stop's deadline: their lease will run out, and another worker take them`, { jobs })
+      for (const [controller, started] of this.running) {
+        if (started === epoch) {
+          controller.abort(new WorkerStopped())
+        }
+      }
+      if (await settlesWithin(stopped, ABORTED_GRACE_MS)) {
+        return
+      }
+      const jobs = this.runsOf(epoch).length
+      log.warn(`[Worker] ${jobs} job(s) still run after the stop's deadline: their lease will run out, and another worker take them`, { jobs })
+    })
   }
 
   private runsOf(epoch: number): Promise<void>[] {
@@ -268,12 +270,9 @@ export class Worker {
     }
   }
 
+  /** The places the claims on their way may fill. */
   private taken(): number {
-    let places = 0
-    for (const room of this.claiming.values()) {
-      places += room
-    }
-    return places
+    return [...this.claiming.values()].reduce((places, room) => places + room, 0)
   }
 
   private track(claimed: Job, epoch: number): void {
