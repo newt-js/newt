@@ -326,8 +326,8 @@ function literalObject(node: ts.Expression | undefined, from: ts.Node): ts.Objec
 
 /**
  * The app path of the site the one ContextBase.open of a context's file gives, when it is written as it is: an object, in
- * place or by a `const`, whose `app` is a string, `''` for the root or a path from `/` with no `/` at its end, which is
- * the prefix its pages take. None for anything else: `siteOf`, which .env moves, a `let`, a spread, two opens.
+ * place or by a `const`, whose `app` is a string, `''` or `/` for the root or a path from `/`, as the prefix its pages
+ * take, without the `/` at its end. None for anything else: `siteOf`, which .env moves, a `let`, a spread, two opens.
  */
 function siteAppOf(opens: ts.CallExpression[]): string | undefined {
   const [open] = opens
@@ -337,7 +337,7 @@ function siteAppOf(opens: ts.CallExpression[]): string | undefined {
   const site = property && (ts.isPropertyAssignment(property) ? literalObject(property.initializer, property) : ts.isShorthandPropertyAssignment(property) ? literalObject(property.name, property) : undefined)
   const app = site?.properties.find(each => each.name !== undefined && (ts.isIdentifier(each.name) || ts.isStringLiteral(each.name)) && each.name.text === 'app')
   const value = app && ts.isPropertyAssignment(app) ? unwrapped(app.initializer) : undefined
-  return value && ts.isStringLiteralLike(value) && /^(|\/[^/]+(\/[^/]+)*)$/.test(value.text) ? value.text : undefined
+  return value && ts.isStringLiteralLike(value) && /^(|\/|(\/[^/]+)+\/?)$/.test(value.text) ? value.text.replace(/\/$/, '') : undefined
 }
 
 /** Whether an object gives `apps` or `files` one at its site's app path, or may: `apps: undefined`, `apps: []` or those at paths of their own are none. */

@@ -76,9 +76,12 @@ export type ContextBaseOpenOptions = Omit<ContextBaseOptions, 'database' | 'stor
   place: DataPlace
 }
 
-/** Where a context answers: the site it is given, or /<name> and /<name>/api at any host. */
+/** A path as a prefix: without the / at its end, `''` for the root, as `siteOf` gives them. */
+const unslashed = (path: string) => path.replace(/\/+$/, '')
+
+/** Where a context answers: the site it is given, its paths as prefixes, or /<name> and /<name>/api at any host. */
 function siteOf({ name, site }: Pick<ContextBaseOptions, 'name' | 'site'>): Site {
-  return site ?? { app: `/${name}`, api: `/${name}/api` }
+  return site ? { ...site, app: unslashed(site.app), api: unslashed(site.api) } : { app: `/${name}`, api: `/${name}/api` }
 }
 
 /** A context's router, at its site's API: it keeps the answers of its idempotent routes in its database. */
