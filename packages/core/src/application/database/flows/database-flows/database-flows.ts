@@ -10,7 +10,20 @@ import { UseCaseRunner } from '../../../../domain/use-case/use-case-runner/use-c
 import { uuidV7 }        from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import { Worker }        from '../../../runtime/worker/worker/worker'
 import type { Database } from '../../database'
-import type { FlowRow }  from '../flow-row'
+
+/** A run of a flow: waiting, at work, or ended, with what each of its steps gave. */
+export type FlowRow = {
+  id: string
+  version: number
+  name: string
+  key: string | null
+  state: 'pending' | 'running' | 'done' | 'failed'
+  input: Json
+  scopes: Record<string, Json>
+  steps: Record<string, { value?: Json }>
+  createdAt: string
+  updatedAt: string
+}
 
 type Served = { worker: Worker, runner: UseCaseRunner }
 

@@ -6,9 +6,12 @@ import { test }             from 'bun:test'
 import { MemoryDatabase }   from '../../../adapters/database/memory/memory-database/memory-database'
 import type { EventRecord } from '../../../domain/events/event/event-record'
 import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
+import { ConsoleEmail }     from '../../email/console-email/console-email'
+import { MemoryEmail }      from '../../email/memory-email/memory-email'
 import { log }              from '../../platform/log/log'
 import { unscopedLogs }     from '../../platform/log/log'
 import type { TestContext } from './test-context'
+import { sentEmails }       from './test-context'
 import { testContext }      from './test-context'
 
 const created: EventRecord = { name: 'user.created', payload: { id: 'u1' }, occurredAt: '' }
@@ -96,5 +99,18 @@ describe('testContext', () => {
     await own.close()
 
     expect([order.slice(0, 2).sort(), order[2]]).toEqual([['schedules stopped', 'worker stopped'], 'database closed'])
+  })
+})
+
+describe('sentEmails', () => {
+  test('are those a context keeps in memory', async () => {
+    const email = new MemoryEmail()
+    await email.send({ to: 'ana@example.com', subject: 'Hi', text: 'Hello' })
+
+    expect(sentEmails({ name: 'shop', email })).toMatchObject([{ to: 'ana@example.com', subject: 'Hi' }])
+  })
+
+  test('are not known of a context that sends them', () => {
+    expect(() => sentEmails({ name: 'shop', email: new ConsoleEmail() })).toThrow("The context 'shop' does not keep its emails in memory")
   })
 })

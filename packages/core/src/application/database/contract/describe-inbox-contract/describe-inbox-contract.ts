@@ -6,7 +6,6 @@ import { test }                 from 'bun:test'
 // --------------------------------------------------------
 import type { ReactionRun }     from '../../../../domain/use-case/reaction-run'
 import { uuidV7 }               from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import { pause }                from '../../../testing/pause/pause'
 import { TestClock }            from '../../../testing/test-clock/test-clock'
 import type { Database }        from '../../database'
 import { DatabaseInbox }        from '../../inbox/database-inbox/database-inbox'
@@ -76,7 +75,7 @@ export function describeInboxContract(name: string, fixture: DatabaseFixture): v
     test('of two transactions receiving one reaction at once, one only receives it', async () => {
       const receiving = () => database.run(async () => {
         const received = await inbox.receive(reaction())
-        await pause(20)
+        await Bun.sleep(20)
         return received
       })
 

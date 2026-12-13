@@ -4,7 +4,9 @@ import type { Records }     from '../../../../domain/repository/records/records'
 import type { Inbox }       from '../../../../domain/use-case/inbox'
 import type { ReactionRun } from '../../../../domain/use-case/reaction-run'
 import type { Database }    from '../../database'
-import type { InboxRow }    from '../inbox-row'
+
+/** That a reaction was received, in newt's own table: once per event and queue. */
+export type InboxRow = { id: string, version: number, receivedAt: string }
 
 export class DatabaseInbox implements Inbox {
 
