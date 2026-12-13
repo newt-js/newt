@@ -1,4 +1,4 @@
-export type Segment = { kind: 'static', value: string } | { kind: 'param', name: string } | { kind: 'rest' }
+type Segment = { kind: 'static', value: string } | { kind: 'param', name: string } | { kind: 'rest' }
 
 /** A route's path: static segments, `:params` and, at its end, `*` for all the rest. */
 export class PathPattern {
@@ -25,6 +25,7 @@ export class PathPattern {
     this.shape = this.segments.map(segment => (segment.kind === 'static' ? segment.value : segment.kind === 'param' ? ':' : '*')).map(part => `/${part}`).join('')
   }
 
+  /** The values of its params in a path's segments, if the path is this one; a param is never empty. */
   match(parts: string[]): string[] | null {
     const values: string[] = []
     for (const [i, segment] of this.segments.entries()) {

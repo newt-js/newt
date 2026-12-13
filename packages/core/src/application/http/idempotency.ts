@@ -63,7 +63,7 @@ type Stored = { headers: [string, string][], body: 'base64' | 'not kept' }
 
 const purgedAt = new WeakMap<Records<KeptAnswer>, number>()
 
-export type IdempotentOptions = { keys: Records<KeptAnswer>, clock: Clock, ttlMs?: number }
+type IdempotentOptions = { keys: Records<KeptAnswer>, clock: Clock, ttlMs?: number }
 
 /**
  * A route that, sent again with the same Idempotency-Key by the same person, gives its first answer and does nothing

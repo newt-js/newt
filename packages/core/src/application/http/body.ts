@@ -26,7 +26,8 @@ export function handle(route: HttpRoute, onError: ErrorHandler = toErrorResponse
       const formData = request.formData.bind(request)
       Object.defineProperty(request, 'json', {
         value: async () => {
-          if (!isJson(request.headers.get('content-type'))) {
+          const type = request.headers.get('content-type')?.split(';')[0]!.trim().toLowerCase() ?? ''
+          if (type !== 'application/json' && !(type.startsWith('application/') && type.endsWith('+json'))) {
             throw new UnsupportedMediaType()
           }
           return json().catch(error => {
@@ -62,10 +63,6 @@ export function bodyBeforeRoute(request: Request): Promise<Uint8Array<ArrayBuffe
   return request.body ? request.clone().arrayBuffer().then(buffer => new Uint8Array(buffer)) : Promise.resolve(new Uint8Array())
 }
 
-function isJson(contentType: string | null): boolean {
-  const type = contentType?.split(';')[0]!.trim().toLowerCase() ?? ''
-  return type === 'application/json' || (type.startsWith('application/') && type.endsWith('+json'))
-}
 
 function keepingParams(request: Request, copy: Request): Request {
   for (const name of ['params', 'cookies']) {
