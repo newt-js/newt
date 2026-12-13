@@ -31,9 +31,6 @@ tester.run('page-files', asRule(pageFiles), saying({
     { code: 'import { Badge } from "../../ui/badge/badge"\nexport function KindCard() {}', filename: at('components/ui/kind-card/kind-card.tsx') },
     { code: 'import { KindCard } from "../ui/kind-card/kind-card"', filename: at('components/blocks/kinds.tsx') },
     { code: 'import { Kinds } from "../blocks/kinds"', filename: at('components/layouts/sidebar.tsx') },
-    // pages.gen.ts, for href: from any page, however deep.
-    { code: 'import { href } from "../../pages.gen"', filename: at('contacts/[contactId]/page.tsx') },
-    { code: 'import { href } from "../pages.gen"', filename: at('contacts/contact-row.tsx') },
     // Its tests, and what is not in pages.
     { code: 'export const a = region("b", {})', filename: at('contacts/contacts.page.test.ts') },
     { code: 'export const a = action(s, r)', filename: '/repo/src/contexts/ws/modules/a/a.ts' },
@@ -68,7 +65,6 @@ tester.run('page-files', asRule(pageFiles), saying({
     { code: 'import { Row } from "../invoices/row"', filename: at('contacts/contact-row.tsx'), errors: [{ messageId: 'imports' }] },
     { code: 'import { Row } from "./[id]/row"', filename: at('contacts/contact-row.tsx'), errors: [{ messageId: 'imports' }] },
     { code: 'import { Kinds } from "../../blocks/kinds"', filename: at('components/ui/kind-card/kind-card.tsx'), errors: [{ messageId: 'imports' }] },
-    { code: 'import { href } from "../../pages.gen"', filename: at('components/ui/kind-card/kind-card.tsx'), errors: [{ messageId: 'imports' }] },
     { code: 'import { Rows } from "../../contacts/contact-row"', filename: at('components/blocks/kinds.tsx'), errors: [{ messageId: 'imports' }] },
   ],
 }))

@@ -47,7 +47,7 @@ Next steps:
   bun install: the kit and the JSX its pages are written in
   compose it of the kit's components: @newt-js/ui-basecoat, never HTML nor styles of its own
   what it shows that changes on its own, newt add region; what it changes, newt add action
-  link to it with href('/orders'), from pages.gen.ts
+  link to it with its path as a string, under its site's app path: /orders
 ```
 
 - `package.json` recibe `@newt-js/ui-basecoat` y `@newt-js/html`, con la misma versión que da a `@newt-js/core`.
@@ -62,6 +62,6 @@ const PAGES_FOLDER = join(import.meta.dir, 'pages')
     return context
 ```
 
-- La ruta de la página entra en `pages.gen.ts` en el acto, para `href`, si el fichero ya existe; si no, `pagesAt` lo escribe al arrancar.
+- No se escribe ningún fichero de rutas: un enlace a la página es su ruta, un string, bajo la ruta de app de su sitio (`/orders`, `` `/orders/${id}` ``).
 
 Ejecutarlo otra vez para la misma página no cambia nada.

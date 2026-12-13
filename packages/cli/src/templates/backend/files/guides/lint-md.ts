@@ -71,7 +71,7 @@ In \`src/contexts/<context>/pages/\`, its \`.tsx\` too. How pages are written is
 
 | Rule | What it wants |
 |---|---|
-| \`page-files\` | Each file by its name: \`page.tsx\`, \`layout.tsx\`, \`guard.ts\`, \`pages.gen.ts\`, \`<name>.region.tsx\` (one region), \`<name>.action.ts\` (one action), \`<name>.dialog.tsx\` (its \`…Dialog\`), \`<name>.form.tsx\` (its \`…Form\`), a page's own \`<name>.tsx\`; in \`components/\`, \`ui/<name>/<name>.tsx\`, \`blocks/<name>.tsx\`, \`layouts/<name>.tsx\`. A file imports what is below it, never another page's files. Each \`.tsx\` starts with \`/** @jsxImportSource @newt-js/html */\`: \`--fix\` writes it. |
+| \`page-files\` | Each file by its name: \`page.tsx\`, \`layout.tsx\`, \`guard.ts\`, \`<name>.region.tsx\` (one region), \`<name>.action.ts\` (one action), \`<name>.dialog.tsx\` (its \`…Dialog\`), \`<name>.form.tsx\` (its \`…Form\`), a page's own \`<name>.tsx\`; in \`components/\`, \`ui/<name>/<name>.tsx\`, \`blocks/<name>.tsx\`, \`layouts/<name>.tsx\`. A file imports what is below it, never another page's files. Each \`.tsx\` starts with \`/** @jsxImportSource @newt-js/html */\`: \`--fix\` writes it. |
 | \`page-composition\` | A page is composed of the kit's components and the context's own: no HTML nor style of its own. |
 | \`page-pieces\` | A component reads no data, an action calls one use case, a page and a region change nothing. |
 | \`page-signals\` | Signals named from their schema, with \`set()\`, \`signal()\` and \`field()\`, never by hand. |

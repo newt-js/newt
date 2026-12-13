@@ -623,7 +623,7 @@ Con `contexts`, estas reglas revisan las páginas que un contexto pinta en el se
 
 | Regla | Qué pide |
 |---|---|
-| `newt/page-files` | Cada fichero por su nombre: `page.tsx`, `layout.tsx`, `guard.ts`, `pages.gen.ts`, `<nombre>.region.tsx` (una región), `<nombre>.action.ts` (una acción), `<nombre>.dialog.tsx` (su `…Dialog`), `<nombre>.form.tsx` (su `…Form`) y los `<nombre>.tsx` propios de una página; en `components/`, `ui/<nombre>/<nombre>.tsx`, `blocks/<nombre>.tsx` y `layouts/<nombre>.tsx`. Cada uno importa lo que tiene debajo, nunca los ficheros de otra página. Cada `.tsx` empieza por `/** @jsxImportSource @newt-js/html */`, para que su JSX sea HTML sean como sean los otros `.tsx` del backend (`--fix` lo escribe). |
+| `newt/page-files` | Cada fichero por su nombre: `page.tsx`, `layout.tsx`, `guard.ts`, `<nombre>.region.tsx` (una región), `<nombre>.action.ts` (una acción), `<nombre>.dialog.tsx` (su `…Dialog`), `<nombre>.form.tsx` (su `…Form`) y los `<nombre>.tsx` propios de una página; en `components/`, `ui/<nombre>/<nombre>.tsx`, `blocks/<nombre>.tsx` y `layouts/<nombre>.tsx`. Cada uno importa lo que tiene debajo, nunca los ficheros de otra página. Cada `.tsx` empieza por `/** @jsxImportSource @newt-js/html */`, para que su JSX sea HTML sean como sean los otros `.tsx` del backend (`--fix` lo escribe). |
 | `newt/page-composition` | Una página se compone de los componentes del kit y de los del propio contexto: sin HTML ni estilos propios. |
 | `newt/page-pieces` | Un componente no lee datos, una acción llama a un caso de uso, una página y una región no cambian nada. |
 | `newt/page-signals` | Las señales se nombran desde su esquema, con `set()`, `signal()` y `field()`, nunca a mano. |

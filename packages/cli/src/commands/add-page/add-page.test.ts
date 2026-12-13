@@ -173,14 +173,15 @@ describe('newt add page, region and action', () => {
     expect(await Bun.file(join(backend, PAGES, 'orders/[id]/stats.action.ts')).exists()).toBe(false)
   })
 
-  test('its first page, at its context\'s root; and each page\'s path in pages.gen.ts at once, for href', async () => {
+  test('its first page, at its context\'s root; and a page links to another by its path, with no file of paths', async () => {
     const backend = await withPages()
-    await Bun.write(join(backend, PAGES, 'pages.gen.ts'), "import { hrefTo } from '@newt-js/core/http'\n\nexport type PagePath = never\n\nexport const href = hrefTo<PagePath>('')\n")
 
     expect((await run(ADD_PAGE, ['sales'], backend)).code).toBe(0)
     expect(await read(backend, 'page.tsx')).toContain('<Card title="Home">')
-    expect((await run(ADD_PAGE, ['sales/orders/[id]'], backend)).code).toBe(0)
-    expect(await read(backend, 'pages.gen.ts')).toContain("export type PagePath =\n  | '/'\n  | '/orders/:id'\n\nexport const href")
+    const added = await run(ADD_PAGE, ['sales/orders/[id]'], backend)
+    expect(added.code).toBe(0)
+    expect(added.text).toContain('link to it with its path as a string, under its site\'s app path: /orders/:id')
+    expect(await Bun.file(join(backend, PAGES, 'pages.gen.ts')).exists()).toBe(false)
   })
 
   test('says what is wrong: no pages, a folder that is not one, a module or a use case that is not there', async () => {

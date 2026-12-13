@@ -4,7 +4,6 @@ import { default as ts }    from 'typescript'
 // --------------------------------------------------------
 import type { FileChange }  from '../../changes/apply-change/apply-change'
 import { findPages }        from '../../project/project'
-import { pagesGenWith }     from '../../project/project'
 import { layoutTsx }        from '../../templates/pieces/pages-tsx'
 import { pageTsx }          from '../../templates/pieces/pages-tsx'
 import { templateVersions } from '../../templates/template-versions/template-versions'
@@ -84,8 +83,6 @@ export const ADD_PAGE = defineCommand({
     const last = inside.split('/').filter(each => each !== '' && !each.startsWith('[')).at(-1) ?? 'home'
     const title = options.title ?? titleOf(last)
     const path = `/${inside.replace(/\[(\w+)\]/g, ':$1')}`
-    const gen = join(pages, 'pages.gen.ts')
-    const paths = await pagesGenWith(join(cwd, gen), path)
     const backend = await backendForPages(cwd, found.backendFolder)
     const installs = backend.changes.some(change => change.path.endsWith('package.json'))
     return {
@@ -93,8 +90,6 @@ export const ADD_PAGE = defineCommand({
         ...backend.changes,
         ...found.hasLayout ? [] : [{ action: 'create' as const, path: join(pages, 'layout.tsx'), content: layoutTsx(titleOf(found.context)) }],
         { action: 'create', path: join(pages, inside, 'page.tsx'), content: pageTsx(title) },
-        // Its path in pages.gen.ts at once, for href: pagesAt would write it only as it runs.
-        ...paths === null ? [] : [{ action: 'replace-line' as const, path: gen, line: paths.line, with: paths.with, imports: [] }],
         ...found.wired ? [] : [{ action: 'wire-pages' as const, path: found.contextFile }],
       ],
       warnings: backend.warnings,
@@ -102,7 +97,7 @@ export const ADD_PAGE = defineCommand({
         ...installs ? ['bun install: the kit and the JSX its pages are written in'] : [],
         'compose it of the kit\'s components: @newt-js/ui-basecoat, never HTML nor styles of its own',
         'what it shows that changes on its own, newt add region; what it changes, newt add action',
-        `link to it with href('${path}'), from pages.gen.ts`,
+        `link to it with its path as a string, under its site's app path: ${path}`,
         ...found.wired || found.authenticates ? [] : [`give its pages who asks: pagesAt's authenticate, in ${found.contextFile}, as its API knows them`],
       ],
     }

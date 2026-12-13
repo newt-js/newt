@@ -407,20 +407,6 @@ export function needsPage({ hasPage, inside }: FoundPages, given: string): void 
   if (!hasPage) throw new CommandError(`${inside === '' ? 'The pages\' folder' : inside} has no page.tsx: add it first with newt add page ${given}`)
 }
 
-/**
- * The union of a context's `pages.gen.ts`, as it is and with one more path, as pagesAt would write it, so `href` takes
- * it at once; null when it has it already, or there is no such file yet, which pagesAt writes as it runs.
- */
-export async function pagesGenWith(file: string, path: string): Promise<{ line: string, with: string } | null> {
-  const text = await Bun.file(file).text().catch(() => null)
-  const found = text === null ? null : /export type PagePath =((?:\n {2}\| '[^']*')*| never)\n/.exec(text)
-  if (found === null) return null
-  const paths = [...found[1]!.matchAll(/'([^']*)'/g)].map(each => each[1]!)
-  if (paths.includes(path)) return null
-  const union = [...paths, path].sort().map(each => `\n  | '${each}'`).join('')
-  return { line: found[0].trim(), with: `export type PagePath =${union}` }
-}
-
 const kebab = (camel: string) => camel.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
 
 /** The plural a module was added with, as its routes file names its module (`registerPersonRoutes(router: HttpRouter, people: Person_Module)`); undefined when it does not. */

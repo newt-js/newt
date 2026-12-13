@@ -24,7 +24,6 @@ import { errorEvents }         from '../form/form'
 import { errorsOf }            from '../form/form'
 import { fieldsOf }            from '../form/form'
 import type { Guard }          from '../guard/guard'
-import { writePagesGen }       from '../href/href'
 import { htmlAnswer }          from '../html-answer/html-answer'
 import type { Layout }         from '../layout/layout'
 import { ITEM_KEY }            from '../live/live'
@@ -152,7 +151,6 @@ export async function pagesAt(folder: string, prefix: string, { authenticate, ui
   }), { public: true })
   const answering: Answering = { authenticate, stylesheet, prefix, modules, datastar: `${prefix}${datastar}` }
   const livePages = new LivePages()
-  await writePagesGen(folder, [...at('page.tsx').values()].map(file => routeOfPage(file, '')), prefix)
   const taken = new Map<string, string>()
   for (const file of [...at('page.tsx').values()].sort()) {
     const path = routeOfPage(file, prefix)

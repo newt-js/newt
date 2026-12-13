@@ -31,7 +31,6 @@ context.base.pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: ba
 src/contexts/<context>/pages/
   layout.tsx                  the frame of every page: <Document … live />
   guard.ts                    who may open the pages of its folder
-  pages.gen.ts                their paths, for href(): pagesAt and add page write it, never by hand
   contacts/                   a page at /contacts; [id]/ is a param
     page.tsx                  the page: reads, and composes
     contact-rows.region.tsx   one region, ContactRows, named 'contact-rows'
@@ -99,8 +98,8 @@ What a page gives a region, \`<ContactSheet contactId={params.contactId} />\`, s
 again on its own, live or by \`refresh\`, it asks for itself with it.
 
 Every page open is told of every repaint its events name: of a context whose data is each actor's, check
-\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. A page links to another with \`href('/contacts/:contactId', { contactId })\` from
-pages.gen.ts, in the kit's \`<Link>\`.
+\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. A page links to another by its path, a string, in the kit's
+\`<Link>\`: \`\` <Link href={\`/contacts/\${contactId}\`}> \`\`.
 
 ## The kit, and the exception
 
@@ -113,7 +112,8 @@ in its comment that a person approved, and its \`.css\`, which reads only the ki
 
 ## Links
 
-\`href('/contacts/:id', { id })\`, from \`pages.gen.ts\`: a page moved or gone is a link that does not compile.
+A link is the page's path, a string, under its site's app path: \`/contacts/\${contact.id}\`. Nothing checks it as it
+compiles: a test that opens it finds a page moved or gone.
 
 ## Tests
 
