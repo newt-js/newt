@@ -54,9 +54,6 @@ export function rateLimited(route: HttpRoute, limits: HttpRateLimit[]): HttpRout
       }
     }
     const response = await route(request)
-    if (!closest) {
-      return response
-    }
-    return withHeadersSet(response, { 'ratelimit-limit': String(closest.limit), 'ratelimit-remaining': String(closest.remaining) })
+    return closest ? withHeadersSet(response, { 'ratelimit-limit': String(closest.limit), 'ratelimit-remaining': String(closest.remaining) }) : response
   }
 }

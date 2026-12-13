@@ -202,11 +202,7 @@ export class Entity<TSchema extends EntitySchema, TPublic extends EntitySchema =
   }
 
   hasChanged(field: keyof z.infer<TSchema>): boolean {
-    if (this.isNew) {
-      return true
-    }
-    const changes = this.getChanges()
-    return changes !== null && field in changes
+    return this.isNew || field in (this.getChanges() ?? {})
   }
 
   toDTO(): Resolved<Plain<z.infer<TPublic>>, TReferences> {

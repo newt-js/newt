@@ -50,15 +50,14 @@ export abstract class ValueObject<T extends Primitive> {
 
   /** The field of a schema that holds one: the value in a row, a DTO or an event, the object in an entity. */
   static schema<C extends ValueClass>(this: C): z.ZodType<InstanceType<C>, InstanceType<C>['value'] | InstanceType<C>> {
-    const known = schemas.get(this)
-    if (known) {
-      return known as z.ZodType<InstanceType<C>, InstanceType<C>['value'] | InstanceType<C>>
+    let schema = schemas.get(this)
+    if (!schema) {
+      schema = z.codec(z.union([z.instanceof(this), this.rules]), z.instanceof(this), {
+        decode: value => ((value as unknown) instanceof ValueObject ? value : new this(value as never)) as InstanceType<C>,
+        encode: value => value.value,
+      })
+      schemas.set(this, schema)
     }
-    const schema = z.codec(z.union([z.instanceof(this), this.rules]), z.instanceof(this), {
-      decode: value => ((value as unknown) instanceof ValueObject ? value : new this(value as never)) as InstanceType<C>,
-      encode: value => value.value,
-    })
-    schemas.set(this, schema)
     return schema as unknown as z.ZodType<InstanceType<C>, InstanceType<C>['value'] | InstanceType<C>>
   }
 

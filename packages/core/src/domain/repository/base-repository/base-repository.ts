@@ -2,7 +2,6 @@ import { Entity }              from '../../entity/entity/entity'
 import type { EntitySchema }   from '../../entity/entity/entity'
 import { forRepository }       from '../../entity/entity/entity'
 import type { FlowCall }       from '../../flow/flows'
-import type { Flows }          from '../../flow/flows'
 import type { RepositoryDeps } from '../repository/repository'
 
 export type SaveHooks = {
@@ -61,7 +60,10 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
   }
 
   private async saving(guarded: string[] = [], defer: readonly FlowCall[] = [], fn: () => void | Promise<void>): Promise<void> {
-    const flows = defer.length > 0 ? this.flows() : undefined
+    const flows = defer.length > 0 ? this.deps.useCaseRunner?.flows : undefined
+    if (defer.length > 0 && !flows) {
+      throw new Error('A save defers flows in a context, which keeps them')
+    }
     const guard = flows ? [...guarded, ...flows.guardsOf(defer)] : guarded
     const misnamed = guard.find(key => !GUARD_KEY.test(key))
     if (misnamed !== undefined) {
@@ -79,13 +81,5 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
         this.deps.useCaseRunner?.checkGuardRule([...save.read])
       }
     })
-  }
-
-  private flows(): Flows {
-    const flows = this.deps.useCaseRunner?.flows
-    if (!flows) {
-      throw new Error('A save defers flows in a context, which keeps them')
-    }
-    return flows
   }
 }

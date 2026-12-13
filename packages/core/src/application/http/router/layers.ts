@@ -59,12 +59,9 @@ export function sameOrigin(route: HttpRoute, cors: Cors | undefined): HttpRoute 
     }
   }
   return request => {
-    if (fromOwnOrigin(request)) {
-      return route(request)
-    }
     const origin = request.headers.get('origin')
-    const allowed = cors && origin && (cors.origin === '*' || cors.origin.includes(origin))
-    if (!allowed || request.headers.has('cookie')) {
+    const allowed = cors && origin && (cors.origin === '*' || cors.origin.includes(origin)) && !request.headers.has('cookie')
+    if (!fromOwnOrigin(request) && !allowed) {
       throw new CrossOriginRefused()
     }
     return route(request)

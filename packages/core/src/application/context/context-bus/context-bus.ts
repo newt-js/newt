@@ -52,13 +52,11 @@ export class ContextBus implements EventBus {
     database.afterCommit(() => {
       this.runInMemory(told)
       worker.wake()
-      if (queues.length === 0) {
-        return
+      if (queues.length > 0) {
+        this.parts.platform.cluster.publish(jobsChannel(this.parts.name)).catch((error: unknown) => {
+          log.error('[EventBus] could not tell the instances of new jobs', { error })
+        })
       }
-      const { platform, name } = this.parts
-      platform.cluster.publish(jobsChannel(name)).catch((error: unknown) => {
-        log.error('[EventBus] could not tell the instances of new jobs', { error })
-      })
     })
   }
 

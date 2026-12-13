@@ -32,6 +32,9 @@ export function agentTurnEvents(agent: string) {
 
 export type AgentTurnEvents = ReturnType<typeof agentTurnEvents>
 
+/** What a turn ends with, answered or failed. */
+type TurnEnding = { usage: AgentUsage | null, calls: AgentTurnCall[], now: Date }
+
 export class AgentTurn extends Entity<typeof AgentTurnSchema> {
 
   private constructor(input: EntityInput<AgentTurnFields>, isNew: boolean, private readonly events: AgentTurnEvents) {
@@ -59,22 +62,12 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
     this.trackEvent(new this.events.started(this.told()))
   }
 
-  answer({ output, usage, calls, now }: {
-    output: Json,
-    usage: AgentUsage | null,
-    calls: AgentTurnCall[],
-    now: Date,
-  }): void {
-    this.end({ state: 'answered', output, usage, calls, endedAt: now.toISOString() })
+  answer({ output, ...ending }: TurnEnding & { output: Json }): void {
+    this.end({ state: 'answered', output }, ending)
   }
 
-  fail({ failure, usage, calls, now }: {
-    failure: string,
-    usage: AgentUsage | null,
-    calls: AgentTurnCall[],
-    now: Date,
-  }): void {
-    this.end({ state: 'failed', failure, usage, calls, endedAt: now.toISOString() })
+  fail({ failure, ...ending }: TurnEnding & { failure: string }): void {
+    this.end({ state: 'failed', failure }, ending)
   }
 
   /** It waits again, once it has failed. */
@@ -90,8 +83,8 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
     return this.toDTO() as AgentTurnDTO<Input, Output>
   }
 
-  private end(ended: Partial<AgentTurnFields>): void {
-    this.change(ended)
+  private end(ended: Partial<AgentTurnFields>, { usage, calls, now }: TurnEnding): void {
+    this.change({ ...ended, usage, calls, endedAt: now.toISOString() })
     this.trackEvent(new this.events.updated(this.told()))
     this.trackEvent(new this.events.finished(this.told()))
   }

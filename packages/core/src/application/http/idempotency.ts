@@ -4,6 +4,7 @@ import { ConflictError }    from '../../domain/errors/errors'
 import { DuplicateValue }   from '../../domain/errors/errors'
 import { KnownError }       from '../../domain/errors/errors'
 import { StaleVersion }     from '../../domain/errors/errors'
+import { mediaType }        from '../../domain/file-storage/content-type/content-type'
 import type { Records }     from '../../domain/repository/records'
 import { bodyBeforeRoute }  from './body'
 import type { HttpRoute }   from './router/route-options'
@@ -120,8 +121,7 @@ export function idempotent(route: HttpRoute, { keys, clock, ttlMs = DAY }: Idemp
         await release()
         return response
       }
-      const type = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase()
-      read = type === 'text/event-stream' ? { whole: response } : await bytesUpTo(response, KEPT_BYTES)
+      read = mediaType(response.headers.get('content-type') ?? '') === 'text/event-stream' ? { whole: response } : await bytesUpTo(response, KEPT_BYTES)
     } catch (error) {
       await release()
       throw error
@@ -195,11 +195,5 @@ async function bytesUpTo(response: Response, max: number): Promise<{ bytes: Uint
       return { whole: new Response(rest, { status: response.status, statusText: response.statusText, headers: response.headers }) }
     }
   }
-  const bytes = new Uint8Array(total)
-  let at = 0
-  for (const chunk of chunks) {
-    bytes.set(chunk, at)
-    at += chunk.byteLength
-  }
-  return { bytes }
+  return { bytes: new Uint8Array(Bun.concatArrayBuffers(chunks)) }
 }

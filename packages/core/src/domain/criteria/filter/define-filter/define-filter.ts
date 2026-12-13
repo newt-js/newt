@@ -4,6 +4,7 @@ import type { Criteria }     from '../../criteria/criteria'
 import type { Filter }       from '../filter'
 import type { FilterField }  from '../filter'
 import type { FilterInput }  from '../filter'
+import type { FilterIssue }  from '../filter'
 import type { FilterLimits } from '../filter'
 import { InvalidFilter }     from '../filter'
 import { InvalidSort }       from '../filter'
@@ -38,11 +39,8 @@ export function defineFilter<const Fields extends Record<string, FilterField>, c
 
   const tree = z.unknown().superRefine((input, context) => {
     const exceeded = beyond(input, maxDepth, maxConditions)
-    if (exceeded === 'depth') {
-      context.addIssue({ code: 'custom', message: `A filter nests at most ${maxDepth} groups deep` })
-    }
-    if (exceeded === 'conditions') {
-      context.addIssue({ code: 'custom', message: `A filter has at most ${maxConditions} conditions` })
+    if (exceeded) {
+      context.addIssue({ code: 'custom', message: exceeded === 'depth' ? `A filter nests at most ${maxDepth} groups deep` : `A filter has at most ${maxConditions} conditions` })
     }
   }).pipe(node)
   const equals = z.strictObject(Object.fromEntries(Object.entries(fields)
@@ -76,20 +74,8 @@ export function defineFilter<const Fields extends Record<string, FilterField>, c
   const fromEquals = (filter: Record<string, unknown>): Record<string, unknown> =>
     Object.fromEntries(Object.entries(filter).filter(([, value]) => value !== undefined).map(([name, value]) => [fields[name]!.field, value]))
 
-  const parse = (input: unknown): FilterInput<Fields> => {
-    const parsed = schema.safeParse(input)
-    if (!parsed.success) {
-      throw new InvalidFilter(issuesOf(parsed.error))
-    }
-    return parsed.data
-  }
-  const parseSort = (input: unknown): Sort<Sortable> => {
-    const parsed = sortSchema.safeParse(input)
-    if (!parsed.success) {
-      throw new InvalidSort(issuesOf(parsed.error))
-    }
-    return parsed.data
-  }
+  const parse = (input: unknown) => parsedBy(schema, input, InvalidFilter)
+  const parseSort = (input: unknown) => parsedBy(sortSchema, input, InvalidSort)
 
   return {
     schema,
@@ -102,10 +88,7 @@ export function defineFilter<const Fields extends Record<string, FilterField>, c
     },
     toOrder: <Row>(input: Sort<Sortable> | undefined) => {
       const sort: Sort<string> = input === undefined ? [] : parseSort(input)
-      if (sort.length === 0) {
-        return undefined
-      }
-      return sort.map(({ field, direction }) => ({ field: field as keyof Row & string, ...(direction === undefined ? {} : { direction }) }))
+      return sort.length ? sort.map(({ field, direction }) => ({ field: field as keyof Row & string, ...(direction === undefined ? {} : { direction }) })) : undefined
     },
     fieldOf: name => fields[name]!.field,
   }
@@ -117,8 +100,13 @@ function isNode(filter: object): boolean {
   return 'and' in filter || 'or' in filter || 'field' in filter || 'op' in filter
 }
 
-function issuesOf(error: z.ZodError) {
-  return error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message }))
+/** What a schema makes of an input, or the error of its issues. */
+function parsedBy<T>(schema: z.ZodType<T>, input: unknown, Invalid: new(issues: FilterIssue[]) => Error): T {
+  const parsed = schema.safeParse(input)
+  if (!parsed.success) {
+    throw new Invalid(parsed.error.issues.map(issue => ({ path: issue.path.map(String).join('.'), message: issue.message })))
+  }
+  return parsed.data
 }
 
 // Which limit the input goes beyond, walked without recursion and before the schema, so a hostile filter costs nothing.
@@ -141,9 +129,7 @@ function beyond(input: unknown, maxDepth: number, maxConditions: number): 'depth
     if (conditions + pending.length + group.length > maxConditions * (maxDepth + 1)) {
       return 'conditions'
     }
-    for (const each of group) {
-      pending.push({ node: each, depth: depth + 1 })
-    }
+    pending.push(...group.map(node => ({ node, depth: depth + 1 })))
   }
   return null
 }

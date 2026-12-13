@@ -151,10 +151,7 @@ function emittersOf(module: RegisteredModule): BrandedEventEmitter[] {
 function dependenciesOf(deps: object, owners: Owners): ModuleDependency[] {
   const found: ModuleDependency[] = []
   const walk = (name: string, value: unknown, within: ReadonlySet<object>): void => {
-    if (value === undefined || value === null || (typeof value !== 'object' && typeof value !== 'function')) {
-      return
-    }
-    if (within.has(value)) {
+    if (value === undefined || value === null || (typeof value !== 'object' && typeof value !== 'function') || within.has(value)) {
       return
     }
     if (isBoundedContext(value)) {
@@ -195,9 +192,5 @@ function holdsModulesOrEvents(value: Record<string, unknown>, seen: Set<object>)
 
 /** An object literal, or one without a prototype: not an array, a map or a class's instance. */
 function isPlain(value: unknown): value is Record<string, unknown> {
-  if (typeof value !== 'object' || value === null) {
-    return false
-  }
-  const prototype = Object.getPrototypeOf(value)
-  return prototype === Object.prototype || prototype === null
+  return typeof value === 'object' && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value))
 }

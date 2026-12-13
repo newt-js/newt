@@ -36,29 +36,22 @@ export class Cron {
     return new Cron(expression, minutes!, hours!, days!, months!, weekdays!, !parts[2]!.startsWith('*') && !parts[4]!.startsWith('*'))
   }
 
+  /** The first minute it is due after `time`. */
   next(time: Date): Date {
-    const from = Math.floor(time.getTime() / MINUTE) * MINUTE + MINUTE
-    for (let day = startOfDay(from); day < from + SEARCH_DAYS * DAY; day += DAY) {
-      if (!this.isDue(day)) {
-        continue
-      }
-      const first = this.minuteOf(day, minute => minute >= from, 1)
-      if (first !== undefined) {
-        return new Date(first)
-      }
-    }
-    throw new Error(`The cron expression '${this.expression}' is never due`)
+    return this.dueFrom(Math.floor(time.getTime() / MINUTE) * MINUTE + MINUTE, 1)
   }
 
+  /** The last minute it was due, `time`'s own included. */
   latest(time: Date): Date {
-    const until = Math.floor(time.getTime() / MINUTE) * MINUTE
-    for (let day = startOfDay(until); day > until - SEARCH_DAYS * DAY; day -= DAY) {
-      if (!this.isDue(day)) {
-        continue
-      }
-      const last = this.minuteOf(day, minute => minute <= until, -1)
-      if (last !== undefined) {
-        return new Date(last)
+    return this.dueFrom(Math.floor(time.getTime() / MINUTE) * MINUTE, -1)
+  }
+
+  /** The minute it is due closest to `at`, `at` included, looking forward or back. */
+  private dueFrom(at: number, direction: 1 | -1): Date {
+    for (let day = startOfDay(at), days = 0; days < SEARCH_DAYS; day += direction * DAY, days++) {
+      const found = this.isDue(day) ? this.minuteOf(day, minute => (minute - at) * direction >= 0, direction) : undefined
+      if (found !== undefined) {
+        return new Date(found)
       }
     }
     throw new Error(`The cron expression '${this.expression}' is never due`)

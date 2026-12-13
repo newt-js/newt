@@ -97,10 +97,7 @@ function build(items: readonly object[], loads: object, loaded: Map<Load, Entiti
 }
 
 async function loadAll(ids: string[], load: Load): Promise<Entities> {
-  const chunks: string[][] = []
-  for (let at = 0; at < ids.length; at += MAX_IN) {
-    chunks.push(ids.slice(at, at + MAX_IN))
-  }
+  const chunks = Array.from({ length: Math.ceil(ids.length / MAX_IN) }, (_, i) => ids.slice(i * MAX_IN, (i + 1) * MAX_IN))
   const pages = await Promise.all(chunks.map(chunk => load(chunk)))
   return new Map(pages.flat().map(entity => [entity.id, entity]))
 }

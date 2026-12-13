@@ -1,3 +1,4 @@
+import { mediaType }            from '../../domain/file-storage/content-type/content-type'
 import { MalformedBody }        from './errors'
 import { PayloadTooLarge }      from './errors'
 import { UnsupportedMediaType } from './errors'
@@ -26,7 +27,7 @@ export function handle(route: HttpRoute, onError: ErrorHandler = toErrorResponse
       const formData = request.formData.bind(request)
       Object.defineProperty(request, 'json', {
         value: async () => {
-          const type = request.headers.get('content-type')?.split(';')[0]!.trim().toLowerCase() ?? ''
+          const type = mediaType(request.headers.get('content-type') ?? '')
           if (type !== 'application/json' && !(type.startsWith('application/') && type.endsWith('+json'))) {
             throw new UnsupportedMediaType()
           }
@@ -62,7 +63,6 @@ export function bodyBeforeRoute(request: Request): Promise<Uint8Array<ArrayBuffe
   }
   return request.body ? request.clone().arrayBuffer().then(buffer => new Uint8Array(buffer)) : Promise.resolve(new Uint8Array())
 }
-
 
 function keepingParams(request: Request, copy: Request): Request {
   for (const name of ['params', 'cookies']) {
@@ -169,13 +169,7 @@ async function readUpTo(body: ReadableStream<Uint8Array>, max: number): Promise<
     }
     chunks.push(chunk)
   }
-  const all = new Uint8Array(total)
-  let at = 0
-  for (const chunk of chunks) {
-    all.set(chunk, at)
-    at += chunk.byteLength
-  }
-  return all
+  return new Uint8Array(Bun.concatArrayBuffers(chunks))
 }
 
 function streamOf(read: Promise<Uint8Array>, onRead = () => {}): ReadableStream<Uint8Array> {

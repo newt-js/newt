@@ -31,14 +31,7 @@ export function defineScope<T extends Json>(name: string): Scope<T> {
 
 /** The value of each scope of the application entered here, by its name. */
 export function captureScopes(): Record<string, Json> {
-  const values: Record<string, Json> = {}
-  for (const [name, scope] of carriedScopes) {
-    const value = scope.get()
-    if (value !== undefined) {
-      values[name] = value
-    }
-  }
-  return values
+  return Object.fromEntries([...carriedScopes].map(([name, scope]) => [name, scope.get()]).filter(([, value]) => value !== undefined))
 }
 
 /** Runs in the scopes captured: one no longer defined is left out. */

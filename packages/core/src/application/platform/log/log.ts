@@ -32,13 +32,8 @@ export class ConsoleLogger implements Logger {
     if (line.level === 'debug' && !this.options.debug) return
     const text = `${line.at} ${line.level.toUpperCase()}${line.context ? ` [${line.context}]` : ''} ${line.message}`
     const fields = Object.keys(line.fields).length > 0 ? [line.fields] : []
-    if (line.level === 'error') {
-      console.error(text, ...fields)
-    } else if (line.level === 'warn') {
-      console.warn(text, ...fields)
-    } else {
-      console.log(text, ...fields)
-    }
+    const print = line.level === 'error' ? console.error : line.level === 'warn' ? console.warn : console.log
+    print(text, ...fields)
   }
 }
 
@@ -99,7 +94,6 @@ export const log = {
 export type CapturedLines = {
   lines: LogLine[]
   said(level: LogLevel): string[]
-  
   restore(): void
 }
 

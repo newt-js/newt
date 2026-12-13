@@ -12,7 +12,6 @@ import type { ConflictRetries } from '../conflict-retries/conflict-retries'
 import { conflictRetries }      from '../conflict-retries/conflict-retries'
 import { AlreadyReceived }      from '../inbox'
 import type { Inbox }           from '../inbox'
-import type { ReactionRun }     from '../inbox'
 import { reactionScope }        from '../inbox'
 
 export type GuardRule = 'off' | 'warn' | 'error'
@@ -78,7 +77,13 @@ export class UseCaseRunner {
     const invoke = () => useCaseChainScope.run({ root, current: link, retry }, () =>
       this.observability.useCase({ name, module, context: this.context }, attempt => this.runs(fn, chain ? undefined : retry, attempt)))
     const reaction = chain ? undefined : reactionScope.get()
-    const start = reaction && !reaction.received && this.inbox ? () => this.unlessReceived(reaction).then(invoke) : invoke
+    const { inbox } = this
+    const start = reaction && !reaction.received && inbox ? async () => {
+      if (await inbox.has(reaction)) {
+        throw new AlreadyReceived(reaction.event, reaction.queue)
+      }
+      return invoke()
+    } : invoke
     return this.clock ? clockScope.run(this.clock, start) : start()
   }
 
@@ -139,12 +144,6 @@ export class UseCaseRunner {
     }
     this.warned.add(key)
     this.observability.warn(message, fields)
-  }
-
-  private async unlessReceived(reaction: ReactionRun): Promise<void> {
-    if (await this.inbox?.has(reaction)) {
-      throw new AlreadyReceived(reaction.event, reaction.queue)
-    }
   }
 
   private async runs<T>(fn: () => Promise<T>, retry: { allowed: boolean } | undefined, attempt: UseCaseAttempt): Promise<T> {

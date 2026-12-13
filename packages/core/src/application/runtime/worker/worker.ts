@@ -545,11 +545,5 @@ export async function settlesWithin(promise: Promise<unknown>, ms: number): Prom
 }
 
 export function eventNameMatches(pattern: string, name: string): boolean {
-  if (pattern === name) {
-    return true
-  }
-  if (pattern.endsWith('.*')) {
-    return name.startsWith(pattern.slice(0, -1))
-  }
-  return false
+  return pattern === name || (pattern.endsWith('.*') && name.startsWith(pattern.slice(0, -1)))
 }

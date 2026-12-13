@@ -35,10 +35,7 @@ export function corsHeaders(cors: Cors, request: Request, methods?: string[]): R
 /** Two lists of names as one, each once whatever its case, the first spelling kept; `*` alone if either says it. */
 function joined(first: string, second: string): string {
   const names = `${first},${second}`.split(',').map(name => name.trim()).filter(Boolean)
-  if (names.includes('*')) {
-    return '*'
-  }
-  return names.filter((name, i) => names.findIndex(other => other.toLowerCase() === name.toLowerCase()) === i).join(', ')
+  return names.includes('*') ? '*' : names.filter((name, i) => names.findIndex(other => other.toLowerCase() === name.toLowerCase()) === i).join(', ')
 }
 
 /**

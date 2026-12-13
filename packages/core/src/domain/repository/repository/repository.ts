@@ -92,9 +92,8 @@ export abstract class Repository<
   }
 
   protected toChanges(entity: E): Partial<NewRow<Row>> {
-    const changes = Object.entries(entity.getChanges() ?? {}).map(([field, value]) => [field, value === undefined ? null : value])
-    const row: Record<string, unknown> = { ...Object.fromEntries(changes), updatedAt: entity[forRepository].storedFields().updatedAt }
-    return row as Partial<NewRow<Row>>
+    const changes = Object.entries(entity.getChanges() ?? {}).map(([field, value]) => [field, value ?? null])
+    return { ...Object.fromEntries(changes), updatedAt: entity[forRepository].storedFields().updatedAt } as Partial<NewRow<Row>>
   }
 
   async find(criteria: RepositoryCriteria<Row> = {}, options: ReadOptions<Row> = {}): Promise<E[]> {
