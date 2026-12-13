@@ -4,10 +4,10 @@ import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
 import { checkGenerated } from '../../testing/testing'
-import { freePorts }      from '../../testing/testing'
 import { moduleProject }  from '../../testing/testing'
 import { run }            from '../../testing/testing'
 import { ADD_ACTION }     from '../add-action/add-action'
+import { ADD_CONTEXT }    from '../add-context/add-context'
 import { ADD_REGION }     from '../add-region/add-region'
 import { ADD_PAGE }       from './add-page'
 
@@ -41,32 +41,83 @@ describe('newt add page, region and action', () => {
       '  bun install: the kit and the JSX its pages are written in',
     ].join('\n'))
     const manifest = await Bun.file(join(backend, 'package.json')).json() as { dependencies: Record<string, string> }
+    expect(Object.keys(manifest.dependencies)).toEqual(['@newt-js/core', '@newt-js/html', '@newt-js/ui-basecoat', 'zod'])
     expect(manifest.dependencies['@newt-js/html']).toBe(manifest.dependencies['@newt-js/core'])
-    expect(manifest.dependencies['@newt-js/ui-basecoat']).toBe(manifest.dependencies['@newt-js/core'])
+    // JSX compiled as react-jsx, each page saying it is @newt-js/html's: never the backend's own JSX.
     const tsconfig = await Bun.file(join(backend, 'tsconfig.json')).json() as { compilerOptions: Record<string, string>, include: string[] }
-    expect(tsconfig.compilerOptions).toMatchObject({ jsx: 'react-jsx', jsxImportSource: '@newt-js/html' })
+    expect(tsconfig.compilerOptions.jsx).toBe('react-jsx')
+    expect(tsconfig.compilerOptions.jsxImportSource).toBeUndefined()
     expect(tsconfig.include).toEqual(['**/*.ts', '**/*.tsx'])
+    expect(await read(backend, 'layout.tsx')).toStartWith('/** @jsxImportSource @newt-js/html */\nimport { layout }   from \'@newt-js/core/http\'')
     expect(await read(backend, 'layout.tsx')).toContain('<Document lang="en" title="Sales" stylesheet={stylesheet} datastar={datastar} live={live}>')
+    expect(await read(backend, 'orders/page.tsx')).toStartWith('/** @jsxImportSource @newt-js/html */\n')
 
     // The second, only its page: the rest takes pages already.
     expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).toStartWith('  created  src/contexts/sales/pages/invoices/page.tsx\n\nNext steps:\n  compose it')
+    expect((await run(ADD_REGION, ['sales/orders', 'order-lines'], backend)).code).toBe(0)
+    expect(await read(backend, 'orders/order-lines.region.tsx')).toStartWith('/** @jsxImportSource @newt-js/html */\n')
 
     expect(await checkGenerated(backend)).toEqual([])
-    const port = freePorts()
-    const server = Bun.spawn([process.execPath, 'src/index.ts'], { cwd: backend, env: { ...Bun.env, PORT: String(port) }, stdout: 'ignore', stderr: 'ignore' })
+    // At a port of its own, which it says as it listens: no other can take it first.
+    const server = Bun.spawn([process.execPath, 'src/index.ts'], { cwd: backend, env: { ...Bun.env, PORT: '0' }, stdout: 'pipe', stderr: 'pipe' })
+    let said = ''
     try {
-      let page = ''
-      for (let attempt = 0; attempt < 50 && page === ''; attempt++) {
-        page = await fetch(`http://localhost:${port}/sales/orders`).then(response => response.text(), () => '')
-        if (page === '') await Bun.sleep(100)
+      const reader = server.stdout.getReader()
+      while (!/Listening on (\S+)/.test(said)) {
+        const { value, done } = await reader.read()
+        if (done) break
+        said += new TextDecoder().decode(value)
       }
-      expect(page).toStartWith('<!DOCTYPE html><html lang="en"><head>')
+      const url = /Listening on (\S+)/.exec(said)?.[1]
+      if (url === undefined) {
+        server.kill()
+        throw new Error(`It did not listen:\n${said}${await new Response(server.stderr).text()}`)
+      }
+      const page = await (await fetch(new URL('sales/orders', url))).text()
+      expect(page, said).toStartWith('<!DOCTYPE html><html lang="en"><head>')
       expect(page).toContain('<title>Sales</title>')
       expect(page).toContain('<h2>Orders</h2>')
     } finally {
       server.kill()
     }
   }, 60_000)
+
+  test('beside a context with a React app, its pages and the app both compile: the backend\'s JSX stays React\'s', async () => {
+    const backend = await moduleProject()
+    const tsconfig = join(backend, 'tsconfig.json')
+    const config = await Bun.file(tsconfig).json() as { compilerOptions: Record<string, unknown>, include: string[] }
+    await Bun.write(tsconfig, JSON.stringify({ ...config, compilerOptions: { ...config.compilerOptions, lib: ['ESNext', 'DOM'], jsx: 'react-jsx' }, include: ['**/*.ts', '**/*.tsx'] }, null, 2))
+    const manifest = join(backend, 'package.json')
+    const json = await Bun.file(manifest).json() as { devDependencies: Record<string, string> }
+    await Bun.write(manifest, JSON.stringify({ ...json, devDependencies: { ...json.devDependencies, 'react': '19.3.1', '@types/react': '19.3.3' } }, null, 2))
+    await Bun.write(join(backend, 'src/contexts/ws/app/app.tsx'), 'import { useState } from \'react\'\n\nexport function App() {\n  const [count] = useState(0)\n  return <main>{count}</main>\n}\n')
+    const before = await Bun.file(tsconfig).text()
+
+    expect((await run(ADD_PAGE, ['sales/orders'], backend)).text).toStartWith('  updated  package.json\n  created  src/contexts/sales/pages/layout.tsx\n')
+    expect(await Bun.file(tsconfig).text()).toBe(before)
+    expect(await checkGenerated(backend, { tests: false, lint: false })).toEqual([])
+  }, 60_000)
+
+  test('a tsconfig that takes .tsx, or whose include it inherits, keeps it; JSX it compiles otherwise is told, and left', async () => {
+    const backend = await moduleProject()
+    const tsconfig = join(backend, 'tsconfig.json')
+    await Bun.write(join(backend, 'tsconfig.base.json'), JSON.stringify({ compilerOptions: { jsx: 'preserve' }, include: ['**/*.ts'] }))
+    await Bun.write(tsconfig, JSON.stringify({ extends: './tsconfig.base.json' }, null, 2))
+    const report = JSON.parse((await run(ADD_PAGE, ['sales/orders', '--json'], backend)).text) as { warnings: string[] }
+    expect(report.warnings).toEqual(['tsconfig.json compiles JSX as Preserve: pages need react-jsx, with their /** @jsxImportSource @newt-js/html */; newt left it as it is'])
+    expect(await Bun.file(tsconfig).text()).toBe(JSON.stringify({ extends: './tsconfig.base.json' }, null, 2))
+  })
+
+  test('the kit and the JSX at the spec the backend gives core; its layout titled with its context\'s words', async () => {
+    const backend = await moduleProject()
+    expect((await run(ADD_CONTEXT, ['back-office'], backend)).code).toBe(0)
+    const manifest = join(backend, 'package.json')
+    const json = await Bun.file(manifest).json() as { dependencies: Record<string, string> }
+    await Bun.write(manifest, JSON.stringify({ ...json, dependencies: { ...json.dependencies, '@newt-js/core': 'link:@newt-js/core' } }, null, 2))
+    expect((await run(ADD_PAGE, ['back-office/clients'], backend)).code).toBe(0)
+    expect((await Bun.file(manifest).json() as { dependencies: Record<string, string> }).dependencies).toMatchObject({ '@newt-js/html': 'link:@newt-js/html', '@newt-js/ui-basecoat': 'link:@newt-js/ui-basecoat' })
+    expect(await Bun.file(join(backend, 'src/contexts/back-office/pages/layout.tsx')).text()).toContain('title="Back office"')
+  })
 
   test('a page at its folders\' path, composed of the kit, with its region and an action that calls one use case', async () => {
     const backend = await withPages()
@@ -125,7 +176,7 @@ describe('newt add page, region and action', () => {
     expect(wired).toContain('import { pagesAt }        from \'@newt-js/core/http\'')
     expect(wired).toContain('import { basecoat }       from \'@newt-js/ui-basecoat\'')
     expect(wired).toContain('const MIGRATIONS_FOLDER = join(import.meta.dir, \'migrations\')\nconst PAGES = join(import.meta.dir, \'pages\')\n')
-    expect(wired).toContain('    const context = Sales_Context.initialize(base)\n    context.base.pages = await pagesAt(PAGES, base.site.app, { ui: basecoat, context, authenticate })\n    return context\n')
+    expect(wired).toContain('    const context = Sales_Context.initialize(base)\n    context.base.pages = await pagesAt(PAGES, context.base.site.app, { ui: basecoat, context, authenticate })\n    return context\n')
 
     expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).not.toContain('sales.context.ts')
     expect(await Bun.file(context).text()).toBe(wired)

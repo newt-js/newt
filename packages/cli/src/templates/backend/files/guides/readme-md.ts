@@ -38,6 +38,9 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
 | A use case run on another module's event | \`bunx newt add worker <context>/<module> <use-case> --on <module>/<event>\` |
 | A use case run on a cron | \`bunx newt add task <context>/<module> <use-case> --cron "0 3 * * *"\` |
 | A module other contexts may use | \`bunx newt publish <context>/<module>\` |
+| A page of a context's screens; the first makes the backend take pages | \`bunx newt add page <context>/<path>\` |
+| A region of a page, painted again on its own | \`bunx newt add region <context>/<path> <region>\` |
+| An action of a page, which calls one use case | \`bunx newt add action <context>/<path> <action> --calls <module>.<use-case>\` |
 
 Names are kebab-case on the command line (\`archive-in-workspace\`) and camelCase in code (\`archiveInWorkspace\`).
 Before \`bun install\`, run \`bunx @newt-js/cli\`: npm's \`newt\` is another package.

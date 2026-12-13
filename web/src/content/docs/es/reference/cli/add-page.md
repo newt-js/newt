@@ -1,0 +1,67 @@
+---
+title: newt add page
+description: Añade una página a las páginas de un contexto, pintada en el servidor y compuesta con el kit; la primera prepara el backend para tener páginas.
+sidebar:
+  order: 15
+---
+
+`newt add page` añade una página que un contexto pinta en el servidor, en la ruta que dicen sus carpetas: `sales/orders/[id]` es `/sales/orders/:id`. Las pantallas de un contexto son sus páginas o una app construida aparte, nunca las dos cosas: en un contexto cuyo open le da un `app` a `ContextBase.open`, se niega. Cómo se escriben las páginas está en `docs/newt/pages.md` del backend.
+
+## Uso
+
+```sh
+newt add page <contexto>/<ruta> [opciones]
+```
+
+## Argumentos
+
+| Argumento | Significado |
+|---|---|
+| `contexto/ruta` | Un contexto, y las carpetas de la página bajo su `pages/`, como `sales/orders` o `sales/orders/[id]`; el contexto solo es su primera página, en su raíz |
+
+## Opciones
+
+| Opción | Por defecto | Significado |
+|---|---|---|
+| `--title <título>` | las palabras de su carpeta | Su título, tal como lo dice su tarjeta |
+| `--backend <carpeta>` | en el que estás | El backend, en un monorepo con varios |
+
+También acepta los [flags globales](/es/reference/cli/overview/#flags-globales).
+
+## Qué escribe
+
+La primera página de un backend lo prepara para tener páginas, y la de un contexto las conecta; las siguientes solo escriben su página:
+
+```sh
+newt add page sales/orders
+```
+
+```text
+  updated  package.json
+  updated  tsconfig.json
+  created  src/contexts/sales/pages/layout.tsx
+  created  src/contexts/sales/pages/orders/page.tsx
+  updated  src/contexts/sales/sales.context.ts
+
+Next steps:
+  bun install: the kit and the JSX its pages are written in
+  compose it of the kit's components: @newt-js/ui-basecoat, never HTML nor styles of its own
+  what it shows that changes on its own, newt add region; what it changes, newt add action
+  link to it with href('/orders'), from pages.gen.ts
+```
+
+- `package.json` recibe `@newt-js/ui-basecoat` y `@newt-js/html`, con la misma versión que da a `@newt-js/core`.
+- `tsconfig.json` compila el JSX como `react-jsx` si no dice ningún JSX, y toma los `.tsx` si su propio `include` no lo hace. Nunca cambia el `jsxImportSource` del backend: cada `.tsx` de las páginas empieza por `/** @jsxImportSource @newt-js/html */`, así que la app de React de otro contexto se queda como está.
+- `pages/layout.tsx`, el marco de todas las páginas, si el contexto no tiene uno: un `<Document>` con el nombre del contexto como título.
+- El open del contexto le da a su base sus páginas, antes de devolver el contexto:
+
+```ts title="src/contexts/sales/sales.context.ts"
+const PAGES = join(import.meta.dir, 'pages')
+// …
+    context.base.pages = await pagesAt(PAGES, context.base.site.app, { ui: basecoat, context, authenticate })
+    return context
+```
+
+- La ruta de la página entra en `pages.gen.ts` en el acto, para `href`.
+
+Ejecutarlo otra vez para la misma página no cambia nada.

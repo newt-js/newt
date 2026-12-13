@@ -7,7 +7,7 @@ import { camelCase }  from '../../paths/paths'
 import { pascalCase } from '../../paths/paths'
 import { slashed }    from '../../paths/paths'
 
-type MessageId = 'name' | 'kind' | 'components' | 'oneAction' | 'oneRegion' | 'actionFile' | 'regionFile' | 'piece' | 'imports'
+type MessageId = 'name' | 'kind' | 'components' | 'oneAction' | 'oneRegion' | 'actionFile' | 'regionFile' | 'piece' | 'imports' | 'jsxSource'
 
 /** A name as files are named: `create-contact`. */
 const KEBAB = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
@@ -20,6 +20,9 @@ const KINDS = ['region.tsx', 'action.ts', 'dialog.tsx', 'form.tsx', 'tsx', 'ts']
 
 /** The files `pagesAt` reads by their whole name, in any folder of pages. */
 const NAMED = new Set(['page.tsx', 'layout.tsx', 'guard.ts', 'pages.gen.ts'])
+
+/** What every .tsx of pages starts with: its JSX is HTML, @newt-js/html's, whatever JSX the backend's other .tsx are. */
+const JSX_PRAGMA = '/** @jsxImportSource @newt-js/html */'
 
 /** Where a file is among a context's pages: the folder of its pages, and its path inside it. */
 function placeOf(file: string): { root: string, inside: string } | null {
@@ -85,13 +88,15 @@ function exportedNames(program: TSESTree.Program): string[] {
  * named as its file; one region a `*.region.tsx`, named as its file; a `*.dialog.tsx` its `…Dialog`, a `*.form.tsx` its
  * `…Form`; and a page's own pieces, `*.tsx`. What more than one page uses is in `components/`: `ui/<name>/<name>.tsx`,
  * the context's own components, with their styles; `blocks/`, made of the kit and of those; `layouts/`. Each imports
- * what is below it, never what is above nor beside: a page, no other page's files.
+ * what is below it, never what is above nor beside: a page, no other page's files. Each `.tsx` starts saying its JSX
+ * is `@newt-js/html`'s, so a backend whose other contexts have a React app compiles both.
  */
 export const pageFiles: TSESLint.RuleModule<MessageId> = {
   defaultOptions: [],
   meta: {
     type: 'problem',
-    docs: { description: 'A context\'s pages are found by their names, and each imports only what is below it.' },
+    fixable: 'code',
+    docs: { description: 'A context\'s pages are found by their names, each imports only what is below it, and each .tsx says its JSX is @newt-js/html\'s.' },
     messages: {
       name: '{{name}}: the files and folders of pages are named in kebab-case, a folder of a parameter as [id].',
       kind: '{{file}} is no kind of file of pages: page.tsx, layout.tsx, guard.ts, <name>.region.tsx, <name>.action.ts, <name>.dialog.tsx, <name>.form.tsx or <name>.tsx.',
@@ -101,6 +106,7 @@ export const pageFiles: TSESLint.RuleModule<MessageId> = {
       actionFile: '{{name}} is an action outside a *.action.ts: pagesAt answers only those of a *.action.ts; put it in {{file}}.',
       regionFile: '{{name}} is a region outside a *.region.tsx: pagesAt paints again only those of a *.region.tsx; put it in {{file}}.',
       piece: 'A {{file}} exports its {{expected}}.',
+      jsxSource: '{{file}} starts with ${JSX_PRAGMA}: a page is HTML, its JSX @newt-js/html\'s, whatever JSX the backend\'s other .tsx are. --fix writes it.',
       imports: '{{specifier}}: {{area}} imports {{allowed}} of the pages, never what is above it nor beside it. What two pages use goes in components/blocks/.',
     },
     schema: [],
@@ -124,6 +130,11 @@ export const pageFiles: TSESLint.RuleModule<MessageId> = {
         if (kind === undefined) {
           report('kind')
           return
+        }
+        if (base.endsWith('.tsx')) {
+          const first = node.tokens?.[0]?.range[0] ?? Infinity
+          const says = context.sourceCode.getAllComments().some(each => each.range[0] < first && /@jsxImportSource\s+@newt-js\/html(\s|$)/.test(each.value))
+          if (!says) context.report({ node, loc: { line: 1, column: 0 }, messageId: 'jsxSource', data: { file: inside }, fix: fixer => fixer.insertTextBeforeRange([0, 0], `${JSX_PRAGMA}\n`) })
         }
         if (name !== '' && !KEBAB.test(name)) report('name', { name: base })
         if (inside.startsWith('components/')) {

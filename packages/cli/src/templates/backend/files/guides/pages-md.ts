@@ -9,15 +9,18 @@ Pages are painted on the server: JSX that is HTML, never React; Datastar for wha
 components, \`@newt-js/ui-basecoat\`, for how they look. A page is a composition of the kit's components: it writes no
 HTML of its own and no styles.
 
+Each \`.tsx\` of pages starts with \`/** @jsxImportSource @newt-js/html */\`: its JSX is HTML, whatever JSX the
+backend's other \`.tsx\` are, a React app's too. Never set \`jsxImportSource\` in tsconfig.json.
+
 The first \`newt add page\` does all a context's pages need, and the next ones leave it as it is: the backend's
-package.json takes \`@newt-js/ui-basecoat\` and \`@newt-js/html\` (then \`bun install\`), its tsconfig.json reads
-\`.tsx\` with \`@newt-js/html\`'s JSX, the context gets \`pages/layout.tsx\`, the frame of every page, and its open
+package.json takes \`@newt-js/ui-basecoat\` and \`@newt-js/html\` (then \`bun install\`), its tsconfig.json compiles
+JSX as \`react-jsx\` and takes \`.tsx\`, the context gets \`pages/layout.tsx\`, the frame of every page, and its open
 gives its base its pages once the context is made:
 
 \`\`\`ts
 const PAGES = join(import.meta.dir, 'pages')
 // …
-context.base.pages = await pagesAt(PAGES, base.site.app, { ui: basecoat, context, authenticate })
+context.base.pages = await pagesAt(PAGES, context.base.site.app, { ui: basecoat, context, authenticate })
 \`\`\`
 
 ## Its files
@@ -26,7 +29,7 @@ context.base.pages = await pagesAt(PAGES, base.site.app, { ui: basecoat, context
 src/contexts/<context>/pages/
   layout.tsx                  the frame of every page: <Document … live />
   guard.ts                    who may open the pages of its folder
-  pages.gen.ts                their paths, for href(): pagesAt writes it, never by hand
+  pages.gen.ts                their paths, for href(): pagesAt and add page write it, never by hand
   contacts/                   a page at /contacts; [id]/ is a param
     page.tsx                  the page: reads, and composes
     contact-rows.region.tsx   one region, ContactRows, named 'contact-rows'

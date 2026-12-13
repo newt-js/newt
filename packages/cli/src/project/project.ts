@@ -7,7 +7,7 @@ import { resolve }           from 'node:path'
 import { default as ts }     from 'typescript'
 // --------------------------------------------------------
 import { classIn }           from '../changes/code-changes/code-changes'
-import { firstIn }           from '../changes/code-changes/code-changes'
+import { contextScreens }    from '../changes/wire-pages/wire-pages'
 import { CommandError }      from '../commands/command'
 import type { ContextNames } from '../names/names'
 import type { ModuleNames }  from '../names/names'
@@ -216,39 +216,6 @@ export type FoundPages = {
   wired: boolean,
   /** Whether its context has an `authenticate` its pages can know who asks with. */
   authenticates: boolean,
-}
-
-/** The object a call is given at `argument`, or the one the variable it is given starts as, in the same file. */
-function objectGiven(source: ts.SourceFile, call: ts.CallExpression, argument: number): ts.ObjectLiteralExpression | undefined {
-  const given = call.arguments[argument]
-  if (given && ts.isObjectLiteralExpression(given)) return given
-  if (!given || !ts.isIdentifier(given)) return undefined
-  return firstIn(source, node => ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === given.text
-    && node.initializer && ts.isObjectLiteralExpression(node.initializer) ? node.initializer : undefined)
-}
-
-/**
- * What a context's file says of its screens: `app`, when it gives `ContextBase.open` an app, in the object it writes in
- * the call or in the variable it gives it; `pages`, when it gives its base its pages, with `pagesAt(…)` or `….pages =`;
- * `authenticate`, when it imports or declares one.
- */
-export function contextScreens(code: string): { app: boolean, pages: boolean, authenticate: boolean } {
-  const source = ts.createSourceFile('context.ts', code, ts.ScriptTarget.Latest, true)
-  const app = firstIn(source, node => {
-    if (!ts.isCallExpression(node) || node.expression.getText(source) !== 'ContextBase.open') return undefined
-    const named = (objectGiven(source, node, 0)?.properties ?? []).some(property => property.name !== undefined
-      && (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name)) && property.name.text === 'app')
-    return named || undefined
-  }) ?? false
-  const pages = firstIn(source, node => {
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'pagesAt') return true
-    return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-      && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'pages' ? true : undefined
-  }) ?? false
-  // Whether it has an authenticate of its own, as newt's contexts import auth's: its pages know who asks with it.
-  const authenticate = firstIn(source, node => (ts.isImportSpecifier(node) || ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node))
-    && node.name !== undefined && ts.isIdentifier(node.name) && node.name.text === 'authenticate' ? true : undefined) ?? false
-  return { app, pages, authenticate }
 }
 
 /** A folder of a context's pages, from `<context>/<path>`: `ws/invoices/[id]`; `ws` alone, its first page. */

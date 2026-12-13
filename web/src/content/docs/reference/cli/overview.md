@@ -43,6 +43,9 @@ These pages write `newt <command>` for short.
 | [`newt add service`](/reference/cli/add-service/) | Adds a function that use cases share |
 | [`newt add deps`](/reference/cli/add-deps/) | Lets a module use another module of its context, or another context |
 | [`newt publish`](/reference/cli/publish/) | Lets other contexts reach a module |
+| [`newt add page`](/reference/cli/add-page/) | Adds a page to a context's pages; the first one makes the backend take pages |
+| [`newt add region`](/reference/cli/add-region/) | Adds a region to a page, painted again on its own |
+| [`newt add action`](/reference/cli/add-action/) | Adds an action to a page, which calls one use case |
 
 ### What each command needs first
 

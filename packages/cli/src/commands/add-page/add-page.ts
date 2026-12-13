@@ -1,12 +1,10 @@
+import { dirname }          from 'node:path'
 import { join }             from 'node:path'
 import { default as ts }    from 'typescript'
 // --------------------------------------------------------
 import type { FileChange }  from '../../changes/apply-change/apply-change'
-import { contextNames }     from '../../names/names'
-import type { FoundPages }  from '../../project/project'
 import { findPages }        from '../../project/project'
 import { pagesGenWith }     from '../../project/project'
-import { CONTEXT_TO_RUN }   from '../../templates/context/files/context-ts'
 import { layoutTsx }        from '../../templates/pieces/pages-tsx'
 import { pageTsx }          from '../../templates/pieces/pages-tsx'
 import { templateVersions } from '../../templates/template-versions/template-versions'
@@ -15,57 +13,53 @@ import { defineCommand }    from '../command'
 
 const USAGE = 'newt add page takes the context and the page\'s path, as in newt add page ws/invoices or newt add page ws/invoices/[id]'
 
-/** Where newt's contexts say where their migrations are: their pages' folder goes after it. */
-const MIGRATIONS_LINE = 'const MIGRATIONS_FOLDER'
-
-/**
- * Its context's file, giving its base its pages, as pages.md says, once: its open, once the context is made, before it
- * hands it to run. None when it gives them already.
- */
-function pagesWiring({ contextFile, contextCode, wired, authenticates }: FoundPages): FileChange[] {
-  if (wired) return []
-  const folder = 'const PAGES = join(import.meta.dir, \'pages\')'
-  const options = authenticates ? '{ ui: basecoat, context, authenticate }' : '{ ui: basecoat, context }'
-  return [
-    contextCode.includes(MIGRATIONS_LINE)
-      ? { action: 'insert-lines', path: contextFile, anchor: MIGRATIONS_LINE, position: 'after', lines: [folder], imports: ['import { join } from \'node:path\''] }
-      : { action: 'insert-lines', path: contextFile, anchor: 'export class', position: 'before', lines: [folder, ''], imports: ['import { join } from \'node:path\''] },
-    {
-      action: 'insert-lines',
-      path: contextFile,
-      anchor: CONTEXT_TO_RUN,
-      position: 'before',
-      lines: [`    context.base.pages = await pagesAt(PAGES, base.site.app, ${options})`],
-      imports: ['import { pagesAt } from \'@newt-js/core/http\'', 'import { basecoat } from \'@newt-js/ui-basecoat\''],
-    },
-  ]
-}
-
 /** What a backend's pages need of it, beside newt's: the kit, and the JSX they are written in. */
 const PAGES_PACKAGES = ['@newt-js/html', '@newt-js/ui-basecoat']
 
-/** How its TypeScript, Bun and its lint read the pages' .tsx: as HTML, with @newt-js/html's JSX. */
-const PAGES_TSCONFIG = { compilerOptions: { jsx: 'react-jsx', jsxImportSource: '@newt-js/html' }, include: ['**/*.tsx'] }
-
-const parsedJson = (text: string | null): Record<string, unknown> =>
-  text === null ? {} : (ts.parseConfigFileTextToJson('file.json', text).config ?? {}) as Record<string, unknown>
+/** Words as a title says them: `back-office`, `Back office`. */
+export const titleOf = (words: string) => `${words[0]!.toUpperCase()}${words.slice(1).replaceAll('-', ' ')}`
 
 /**
- * Its backend, made to take pages, as long as it does not: the kit and the JSX in its package.json, its tsconfig.json
- * reading .tsx as their JSX, which its lint reads them by too. None when it takes them already.
+ * The spec of one of newt's packages, as the backend gives `@newt-js/core` its own: `^0.4.0`, `workspace:*` as they are;
+ * `link:@newt-js/core` and `file:../newt/packages/core` with its name, or its folder, in place of core's.
  */
-async function backendForPages(cwd: string, backend: string): Promise<FileChange[]> {
+function specLike(core: string, name: string): string {
+  if (core.includes('@newt-js/core')) return core.replace('@newt-js/core', name)
+  return /^(file|link|portal):/.test(core) ? core.replace(/(^[a-z]+:|\/)core\/?$/, `$1${name.slice('@newt-js/'.length)}`) : core
+}
+
+/** Whether an include pattern of a tsconfig takes .tsx files: `**\/*.tsx`, `**\/*.{ts,tsx}`, `**\/*`, `src`. */
+const takesTsx = (pattern: unknown) => typeof pattern === 'string' && (/tsx/.test(pattern) || !/\.[^/]*$/.test(pattern) || pattern.endsWith('.*'))
+
+/** A backend, made to take pages as far as it does not: what it changes, and what it leaves for its owner to see to. */
+type ForPages = { changes: FileChange[], warnings: string[] }
+
+/**
+ * The kit and the JSX in its package.json, at the spec it gives `@newt-js/core`, in order; its tsconfig.json compiling
+ * JSX as `react-jsx` when it says no JSX at all, and taking .tsx where its own `include` does not. Each page says its
+ * JSX is `@newt-js/html`'s, so the backend's own, a React app's, stays as it is.
+ */
+async function backendForPages(cwd: string, backend: string): Promise<ForPages> {
   const manifest = join(backend, 'package.json')
-  const tsconfig = join(backend, 'tsconfig.json')
-  const { dependencies = {}, devDependencies = {} } = parsedJson(await Bun.file(join(cwd, manifest)).text().catch(() => null)) as Record<string, Record<string, string> | undefined>
+  const { dependencies = {}, devDependencies = {} } = await Bun.file(join(cwd, manifest)).json().catch(() => ({})) as Record<string, Record<string, string> | undefined>
   const lacking = PAGES_PACKAGES.filter(name => dependencies[name] === undefined && devDependencies[name] === undefined)
-  const config = parsedJson(await Bun.file(join(cwd, tsconfig)).text().catch(() => null)) as { compilerOptions?: Record<string, unknown>, include?: unknown[] }
-  const readsTsx = config.compilerOptions?.jsxImportSource !== undefined && (config.include ?? []).some(each => typeof each === 'string' && each.endsWith('.tsx'))
-  const { newt } = await templateVersions()
-  return [
-    ...lacking.length === 0 ? [] : [{ action: 'complete-json' as const, path: manifest, values: { dependencies: Object.fromEntries(lacking.map(name => [name, newt])) } }],
-    ...readsTsx ? [] : [{ action: 'complete-json' as const, path: tsconfig, values: PAGES_TSCONFIG }],
-  ]
+  const core = dependencies['@newt-js/core'] ?? devDependencies['@newt-js/core'] ?? (await templateVersions()).newt
+  const changes: FileChange[] = lacking.length === 0 ? [] : [{ action: 'complete-json', path: manifest, values: { dependencies: Object.fromEntries(lacking.map(name => [name, specLike(core, name)])) }, sorted: true }]
+  const warnings: string[] = []
+  const tsconfig = join(backend, 'tsconfig.json')
+  const file = join(cwd, tsconfig)
+  const own = ts.readConfigFile(file, ts.sys.readFile)
+  if (own.error) return { changes, warnings }
+  // Its own include, before parsing it adds what it extends.
+  const { include } = own.config as { include?: unknown }
+  // Its JSX as it compiles it, from what it extends too.
+  const { jsx } = ts.parseJsonConfigFileContent(own.config, ts.sys, dirname(file), undefined, file).options
+  if (jsx === undefined) changes.push({ action: 'complete-json', path: tsconfig, values: { compilerOptions: { jsx: 'react-jsx' } } })
+  else if (jsx !== ts.JsxEmit.ReactJSX && jsx !== ts.JsxEmit.ReactJSXDev) {
+    warnings.push(`${tsconfig} compiles JSX as ${ts.JsxEmit[jsx]}: pages need react-jsx, with their /** @jsxImportSource @newt-js/html */; newt left it as it is`)
+  }
+  if (Array.isArray(include) && !include.some(takesTsx)) changes.push({ action: 'complete-json', path: tsconfig, values: { include: ['**/*.tsx'] } })
+  return { changes, warnings }
 }
 
 export const ADD_PAGE = defineCommand({
@@ -82,21 +76,22 @@ export const ADD_PAGE = defineCommand({
     const found = await findPages(given, cwd, options.backend, USAGE)
     const { pages, inside } = found
     const last = inside.split('/').filter(each => each !== '' && !each.startsWith('[')).at(-1) ?? 'home'
-    const title = options.title ?? `${last[0]!.toUpperCase()}${last.slice(1).replaceAll('-', ' ')}`
+    const title = options.title ?? titleOf(last)
     const path = `/${inside.replace(/\[(\w+)\]/g, ':$1')}`
     const gen = join(pages, 'pages.gen.ts')
     const paths = await pagesGenWith(join(cwd, gen), path)
     const backend = await backendForPages(cwd, found.backendFolder)
-    const installs = backend.some(change => change.path.endsWith('package.json'))
+    const installs = backend.changes.some(change => change.path.endsWith('package.json'))
     return {
       changes: [
-        ...backend,
-        ...found.hasLayout ? [] : [{ action: 'create' as const, path: join(pages, 'layout.tsx'), content: layoutTsx(contextNames(found.context).type) }],
+        ...backend.changes,
+        ...found.hasLayout ? [] : [{ action: 'create' as const, path: join(pages, 'layout.tsx'), content: layoutTsx(titleOf(found.context)) }],
         { action: 'create', path: join(pages, inside, 'page.tsx'), content: pageTsx(title) },
         // Its path in pages.gen.ts at once, for href: pagesAt would write it only as it runs.
         ...paths === null ? [] : [{ action: 'replace-line' as const, path: gen, line: paths.line, with: paths.with, imports: [] }],
-        ...pagesWiring(found),
+        ...found.wired ? [] : [{ action: 'wire-pages' as const, path: found.contextFile }],
       ],
+      warnings: backend.warnings,
       nextSteps: [
         ...installs ? ['bun install: the kit and the JSX its pages are written in'] : [],
         'compose it of the kit\'s components: @newt-js/ui-basecoat, never HTML nor styles of its own',

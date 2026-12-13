@@ -1,5 +1,8 @@
 import type { PieceNames } from '../../names/names'
 
+/** What every .tsx of pages starts with: its JSX is HTML, @newt-js/html's, whatever JSX the backend's other .tsx are. */
+export const JSX_PRAGMA = '/** @jsxImportSource @newt-js/html */'
+
 /** Import lines aligned at their `from`, as the lint wants them; a `// ---` line between packages and local files. */
 function aligned(lines: string[]): string {
   const width = Math.max(...lines.filter(each => each.includes(' from ')).map(each => each.indexOf(' from ')))
@@ -13,7 +16,8 @@ function up(depth: number): string {
 
 /** The frame of every page of a context: its whole document, with the kit's stylesheet, Datastar and the page's live stream. */
 export function layoutTsx(title: string): string {
-  return `${aligned([
+  return `${JSX_PRAGMA}
+${aligned([
     'import { layout } from \'@newt-js/core/http\'',
     'import { Document } from \'@newt-js/html\'',
   ])}
@@ -29,7 +33,8 @@ export default layout(({ children, stylesheet, datastar, live }) => (
 
 /** A page, composed of the kit: its card, to fill with the kit's components and its regions. */
 export function pageTsx(title: string): string {
-  return `${aligned([
+  return `${JSX_PRAGMA}
+${aligned([
     'import { page } from \'@newt-js/core/http\'',
     'import { Card } from \'@newt-js/ui-basecoat\'',
     'import { Page } from \'@newt-js/ui-basecoat\'',
@@ -49,7 +54,8 @@ export default page(() => (
 
 /** A region: painted with its page, and again on its own, with its signals, as they change or as its events happen. */
 export function regionTsx(region: PieceNames): string {
-  return `${aligned([
+  return `${JSX_PRAGMA}
+${aligned([
     'import { region } from \'@newt-js/core/http\'',
     'import { Stack } from \'@newt-js/ui-basecoat\'',
     'import { Text } from \'@newt-js/ui-basecoat\'',

@@ -10,14 +10,15 @@ import { appliedEdits }       from '../text-edits'
 import { spliced }            from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
-export type CompleteJsonChange = { action: 'complete-json', path: string, values: Record<string, unknown> }
+/** `sorted`: a key it lacks goes where its order puts it, in an object whose keys are in order, as package managers keep dependencies. */
+export type CompleteJsonChange = { action: 'complete-json', path: string, values: Record<string, unknown>, sorted?: true }
 
 export type RemoveJsonKeyChange = { action: 'remove-json-key', path: string, in?: string, key: string, value: unknown, whenMissing: string }
 
 const DEFAULT_INDENT = '  '
 
 /** Adds to a JSON or JSONC file what it lacks of `values`, by its text: what it has, its comments and its layout stay; creates it when it is not there. */
-export async function completeJson(path: string, values: Record<string, unknown>, files: VirtualFiles): Promise<ChangeOutcome> {
+export async function completeJson(path: string, values: Record<string, unknown>, files: VirtualFiles, sorted = false): Promise<ChangeOutcome> {
   const text = await files.read(path)
   if (text === null) {
     await files.write(path, `${JSON.stringify(values, null, DEFAULT_INDENT)}\n`)
@@ -29,7 +30,7 @@ export async function completeJson(path: string, values: Record<string, unknown>
     return { status: 'skipped', note: 'not valid JSON', failed: true, warnings: [`${path} is not valid JSON, so newt left it as it is: add to it ${JSON.stringify(values)}`] }
   }
   const unit = /^([ \t]+)\S/m.exec(text)?.[1] ?? DEFAULT_INDENT
-  const { edits, conflicts } = jsonEdits(text, source, root, values, unit)
+  const { edits, conflicts } = jsonEdits(text, source, root, values, unit, '', sorted)
   const warnings = conflicts.map(conflict => `${path}: ${conflict}; newt left it as it is`)
   if (edits.length === 0) return { ...UP_TO_DATE, warnings }
   await files.write(path, appliedEdits(text, edits))
@@ -74,7 +75,7 @@ function written(value: unknown, indent: string, unit: string): string {
 }
 
 /** The edits that add to a JSON node what `wanted` has and it lacks, and the values it has that differ from `wanted`'s. */
-function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wanted: unknown, unit: string, at = ''): JsonEdits {
+function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wanted: unknown, unit: string, at = '', sorted = false): JsonEdits {
   const indent = `${/([ \t]*)\S?$/.exec(text.slice(0, node.getEnd() - 1))?.[1] ?? ''}${unit}`
   if (ts.isObjectLiteralExpression(node) && isRecord(wanted)) {
     const missing: string[] = []
@@ -85,11 +86,28 @@ function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wan
         missing.push(`${JSON.stringify(key)}: ${written(want, indent, unit)}`)
         continue
       }
-      const inner = jsonEdits(text, source, property.initializer, want, unit, at ? `${at}.${key}` : key)
+      const inner = jsonEdits(text, source, property.initializer, want, unit, at ? `${at}.${key}` : key, sorted)
       result.edits.push(...inner.edits)
       result.conflicts.push(...inner.conflicts)
     }
-    if (missing.length > 0) result.edits.push(jsonInsertion(text, source, node, missing, unit))
+    const keys = node.properties.map(each => nameOf(each) ?? '')
+    const inOrder = sorted && keys.every((key, index) => index === 0 || keys[index - 1]! <= key)
+    const last: string[] = []
+    const before = new Map<ts.ObjectLiteralElementLike, string[]>()
+    for (const entry of inOrder ? missing.toSorted() : missing) {
+      const key = JSON.parse(entry.slice(0, entry.indexOf(':'))) as string
+      const after = inOrder ? node.properties.find(each => (nameOf(each) ?? '') > key) : undefined
+      if (after === undefined) last.push(entry)
+      else before.set(after, [...before.get(after) ?? [], entry])
+    }
+    // Before the first key after them, laid out as that one is.
+    for (const [after, entries] of before) {
+      const start = after.getStart(source)
+      const lineStart = text.lastIndexOf('\n', start - 1) + 1
+      const indent = text.slice(lineStart, start)
+      result.edits.push({ from: start, text: entries.map(entry => indent.trim() === '' ? `${entry},\n${indent}` : `${entry}, `).join('') })
+    }
+    if (last.length > 0) result.edits.push(jsonInsertion(text, source, node, last, unit))
     return result
   }
   if (ts.isArrayLiteralExpression(node) && Array.isArray(wanted)) {

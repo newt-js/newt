@@ -5,7 +5,17 @@ import { pageFiles } from './page-files'
 const PAGES = '/repo/src/contexts/ws/pages'
 const at = (file: string) => `${PAGES}/${file}`
 
-tester.run('page-files', asRule(pageFiles), {
+const PRAGMA = '/** @jsxImportSource @newt-js/html */'
+
+type Case = { code: string, filename: string }
+
+/** Each .tsx case, starting as a .tsx of pages does: the cases below are about the rest. */
+function saying<V extends Case, I extends Case>({ valid, invalid }: { valid: V[], invalid: I[] }): { valid: V[], invalid: I[] } {
+  const said = <C extends Case>(each: C): C => each.filename.endsWith('.tsx') ? { ...each, code: `${PRAGMA}\n${each.code}` } : each
+  return { valid: valid.map(said), invalid: invalid.map(said) }
+}
+
+tester.run('page-files', asRule(pageFiles), saying({
   valid: [
     { code: 'export default page(() => <Page />)', filename: at('contacts/page.tsx') },
     { code: 'export default layout(() => <Document />)', filename: at('layout.tsx') },
@@ -60,5 +70,35 @@ tester.run('page-files', asRule(pageFiles), {
     { code: 'import { Kinds } from "../../blocks/kinds"', filename: at('components/ui/kind-card/kind-card.tsx'), errors: [{ messageId: 'imports' }] },
     { code: 'import { href } from "../../pages.gen"', filename: at('components/ui/kind-card/kind-card.tsx'), errors: [{ messageId: 'imports' }] },
     { code: 'import { Rows } from "../../contacts/contact-row"', filename: at('components/blocks/kinds.tsx'), errors: [{ messageId: 'imports' }] },
+  ],
+}))
+
+tester.run('page-files: each .tsx says its JSX', asRule(pageFiles), {
+  valid: [
+    { code: `${PRAGMA}\nexport default page(() => <Page />)`, filename: at('contacts/page.tsx') },
+    { code: `// Its frame.\n${PRAGMA}\nexport default layout(() => <Document />)`, filename: at('layout.tsx') },
+    { code: 'export const renameContact = action(schema, run)', filename: at('contacts/rename-contact.action.ts') },
+    { code: 'export default page(() => <Page />)', filename: at('contacts/contacts.page.test.tsx') },
+    { code: 'export function App() { return <div /> }', filename: '/repo/src/contexts/ws/app/app.tsx' },
+  ],
+  invalid: [
+    {
+      code: 'export default page(() => <Page />)',
+      filename: at('contacts/page.tsx'),
+      errors: [{ messageId: 'jsxSource', data: { file: 'contacts/page.tsx' } }],
+      output: `${PRAGMA}\nexport default page(() => <Page />)`,
+    },
+    {
+      code: '/** @jsxImportSource react */\nexport function KindCard() {}',
+      filename: at('components/ui/kind-card/kind-card.tsx'),
+      errors: [{ messageId: 'jsxSource' }],
+      output: `${PRAGMA}\n/** @jsxImportSource react */\nexport function KindCard() {}`,
+    },
+    {
+      code: `import { Card } from '@newt-js/ui-basecoat'\n${PRAGMA}\nexport default page(() => <Card />)`,
+      filename: at('contacts/page.tsx'),
+      errors: [{ messageId: 'jsxSource' }],
+      output: `${PRAGMA}\nimport { Card } from '@newt-js/ui-basecoat'\n${PRAGMA}\nexport default page(() => <Card />)`,
+    },
   ],
 })

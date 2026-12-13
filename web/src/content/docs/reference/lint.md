@@ -61,6 +61,7 @@ If you pass `uses`, list every context, even those that use none (`[]`). A missi
 | A module's files (`**/modules/<module>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `contract-imports`, `use-case-files`, `module-transactions` |
 | Files in the contexts folder (with `contexts`) | `context-imports`, `published-modules`, `module-place`, `route-context`; `module-imports` for files outside the modules |
 | A context's app (`<context>/app/**/*.{ts,tsx}`, with `contexts`) | `app-files`, `app-imports`, `app-styles`, `app-html`, `app-signal-reads`, `app-size`, `app-components`, `imports-and-exports`, `no-disable` |
+| A context's pages (`<context>/pages/**/*.{ts,tsx}`, with `contexts`) | `page-files`, `page-composition`, `page-pieces`, `page-signals`, `page-attributes`, `ui-why`, and the rules of every linted file |
 
 Without `contexts`, `route-context` still runs on module files.
 
@@ -615,6 +616,19 @@ export function SessionsMap() { … }
 ```
 
 Why: a component that looks its own way is the last resort, made with a person's approval, and the reason is kept where the next person reads it. `blocks/` and `layouts/` only compose, and need none.
+
+## A context's pages
+
+With `contexts`, these rules check the pages a context paints on the server, under `<context>/pages/` (`.ts` and `.tsx`), made with `newt add page`, `newt add region` and `newt add action`. A context has pages or an app, never both.
+
+| Rule | What it wants |
+|---|---|
+| `newt/page-files` | Each file by its name: `page.tsx`, `layout.tsx`, `guard.ts`, `pages.gen.ts`, `<name>.region.tsx` (one region), `<name>.action.ts` (one action), `<name>.dialog.tsx` (its `…Dialog`), `<name>.form.tsx` (its `…Form`) and a page's own `<name>.tsx`; in `components/`, `ui/<name>/<name>.tsx`, `blocks/<name>.tsx` and `layouts/<name>.tsx`. Each imports what is below it, never another page's files. Each `.tsx` starts with `/** @jsxImportSource @newt-js/html */`, so its JSX is HTML whatever the backend's other `.tsx` are (`--fix` writes it). |
+| `newt/page-composition` | A page is composed of the kit's components and the context's own: no HTML nor style of its own. |
+| `newt/page-pieces` | A component reads no data, an action calls one use case, a page and a region change nothing. |
+| `newt/page-signals` | Signals are named from their schema, with `set()`, `signal()` and `field()`, never by hand. |
+| `newt/page-attributes` | HTML and Datastar, not React: HTML's attributes, `on()` for events, kebab-case keys. |
+| `newt/ui-why` | A component of `components/ui/<name>/` says on a `Why: …` line why the kit is not enough, and its `.css` reads only the kit's `--ui-*` variables. |
 
 ## Style
 
