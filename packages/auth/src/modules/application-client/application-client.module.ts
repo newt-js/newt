@@ -31,13 +31,9 @@ function hashOf(secret: string): string {
 /** The programs that sign people in to an application. Its routes are the admin's. */
 export class ApplicationClient_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: ApplicationClient_Deps,
-  ): ApplicationClient_Module {
+  static initialize(base: ContextBase, deps: ApplicationClient_Deps): ApplicationClient_Module {
     const repository = new ApplicationClient_Repository(base, deps)
-    const module = new ApplicationClient_Module(base, repository, deps)
-    return module
+    return new ApplicationClient_Module(base, repository, deps)
   }
 
   readonly events = {

@@ -62,8 +62,7 @@ export class OauthSigningKey_Module extends Module {
 
   static initialize(base: ContextBase): OauthSigningKey_Module {
     const repository = new OauthSigningKey_Repository(base)
-    const module = new OauthSigningKey_Module(base, repository)
-    return module
+    return new OauthSigningKey_Module(base, repository)
   }
 
   readonly events = {

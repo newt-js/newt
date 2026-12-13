@@ -80,8 +80,7 @@ export class Application_Module extends Module {
     { app = '/' }: { app?: string } = {},
   ): Application_Module {
     const repository = new Application_Repository(base)
-    const module = new Application_Module(base, repository, app)
-    return module
+    return new Application_Module(base, repository, app)
   }
 
   readonly events = {

@@ -23,13 +23,9 @@ type SignUpOf = { application: ApplicationDTO, email: string }
  */
 export class UserSignUp_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: UserSignUp_Deps,
-  ): UserSignUp_Module {
+  static initialize(base: ContextBase, deps: UserSignUp_Deps): UserSignUp_Module {
     const repository = new UserSignUp_Repository(base, deps)
-    const module = new UserSignUp_Module(base, repository, deps)
-    return module
+    return new UserSignUp_Module(base, repository, deps)
   }
 
   readonly events = {

@@ -42,13 +42,9 @@ const AUTH_SLUG = 'auth'
 /** How users prove who they are. Only the setup reaches it by a route; sign-in, from within. */
 export class UserCredential_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: UserCredential_Deps,
-  ): UserCredential_Module {
+  static initialize(base: ContextBase, deps: UserCredential_Deps): UserCredential_Module {
     const repository = new UserCredential_Repository(base, deps)
-    const module = new UserCredential_Module(base, repository, deps)
-    return module
+    return new UserCredential_Module(base, repository, deps)
   }
 
   readonly deleteOnUserAccessRevoked = new UserCredential_Delete_On_User_AccessRevoked()

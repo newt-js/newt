@@ -33,7 +33,6 @@ import { registerOauthAuthorizationRoutes }                        from './oauth
 import { OauthAuthorization_SendLogout_On_UserCredential_Updated } from './workers/oauth-authorization.send-logout.on.user-credential.updated'
 import { OauthAuthorization_SendLogout_On_User_AccessRevoked }     from './workers/oauth-authorization.send-logout.on.user.access-revoked'
 
-
 /** Codes are long and random: SHA-256 is enough, as for the tokens of sessions. */
 function hashOf(code: string): string {
   return new Bun.CryptoHasher('sha256').update(code).digest('hex')
@@ -127,8 +126,7 @@ export class OauthAuthorization_Module extends Module {
 
   static initialize(base: ContextBase, deps: OauthAuthorization_Deps): OauthAuthorization_Module {
     const repository = new OauthAuthorization_Repository(base, deps)
-    const module = new OauthAuthorization_Module(base, repository, deps)
-    return module
+    return new OauthAuthorization_Module(base, repository, deps)
   }
 
   readonly sendLogoutOnUserAccessRevoked = new OauthAuthorization_SendLogout_On_User_AccessRevoked()

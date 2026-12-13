@@ -36,13 +36,9 @@ const AUTH_SLUG = 'auth'
 
 export class User_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: User_Deps,
-  ): User_Module {
+  static initialize(base: ContextBase, deps: User_Deps): User_Module {
     const repository = new User_Repository(base, deps)
-    const module = new User_Module(base, repository, deps)
-    return module
+    return new User_Module(base, repository, deps)
   }
 
   readonly signUpOnUserSignUpCreated = new User_SignUp_On_UserSignUp_Created()

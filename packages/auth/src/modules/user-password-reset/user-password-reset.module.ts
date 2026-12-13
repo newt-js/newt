@@ -16,13 +16,9 @@ import { registerUserPasswordResetRoutes } from './user-password-reset.routes'
 /** Lost passwords. A reset is only kept, so that it takes and answers the same whether its email is known or not: `userEmailLink` writes to its user. */
 export class UserPasswordReset_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: UserPasswordReset_Deps,
-  ): UserPasswordReset_Module {
+  static initialize(base: ContextBase, deps: UserPasswordReset_Deps): UserPasswordReset_Module {
     const repository = new UserPasswordReset_Repository(base, deps)
-    const module = new UserPasswordReset_Module(base, repository, deps)
-    return module
+    return new UserPasswordReset_Module(base, repository, deps)
   }
 
   readonly events = {

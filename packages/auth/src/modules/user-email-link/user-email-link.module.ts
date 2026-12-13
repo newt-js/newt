@@ -69,13 +69,9 @@ function newToken(): string {
 /** Links sent by email that work once and expire. */
 export class UserEmailLink_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: UserEmailLink_Deps,
-  ): UserEmailLink_Module {
+  static initialize(base: ContextBase, deps: UserEmailLink_Deps): UserEmailLink_Module {
     const repository = new UserEmailLink_Repository(base, deps)
-    const module = new UserEmailLink_Module(base, repository, deps)
-    return module
+    return new UserEmailLink_Module(base, repository, deps)
   }
 
   readonly sendAccessEmailOnUserAccessGranted = new UserEmailLink_SendAccessEmail_On_User_AccessGranted()

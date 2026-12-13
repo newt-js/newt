@@ -39,8 +39,7 @@ export class SignInSession_Module extends Module {
 
   static initialize(base: ContextBase, deps: SignInSession_Deps): SignInSession_Module {
     const repository = new SignInSession_Repository(base, deps)
-    const module = new SignInSession_Module(base, repository, deps)
-    return module
+    return new SignInSession_Module(base, repository, deps)
   }
 
   readonly endOfOnUserCredentialUpdated = new SignInSession_EndOf_On_UserCredential_Updated()
