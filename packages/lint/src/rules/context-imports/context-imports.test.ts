@@ -3,13 +3,12 @@ import { describe }       from 'bun:test'
 import { expect }         from 'bun:test'
 import { it }             from 'bun:test'
 import { mkdirSync }      from 'node:fs'
-import { mkdtempSync }    from 'node:fs'
 import { rmSync }         from 'node:fs'
 import { writeFileSync }  from 'node:fs'
-import { tmpdir }         from 'node:os'
 import { join }           from 'node:path'
 // --------------------------------------------------------
 import { asRule }         from '../../testing/testing'
+import { emptyFolder }    from '../../testing/testing'
 import { tester }         from '../../testing/testing'
 import { assertUsesTree } from './context-imports'
 import { contextImports } from './context-imports'
@@ -42,7 +41,7 @@ tester.run('context-imports', asRule(contextImports), {
 })
 
 // Files on disk, to tell the folder of a context from a file beside them when an import names it without its extension.
-const PROJECT = mkdtempSync(join(tmpdir(), 'newt-lint-contexts-'))
+const PROJECT = emptyFolder()
 afterAll(() => rmSync(PROJECT, { recursive: true, force: true }))
 const FOLDER = join(PROJECT, 'contexts')
 write(FOLDER, { 'registry.ts': '', 'names.ts': '', 'billing/index.ts': '', 'shop/shop.context.ts': '' })
