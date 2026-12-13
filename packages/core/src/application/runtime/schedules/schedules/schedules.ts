@@ -1,6 +1,9 @@
+import { z }                  from 'zod'
+// --------------------------------------------------------
 import type { Clock }         from '../../../../domain/clock/clock'
 import type { EventBus }      from '../../../../domain/events/bus/event-bus'
 import { DomainEventEmitter } from '../../../../domain/events/domain-event-emitter/domain-event-emitter'
+import type { EventRecord }   from '../../../../domain/events/event/event-record'
 import type { Records }       from '../../../../domain/repository/records/records'
 import { UseCaseRunner }      from '../../../../domain/use-case/use-case-runner/use-case-runner'
 import type { Database }      from '../../../database/database'
@@ -8,13 +11,27 @@ import { platformScope }      from '../../../platform/platform-scope/platform-sc
 import { Platform }           from '../../../platform/platform/platform'
 import { PollLoop }           from '../../poll-loop/poll-loop'
 import { Cron }               from '../cron/cron'
-import { tickOf }             from '../tick-of/tick-of'
-import type { TickRow }       from '../tick-row'
 
 /** `<module>.<name>`. */
 const NAME = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/
 
 const LOOK_EVERY_MS = 60_000
+
+export type ScheduleTick = { dueAt: string }
+
+/** The last time a schedule was told, in newt's own table. */
+type TickRow = { id: string, dueAt: string, version: number }
+
+/** The event of a schedule, named after it, told by its clock. */
+function tickOf(name: string, clock: Clock) {
+  return class implements EventRecord<ScheduleTick> {
+    static readonly eventName = name
+    static readonly schema = z.object({ dueAt: z.string() })
+    readonly name = name
+    readonly occurredAt = clock.now().toISOString()
+    constructor(readonly payload: ScheduleTick) {}
+  }
+}
 
 type Schedule = { name: string, cron: Cron, event: ReturnType<typeof tickOf>, firedAt?: string }
 
