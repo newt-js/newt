@@ -2,7 +2,7 @@ import { describe }      from 'bun:test'
 import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 // --------------------------------------------------------
-import { captureScopes } from './capture-scopes/capture-scopes'
+import { captureScopes } from './define-scope'
 import { defineScope }   from './define-scope'
 import { runInScopes }   from './run-in-scopes/run-in-scopes'
 

@@ -1,5 +1,5 @@
 import type { Json }     from '../../events/event/json'
-import { carriedScopes } from '../carried-scopes/carried-scopes'
+import { carriedScopes } from '../define-scope'
 
 /** Runs in the scopes captured: one no longer defined is left out. */
 export function runInScopes<R>(values: Readonly<Record<string, Json>>, fn: () => R): R {
