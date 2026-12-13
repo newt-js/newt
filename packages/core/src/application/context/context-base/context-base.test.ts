@@ -12,6 +12,7 @@ import type { ObservedUseCase } from '../../../domain/observability/observed-use
 import type { Cluster }         from '../../cluster/cluster'
 import { MemoryCluster }        from '../../cluster/memory-cluster/memory-cluster'
 import type { Job }             from '../../database/outbox/job'
+import { MemoryEmail }          from '../../email/memory-email/memory-email'
 import { log }                  from '../../platform/log/log'
 import { Platform }             from '../../platform/platform/platform'
 import { ContextBase }          from './context-base'
@@ -202,7 +203,8 @@ describe('instances of one context', () => {
   })
 
   test('wake their own worker on their own commit, without waiting to hear it back from their cluster', async () => {
-    const deaf: Cluster = { count: async () => 0, increment: async () => 0, forget: async () => {}, publish: async () => {}, subscribe: () => () => {} }
+    const told: string[] = []
+    const deaf: Cluster = { count: async () => 0, increment: async () => 0, forget: async () => {}, publish: async channel => void told.push(channel), subscribe: () => () => {} }
     const base = new ContextBase({ name: 'shop', database: new MemoryDatabase(), platform: new Platform({ cluster: deaf }) })
     const woken: string[] = []
     base.worker.wake = () => void woken.push('here')
@@ -212,5 +214,20 @@ describe('instances of one context', () => {
     await settle()
 
     expect(woken).toEqual(['here'])
+    expect(told).toEqual(['newt:jobs:shop'])
+  })
+})
+
+describe('its email', () => {
+  test('is what the context was given', () => {
+    const email = new MemoryEmail()
+
+    expect(new ContextBase({ name: 'shop', platform, database: new MemoryDatabase(), email }).email).toBe(email)
+  })
+
+  test('without any, says which context has nothing to send an email with, when the first is sent', async () => {
+    const base = new ContextBase({ name: 'shop', platform, database: new MemoryDatabase() })
+
+    await expect(base.email.send({ to: 'ana@example.com', subject: 'Hi', text: 'Hello' })).rejects.toThrow("The context 'shop' was given nothing to send emails with")
   })
 })

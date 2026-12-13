@@ -16,7 +16,6 @@ import { platformScope }       from '../../platform/platform-scope/platform-scop
 import { Platform }            from '../../platform/platform/platform'
 import { eventNameMatches }    from '../../runtime/event-name-matches/event-name-matches'
 import { Worker }              from '../../runtime/worker/worker/worker'
-import { jobsChannel }         from '../jobs-channel/jobs-channel'
 
 export type ContextBusParts = {
   name: string
@@ -25,6 +24,11 @@ export type ContextBusParts = {
   registry: ContextRegistry
   platform: Platform
   clock: Clock
+}
+
+/** The channel of a context's cluster where its instances tell each other of new jobs. */
+export function jobsChannel(context: string): string {
+  return `newt:jobs:${context}`
 }
 
 type InMemory = { pattern: string, handler: EventHandler, when?: ((payload: Json) => boolean) | undefined }
