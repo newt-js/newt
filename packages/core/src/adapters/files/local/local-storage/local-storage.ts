@@ -173,21 +173,17 @@ export class LocalStorage implements StorageAdapter {
     const writer = Bun.file(part).writer()
     let size = 0
     try {
-      if (request.body) {
-        for await (const chunk of request.body) {
-          size += chunk.byteLength
-          if (size > expected) {
-            await writer.end()
-            await rm(part, { force: true })
-            return answer(413)
-          }
-          await writer.write(chunk)
+      for await (const chunk of request.body ?? []) {
+        size += chunk.byteLength
+        if (size > expected) {
+          break
         }
+        await writer.write(chunk)
       }
       await writer.end()
       if (size !== expected) {
         await rm(part, { force: true })
-        return answer(400)
+        return answer(size > expected ? 413 : 400)
       }
       await this.keep(part, key, contentType)
       return answer(200)
@@ -276,7 +272,7 @@ export class LocalPublicStorage extends LocalStorage implements PublicStorageAda
 
   protected override async serveUnsigned(key: string): Promise<Response> {
     const stored = await this.stat(key)
-    const contentType = stored?.contentType ?? 'application/octet-stream'
+    const contentType = stored?.contentType ?? OCTETS
     return this.serve(key, {
       'content-type': contentType,
       'content-disposition': contentDisposition(contentType, 'inline'),

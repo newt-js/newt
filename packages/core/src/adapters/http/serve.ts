@@ -105,9 +105,7 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
   // The sites a request is for: those at its host, with its port and without, or one level under; else those at none.
   const byHost = new Map<string, ServedSite[]>()
   for (const site of sites) {
-    for (const host of site.hosts) {
-      byHost.set(host, [...byHost.get(host) ?? [], site])
-    }
+    site.hosts.forEach(host => byHost.getOrInsertComputed(host, () => []).push(site))
   }
   const anywhere = sites.filter(site => site.hosts.length === 0)
   const sitesAt = (request: Request) => {
@@ -205,7 +203,6 @@ export function proxyTo(target: string): (request: Request, server: Bun.Server<u
   }
 }
 
-/** A path as a prefix: without its trailing slashes, '' for the root. */
 /** A path as a prefix: it starts with /, and '/' is ''. `name` says whose it is, when it does not. */
 export function prefixOf(path: string, name = 'A frontend\'s path'): string {
   if (!path.startsWith('/')) {

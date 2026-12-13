@@ -64,6 +64,8 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
 
     afterEach(() => fixture.close(world))
 
+    const ids = async (...args: Parameters<Records<ItemRow>['find']>) => (await items.find(...args)).map(each => each.id)
+
     test('gives back booleans, JSON and big numbers as they were kept', async () => {
       await items.insert(item('a', { active: false, data: { lines: [{ sku: 'x', qty: 2 }], note: 'ñandú' }, amount: 9_007_199_254_740_991 }))
       await items.insert(item('b', { data: ['one', 2, true, null] }))
@@ -96,8 +98,8 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
       await items.insert(item('b', { name: null }))
       await items.insert(item('c', { name: 'a' }))
 
-      expect((await items.find({}, { orderBy: [{ field: 'name' }] })).map(each => each.id)).toEqual(['b', 'c', 'a'])
-      expect((await items.find({}, { orderBy: [{ field: 'name', direction: 'desc' }] })).map(each => each.id)).toEqual(['a', 'c', 'b'])
+      expect(await ids({}, { orderBy: [{ field: 'name' }] })).toEqual(['b', 'c', 'a'])
+      expect(await ids({}, { orderBy: [{ field: 'name', direction: 'desc' }] })).toEqual(['a', 'c', 'b'])
       expect(await items.countBy({}, ['name'])).toEqual([{ name: null, count: 1 }, { name: 'a', count: 1 }, { name: 'b', count: 1 }])
     })
 
@@ -107,11 +109,11 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
       await items.insert(item('c', { name: 'ÁNA' }))
       await items.insert(item('d', { name: 'ána' }))
 
-      expect((await items.find({ name: 'ana' })).map(each => each.id)).toEqual(['b'])
-      expect((await items.find({ name: { ieq: 'ANA' } })).map(each => each.id)).toEqual(['a', 'b'])
-      expect((await items.find({ name: { ieq: 'Ána' } })).map(each => each.id)).toEqual(['c'])
-      expect((await items.find({}, { orderBy: [{ field: 'name' }] })).map(each => each.id)).toEqual(['a', 'b', 'c', 'd'])
-      expect((await items.find({ name: { gt: 'ana' } })).map(each => each.id)).toEqual(['c', 'd'])
+      expect(await ids({ name: 'ana' })).toEqual(['b'])
+      expect(await ids({ name: { ieq: 'ANA' } })).toEqual(['a', 'b'])
+      expect(await ids({ name: { ieq: 'Ána' } })).toEqual(['c'])
+      expect(await ids({}, { orderBy: [{ field: 'name' }] })).toEqual(['a', 'b', 'c', 'd'])
+      expect(await ids({ name: { gt: 'ana' } })).toEqual(['c', 'd'])
     })
 
     test('ignores the case of A to Z alone: no other letter folds into one of them', async () => {
@@ -119,10 +121,10 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
       await items.insert(item('b', { name: 'İi' }))
       await items.insert(item('c', { name: 'é' }))
 
-      expect((await items.find({ name: { ieq: 'K' } })).map(each => each.id)).toEqual(['a'])
-      expect((await items.find({ name: { ieq: '\u212A' } })).map(each => each.id)).toEqual([])
-      expect((await items.find({ name: { ieq: 'iİ' } })).map(each => each.id)).toEqual([])
-      expect((await items.find({ name: { ieq: 'É' } })).map(each => each.id)).toEqual([])
+      expect(await ids({ name: { ieq: 'K' } })).toEqual(['a'])
+      expect(await ids({ name: { ieq: '\u212A' } })).toEqual([])
+      expect(await ids({ name: { ieq: 'iİ' } })).toEqual([])
+      expect(await ids({ name: { ieq: 'É' } })).toEqual([])
     })
 
     test('finds text inside text, ignoring the case of A to Z alone, and % and _ as themselves', async () => {
@@ -132,12 +134,12 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
       await items.insert(item('d', { name: '10%_off' }))
       await items.insert(item('e', { name: null }))
 
-      expect((await items.find({ name: { icontains: 'ANA' } })).map(each => each.id)).toEqual(['a', 'b'])
-      expect((await items.find({ name: { icontains: 'pérez' } })).map(each => each.id)).toEqual(['a'])
-      expect((await items.find({ name: { icontains: 'á' } })).map(each => each.id)).toEqual([])
-      expect((await items.find({ name: { icontains: '%_' } })).map(each => each.id)).toEqual(['d'])
-      expect((await items.find({ name: { icontains: '_' } })).map(each => each.id)).toEqual(['d'])
-      expect((await items.find({ name: { icontains: '' } })).map(each => each.id)).toEqual(['a', 'b', 'c', 'd'])
+      expect(await ids({ name: { icontains: 'ANA' } })).toEqual(['a', 'b'])
+      expect(await ids({ name: { icontains: 'pérez' } })).toEqual(['a'])
+      expect(await ids({ name: { icontains: 'á' } })).toEqual([])
+      expect(await ids({ name: { icontains: '%_' } })).toEqual(['d'])
+      expect(await ids({ name: { icontains: '_' } })).toEqual(['d'])
+      expect(await ids({ name: { icontains: '' } })).toEqual(['a', 'b', 'c', 'd'])
     })
 
     test('finds by lists, differences and ranges as memory does, null among them', async () => {
@@ -145,10 +147,10 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
       await items.insert(item('b', { name: 'x', amount: 2 }))
       await items.insert(item('c', { name: 'y', amount: null }))
 
-      expect((await items.find({ name: { in: ['x', null] } })).map(each => each.id)).toEqual(['a', 'b'])
-      expect((await items.find({ name: { ne: 'x' } })).map(each => each.id)).toEqual(['a', 'c'])
-      expect((await items.find({ amount: { lt: 2 } })).map(each => each.id)).toEqual(['a'])
-      expect((await items.find({ or: [{ amount: 2 }, { name: 'y' }] })).map(each => each.id)).toEqual(['b', 'c'])
+      expect(await ids({ name: { in: ['x', null] } })).toEqual(['a', 'b'])
+      expect(await ids({ name: { ne: 'x' } })).toEqual(['a', 'c'])
+      expect(await ids({ amount: { lt: 2 } })).toEqual(['a'])
+      expect(await ids({ or: [{ amount: 2 }, { name: 'y' }] })).toEqual(['b', 'c'])
     })
 
     test('a value taken by a unique index is a DuplicateValue that names its field', async () => {
@@ -197,7 +199,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
         await items.insert(item('d'))
       })
 
-      expect((await items.find()).map(each => each.id)).toEqual(['a', 'b', 'd'])
+      expect(await ids()).toEqual(['a', 'b', 'd'])
     })
 
     test('writes side by side in one transaction each run whole, and all commit together', async () => {
@@ -340,7 +342,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
         letGo()
         await first
 
-        expect((await items.find()).map(each => each.id)).toEqual(['a', 'b'])
+        expect(await ids()).toEqual(['a', 'b'])
       } finally {
         await twin.close()
       }
@@ -493,7 +495,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
 
       await world.database.query("DELETE FROM item WHERE code = 'a'")
 
-      expect((await items.find()).map(each => each.id)).toEqual(['b'])
+      expect(await ids()).toEqual(['b'])
     })
 
     describe('over migrations of its own', () => {
