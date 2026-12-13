@@ -14,7 +14,6 @@ import type { GuardRule }       from '../guard-rule'
 import type { Inbox }           from '../inbox'
 import type { ReactionRun }     from '../reaction-run'
 import { reactionScope }        from '../reaction-scope/reaction-scope'
-import { sleep }                from '../sleep/sleep'
 import { useCaseChainScope }    from '../use-case-chain-scope/use-case-chain-scope'
 import type { UseCaseOptions }  from '../use-case-options'
 import { workerScope }          from '../worker-scope/worker-scope'
@@ -149,7 +148,7 @@ export class UseCaseRunner {
           throw error
         }
         attempt.retrying(error, run + 1)
-        await sleep(Math.random() * this.retries.backoffMs * (run + 1))
+        await Bun.sleep(Math.random() * this.retries.backoffMs * (run + 1))
       }
     }
   }
