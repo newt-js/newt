@@ -2,7 +2,6 @@ import { createTransport }   from 'nodemailer'
 // --------------------------------------------------------
 import type { EmailMessage } from '../../../../domain/email/email-message'
 import type { EmailSender }  from '../../../../domain/email/email-sender'
-import { parsedFrom }        from '../parsed-from/parsed-from'
 
 export type SmtpEmailOptions = {
   /** `smtp://user:password@host:587`, or `smtps://` for TLS from the start. */
@@ -11,6 +10,18 @@ export type SmtpEmailOptions = {
   from: string
   /** How long the server has for each answer. */
   timeoutMs?: number | undefined
+}
+
+const NAMED = /^(.*)<([^<>\s]+@[^<>\s]+)>$/
+const ADDRESS = /^[^<>\s]+@[^<>\s]+$/
+
+/** `Shop <hello@shop.com>`, or the address alone, as its name and its address; null when it is neither. */
+function parsedFrom(text: string): { name: string, address: string } | null {
+  const trimmed = text.trim()
+  if (ADDRESS.test(trimmed)) return { name: '', address: trimmed }
+  const [, name, address] = NAMED.exec(trimmed) ?? []
+  if (name === undefined || address === undefined) return null
+  return { name: name.trim().replace(/^"(.*)"$/, '$1'), address }
 }
 
 const TIMEOUT_MS = 10_000

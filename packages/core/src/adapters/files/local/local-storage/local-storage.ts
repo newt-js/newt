@@ -18,9 +18,18 @@ import type { UploadAddressOptions } from '../../../../domain/file-storage/adapt
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
 import { mediaType }                 from '../../../../domain/file-storage/media-type/media-type'
 import { assertStorageKey }          from '../../../../domain/file-storage/storage-key/storage-key'
-import { NEVER_RUNS }                from '../answer/answer'
-import { answer }                    from '../answer/answer'
-import type { LocalStorageOptions }  from '../local-storage-options'
+
+export type LocalStorageOptions = {
+  folder: string
+  baseUrl: string
+  secret: string
+  clock?: Clock | undefined
+}
+
+/** What it answers never runs: no sniffing, sandboxed. */
+const NEVER_RUNS = { 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'" }
+
+const answer = (status: number) => new Response(null, { status, headers: NEVER_RUNS })
 
 const MIN_SECRET = 32
 const TYPES = '.types'
@@ -28,6 +37,7 @@ const PARTS = '.parts'
 const OCTETS = 'application/octet-stream'
 const KEPT = '~'
 
+/** Files in a folder, served by its handler at addresses it signs with its secret. */
 export class LocalStorage implements StorageAdapter {
 
   protected readonly folder: string

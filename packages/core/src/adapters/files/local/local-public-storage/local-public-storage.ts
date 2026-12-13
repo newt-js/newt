@@ -1,8 +1,9 @@
 import type { PublicStorageAdapter } from '../../../../domain/file-storage/adapter/public-storage-adapter'
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
-import type { LocalStorageOptions }  from '../local-storage-options'
 import { LocalStorage }              from '../local-storage/local-storage'
+import type { LocalStorageOptions }  from '../local-storage/local-storage'
 
+/** Files in a folder anyone may read, at their address unsigned. */
 export class LocalPublicStorage extends LocalStorage implements PublicStorageAdapter {
 
   static override async open(options: LocalStorageOptions): Promise<LocalPublicStorage> {

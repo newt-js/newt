@@ -8,11 +8,29 @@ import type { StoredFile }           from '../../../../domain/file-storage/adapt
 import type { UploadAddress }        from '../../../../domain/file-storage/adapter/upload-address'
 import type { UploadAddressOptions } from '../../../../domain/file-storage/adapter/upload-address-options'
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
-import { isMissing }                 from '../is-missing/is-missing'
-import { orNull }                    from '../or-null/or-null'
-import type { S3StorageOptions }     from '../s3-storage-options'
 import { withSignedLength }          from '../with-signed-length/with-signed-length'
 
+export type S3StorageOptions = {
+  bucket: string
+  accessKeyId: string
+  secretAccessKey: string
+  sessionToken?: string
+  region?: string
+  endpoint?: string
+  virtualHostedStyle?: boolean
+}
+
+const isMissing = (error: unknown) => (error as { code?: string }).code === 'NoSuchKey'
+
+/** What was read, or null for a file that is not there. */
+const orNull = <T>(read: Promise<T>): Promise<T | null> => read.catch((error: unknown) => {
+  if (isMissing(error)) {
+    return null
+  }
+  throw error
+})
+
+/** Files in an S3 bucket, with Bun's client: addresses to upload and download them are presigned. */
 export class S3Storage implements StorageAdapter {
 
   protected readonly client: S3Client

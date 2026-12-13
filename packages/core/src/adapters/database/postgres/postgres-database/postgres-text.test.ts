@@ -6,6 +6,8 @@ import { join }             from 'node:path'
 // --------------------------------------------------------
 import { freshPostgres }    from '../testing/fresh-postgres/fresh-postgres'
 import { PostgresDatabase } from './postgres-database'
+import { codePoint }        from './postgres-database'
+import { escapedKey }       from './postgres-database'
 
 const server = process.env.POSTGRES_TEST_URL
 
@@ -57,5 +59,29 @@ describe.skipIf(!server)('PostgresDatabase, its text', () => {
       await admin.close()
       await fresh.drop()
     }
+  })
+})
+
+describe('codePoint', () => {
+  test('goes by the column collation when the column has one', () => {
+    expect(codePoint({ collation: 'C', provider: 'i' })).toBe(true)
+    expect(codePoint({ collation: 'pg_c_utf8' })).toBe(true)
+    expect(codePoint({ collation: 'en_US.utf8', provider: 'b' })).toBe(false)
+  })
+
+  test('without a column collation, goes by the database: builtin compares by code point, libc only with a C-like collation, ICU never', () => {
+    expect(codePoint({ collation: null, provider: 'b' })).toBe(true)
+    expect(codePoint({ collation: null, provider: 'c', databaseCollation: 'POSIX' })).toBe(true)
+    expect(codePoint({ collation: null, provider: 'c', databaseCollation: 'en_US.utf8' })).toBe(false)
+    expect(codePoint({ provider: 'i', databaseCollation: 'C' })).toBe(false)
+  })
+})
+
+describe('escapedKey', () => {
+  test('leaves a plain key as it is, doubles a backslash and writes a NUL as backslash zero, so two keys never share a text', () => {
+    expect(escapedKey('order:42')).toBe('order:42')
+    expect(escapedKey('a\\b')).toBe('a\\\\b')
+    expect(escapedKey('a\0b')).toBe('a\\0b')
+    expect(escapedKey('a\\0b')).not.toBe(escapedKey('a\0b'))
   })
 })

@@ -71,7 +71,7 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
       throw new TextWithNul()
     }
     await this.transactions.run(() => {
-      if (this.row(row.id)) {
+      if (this.transactions.view(this.rows).has(row.id)) {
         throw new DuplicateValue(['id'])
       }
       this.set(row.id, { ...structuredClone(row), version: 1 } as Row)
@@ -109,53 +109,19 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
   private matching(criteria?: Criteria<Row>): Row[] {
     this.transactions.assertNotEnded()
     this.transactions.reading(this.name)
-    const changes = this.changes()
-    if (!changes?.size) {
-      return [...this.rows.values()].filter(row => matches(row, criteria))
-    }
-    const rows = new Map(this.rows)
-    for (const [id, row] of changes) {
-      if (row) {
-        rows.set(id, row)
-      } else {
-        rows.delete(id)
-      }
-    }
-    return [...rows.values()].filter(row => matches(row, criteria))
-  }
-
-  private row(id: string): Row | undefined {
-    const changes = this.changes()
-    return changes?.has(id) ? changes.get(id) : this.rows.get(id)
+    return [...this.transactions.view(this.rows).values()].filter(row => matches(row, criteria))
   }
 
   private atVersion(id: string, version: number): Row {
-    const row = this.row(id)
+    const changes = this.transactions.changes(this.rows)
+    const row = changes?.has(id) ? changes.get(id) : this.rows.get(id)
     if (!row || row.version !== version) {
       throw new StaleVersion()
     }
     return row
   }
 
-  private changes(): Map<string, Row | undefined> | undefined {
-    return this.transactions.staged(this, () => {
-      const changes = new Map<string, Row | undefined>()
-      return {
-        changes,
-        apply: () => {
-          for (const [id, row] of changes) {
-            if (row) {
-              this.rows.set(id, row)
-            } else {
-              this.rows.delete(id)
-            }
-          }
-        },
-      }
-    })?.changes
-  }
-
   private set(id: string, row: Row | undefined): void {
-    this.changes()!.set(id, row)
+    this.transactions.changes(this.rows)!.set(id, row)
   }
 }

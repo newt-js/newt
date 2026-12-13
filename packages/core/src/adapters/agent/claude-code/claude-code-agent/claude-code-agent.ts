@@ -6,10 +6,10 @@ import { z }                      from 'zod'
 // --------------------------------------------------------
 import type { Agent }             from '../../../../domain/agent/agent/agent'
 import type { AgentConversation } from '../../../../domain/agent/agent/agent'
+import type { AgentMessage }      from '../../../../domain/agent/agent/agent'
 import type { AgentReply }        from '../../../../domain/agent/agent/agent'
 import type { AgentUsage }        from '../../../../domain/agent/agent/agent'
 import { AgentToolsServer }       from '../agent-tools-server/agent-tools-server'
-import { promptOf }               from '../prompt-of/prompt-of'
 
 /** Of our environment, what it needs to run and to find its own sign-in: the rest has our secrets. */
 const ENVIRONMENT = ['HOME', 'LANG', 'LOGNAME', 'PATH', 'TMPDIR', 'USER']
@@ -70,7 +70,7 @@ export class ClaudeCodeAgent implements Agent {
     conversation.signal?.throwIfAborted()
     const folder = await mkdtemp(join(tmpdir(), 'newt-agent-'))
     const failed = new AbortController()
-    const server = AgentToolsServer.open({ tools: conversation.tools, onFailure: error => failed.abort(error) })
+    const server = new AgentToolsServer({ tools: conversation.tools, onFailure: error => failed.abort(error) })
     try {
       const signals = [failed.signal, AbortSignal.timeout(this.minutes * 60_000), ...conversation.signal ? [conversation.signal] : []]
       return await this.run(conversation, folder, server, AbortSignal.any(signals))
@@ -155,4 +155,13 @@ function jsonIn(out: string): unknown {
   } catch {
     return null
   }
+}
+
+/** A conversation as one prompt, which is all the CLI is told: each message in a line, so that none passes for another. */
+function promptOf(messages: AgentMessage[]): string {
+  const lines = messages.map(({ author, text }) => JSON.stringify({ from: author ?? 'you', text }))
+  const before = lines.slice(0, -1)
+  const last = lines.at(-1) ?? ''
+  const said = before.length === 0 ? [] : ['The conversation so far, a message in each line, the oldest first:', before.join('\n')]
+  return [...said, 'The message you answer:', last].join('\n\n')
 }

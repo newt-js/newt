@@ -112,4 +112,20 @@ describe('splitStatements', () => {
   test('with backslash escapes (MySQL), a \\" does not end a double-quoted string', () => {
     expect(splitStatements('INSERT INTO t VALUES ("a\\";b"); SELECT 2;', { backslashEscapes: true })).toEqual(['INSERT INTO t VALUES ("a\\";b")', 'SELECT 2'])
   })
+
+  test('a string, a quoted name or a comment left open runs to the end of the script', () => {
+    expect(splitStatements("SELECT 'never; closed")).toEqual(["SELECT 'never; closed"])
+    expect(splitStatements('SELECT 1 /* a; b')).toEqual(['SELECT 1 /* a; b'])
+    expect(splitStatements('SELECT 1 /* a /* b */ c;', { nestedComments: true })).toEqual(['SELECT 1 /* a /* b */ c;'])
+  })
+
+  test("only a lone E opens an escape string: one that ends a longer name does not", () => {
+    expect(splitStatements("SELECT name'a\\'; SELECT 2;", { dollarQuotes: true })).toEqual(["SELECT name'a\\'", 'SELECT 2'])
+  })
+
+  test('in a body, a THEN inside a CASE of an expression starts no statement, and END IF or END CASE opens nothing', () => {
+    const trigger = 'CREATE TRIGGER t BEFORE INSERT ON a FOR EACH ROW BEGIN SET NEW.x = CASE WHEN NEW.y THEN IF(NEW.z, 1, 2) END; IF NEW.x THEN SET NEW.y = 1; END IF; CASE NEW.x WHEN 1 THEN SET NEW.y = 2; END CASE; END'
+
+    expect(splitStatements(`${trigger}; SELECT 2;`, { backslashEscapes: true })).toEqual([trigger, 'SELECT 2'])
+  })
 })

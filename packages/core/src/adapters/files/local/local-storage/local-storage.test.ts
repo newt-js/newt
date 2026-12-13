@@ -145,5 +145,10 @@ describe('LocalStorage, on its own', () => {
     expect(response.headers.get('content-security-policy')).toContain('sandbox')
     expect(response.headers.get('content-disposition')).toBe('attachment')
     expect(response.headers.get('cache-control')).toBe('no-store')
+
+    const refused = await storage.handler(new Request('http://app.test/api/files/a'))
+    expect(refused.status).toBe(403)
+    expect(await refused.text()).toBe('')
+    expect(Object.fromEntries(refused.headers)).toEqual({ 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'" })
   })
 })

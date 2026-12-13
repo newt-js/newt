@@ -4,10 +4,14 @@ import type { JobQuery }             from '../../../../application/database/outb
 import type { JobQueueRegistration } from '../../../../application/database/outbox/job-queue-registration'
 import type { Outbox }               from '../../../../application/database/outbox/outbox'
 import type { QueueDepth }           from '../../../../application/database/outbox/queue-depth'
-import { byCreation }                from '../by-creation/by-creation'
 import { MemoryTransactions }        from '../memory-transactions/memory-transactions'
 
 type SeenQueue = JobQueueRegistration & { lastSeenAt: string }
+
+const compareText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+/** The job created first first, and of two created at once, the one with the lower id. */
+const byCreation = (a: Job, b: Job) => compareText(a.createdAt, b.createdAt) || compareText(a.id, b.id)
 
 export class MemoryOutbox implements Outbox {
 
@@ -28,7 +32,7 @@ export class MemoryOutbox implements Outbox {
     return this.transactions.run(() => {
       const claimable = [...this.view().values()]
         .filter(job => queues.includes(job.queue) && ((job.status === 'pending' && job.runAfter <= now) || (job.status === 'running' && job.lockedUntil !== null && job.lockedUntil < now)))
-        .sort((a, b) => (a.runAfter < b.runAfter ? -1 : a.runAfter > b.runAfter ? 1 : 0))
+        .sort((a, b) => compareText(a.runAfter, b.runAfter))
         .slice(0, Math.floor(limit))
       return claimable.map(job => {
         const claimed: Job = { ...job, status: 'running', lockedBy: worker, lockedUntil: leaseUntil, attempts: job.attempts + 1, updatedAt: now }
@@ -148,40 +152,10 @@ export class MemoryOutbox implements Outbox {
   }
 
   private view(): Map<string, Job> {
-    const changes = this.changes()
-    if (!changes?.size) {
-      return this.jobs
-    }
-    const jobs = new Map(this.jobs)
-    for (const [id, job] of changes) {
-      if (job) {
-        jobs.set(id, job)
-      } else {
-        jobs.delete(id)
-      }
-    }
-    return jobs
-  }
-
-  private changes(): Map<string, Job | undefined> | undefined {
-    return this.transactions.staged(this, () => {
-      const changes = new Map<string, Job | undefined>()
-      return {
-        changes,
-        apply: () => {
-          for (const [id, job] of changes) {
-            if (job) {
-              this.jobs.set(id, job)
-            } else {
-              this.jobs.delete(id)
-            }
-          }
-        },
-      }
-    })?.changes
+    return this.transactions.view(this.jobs)
   }
 
   private set(job: Job, remove = false): void {
-    this.changes()!.set(job.id, remove ? undefined : job)
+    this.transactions.changes(this.jobs)!.set(job.id, remove ? undefined : job)
   }
 }
