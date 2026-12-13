@@ -25,7 +25,7 @@ export const ADD_DIALOG = defineCommand({
     return {
       changes: [{ action: 'create', path: join(found.pages, ...found.segments, `${dialog.folder}.dialog.tsx`), content: dialogTsx(dialog) }],
       nextSteps: [
-        `put it in what opens it, <${dialog.type}Dialog />, and open it with a button's on('click', ${dialog.camel}.open)`,
+        `put it in what opens it, <${dialog.type}Dialog />, and open it with a button's on('click', ${dialog.camel}Dialog.open)`,
         `what it sends, an action beside it, newt add action ${given}/<action> --calls <module>.<useCase>, and its form, newt add form ${given}/<form> --action <action>`,
       ],
     }

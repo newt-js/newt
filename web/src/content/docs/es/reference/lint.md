@@ -619,11 +619,11 @@ Por qué: un componente con aspecto propio es el último recurso, hecho con la a
 
 ## Las páginas de un contexto
 
-Con `contexts`, estas reglas revisan las páginas que un contexto pinta en el servidor, bajo `<context>/pages/` (`.ts` y `.tsx`), hechas con `newt add page`, `newt add region` y `newt add action`. El camino de app del sitio de un contexto tiene sus páginas o una app, nunca las dos cosas.
+Con `contexts`, estas reglas revisan las páginas que un contexto pinta en el servidor, bajo `<context>/pages/` (`.ts` y `.tsx`), hechas con `newt add page`, `newt add region`, `newt add action`, `newt add dialog` y `newt add form`. El camino de app del sitio de un contexto tiene sus páginas o una app, nunca las dos cosas.
 
 | Regla | Qué pide |
 |---|---|
-| `newt/page-files` | Cada fichero por su nombre: `page.tsx`, `layout.tsx`, `guard.ts`, `<nombre>.region.tsx` (una región), `<nombre>.action.ts` (una acción), `<nombre>.dialog.tsx` (su `…Dialog`), `<nombre>.form.tsx` (su `…Form`) y los `<nombre>.tsx` propios de una página; en `components/`, `ui/<nombre>/<nombre>.tsx`, `blocks/<nombre>.tsx` y `layouts/<nombre>.tsx`. Cada uno importa lo que tiene debajo, nunca los ficheros de otra página. Cada `.tsx` empieza por `/** @jsxImportSource @newt-js/html */`, para que su JSX sea HTML sean como sean los otros `.tsx` del backend (`--fix` lo escribe). |
+| `newt/page-files` | Cada fichero por su nombre: `<context>.pages.ts` (su `register<Context>Pages`); una página es una carpeta, con su `<página>.page.tsx` (su `…Page`) y `<página>.page.routes.ts` (su `register<Page>Page`); cada pieza, una carpeta con su nombre y sus piezas dentro: `<nombre>.region.tsx` (una `…Region`, con el nombre de su fichero), `<nombre>.dialog.tsx` (su `…Dialog`), `<nombre>.form.tsx` (su `…Form`) y `<nombre>.tsx`; `<nombre>.action.ts` (una `…Action`, con el nombre de su fichero) junto a lo que la envía; en `components/`, `ui/<nombre>/<nombre>.tsx`, `blocks/<nombre>.tsx` y `layouts/<nombre>.tsx`. Cada uno importa lo que tiene debajo, lo que tiene una carpeta por encima y `components/`, nunca lo de dentro de otra rama. Cada `.tsx` empieza con `/** @jsxImportSource @newt-js/html */`, así que su JSX es HTML sean como sean los demás `.tsx` del backend (`--fix` lo escribe). |
 | `newt/page-composition` | Una página se compone de los componentes del kit y de los del propio contexto: sin HTML ni estilos propios. |
 | `newt/page-pieces` | Un componente no lee datos, una acción llama a un caso de uso, una página y una región no cambian nada. |
 | `newt/page-signals` | Las señales se nombran desde su esquema, con `set()`, `signal()` y `field()`, nunca a mano. |

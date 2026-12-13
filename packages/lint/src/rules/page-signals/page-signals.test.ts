@@ -2,7 +2,7 @@ import { asRule }      from '../../testing/testing'
 import { tester }      from '../../testing/testing'
 import { pageSignals } from './page-signals'
 
-const PAGE = '/repo/src/contexts/ws/pages/contacts/page.tsx'
+const PAGE = '/repo/src/contexts/ws/pages/contacts/contacts.page.tsx'
 
 tester.run('page-signals', asRule(pageSignals), {
   valid: [

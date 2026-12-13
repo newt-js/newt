@@ -101,13 +101,13 @@ ${aligned([
     'import { dialog } from \'@newt-js/ui-basecoat\'',
   ])}
 
-/** What opens the ${dialog.words} dialog: a button's on('click', ${dialog.camel}.open). */
-export const ${dialog.camel} = dialog('${dialog.camel}')
+/** What opens the ${dialog.words} dialog, its own signal, never its action's: a button's on('click', ${dialog.camel}Dialog.open). */
+export const ${dialog.camel}Dialog = dialog('${dialog.camel}Dialog')
 
 /** The ${dialog.words} dialog. */
 export function ${dialog.type}Dialog() {
   return (
-    <Dialog of={${dialog.camel}} title="${dialog.words[0]!.toUpperCase()}${dialog.words.slice(1)}" closeLabel="Close">
+    <Dialog of={${dialog.camel}Dialog} title="${dialog.words[0]!.toUpperCase()}${dialog.words.slice(1)}" closeLabel="Close">
       <Text tone="muted">${dialog.words}</Text>
     </Dialog>
   )

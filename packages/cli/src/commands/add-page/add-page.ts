@@ -132,7 +132,7 @@ export const ADD_PAGE = defineCommand({
         ...installs ? ['bun install: the kit and the JSX its pages are written in'] : [],
         'compose it of the kit\'s components: @newt-js/ui-basecoat, never HTML nor styles of its own',
         `what it shows that changes on its own, newt add region ${found.context}/${page.folder}/<region>; what it changes, newt add action ${found.context}/${page.folder}/<action> --calls <module>.<useCase>`,
-        `who may see it, if not anyone: a guard, its group's middleware, in ${found.pagesFile}: router.group('${path === '/' ? '' : path}', { middleware: [guard(…)] })`,
+        `who may see it, if not anyone: a guard, its group's middleware, in ${found.pagesFile}: router.group('${path === '/' ? '' : path}', { middleware: guard(…) })`,
         linkStep(found.context, found.siteApp, path),
         ...found.wired || found.authenticates ? [] : [`give its pages who asks: pagesAt's authenticate, in ${found.contextFile}, as its API knows them`],
       ],

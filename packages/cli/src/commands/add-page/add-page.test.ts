@@ -74,7 +74,7 @@ describe('newt add page, region, action, dialog and form', () => {
     expect(await read(backend, 'orders/orders.page.routes.ts')).toContain('import { OrderLinesRegion } from \'./order-lines/order-lines.region\'')
     expect(await read(backend, 'orders/orders.page.routes.ts')).toContain('  page.get(\'/order-lines\', OrderLinesRegion)\n')
     expect((await run(ADD_DIALOG, ['sales/orders/create-order'], backend)).code).toBe(0)
-    expect(await read(backend, 'orders/create-order/create-order.dialog.tsx')).toContain('export const createOrder = dialog(\'createOrder\')\n\n/** The create order dialog. */\nexport function CreateOrderDialog() {')
+    expect(await read(backend, 'orders/create-order/create-order.dialog.tsx')).toContain('export const createOrderDialog = dialog(\'createOrderDialog\')\n\n/** The create order dialog. */\nexport function CreateOrderDialog() {')
     expect((await run(ADD_ACTION, ['sales/orders/create-order/create-order', '--calls', 'order.create'], backend)).code).toBe(0)
     expect((await run(ADD_FORM, ['sales/orders/create-order/order-fields', '--action', 'create-order'], backend)).code).toBe(0)
     expect(await read(backend, 'orders/create-order/order-fields/order-fields.form.tsx')).toContain('import { CreateOrderAction } from \'../create-order.action\'')
