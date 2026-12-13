@@ -2,12 +2,21 @@ import type { Rule } from 'eslint'
 import { dirname }   from 'node:path'
 import { resolve }   from 'node:path'
 import { sep }       from 'node:path'
-// --------------------------------------------------------
-import { allowed }   from './allowed/allowed'
 
 const ROOT = `${sep}packages${sep}core${sep}src${sep}`
 
 const PORTS = ['database', 'files', 'cluster', 'email', 'agent']
+
+/** Whether a file of layer `from` (a test or not) may import from layer `to`: the core's layers depend inwards only. */
+function allowed(from: string, to: string, test: boolean): boolean {
+  if (test && to.startsWith('adapters/') && (!from.startsWith('adapters/') || from === 'adapters/http' || to.endsWith('/memory'))) return true
+  if (from === 'domain') return false
+  if (from === 'application') return to === 'domain'
+  if (['adapters/database/postgres', 'adapters/database/mysql', 'adapters/database/sqlite'].includes(from) && to === 'adapters/database/sql') return true
+  // An adapter of a port opens that port's memory adapter when a context keeps its data in memory, as its tests do.
+  if (to.endsWith('/memory') && to.split('/')[1] === from.split('/')[1]) return true
+  return to === 'domain' || to === 'application'
+}
 
 export function layerOf(file: string): string | null {
   const at = file.lastIndexOf(ROOT)

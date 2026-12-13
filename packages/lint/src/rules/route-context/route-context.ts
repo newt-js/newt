@@ -1,15 +1,16 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import type { TSESTree }                          from '@typescript-eslint/utils'
-import { default as ts }                          from 'typescript'
+import { TSESLint }      from '@typescript-eslint/utils'
+import type { TSESTree } from '@typescript-eslint/utils'
+import { default as ts } from 'typescript'
 // --------------------------------------------------------
-import { textOf }                                 from '../../ast/ast'
-import { ROOT }                                   from '../../paths/paths'
-import { absolute }                               from '../../paths/paths'
-import { contextOf }                              from '../../paths/paths'
-import { modulePlace }                            from '../../paths/paths'
-import { real }                                   from '../../paths/paths'
-import { rootOf }                                 from '../../paths/paths'
+import { textOf }        from '../../ast/ast'
+import { ROOT }          from '../../paths/paths'
+import { absolute }      from '../../paths/paths'
+import { contextOf }     from '../../paths/paths'
+import { modulePlace }   from '../../paths/paths'
+import { pluralsOf }     from '../../paths/paths'
+import { real }          from '../../paths/paths'
+import { rootOf }        from '../../paths/paths'
+import { typesOf }       from '../../paths/paths'
 
 /** What registers a route on a router or a group. */
 const METHODS = new Set(['get', 'post', 'put', 'patch', 'delete'])
@@ -80,20 +81,13 @@ function prefixOf(checker: ts.TypeChecker, node: ts.Expression, seen = new Set<t
   return initializer ? prefixOf(checker, initializer, seen) : ''
 }
 
-/** The paths a module's own routes start with, by English's rules: `/tasks` of `task`, in a context `tasks`. */
-function pathsOf(module: string): string[] {
-  return [`${module}s`, `${module}es`, module.replace(/y$/, 'ies')]
-}
-
-export type RouteContextOptions = [{ folder?: string }]
-
 /**
  * A context's routes do not repeat its name, unless it is its module's plural: its router already serves them under
  * `/shop/api`, so `/shop/orders` would answer at `/shop/api/shop/orders`. Every route a
  * context's files register, on a router or on a group, whose prefix is followed; a path
  * is read through its consts and templates, and one that cannot be read is let be.
  */
-export const routeContext: TSESLint.RuleModule<'context', RouteContextOptions> = {
+export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]> = {
   defaultOptions: [{}],
   meta: {
     type: 'problem',
@@ -107,15 +101,12 @@ export const routeContext: TSESLint.RuleModule<'context', RouteContextOptions> =
     if (context.filename.endsWith('.test.ts')) return {}
     const folder = context.options[0]?.folder
     const root = rootOf(context)
-    const found = folder === undefined ? modulePlace(context.filename, root)?.context : contextOf(context.physicalFilename, real(absolute(folder, root)))
-    if (!found || found === '.' || found === ROOT) return {}
-    const own = found
+    const own = folder === undefined ? modulePlace(context.filename, root)?.context : contextOf(context.physicalFilename, real(absolute(folder, root)))
+    if (!own || own === '.' || own === ROOT) return {}
     // A module named as its context's singular starts its paths with its plural: `/tasks` answers at /tasks/api/tasks.
     const module = modulePlace(context.filename, root)?.module
-    const ofModule = module !== undefined && pathsOf(module).includes(own)
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    const ofModule = module !== undefined && pluralsOf(module).includes(own)
+    const { checker, map } = typesOf(context)
     const routers = new Set(['router'])
     const isRouter = (node: TSESTree.Expression) => {
       if (!checker || !map) return isRouterByName(node, routers)

@@ -1,9 +1,11 @@
+import { ASTUtils }                               from '@typescript-eslint/utils'
 import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
 import { TSESLint }                               from '@typescript-eslint/utils'
 import { TSESTree }                               from '@typescript-eslint/utils'
 import { posix }                                  from 'node:path'
 import { default as ts }                          from 'typescript'
 // --------------------------------------------------------
+import { keyOf }                                  from '../../ast/ast'
 import { nodes }                                  from '../../ast/ast'
 import { textOf }                                 from '../../ast/ast'
 import { unwrap }                                 from '../../ast/ast'
@@ -11,6 +13,7 @@ import { camelCase }                              from '../../paths/paths'
 import { modulePlace }                            from '../../paths/paths'
 import { pascalCase }                             from '../../paths/paths'
 import { rootOf }                                 from '../../paths/paths'
+import { typesOf }                                from '../../paths/paths'
 
 /**
  * `<module>.<use case>_on_<module>.<event>`: newt refuses at startup a handler's
@@ -26,20 +29,11 @@ const EXAMPLE = 'delivery.prepare_on_order.placed'
 
 /** The property of an object written with a name, `queue: …` or `'queue': …`. */
 function property(object: TSESTree.ObjectExpression, name: string): TSESTree.Property | undefined {
-  return object.properties.find((each): each is TSESTree.Property => each.type === 'Property' && !each.computed
-    && ((each.key.type === 'Identifier' && each.key.name === name) || (each.key.type === 'Literal' && each.key.value === name)))
-}
-
-function variableOf(scope: TSESLint.Scope.Scope, name: string): TSESLint.Scope.Variable | null {
-  for (let each: TSESLint.Scope.Scope | null = scope; each; each = each.upper) {
-    const found = each.set.get(name)
-    if (found) return found
-  }
-  return null
+  return object.properties.find((each): each is TSESTree.Property => each.type === 'Property' && !each.computed && keyOf(each) === name)
 }
 
 /** What TypeScript says, from the program typescript-eslint builds, of the module whose class is `type` and of the events a handler subscribes to. */
-function typesOf(checker: ts.TypeChecker, map: ParserServicesWithTypeInformation['esTreeNodeToTSNodeMap'], type: string) {
+function eventTypesOf(checker: ts.TypeChecker, map: ParserServicesWithTypeInformation['esTreeNodeToTSNodeMap'], type: string) {
   const literal = (found: ts.Type | undefined) => found?.isStringLiteral() ? found.value : undefined
 
   /** The name a schedule is defined with (`base.schedules.define('order.nightly', '0 3 * * *')`). */
@@ -119,19 +113,17 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
   create(context) {
     const place = modulePlace(context.filename, rootOf(context))
     if (!place) return {}
-    const own = camelCase(place.module)
-    const module = own
+    const module = camelCase(place.module)
     const type = `${pascalCase(place.module)}_Module`
     const file = posix.basename(place.inside)
 
     /** The names a module goes by without a program to tell its type: its own, and its English plurals. */
-    const names = new Set([own, `${own}s`])
-    if (/[^aeiou]y$/.test(own)) names.add(`${own.slice(0, -1)}ies`)
-    if (/(s|x|z|ch|sh)$/.test(own)) names.add(`${own}es`)
+    const names = new Set([module, `${module}s`])
+    if (/[^aeiou]y$/.test(module)) names.add(`${module.slice(0, -1)}ies`)
+    if (/(s|x|z|ch|sh)$/.test(module)) names.add(`${module}es`)
 
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const types = checker && services?.esTreeNodeToTSNodeMap ? typesOf(checker, services.esTreeNodeToTSNodeMap, type) : undefined
+    const { checker, map } = typesOf(context)
+    const types = checker && map ? eventTypesOf(checker, map, type) : undefined
 
     /** The class `this` is at `node`, through arrow functions; `null` in a function of its own. */
     const classOf = (node: TSESTree.Node) => {
@@ -177,7 +169,7 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
         return annotation ? isType(annotation) : names.has(object.property.name)
       }
       if (object.type !== 'Identifier') return false
-      const defined = variableOf(context.sourceCode.getScope(object), object.name)?.defs[0]?.name
+      const defined = ASTUtils.findVariable(context.sourceCode.getScope(object), object.name)?.defs[0]?.name
       const annotation = defined && 'typeAnnotation' in defined ? defined.typeAnnotation?.typeAnnotation : undefined
       return annotation ? isType(annotation) : names.has(object.name)
     }
@@ -186,7 +178,7 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
     const bodyOf = (callback: TSESTree.CallExpressionArgument | undefined) => {
       if (callback?.type === 'ArrowFunctionExpression' || callback?.type === 'FunctionExpression') return callback.body
       if (callback?.type !== 'Identifier') return null
-      const definition = variableOf(context.sourceCode.getScope(callback), callback.name)?.defs[0]?.node
+      const definition = ASTUtils.findVariable(context.sourceCode.getScope(callback), callback.name)?.defs[0]?.node
       return definition?.type === 'FunctionDeclaration' ? definition.body : null
     }
 

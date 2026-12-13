@@ -4,10 +4,9 @@ import { existsSync }  from 'node:fs'
 import { readdirSync } from 'node:fs'
 import { posix }       from 'node:path'
 // --------------------------------------------------------
+import { nodes }       from '../../ast/ast'
+import { camelCase }   from '../../paths/paths'
 import { slashed }     from '../../paths/paths'
-
-/** `send-email` as `sendEmail`. */
-const camel = (kebab: string) => kebab.replace(/-([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())
 
 /**
  * The use cases a module's workers and tasks run, read from the names of their files beside its `<m>.module.ts`:
@@ -21,7 +20,7 @@ function workerUseCasesOf(moduleFile: string): Set<string> {
     const files = existsSync(posix.join(folder, kind)) ? readdirSync(posix.join(folder, kind)) : []
     for (const file of files) {
       const [owner, useCase] = file.split('.')
-      if (owner === module && useCase && !file.endsWith('.test.ts')) useCases.add(camel(useCase))
+      if (owner === module && useCase && !file.endsWith('.test.ts')) useCases.add(camelCase(useCase))
     }
   }
   return useCases
@@ -36,20 +35,9 @@ function ownMethodCalled(call: TSESTree.CallExpression, methods: Methods): TSEST
   return methods.get(callee.property.name)
 }
 
-/** Every node under `node`, itself first. */
-function* under(node: TSESTree.Node): Generator<TSESTree.Node> {
-  yield node
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent') continue
-    for (const child of Array.isArray(value) ? value : [value]) {
-      if (child && typeof child === 'object' && typeof (child as TSESTree.Node).type === 'string') yield* under(child as TSESTree.Node)
-    }
-  }
-}
-
 /** Whether a node writes: calls `persist`, or a method of the class that does. */
 function writes(node: TSESTree.Node, methods: Methods, seen = new Set<TSESTree.MethodDefinition>()): boolean {
-  for (const each of under(node)) {
+  for (const each of nodes(node)) {
     if (each.type !== 'CallExpression') continue
     const callee = each.callee
     if (callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier' && callee.property.name === 'persist') return true
@@ -66,7 +54,7 @@ const LOOPS = new Set(['ForOfStatement', 'ForInStatement', 'ForStatement', 'Whil
 
 /** A `return` that only hands back what is there: no await, so nothing more is done. */
 const handsBack = (statement: TSESTree.Statement) =>
-  statement.type === 'ReturnStatement' && ![...(statement.argument ? under(statement.argument) : [])].some(each => each.type === 'AwaitExpression')
+  statement.type === 'ReturnStatement' && ![...nodes(statement.argument)].some(each => each.type === 'AwaitExpression')
 
 /**
  * A use case a worker runs writes once, and last: the first `persist` takes the worker's event as received, so what
@@ -87,7 +75,7 @@ export const workerOneWrite: TSESLint.RuleModule<'afterWrite' | 'inLoop'> = {
   },
   create(context) {
     const file = slashed(context.filename)
-    if (!posix.basename(file).endsWith('.module.ts')) return {}
+    if (!file.endsWith('.module.ts')) return {}
     const workerUseCases = workerUseCasesOf(file)
     if (workerUseCases.size === 0) return {}
     return {
@@ -110,7 +98,7 @@ export const workerOneWrite: TSESLint.RuleModule<'afterWrite' | 'inLoop'> = {
               context.report({ node: statement, messageId: 'inLoop', data: { useCase } })
               continue
             }
-            for (const each of under(statement)) {
+            for (const each of nodes(statement)) {
               if (each !== statement && each.type === 'BlockStatement' && !checked.has(each) && !LOOPS.has(each.parent?.type ?? '')) {
                 checked.add(each)
                 check(each.body, useCase)

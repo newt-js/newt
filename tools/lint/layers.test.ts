@@ -1,18 +1,11 @@
-import { default as parser } from '@typescript-eslint/parser'
-import { describe }          from 'bun:test'
-import { expect }            from 'bun:test'
-import { it }                from 'bun:test'
-import { RuleTester }        from 'eslint'
+import { describe } from 'bun:test'
+import { expect }   from 'bun:test'
+import { it }       from 'bun:test'
 // --------------------------------------------------------
-import { layerOf }           from './layers'
-import { layers }            from './layers'
+import { tester }   from '../../packages/lint/src/testing/testing'
+import { layerOf }  from './layers'
+import { layers }   from './layers'
 
-RuleTester.describe = describe
-RuleTester.it = it
-// Bun refuses it.only under CI as soon as it is read: read only when a case asks for it.
-RuleTester.itOnly = (text: string, method: () => void) => it.only(text, method)
-
-const tester = new RuleTester({ languageOptions: { parser } })
 const core = '/repo/packages/core/src'
 
 describe('layerOf', () => {
@@ -39,6 +32,12 @@ tester.run('layers', layers, {
     { filename: `${core}/adapters/http/a/a.test.ts`, code: `import { b } from '../../cluster/memory/b/b'` },
     { filename: `${core}/adapters/http/a/a.test.ts`, code: `import { b } from '../../files/local/b/b'` },
     { filename: `${core}/index.ts`, code: `export * from './domain'` },
+    { filename: `${core}/adapters/http/a.ts`, code: `import { b } from '../../domain/b/b'` },
+    { filename: `${core}/adapters/database/postgres/a/a.ts`, code: `import { b } from '../../sql/b/b'` },
+    { filename: `${core}/adapters/database/sqlite/a/a.ts`, code: `import { b } from '../../sql/b/b'` },
+    { filename: `${core}/adapters/database/postgres/a/a.ts`, code: `import { b } from '../../memory/b/b'` },
+    { filename: `${core}/adapters/files/s3/a/a.ts`, code: `import { b } from '../../memory/b/b'` },
+    { filename: `${core}/adapters/files/local/a/a.test.ts`, code: `import { b } from '../../../cluster/memory/b/b'` },
     { filename: '/repo/tools/x.ts', code: `import { b } from '../packages/core/src/application/b'` },
   ],
   invalid: [
@@ -50,6 +49,9 @@ tester.run('layers', layers, {
     { filename: `${core}/application/a/a.ts`, code: `import { b } from '../../adapters/cluster/memory/b/b'`, errors: [{ messageId: 'outward' }] },
     { filename: `${core}/adapters/files/local/a/a.test.ts`, code: `import { b } from '../../../database/postgres/b/b'`, errors: [{ messageId: 'outward' }] },
     { filename: `${core}/adapters/http/a/a.ts`, code: `import { b } from '../../files/local/b/b'`, errors: [{ messageId: 'outward' }] },
+    { filename: `${core}/domain/a/a.ts`, code: `import { b } from '../../adapters/http/b'`, errors: [{ messageId: 'outward' }] },
+    { filename: `${core}/adapters/http/a.ts`, code: `import { b } from '../files/b'`, errors: [{ messageId: 'outward' }] },
+    { filename: `${core}/adapters/files/s3/a/a.ts`, code: `import { b } from '../../../database/memory/b/b'`, errors: [{ messageId: 'outward' }] },
     { filename: `${core}/domain/a/a.ts`, code: `export { b } from '../../testing/b'`, errors: [{ messageId: 'outward' }] },
   ],
 })

@@ -1,10 +1,11 @@
-import { TSESLint }      from '@typescript-eslint/utils'
-import { TSESTree }      from '@typescript-eslint/utils'
-import { posix }         from 'node:path'
+import { TSESLint }    from '@typescript-eslint/utils'
+import { TSESTree }    from '@typescript-eslint/utils'
+import { posix }       from 'node:path'
 // --------------------------------------------------------
-import { extendsModule } from '../../ast/ast'
-import { importedAs }    from '../../ast/ast'
-import { slashed }       from '../../paths/paths'
+import { extendsNewt } from '../../ast/ast'
+import { importedAs }  from '../../ast/ast'
+import { pascalCase }  from '../../paths/paths'
+import { slashed }     from '../../paths/paths'
 
 /** Which use case does what with a module's files, and the one call that says it does. */
 const PAIRS = [
@@ -14,10 +15,8 @@ const PAIRS = [
 ]
 const CALLS = new Map(PAIRS.map(pair => [pair.call, pair.useCase]))
 
-const capitalized = (name: string) => `${name.charAt(0).toUpperCase()}${name.slice(1)}`
-
 /** `uploadStart` or, for a module with several kinds of file, `avatarUploadStart`. */
-const isNamed = (method: string, useCase: string) => method === useCase || method.endsWith(capitalized(useCase))
+const isNamed = (method: string, useCase: string) => method === useCase || method.endsWith(pascalCase(useCase))
 
 /** What a member is called, when it is written with a name: `files.uploadUrl`, `files['uploadUrl']`. */
 function memberName(property: TSESTree.Node, computed: boolean): string | undefined {
@@ -61,14 +60,14 @@ export const useCaseFiles: TSESLint.RuleModule<'wrongName' | 'outside' | 'missin
       } else if (isNamed(method.name, useCase)) {
         method.calls.add(call)
       } else {
-        context.report({ node, messageId: 'wrongName', data: { call, method: method.name, useCase, capitalized: capitalized(useCase) } })
+        context.report({ node, messageId: 'wrongName', data: { call, method: method.name, useCase, capitalized: pascalCase(useCase) } })
       }
     }
 
     const isModuleMethod = (node: TSESTree.MethodDefinition) => {
       if (!isModuleFile || node.kind !== 'method' || node.key.type !== 'Identifier') return false
       const owner = node.parent.parent
-      return (owner.type === 'ClassDeclaration' || owner.type === 'ClassExpression') && extendsModule(owner, modules)
+      return (owner.type === 'ClassDeclaration' || owner.type === 'ClassExpression') && extendsNewt(owner, modules, 'Module')
     }
 
     return {

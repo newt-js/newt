@@ -1,9 +1,8 @@
+import { ASTUtils }     from '@typescript-eslint/utils'
 import { TSESLint }     from '@typescript-eslint/utils'
 import { TSESTree }     from '@typescript-eslint/utils'
-import { posix }        from 'node:path'
 // --------------------------------------------------------
 import type { Context } from '../../paths/paths'
-import { slashed }      from '../../paths/paths'
 
 const FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'])
 
@@ -13,11 +12,8 @@ function isRequest(context: Context, node: TSESTree.Node, name: string): boolean
   while (fn && !FUNCTIONS.has(fn.type)) fn = fn.parent
   const first = (fn as TSESTree.FunctionLike | undefined)?.params[0]
   if (first?.type !== 'Identifier') return false
-  for (let scope: TSESLint.Scope.Scope | null = context.sourceCode.getScope(node); scope; scope = scope.upper) {
-    const variable = scope.set.get(name)
-    if (variable) return variable.defs.some(def => def.type === TSESLint.Scope.DefinitionType.Parameter && def.name === first)
-  }
-  return false
+  const variable = ASTUtils.findVariable(context.sourceCode.getScope(node), name)
+  return variable?.defs.some(def => def.type === TSESLint.Scope.DefinitionType.Parameter && def.name === first) ?? false
 }
 
 /** `request.json()` or `await request.json()`, whatever the handler calls its request. What an upstream call answered is not one. */
@@ -49,7 +45,7 @@ export const routeBodyUnchecked: TSESLint.RuleModule<'body'> = {
     schema: [],
   },
   create(context) {
-    if (!posix.basename(slashed(context.filename)).endsWith('.routes.ts')) return {}
+    if (!context.filename.endsWith('.routes.ts')) return {}
     const report = (node: TSESTree.Node, type: TSESTree.TypeNode) => context.report({ node, messageId: 'body', data: { type: context.sourceCode.getText(type) } })
     const asserted = (node: TSESTree.TSAsExpression | TSESTree.TSTypeAssertion) => {
       if (isBody(context, node.expression) && claims(node.typeAnnotation)) report(node, node.typeAnnotation)

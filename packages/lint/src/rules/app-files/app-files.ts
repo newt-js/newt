@@ -1,8 +1,9 @@
-import { TSESLint }   from '@typescript-eslint/utils'
-import { posix }      from 'node:path'
+import { TSESLint }      from '@typescript-eslint/utils'
+import { posix }         from 'node:path'
 // --------------------------------------------------------
-import { isTypeOnly } from '../../ast/ast'
-import { appPlaceOf } from '../../paths/paths'
+import { isTypeOnly }    from '../../ast/ast'
+import { FOLDER_SCHEMA } from '../../paths/paths'
+import { appPlaceOf }    from '../../paths/paths'
 
 /** What an app's root holds: its start, and one folder for each kind of piece. */
 const ROOT_FILES = new Set(['main.tsx', 'app.tsx', 'app.routes.tsx', 'base.ts'])
@@ -70,7 +71,7 @@ export const appFiles: TSESLint.RuleModule<'root' | 'kind' | 'kinds' | 'loose' |
       lazy: "'{{inside}}' imports the feature {{other}} as it starts: a feature is downloaded only when it is opened, so app.routes.tsx reaches it with lazy(() => import('./features/{{other}}/{{other}}')).",
       requester: 'Only an api file (`<name>.api.ts`, beside its service) talks to the backend: extend Requester there. main.tsx alone sets where requests go.',
     },
-    schema: [{ type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false }],
+    schema: FOLDER_SCHEMA,
   },
   create(context) {
     const [{ folder }] = context.options

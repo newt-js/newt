@@ -1,15 +1,13 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import { TSESTree }                               from '@typescript-eslint/utils'
-import { posix }                                  from 'node:path'
-import { default as ts }                          from 'typescript'
+import { TSESLint }      from '@typescript-eslint/utils'
+import { TSESTree }      from '@typescript-eslint/utils'
+import { default as ts } from 'typescript'
 // --------------------------------------------------------
-import { extendsModule }                          from '../../ast/ast'
-import { importedAs }                             from '../../ast/ast'
-import { isUseCase }                              from '../../ast/ast'
-import { nodes }                                  from '../../ast/ast'
-import { parameterOf }                            from '../../ast/ast'
-import { slashed }                                from '../../paths/paths'
+import { extendsNewt }   from '../../ast/ast'
+import { importedAs }    from '../../ast/ast'
+import { isDecorator }   from '../../ast/ast'
+import { nodes }         from '../../ast/ast'
+import { parameterOf }   from '../../ast/ast'
+import { typesOf }       from '../../paths/paths'
 
 /** Whether a type says nothing: `unknown` or `any`, alone or in a union (`unknown | undefined`). */
 function saysNothing(type: TSESTree.TypeNode): boolean {
@@ -73,10 +71,8 @@ export const useCaseParams: TSESLint.RuleModule<'nothing' | 'inline' | 'unparsed
     schema: [],
   },
   create(context) {
-    if (!posix.basename(slashed(context.filename)).endsWith('.module.ts')) return {}
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    if (!context.filename.endsWith('.module.ts')) return {}
+    const { checker, map } = typesOf(context)
     const text = (node: TSESTree.Node) => context.sourceCode.getText(node)
 
     /** Whether `body` parses `name` with `schema`, or hands it to a private method of `methods` that does. */
@@ -97,14 +93,14 @@ export const useCaseParams: TSESLint.RuleModule<'nothing' | 'inline' | 'unparsed
     }
 
     const check = (node: TSESTree.ClassDeclaration | TSESTree.ClassExpression) => {
-      if (!extendsModule(node, importedAs(context.sourceCode.ast, 'Module'))) return
+      if (!extendsNewt(node, importedAs(context.sourceCode.ast, 'Module'), 'Module')) return
       const useCases = importedAs(context.sourceCode.ast, 'UseCase')
       const privates = new Map<string, TSESTree.MethodDefinition>()
       for (const member of node.body.body) {
         if (member.type === 'MethodDefinition' && member.key.type === 'Identifier' && member.accessibility === 'private') privates.set(member.key.name, member)
       }
       for (const member of node.body.body) {
-        if (member.type !== 'MethodDefinition' || !member.decorators.some(decorator => isUseCase(decorator, useCases))) continue
+        if (member.type !== 'MethodDefinition' || !member.decorators.some(decorator => isDecorator(decorator, useCases, 'UseCase'))) continue
         const useCase = member.key.type === 'Identifier' ? member.key.name : '[computed]'
         for (const parameter of member.value.params) {
           const { name, node: at, type } = parameterOf(parameter)
