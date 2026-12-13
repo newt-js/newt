@@ -1,18 +1,11 @@
-import { default as parser } from '@typescript-eslint/parser'
-import { describe }          from 'bun:test'
-import { expect }            from 'bun:test'
-import { it }                from 'bun:test'
-import { RuleTester }        from 'eslint'
+import { describe } from 'bun:test'
+import { expect }   from 'bun:test'
+import { it }       from 'bun:test'
 // --------------------------------------------------------
-import { layerOf }           from './layers'
-import { layers }            from './layers'
+import { tester }   from '../../packages/lint/src/testing/testing'
+import { layerOf }  from './layers'
+import { layers }   from './layers'
 
-RuleTester.describe = describe
-RuleTester.it = it
-// Bun refuses it.only under CI as soon as it is read: read only when a case asks for it.
-RuleTester.itOnly = (text: string, method: () => void) => it.only(text, method)
-
-const tester = new RuleTester({ languageOptions: { parser } })
 const core = '/repo/packages/core/src'
 
 describe('layerOf', () => {
