@@ -2,9 +2,9 @@ import { describe }       from 'bun:test'
 import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 // --------------------------------------------------------
-import { currentActor }   from '../../../../domain/actor/current-actor/current-actor'
-import { NotFoundError }  from '../../../../domain/errors/errors'
-import { captureLines }   from '../../../platform/capture-lines/capture-lines'
+import { currentActor }   from '../../../domain/actor/current-actor/current-actor'
+import { NotFoundError }  from '../../../domain/errors/errors'
+import { captureLines }   from '../../platform/log/log'
 import { HttpRouter }     from './http-router'
 import { MAX_BODY_BYTES } from './http-router'
 

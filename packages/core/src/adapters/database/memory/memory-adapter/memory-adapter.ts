@@ -1,4 +1,4 @@
-import type { DatabaseAdapter } from '../../../../application/data/database-adapter'
+import type { DatabaseAdapter } from '../../../../application/data/data'
 import { MemoryDatabase }       from '../memory-database/memory-database'
 
 /** A context's database in memory, configured or not: lost on stop. */

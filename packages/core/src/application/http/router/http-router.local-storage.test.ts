@@ -8,8 +8,8 @@ import { rmSync }       from 'node:fs'
 import { tmpdir }       from 'node:os'
 import { join }         from 'node:path'
 // --------------------------------------------------------
-import { LocalStorage } from '../../../../adapters/files/local/local-storage/local-storage'
-import { PrivateFiles } from '../../../../domain/file-storage/files/private-files/private-files'
+import { LocalStorage } from '../../../adapters/files/local/local-storage/local-storage'
+import { PrivateFiles } from '../../../domain/file-storage/files/private-files/private-files'
 import { HttpRouter }   from './http-router'
 
 const MAX = 1024

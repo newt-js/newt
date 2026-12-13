@@ -3,29 +3,30 @@ import { describe }                  from 'bun:test'
 import { expect }                    from 'bun:test'
 import { test }                      from 'bun:test'
 // --------------------------------------------------------
-import { MemoryDatabase }            from '../../../../adapters/database/memory/memory-database/memory-database'
-import { MemoryOutbox }              from '../../../../adapters/database/memory/memory-outbox/memory-outbox'
-import { currentActor }              from '../../../../domain/actor/current-actor/current-actor'
-import { runAsActor }                from '../../../../domain/actor/run-as-actor/run-as-actor'
-import type { Clock }                from '../../../../domain/clock/clock'
-import { now }                       from '../../../../domain/clock/clock'
-import type { EventRecord }          from '../../../../domain/events/event/event-record'
-import type { PublishedEvent }       from '../../../../domain/events/event/event-record'
-import type { Observability }        from '../../../../domain/observability/observability'
-import { defineScope }               from '../../../../domain/scope/define-scope'
-import { AlreadyReceived }           from '../../../../domain/use-case/inbox'
-import { reactionScope }             from '../../../../domain/use-case/inbox'
-import { UseCaseRunner }             from '../../../../domain/use-case/use-case-runner/use-case-runner'
-import { workerScope }               from '../../../../domain/use-case/use-case-runner/use-case-runner'
-import { uuidV7 }                    from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import { MemoryCluster }             from '../../../cluster/memory-cluster/memory-cluster'
-import type { Job }                  from '../../../database/outbox/job'
-import type { JobQueueRegistration } from '../../../database/outbox/job-queue-registration'
-import type { CapturedLines }        from '../../../platform/capture-lines/capture-lines'
-import { captureLines }              from '../../../platform/capture-lines/capture-lines'
-import { Platform }                  from '../../../platform/platform/platform'
+import { MemoryDatabase }            from '../../../adapters/database/memory/memory-database/memory-database'
+import { MemoryOutbox }              from '../../../adapters/database/memory/memory-outbox/memory-outbox'
+import { currentActor }              from '../../../domain/actor/current-actor/current-actor'
+import { runAsActor }                from '../../../domain/actor/run-as-actor/run-as-actor'
+import type { Clock }                from '../../../domain/clock/clock'
+import { now }                       from '../../../domain/clock/clock'
+import type { EventRecord }          from '../../../domain/events/event/event-record'
+import type { PublishedEvent }       from '../../../domain/events/event/event-record'
+import type { Observability }        from '../../../domain/observability/observability'
+import { defineScope }               from '../../../domain/scope/define-scope'
+import { AlreadyReceived }           from '../../../domain/use-case/inbox'
+import { reactionScope }             from '../../../domain/use-case/inbox'
+import { UseCaseRunner }             from '../../../domain/use-case/use-case-runner/use-case-runner'
+import { workerScope }               from '../../../domain/use-case/use-case-runner/use-case-runner'
+import { uuidV7 }                    from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
+import { MemoryCluster }             from '../../cluster/memory-cluster/memory-cluster'
+import type { Job }                  from '../../database/database'
+import type { JobQueueRegistration } from '../../database/database'
+import type { CapturedLines }        from '../../platform/log/log'
+import { captureLines }              from '../../platform/log/log'
+import { Platform }                  from '../../platform/platform/platform'
 import { Worker }                    from './worker'
 import type { WorkerOptions }        from './worker'
+import { settlesWithin }             from './worker'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 
@@ -1114,3 +1115,11 @@ function pendingJob(): Job {
     updatedAt: '',
   }
 }
+
+describe('settlesWithin', () => {
+  test('says whether a promise settles, kept or broken, in time', async () => {
+    expect(await settlesWithin(Promise.resolve(), 10)).toBe(true)
+    expect(await settlesWithin(Promise.reject(new Error('no')), 10)).toBe(true)
+    expect(await settlesWithin(new Promise(() => {}), 10)).toBe(false)
+  })
+})

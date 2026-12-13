@@ -1,9 +1,9 @@
-import type { Job }                  from '../../../../application/database/outbox/job'
-import type { JobClosing }           from '../../../../application/database/outbox/job-closing'
-import type { JobQuery }             from '../../../../application/database/outbox/job-query'
-import type { JobQueueRegistration } from '../../../../application/database/outbox/job-queue-registration'
-import type { Outbox }               from '../../../../application/database/outbox/outbox'
-import type { QueueDepth }           from '../../../../application/database/outbox/queue-depth'
+import type { Job }                  from '../../../../application/database/database'
+import type { JobClosing }           from '../../../../application/database/database'
+import type { JobQuery }             from '../../../../application/database/database'
+import type { JobQueueRegistration } from '../../../../application/database/database'
+import type { Outbox }               from '../../../../application/database/database'
+import type { QueueDepth }           from '../../../../application/database/database'
 import { MemoryTransactions }        from '../memory-transactions/memory-transactions'
 
 type SeenQueue = JobQueueRegistration & { lastSeenAt: string }

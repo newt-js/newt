@@ -10,9 +10,9 @@ import { tmpdir }            from 'node:os'
 import { join }              from 'node:path'
 // --------------------------------------------------------
 import { clientIp }          from '../../application/http/request'
-import { HttpRouter }        from '../../application/http/router/http-router/http-router'
-import { MAX_BODY_BYTES }    from '../../application/http/router/http-router/http-router'
-import { captureLines }      from '../../application/platform/capture-lines/capture-lines'
+import { HttpRouter }        from '../../application/http/router/http-router'
+import { MAX_BODY_BYTES }    from '../../application/http/router/http-router'
+import { captureLines }      from '../../application/platform/log/log'
 import type { ServeOptions } from './serve'
 import { serve }             from './serve'
 

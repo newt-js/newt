@@ -1,12 +1,11 @@
 import { BoundedContext }    from '../../application/context/bounded-context/bounded-context'
-import { platformOf }        from '../../application/context/platform-of/platform-of'
-import { envNameOf }         from '../../application/data/env/env'
-import type { Site }         from '../../application/http/site/site'
+import { envNameOf }         from '../../application/data/data'
+import type { Site }         from '../../application/http/router/route-options'
 import { log }               from '../../application/platform/log/log'
 import { platformScope }     from '../../application/platform/platform-scope/platform-scope'
 import { Platform }          from '../../application/platform/platform/platform'
-import { settlesWithin }     from '../../application/runtime/worker/settles-within/settles-within'
-import { ABORTED_GRACE_MS }  from '../../application/runtime/worker/worker/worker'
+import { ABORTED_GRACE_MS }  from '../../application/runtime/worker/worker'
+import { settlesWithin }     from '../../application/runtime/worker/worker'
 import type { ServeOptions } from './serve'
 import type { ServedSite }   from './serve'
 import { serveContexts }     from './serve'
@@ -33,6 +32,19 @@ export type RunningContexts = {
 const SIGNALS = ['SIGINT', 'SIGTERM'] as const
 const STOP_TIMEOUT_MS = 8_000
 const CLOSE_TIMEOUT_MS = 10_000
+
+/** The one platform every context runs on. */
+function platformOf(contexts: readonly ContextToRun[]): Platform {
+  const platforms = new Set(contexts.map(context => context.base.platform))
+  if (platforms.size > 1) {
+    throw new Error(`The contexts ${contexts.map(context => context.name).join(', ')} are not of one platform: give every one of them the same (ContextBaseOptions.platform)`)
+  }
+  const [platform] = platforms
+  if (!platform) {
+    throw new Error('No context was given: a platform is the one of the contexts it runs')
+  }
+  return platform
+}
 
 /**
  * Runs contexts on their platform: starts them, serves them on one server when told, and stops them on SIGINT or

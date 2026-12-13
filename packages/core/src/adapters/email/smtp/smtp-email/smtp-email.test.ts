@@ -4,8 +4,8 @@ import { describe }        from 'bun:test'
 import { expect }          from 'bun:test'
 import { test }            from 'bun:test'
 // --------------------------------------------------------
-import { ConsoleEmail }    from '../../../../application/email/console-email/console-email'
-import { MemoryEmail }     from '../../../../application/email/memory-email/memory-email'
+import { ConsoleEmail }    from '../../../../application/email/email'
+import { MemoryEmail }     from '../../../../application/email/email'
 import { startSmtpServer } from '../fixtures/start-smtp-server/start-smtp-server'
 import { smtpEmail }       from './smtp-email'
 

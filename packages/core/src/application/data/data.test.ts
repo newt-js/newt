@@ -1,8 +1,8 @@
 import { expect }      from 'bun:test'
 import { test }        from 'bun:test'
 // --------------------------------------------------------
-import { envNameOf }   from './env'
-import { requiredEnv } from './env'
+import { envNameOf }   from './data'
+import { requiredEnv } from './data'
 
 test('names the environment variables of a context after it, in capitals', () => {
   expect(envNameOf('sales-orders')).toBe('SALES_ORDERS')

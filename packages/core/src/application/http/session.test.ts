@@ -4,7 +4,7 @@ import { test }                from 'bun:test'
 // --------------------------------------------------------
 import type { Actor }          from '../../domain/actor/actor'
 import { withParams }          from './request'
-import { HttpRouter }          from './router/http-router/http-router'
+import { HttpRouter }          from './router/http-router'
 import { bearerAuthenticator } from './session'
 import { clearSessionCookie }  from './session'
 import { readSessionCookie }   from './session'

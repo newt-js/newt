@@ -7,12 +7,12 @@ import { systemClock }     from '../../domain/clock/clock'
 import { TooManyRequests } from '../../domain/errors/errors'
 import type { Cluster }    from '../cluster/cluster'
 import { MemoryCluster }   from '../cluster/memory-cluster/memory-cluster'
-import { RateLimits }      from '../runtime/rate-limits/rate-limits/rate-limits'
+import { RateLimits }      from '../runtime/rate-limit/rate-limit'
 import { addLimits }       from './rate-limits'
 import { rateLimited }     from './rate-limits'
 import { noteRequest }     from './request'
 import { withParams }      from './request'
-import { HttpRouter }      from './router/http-router/http-router'
+import { HttpRouter }      from './router/http-router'
 
 const limits = new RateLimits(new MemoryCluster(), 'shop', systemClock)
 const api = { limit: limits.define('api.calls', { limit: 10, windowMs: 60_000 }) }

@@ -1,27 +1,26 @@
-import type { Clock }          from '../../../../domain/clock/clock'
-import { clockScope }          from '../../../../domain/clock/clock'
-import { systemClock }         from '../../../../domain/clock/clock'
-import type { EventHandler }   from '../../../../domain/events/event-bus'
-import { eventOfQueue }        from '../../../../domain/events/event-of-queue/event-of-queue'
-import type { Json }           from '../../../../domain/events/event/event-record'
-import type { PublishedEvent } from '../../../../domain/events/event/event-record'
-import type { Page }           from '../../../../domain/pagination/page'
-import { toPage }              from '../../../../domain/pagination/to-page/to-page'
-import { AlreadyReceived }     from '../../../../domain/use-case/inbox'
-import { reactionScope }       from '../../../../domain/use-case/inbox'
-import { UseCaseRunner }       from '../../../../domain/use-case/use-case-runner/use-case-runner'
-import { workerScope }         from '../../../../domain/use-case/use-case-runner/use-case-runner'
-import { uuidV7 }              from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import type { Job }            from '../../../database/outbox/job'
-import type { JobClosing }     from '../../../database/outbox/job-closing'
-import type { Outbox }         from '../../../database/outbox/outbox'
-import { log }                 from '../../../platform/log/log'
-import { detached }            from '../../../platform/platform-scope/platform-scope'
-import { platformScope }       from '../../../platform/platform-scope/platform-scope'
-import { Platform }            from '../../../platform/platform/platform'
-import { eventNameMatches }    from '../../event-name-matches/event-name-matches'
-import { PollLoop }            from '../../poll-loop/poll-loop'
-import { settlesWithin }       from '../settles-within/settles-within'
+import type { Clock }          from '../../../domain/clock/clock'
+import { clockScope }          from '../../../domain/clock/clock'
+import { systemClock }         from '../../../domain/clock/clock'
+import type { EventHandler }   from '../../../domain/events/event-bus'
+import { eventOfQueue }        from '../../../domain/events/event-of-queue/event-of-queue'
+import type { Json }           from '../../../domain/events/event/event-record'
+import type { PublishedEvent } from '../../../domain/events/event/event-record'
+import type { Page }           from '../../../domain/pagination/page'
+import { toPage }              from '../../../domain/pagination/to-page/to-page'
+import { AlreadyReceived }     from '../../../domain/use-case/inbox'
+import { reactionScope }       from '../../../domain/use-case/inbox'
+import { UseCaseRunner }       from '../../../domain/use-case/use-case-runner/use-case-runner'
+import { workerScope }         from '../../../domain/use-case/use-case-runner/use-case-runner'
+import { uuidV7 }              from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
+import type { Job }            from '../../database/database'
+import type { JobClosing }     from '../../database/database'
+import type { Outbox }         from '../../database/database'
+import { log }                 from '../../platform/log/log'
+import { detached }            from '../../platform/platform-scope/platform-scope'
+import { platformScope }       from '../../platform/platform-scope/platform-scope'
+import { Platform }            from '../../platform/platform/platform'
+import { eventNameMatches }    from '../event-name-matches/event-name-matches'
+import { PollLoop }            from '../poll-loop/poll-loop'
 
 export type WorkerOptions = {
   concurrency: number
@@ -532,5 +531,16 @@ function nameOf(event: string): string {
     return String((JSON.parse(event) as { name?: unknown }).name ?? 'unknown')
   } catch {
     return 'unknown'
+  }
+}
+
+/** Whether the promise settles, kept or broken, within `ms`. */
+export async function settlesWithin(promise: Promise<unknown>, ms: number): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<false>(resolve => timer = setTimeout(resolve, ms, false))
+  try {
+    return await Promise.race([promise.then(() => true, () => true), late])
+  } finally {
+    clearTimeout(timer)
   }
 }

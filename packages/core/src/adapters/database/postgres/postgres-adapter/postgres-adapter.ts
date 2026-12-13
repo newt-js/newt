@@ -1,6 +1,6 @@
-import type { DatabaseAdapter } from '../../../../application/data/database-adapter'
-import { envNameOf }            from '../../../../application/data/env/env'
-import { requiredEnv }          from '../../../../application/data/env/env'
+import type { DatabaseAdapter } from '../../../../application/data/data'
+import { envNameOf }            from '../../../../application/data/data'
+import { requiredEnv }          from '../../../../application/data/data'
 import { MemoryDatabase }       from '../../memory/memory-database/memory-database'
 import { PostgresDatabase }     from '../postgres-database/postgres-database'
 

@@ -1,8 +1,8 @@
-import type { EmailAdapter } from '../../../../application/data/email-adapter'
-import { envNameOf }         from '../../../../application/data/env/env'
-import { requiredEnv }       from '../../../../application/data/env/env'
-import { ConsoleEmail }      from '../../../../application/email/console-email/console-email'
-import { MemoryEmail }       from '../../../../application/email/memory-email/memory-email'
+import type { EmailAdapter } from '../../../../application/data/data'
+import { envNameOf }         from '../../../../application/data/data'
+import { requiredEnv }       from '../../../../application/data/data'
+import { ConsoleEmail }      from '../../../../application/email/email'
+import { MemoryEmail }       from '../../../../application/email/email'
 import { SmtpEmailSender }   from '../smtp-email-sender/smtp-email-sender'
 
 /**

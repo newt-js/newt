@@ -10,7 +10,7 @@ import { KnownError }           from '../../domain/errors/errors'
 import { TooManyRequests }      from '../../domain/errors/errors'
 import { UnauthorizedError }    from '../../domain/errors/errors'
 import { ValidationError }      from '../../domain/errors/errors'
-import { captureLines }         from '../platform/capture-lines/capture-lines'
+import { captureLines }         from '../platform/log/log'
 import { CrossOriginRefused }   from './errors'
 import { MalformedBody }        from './errors'
 import { MethodNotAllowed }     from './errors'
@@ -21,7 +21,7 @@ import { UnsupportedMediaType } from './errors'
 import { statusOf }             from './errors'
 import { toErrorResponse }      from './errors'
 import { toOauthErrorResponse } from './errors'
-import { HttpRouter }           from './router/http-router/http-router'
+import { HttpRouter }           from './router/http-router'
 
 describe('the errors of HTTP', () => {
   test('each is a known error of its kind, with its code, message and params', () => {

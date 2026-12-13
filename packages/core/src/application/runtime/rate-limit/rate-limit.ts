@@ -1,9 +1,15 @@
-import { createHash }         from 'node:crypto'
+import { createHash }      from 'node:crypto'
 // --------------------------------------------------------
-import type { Clock }         from '../../../../domain/clock/clock'
-import { TooManyRequests }    from '../../../../domain/errors/errors'
-import type { Cluster }       from '../../../cluster/cluster'
-import type { RateLimitTake } from '../rate-limit-take'
+import type { Clock }      from '../../../domain/clock/clock'
+import { TooManyRequests } from '../../../domain/errors/errors'
+import type { Cluster }    from '../../cluster/cluster'
+
+export type RateLimitTake = {
+  allowed: boolean
+  limit: number
+  remaining: number
+  retryAfterMs: number
+}
 
 export type RateLimitRule = {
   limit: number
@@ -63,5 +69,27 @@ export class RateLimit {
     const id = createHash('sha256').update(`${this.context}:${this.name}:${key}`).digest('hex')
     const start = Math.floor(now / windowMs) * windowMs
     return [`newt:rate-limit:${id}:${start}`, `newt:rate-limit:${id}:${start - windowMs}`]
+  }
+}
+
+/** `<module>.<name>`. */
+const NAME = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/
+
+export class RateLimits {
+
+  private readonly limits = new Map<string, RateLimit>()
+
+  constructor(private readonly cluster: Cluster, private readonly context: string, private readonly clock: Clock) {}
+
+  define(name: string, rule: RateLimitRule): RateLimit {
+    if (!NAME.test(name)) {
+      throw new Error(`A rate limit is named <module>.<name>, as session.signIn: ${name}`)
+    }
+    if (this.limits.has(name)) {
+      throw new Error(`Rate limit ${name} is defined twice`)
+    }
+    const limit = new RateLimit(name, rule, this.cluster, this.context, this.clock)
+    this.limits.set(name, limit)
+    return limit
   }
 }

@@ -1,5 +1,5 @@
-import type { DatabaseAdapter } from '../../../../application/data/database-adapter'
-import { envNameOf }            from '../../../../application/data/env/env'
+import type { DatabaseAdapter } from '../../../../application/data/data'
+import { envNameOf }            from '../../../../application/data/data'
 import { SqliteDatabase }       from '../sqlite-database/sqlite-database'
 
 /** A context's database in a SQLite file: <CONTEXT>_DATABASE, or data/databases/<context>/<context>.sqlite; in memory for its tests. */

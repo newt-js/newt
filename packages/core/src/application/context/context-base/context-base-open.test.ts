@@ -19,7 +19,7 @@ import { memoryFiles }    from '../../../adapters/files/memory/memory-files/memo
 import { s3Files }        from '../../../adapters/files/s3/s3-files/s3-files'
 import { PrivateFiles }   from '../../../domain/file-storage/files/private-files/private-files'
 import { MemoryCluster }  from '../../cluster/memory-cluster/memory-cluster'
-import { MemoryEmail }    from '../../email/memory-email/memory-email'
+import { MemoryEmail }    from '../../email/email'
 import { Platform }       from '../../platform/platform/platform'
 import { ContextBase }    from './context-base'
 

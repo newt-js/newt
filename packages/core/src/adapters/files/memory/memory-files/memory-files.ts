@@ -1,4 +1,4 @@
-import type { FilesAdapter } from '../../../../application/data/files-adapter'
+import type { FilesAdapter } from '../../../../application/data/data'
 import { MemoryStorage }     from '../memory-storage/memory-storage'
 
 /** A context's files in memory, configured or not: lost on stop. */

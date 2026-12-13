@@ -8,7 +8,7 @@ import type { Records }  from '../../../../domain/repository/records'
 import { runInScopes }   from '../../../../domain/scope/run-in-scopes/run-in-scopes'
 import { UseCaseRunner } from '../../../../domain/use-case/use-case-runner/use-case-runner'
 import { uuidV7 }        from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import { Worker }        from '../../../runtime/worker/worker/worker'
+import { Worker }        from '../../../runtime/worker/worker'
 import type { Database } from '../../database'
 
 /** A run of a flow: waiting, at work, or ended, with what each of its steps gave. */

@@ -1,6 +1,6 @@
-import { envNameOf }         from '../../../../application/data/env/env'
-import { requiredEnv }       from '../../../../application/data/env/env'
-import type { FilesAdapter } from '../../../../application/data/files-adapter'
+import type { FilesAdapter } from '../../../../application/data/data'
+import { envNameOf }         from '../../../../application/data/data'
+import { requiredEnv }       from '../../../../application/data/data'
 import { MemoryStorage }     from '../../memory/memory-storage/memory-storage'
 import { S3Storage }         from '../s3-storage/s3-storage'
 

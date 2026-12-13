@@ -8,10 +8,13 @@ import { test }          from 'bun:test'
 import type { Clock }    from '../../../domain/clock/clock'
 import { UseCaseRunner } from '../../../domain/use-case/use-case-runner/use-case-runner'
 import { MemoryCluster } from '../../cluster/memory-cluster/memory-cluster'
+import { platformScope } from '../platform-scope/platform-scope'
 import { Platform }      from '../platform/platform'
 import { observedBy }    from '../platform/platform'
 import { ConsoleLogger } from './log'
 import type { LogLine }  from './log'
+import { captureLines }  from './log'
+import { linesOf }       from './log'
 import { log }           from './log'
 import { setLogger }     from './log'
 import { unscopedLogs }  from './log'
@@ -188,5 +191,25 @@ describe('ConsoleLogger', () => {
     expect(spies.log).not.toHaveBeenCalled()
     new ConsoleLogger({ debug: true }).write(line({ level: 'debug' }))
     expect(spies.log).toHaveBeenCalledWith('2026-01-01T00:00:00.000Z DEBUG placed')
+  })
+})
+
+describe('captureLines', () => {
+  test('keeps the lines instead of writing them, until it puts the logger back', () => {
+    const platform = new Platform({ cluster: new MemoryCluster(), logger: { write: () => {} } })
+    const before = platform.logger
+    const captured = captureLines(platform)
+
+    platformScope.run(platform, () => log.warn('odd'))
+    captured.restore()
+
+    expect(captured.said('warn')).toEqual(['odd'])
+    expect(platform.logger).toBe(before)
+  })
+
+  test('linesOf gives the lines while a function runs', async () => {
+    const lines = await linesOf(() => log.info('inside'))
+
+    expect(lines.map(line => line.message)).toEqual(['inside'])
   })
 })

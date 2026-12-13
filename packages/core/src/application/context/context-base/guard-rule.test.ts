@@ -13,7 +13,7 @@ import type { GuardRule }   from '../../../domain/use-case/use-case-runner/use-c
 import { UseCase }          from '../../../domain/use-case/use-case/use-case'
 import { uuidV7 }           from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
-import { captureLines }     from '../../platform/capture-lines/capture-lines'
+import { captureLines }     from '../../platform/log/log'
 import { Platform }         from '../../platform/platform/platform'
 import { ContextBase }      from './context-base'
 

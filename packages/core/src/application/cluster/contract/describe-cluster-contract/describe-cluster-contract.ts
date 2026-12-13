@@ -4,7 +4,7 @@ import { describe }     from 'bun:test'
 import { expect }       from 'bun:test'
 import { test }         from 'bun:test'
 // --------------------------------------------------------
-import { captureLines } from '../../../platform/capture-lines/capture-lines'
+import { captureLines } from '../../../platform/log/log'
 import type { Cluster } from '../../cluster'
 
 export type ClusterFixture = {

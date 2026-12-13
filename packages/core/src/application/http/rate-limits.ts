@@ -1,6 +1,6 @@
 import { findCurrentActor }   from '../../domain/actor/find-current-actor/find-current-actor'
-import type { RateLimitTake } from '../runtime/rate-limits/rate-limit-take'
-import { RateLimit }          from '../runtime/rate-limits/rate-limit/rate-limit'
+import { RateLimit }          from '../runtime/rate-limit/rate-limit'
+import type { RateLimitTake } from '../runtime/rate-limit/rate-limit'
 import type { HttpRequest }   from './request'
 import { clientIp }           from './request'
 import { withHeadersSet }     from './responses'

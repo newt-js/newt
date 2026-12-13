@@ -13,12 +13,12 @@ import { SqliteDatabase }           from '../../adapters/database/sqlite/sqlite-
 import type { Clock }               from '../../domain/clock/clock'
 import { NotFoundError }            from '../../domain/errors/errors'
 import type { Database }            from '../database/database'
-import { captureLines }             from '../platform/capture-lines/capture-lines'
+import { captureLines }             from '../platform/log/log'
 import { IdempotencyAnswerNotKept } from './idempotency'
 import { IdempotencyKeyInUse }      from './idempotency'
 import { IdempotencyKeyReused }     from './idempotency'
 import type { KeptAnswer }          from './idempotency'
-import { HttpRouter }               from './router/http-router/http-router'
+import { HttpRouter }               from './router/http-router'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
