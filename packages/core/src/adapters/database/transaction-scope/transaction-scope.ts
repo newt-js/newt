@@ -1,6 +1,7 @@
 import { AsyncLocalStorage }   from 'node:async_hooks'
 // --------------------------------------------------------
 import { log }                 from '../../../application/platform/log/log'
+import type { GuardOptions }   from '../../../domain/repository/transactions/transactions'
 import type { SaveInProgress } from '../../../domain/repository/transactions/transactions'
 import { TransactionSpoiled }  from '../../../domain/repository/transactions/transactions'
 
@@ -72,14 +73,26 @@ export abstract class TransactionScope<State> {
   }
 
   run<T>(fn: () => T | Promise<T>): Promise<T> {
-    return this.enter(() => fn(), false)
+    return this.enter(() => fn(), false).catch((error: unknown) => {
+      throw this.told(error)
+    })
   }
 
   save<T>(fn: (save: SaveInProgress) => Promise<T>): Promise<T> {
     return this.enter(transaction => {
       const save: SaveInProgress = { modules: transaction.saves, read: new Set() }
       return this.saving.run(save, () => fn(save))
-    }, true)
+    }, true).catch((error: unknown) => {
+      throw this.told(error)
+    })
+  }
+
+  /** On a lane, a transaction holds the database alone already: a guard only checks that it is taken inside one. */
+  async guard(_keys: string[], _options?: GuardOptions): Promise<void> {
+    this.assertNotEnded()
+    if (!this.inTransaction) {
+      throw new Error('A guard is taken inside a transaction')
+    }
   }
 
   afterCommit(fn: () => void): void {
@@ -109,6 +122,11 @@ export abstract class TransactionScope<State> {
   /** Tells the save in progress that it read these records. */
   reading(records: string): void {
     this.saving.getStore()?.read.add(records)
+  }
+
+  /** An error that leaves run or save, as newt says it: a database tells its own collisions and conflicts. */
+  protected told(error: unknown): unknown {
+    return error
   }
 
   /** The state of the transaction in progress; none outside one. */

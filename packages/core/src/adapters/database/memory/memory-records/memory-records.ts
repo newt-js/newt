@@ -26,16 +26,7 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
     if (options.limit !== undefined && !(Number.isInteger(options.limit) && options.limit >= 0)) {
       throw new Error(`A limit is a whole number, 0 or more: not ${options.limit}`)
     }
-    const order = options.orderBy?.length ? options.orderBy : [{ field: 'id' as keyof Row & string }]
-    const found = this.matching(criteria).sort((a, b) => {
-      for (const { field, direction } of order) {
-        const compared = compare(a[field] ?? null, b[field] ?? null)
-        if (compared !== 0) {
-          return direction === 'desc' ? -compared : compared
-        }
-      }
-      return 0
-    })
+    const found = this.matching(criteria).sort(byFields(options.orderBy?.length ? options.orderBy : [{ field: 'id' }]))
     return found.slice(0, options.limit).map(row => structuredClone(row))
   }
 
@@ -49,21 +40,10 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
     }
     const groups = new Map<string, RowCount<Row, K>>()
     for (const row of this.matching(criteria)) {
-      const values = Object.fromEntries(fields.map(field => [field, row[field] ?? null])) as Pick<Row, K>
-      const key = JSON.stringify(fields.map(field => row[field] ?? null))
-      const group = groups.get(key) ?? { ...values, count: 0 }
-      group.count++
-      groups.set(key, group)
+      const values = fields.map(field => row[field] ?? null)
+      groups.getOrInsertComputed(JSON.stringify(values), () => ({ ...Object.fromEntries(fields.map((field, i) => [field, values[i]])), count: 0 }) as RowCount<Row, K>).count++
     }
-    return [...groups.values()].sort((a, b) => {
-      for (const field of fields) {
-        const compared = compare(a[field], b[field])
-        if (compared !== 0) {
-          return compared
-        }
-      }
-      return 0
-    })
+    return [...groups.values()].sort(byFields(fields.map(field => ({ field }))))
   }
 
   async insert(row: NewRow<Row>): Promise<void> {
@@ -123,5 +103,18 @@ export class MemoryRecords<Row extends StoredRow> implements Records<Row> {
 
   private set(id: string, row: Row | undefined): void {
     this.transactions.changes(this.rows)!.set(id, row)
+  }
+}
+
+/** Rows in the order of these fields, the first that differs deciding; a missing value is null. */
+function byFields(order: readonly { field: string, direction?: 'asc' | 'desc' | undefined }[]) {
+  return (a: Record<string, unknown>, b: Record<string, unknown>) => {
+    for (const { field, direction } of order) {
+      const compared = compare(a[field] ?? null, b[field] ?? null)
+      if (compared !== 0) {
+        return direction === 'desc' ? -compared : compared
+      }
+    }
+    return 0
   }
 }

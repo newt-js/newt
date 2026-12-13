@@ -1,4 +1,3 @@
-import { afterAll }                   from 'bun:test'
 import { beforeAll }                  from 'bun:test'
 import { describe }                   from 'bun:test'
 import { expect }                     from 'bun:test'
@@ -24,8 +23,6 @@ beforeAll(async () => {
   await Bun.write(join(folder, '.env'), 'SECRET=1')
   await Bun.write(join(folder, '.git/config'), 'x')
 })
-
-afterAll(() => rm(folder, { recursive: true }))
 
 const get = (path: string) => serveFrontend(folder)(new Request(`http://app.test${path}`))
 

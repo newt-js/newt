@@ -12,12 +12,7 @@ export class MemoryDatabase extends MemoryTransactions implements Database {
   private readonly byName = new Map<string, MemoryRecords<StoredRow>>()
 
   records<Row extends StoredRow>(name: string): Records<Row> {
-    let records = this.byName.get(name)
-    if (!records) {
-      records = new MemoryRecords<StoredRow>(name, this)
-      this.byName.set(name, records)
-    }
-    return records as unknown as Records<Row>
+    return this.byName.getOrInsertComputed(name, () => new MemoryRecords<StoredRow>(name, this)) as unknown as Records<Row>
   }
 
   async close(): Promise<void> {}

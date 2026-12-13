@@ -29,9 +29,9 @@ export type SqlDialect = {
   columns(run: SqlRun, table: string): Promise<TableColumns>
   isCollision(error: unknown): boolean
   collidingColumns(error: unknown, run: SqlRun, table: string): Promise<string[]>
-  isConflict(error: unknown): boolean
   forUpdate: string
-  claim(run: SqlRun, queues: string[], limit: number, worker: string, leaseUntil: string, now: string): Promise<SqlRow[]>
+  /** Claims jobs its own way, for a database without UPDATE … RETURNING. */
+  claim?(run: SqlRun, queues: string[], limit: number, worker: string, leaseUntil: string, now: string): Promise<SqlRow[]>
   upsertQueue: string
   statements(script: string): string[]
   tableExists(run: SqlRun, table: string): Promise<boolean>
@@ -44,12 +44,15 @@ export type SqlDialect = {
 export type SqlServerDialect = SqlDialect & {
   begin: string[]
   failedStatementAborts: boolean
+  isConflict(error: unknown): boolean
   changed(result: unknown): number
   lock(connection: ReservedSQL, keys: string[], waitMs: number): Promise<void>
-  release(connection: ReservedSQL): Promise<void>
+  /** What a connection lets go of before it goes back to the pool. */
+  release?(connection: ReservedSQL): Promise<void>
   migrationLock(run: SqlRun, key: string): Promise<void>
   committed(result: unknown): void
-  rollsBackTransaction(error: unknown): boolean
+  /** Whether an error rolled the whole transaction back, not only its statement. */
+  rollsBackTransaction?(error: unknown): boolean
 }
 
 /** The tables of the migrations, which oddText leaves out. */

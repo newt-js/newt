@@ -2,13 +2,16 @@ import type { ReservedSQL }      from 'bun'
 import { SQL }                   from 'bun'
 import { AsyncLocalStorage }     from 'node:async_hooks'
 // --------------------------------------------------------
+import type { DatabaseAdapter }  from '../../../../application/data/data'
+import { envNameOf }             from '../../../../application/data/data'
+import { requiredEnv }           from '../../../../application/data/data'
 import type { Database }         from '../../../../application/database/database'
 import { ConcurrencyConflict }   from '../../../../domain/errors/errors'
 import { DuplicateValue }        from '../../../../domain/errors/errors'
 import type { Records }          from '../../../../domain/repository/records'
 import type { StoredRow }        from '../../../../domain/repository/records'
 import type { GuardOptions }     from '../../../../domain/repository/transactions/transactions'
-import type { SaveInProgress }   from '../../../../domain/repository/transactions/transactions'
+import { MemoryDatabase }        from '../../memory/memory-database/memory-database'
 import { TransactionScope }      from '../../transaction-scope/transaction-scope'
 import type { TransactionSteps } from '../../transaction-scope/transaction-scope'
 import type { Migrations }       from '../migrations/database-migrations/database-migrations'
@@ -72,15 +75,7 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
     return assertCodePointText(this.dialect, (text, params) => this.query(text, params))
   }
 
-  override run<T>(fn: () => T | Promise<T>): Promise<T> {
-    return this.told(() => super.run(fn))
-  }
-
-  override save<T>(fn: (save: SaveInProgress) => Promise<T>): Promise<T> {
-    return this.told(() => super.save(fn))
-  }
-
-  async guard(keys: string[], options: GuardOptions = {}): Promise<void> {
+  override async guard(keys: string[], options: GuardOptions = {}): Promise<void> {
     this.assertNotEnded()
     const state = this.state
     if (!state) {
@@ -90,12 +85,7 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
   }
 
   records<Row extends StoredRow>(name: string): Records<Row> {
-    let records = this.byName.get(name)
-    if (!records) {
-      records = new SqlRecords<StoredRow>(name, this.executor, this.dialect, this.schema)
-      this.byName.set(name, records)
-    }
-    return records as unknown as Records<Row>
+    return this.byName.getOrInsertComputed(name, () => new SqlRecords<StoredRow>(name, this.executor, this.dialect, this.schema)) as unknown as Records<Row>
   }
 
   async query(text: string, params: unknown[] = []): Promise<SqlRow[]> {
@@ -139,7 +129,7 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
             return
           }
           try {
-            await this.dialect.release(connection)
+            await this.dialect.release?.(connection)
           } finally {
             connection.release()
           }
@@ -148,18 +138,8 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
     }
   }
 
-  private async told<T>(fn: () => Promise<T>): Promise<T> {
-    try {
-      return await fn()
-    } catch (error) {
-      if (this.dialect.isCollision(error)) {
-        throw new DuplicateValue()
-      }
-      if (this.dialect.isConflict(error)) {
-        throw new TransactionConflict(error)
-      }
-      throw error
-    }
+  protected override told(error: unknown): unknown {
+    return this.dialect.isCollision(error) ? new DuplicateValue() : this.dialect.isConflict(error) ? new TransactionConflict(error) : error
   }
 
   private statement(text: string, params: unknown[]): Promise<unknown> {
@@ -175,7 +155,7 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
       try {
         return await fn(connection)
       } catch (error) {
-        if (this.dialect.rollsBackTransaction(error)) {
+        if (this.dialect.rollsBackTransaction?.(error)) {
           state.rolledBack ??= { cause: error }
         }
         throw error
@@ -195,15 +175,13 @@ export class SqlServerDatabase extends TransactionScope<State> implements Databa
       return fn(state.connection!)
     }
     const before = state.turn
-    let done!: () => void
-    state.turn = new Promise(resolve => {
-      done = resolve
-    })
+    const { promise, resolve } = Promise.withResolvers<void>()
+    state.turn = promise
     try {
       await before
       return await this.holding.run(state, () => fn(state.connection!))
     } finally {
-      done()
+      resolve()
     }
   }
 
@@ -243,5 +221,15 @@ export class TransactionConflict extends ConcurrencyConflict {
     if (cause !== undefined) {
       Object.defineProperty(this, 'cause', { value: cause })
     }
+  }
+}
+
+/** A context's database on the server <CONTEXT>_DATABASE_URL names; in memory for its tests. */
+export function onServer(database: { open(options: SqlServerDatabaseOptions): Promise<Database> }): DatabaseAdapter {
+  return {
+    open: async (context, migrations, place) => {
+      if (place === 'memory') return new MemoryDatabase()
+      return database.open({ url: requiredEnv(`${envNameOf(context)}_DATABASE_URL`), migrations })
+    },
   }
 }
