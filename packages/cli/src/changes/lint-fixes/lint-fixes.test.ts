@@ -1,8 +1,9 @@
-import { expect }    from 'bun:test'
-import { test }      from 'bun:test'
+import { expect } from 'bun:test'
+import { test }   from 'bun:test'
 // --------------------------------------------------------
-import { SEPARATOR } from './lint-fixes'
-import { linted }    from './lint-fixes'
+import { linted } from './lint-fixes'
+
+const SEPARATOR = '// --------------------------------------------------------'
 
 test('one name a line, packages first, aligned at from', () => {
   const text = "import { z } from 'zod'\nimport { b, type A } from './b'\nimport { join } from 'node:path'\n\nexport const x = 1\n"

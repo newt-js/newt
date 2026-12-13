@@ -3,7 +3,7 @@ import { default as ts } from 'typescript'
 type Kind = 'import' | 'export'
 type Line = { kind: Kind, head: string, tail: string, path: string, name: string }
 
-export const SEPARATOR = '// --------------------------------------------------------'
+const SEPARATOR = '// --------------------------------------------------------'
 
 function kindOf(statement: ts.Statement): Kind | null {
   if (ts.isImportDeclaration(statement)) return statement.importClause ? 'import' : null
