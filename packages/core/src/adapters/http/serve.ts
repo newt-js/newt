@@ -135,19 +135,23 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (options.health && (path === HEALTH_PATH || here.some(({ name, router }) => router && path === `/${name}${HEALTH_PATH}`))) {
       return Response.json({ status: stopping ? 'stopping' : 'ok' }, { status: stopping ? 503 : 200 })
     }
-    // A route of their APIs or of their pages; else, of the routers' prefixes and, to a GET or a HEAD, their apps and
-    // their files, the longest the path is under owns it: an app under another context's pages answers in its place.
+    // A route of their APIs or of their pages; else, of the routers' prefixes and their apps and files, the longest the
+    // path is under owns it: an app under another context's pages answers in its place. An app or files answer a GET
+    // or a HEAD, its bare path with a 301 to it with its /, and any other method a 404.
     const routers = here.flatMap(routersOf)
     const routed = answerOf(routers, request, { routesOnly: true })
     if (routed) return routed
     const holder = Math.max(-1, ...routers.filter(router => under(path, router.prefix)).map(router => router.prefix.length))
-    const mount = request.method === 'GET' || request.method === 'HEAD'
-      ? here.flatMap(each => mountsOf.get(each.name)!).filter(each => under(path, each.prefix)).sort((a, b) => b.prefix.length - a.prefix.length)[0]
-      : undefined
-    if (mount && mount.prefix.length > holder) return mount.answer(request, server)
+    const reads = request.method === 'GET' || request.method === 'HEAD'
+    const mount = here.flatMap(each => mountsOf.get(each.name)!).filter(each => under(path, each.prefix)).sort((a, b) => b.prefix.length - a.prefix.length)[0]
+    if (mount && mount.prefix.length > holder) {
+      if (!reads) return notFound()
+      if (path === mount.prefix && mount.prefix !== '') return new Response(null, { status: 301, headers: { location: `${path}/${new URL(request.url).search}` } })
+      return mount.answer(request, server)
+    }
     const answered = answerOf(routers, request)
     if (answered) return answered
-    if (mount) return mount.answer(request, server)
+    if (mount && reads) return mount.answer(request, server)
     if (owned) return notFound()
     const frontend = frontends.find(({ prefix }) => under(path, prefix))
     // Pages at the root hold what no route takes, but for serve's own routes and a frontend at a longer path.

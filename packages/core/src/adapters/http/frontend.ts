@@ -39,7 +39,8 @@ const EVERY_MS = 250
 export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | false, base?: string, options?: { development?: boolean, fallback?: true }): (request: Request) => Promise<Response>
 /**
  * Without its fallback, a folder of files as they are: a file that exists, the index.html of a folder asked for by
- * its path, or null; never reloaded.
+ * its path with a / at its end, a 301 to that path for one asked without it, or null; never a dotfile but in
+ * `.well-known/`, and never reloaded.
  */
 export function serveFrontend(folder: string, csp: ContentSecurityPolicy | false | undefined, base: string, options: { fallback: false }): (request: Request) => Promise<Response | null>
 export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | false, base = '', { development = false, fallback = true }: { development?: boolean, fallback?: boolean } = {}) {
@@ -54,10 +55,14 @@ export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | fals
     if (reloading) {
       return reloading
     }
-    const pathname = new URL(request.url).pathname.slice(base.length) || '/'
+    const url = new URL(request.url)
+    const pathname = url.pathname.slice(base.length) || '/'
     if (!fallback) {
-      const found = await fileAt(folder, pathname.endsWith('/') ? `${pathname}index.html` : pathname)
-      return found ? answerWith(found, request) : null
+      const found = await fileAt(folder, pathname.endsWith('/') ? `${pathname}index.html` : pathname, { wellKnown: true })
+      if (found) return answerWith(found, request)
+      // A folder asked for without its /: there, its page's relative links would miss.
+      const folderPage = pathname.endsWith('/') ? null : await fileAt(folder, `${pathname}/index.html`, { wellKnown: true })
+      return folderPage ? new Response(null, { status: 301, headers: { location: `${url.pathname}/${url.search}` } }) : null
     }
     if (!(await index.exists())) {
       return new Response('The frontend is not built: its folder has no index.html', { status: 503 })
@@ -107,11 +112,16 @@ export function takesGzip(header: string | null): boolean {
   })
 }
 
-/** The file a request's path names in a built frontend's folder; none for a path that leaves it, or a dotfile or a file in a dot-folder, `.env` or `.git`. */
-async function fileAt(folder: string, pathname: string): Promise<Bun.BunFile | null> {
+/**
+ * The file a request's path names in a built frontend's folder; none for a path that leaves it, or a dotfile or a file
+ * in a dot-folder, `.env` or `.git`, but, when told, in a `.well-known/` at its root.
+ */
+async function fileAt(folder: string, pathname: string, { wellKnown = false } = {}): Promise<Bun.BunFile | null> {
   try {
     const path = normalize(decodeURIComponent(pathname))
-    if (path === '/' || path.includes('\0') || path.split('/').some(segment => segment.startsWith('.'))) {
+    const segments = path.split('/').slice(1)
+    const hidden = segments.some((segment, i) => segment.startsWith('.') && !(wellKnown && i === 0 && segment === '.well-known'))
+    if (path === '/' || path.includes('\0') || hidden) {
       return null
     }
     const file = Bun.file(join(folder, path))

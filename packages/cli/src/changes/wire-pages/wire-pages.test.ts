@@ -89,12 +89,16 @@ describe('contextScreens', () => {
     expect(atAppPath("await ContextBase.open({ apps: [spa] })")).toBe(true)
     expect(atAppPath("await ContextBase.open({ files: [{ ...docs, path: '/docs' }] })")).toBe(true)
     expect(atAppPath("await ContextBase.open({ apps: [{ path: SPA_PATH, app: 'x' }] })")).toBe(true)
+    expect(atAppPath("const ROOT = '/'\nawait ContextBase.open({ apps: [{ path: ROOT, app: 'x' }] })")).toBe(true)
+    expect(atAppPath("async function f(path) { await ContextBase.open({ apps: [{ path, app: 'x' }] }) }")).toBe(true)
+    expect(atAppPath("await ContextBase.open({ apps: dev ? [{ path: '/spa', app: 'x' }] : [] })")).toBe(true)
     expect(atAppPath("await ContextBase.open({ apps: [{ app: 'x' }] })")).toBe(true)
   })
 
   test('none: paths of their own, an empty list, apps: undefined, its site\'s app path, a same-named variable elsewhere, super.open without an app', () => {
     expect(atAppPath("await ContextBase.open({ apps: [{ path: '/spa', app: 'x' }], files: [{ path: `/docs/`, folder: 'y' }] })")).toBe(false)
     expect(atAppPath("const spa = { path: '/spa', app: 'x' }\nawait ContextBase.open({ apps: [spa] })")).toBe(false)
+    expect(atAppPath("const SPA_PATH = '/spa'\nawait ContextBase.open({ apps: [{ path: SPA_PATH, app: 'x' }] })")).toBe(false)
     expect(atAppPath("await ContextBase.open({ name: 'a', apps: [], files: undefined })")).toBe(false)
     expect(atAppPath("await ContextBase.open({ site: { app: '/x' } })")).toBe(false)
     expect(atAppPath("await ContextBase.open({ name: 'a', app: 'x' })")).toBe(false)
@@ -104,6 +108,14 @@ describe('contextScreens', () => {
     expect(atAppPath("let apps\nawait ContextBase.open({ name: 'a', apps })")).toBe(false)
     expect(atAppPath("const options = { apps: [{ path: '/', app: 'x' }] }\nasync function f({ options }) { await ContextBase.open(options) }")).toBe(false)
     expect(atAppPath("// apps: [{ path: '/' }]\nawait ContextBase.open({ name: 'a' })")).toBe(false)
+  })
+
+  test('the adapter of its storage given as files, as it was named before: a call, never a list', () => {
+    const asStorage = (code: string) => contextScreens(code).filesAsStorage
+    expect(asStorage("await ContextBase.open({ name: 'a', files: localFiles() })")).toBe(true)
+    expect(asStorage("const options = { files: s3Files() }\nawait ContextBase.open(options)")).toBe(true)
+    expect(asStorage("await ContextBase.open({ name: 'a', storage: localFiles(), files: [{ path: '/docs', folder: 'x' }] })")).toBe(false)
+    expect(asStorage("other.open({ files: localFiles() })")).toBe(false)
   })
 
   test('pages given: pagesAt, or its base\'s pages assigned; never another pages', () => {

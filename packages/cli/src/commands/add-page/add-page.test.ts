@@ -235,6 +235,11 @@ describe('newt add page, region and action', () => {
       expect(await Bun.file(join(backend, PAGES, 'invoices/page.tsx')).exists()).toBe(false)
       expect(await Bun.file(context).text()).toBe(code)
     }
+    // A context written before: its storage given as files.
+    const before = plain.replace('storage: localFiles()', 'files: localFiles()')
+    expect(before).toContain('files: localFiles()')
+    await Bun.write(context, before)
+    expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).toBe('sales gives ContextBase.open its storage as files, as files: localFiles(): its adapter is now storage, storage: localFiles(); files are folders served as they are, files: [{ path: \'/docs\', folder }]')
     await Bun.write(context, plain.replace('      site,\n', '      site: { host: undefined, app: \'\', api: \'/api\' } as never,\n      apps: [{ path: \'/spa\', app: join(import.meta.dir, \'../../../dist/sales\') }],\n'))
     expect((await run(ADD_PAGE, ['sales/invoices'], backend)).code).toBe(0)
   })

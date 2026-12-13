@@ -470,6 +470,8 @@ describe('runContexts, one server for every context', () => {
       await Bun.write(join(docs, 'guide.txt'), 'the guide')
       await Bun.write(join(docs, 'intro', 'index.html'), '<p>the intro</p>')
       await Bun.write(join(docs, '.env'), 'SECRET=1')
+      await Bun.write(join(docs, '.well-known', 'security.txt'), 'Contact: x')
+      await Bun.write(join(docs, '.hidden', 'a.txt'), 'hidden')
     })
     afterAll(() => rm(docs, { recursive: true }))
 
@@ -480,7 +482,9 @@ describe('runContexts, one server for every context', () => {
         ], { signals: false, serve: { port: 0 } })
         const at = (path: string, init: RequestInit = {}) => fetch(new URL(path, app.server!.url), { ...init, headers: { 'accept': 'text/html', ...host ? { host } : {} } })
 
-        for (const path of ['/spa', '/spa/', '/spa/contacts/12']) {
+        const bare = await at('/spa?tab=1', { redirect: 'manual' })
+        expect([bare.status, bare.headers.get('location')]).toEqual([301, '/spa/?tab=1'])
+        for (const path of ['/spa/', '/spa/contacts/12']) {
           const page = await (await at(path)).text()
           expect(page).toContain('A frontend for serve\'s test')
           expect(page).toContain('<meta name="newt:app" content="/spa"><meta name="newt:api" content="/api">')
@@ -508,20 +512,26 @@ describe('runContexts, one server for every context', () => {
       await app.stop()
     })
 
-    test('files as they are: a file, a folder\'s index.html by its path with /, and else a JSON 404; never a dotfile, never to a POST', async () => {
+    test('files as they are: a file, a folder\'s index.html by its path with /, a 301 to it without; else a JSON 404, never a dotfile but in .well-known, never to a POST', async () => {
       const app = runContexts([
         context('panel', [], { page: '/hello', files: [{ path: '/docs', folder: docs }], site: { app: '', api: '/api' } }),
       ], { signals: false, serve: { port: 0 } })
-      const at = (path: string, init: RequestInit = {}) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' }, ...init })
+      const at = (path: string, init: RequestInit = {}) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' }, redirect: 'manual', ...init })
 
       expect(await (await at('/docs/guide.txt')).text()).toBe('the guide')
       expect(await (await at('/docs/')).text()).toBe('<p>the docs</p>')
-      expect(await (await at('/docs')).text()).toBe('<p>the docs</p>')
       expect(await (await at('/docs/intro/')).text()).toBe('<p>the intro</p>')
+      for (const [path, location] of [['/docs', '/docs/'], ['/docs?v=2', '/docs/?v=2'], ['/docs/intro', '/docs/intro/'], ['/docs/intro?a=b', '/docs/intro/?a=b']]) {
+        const moved = await at(path!)
+        expect([path, moved.status, moved.headers.get('location')]).toEqual([path, 301, location])
+      }
+      expect(await (await at('/docs/.well-known/security.txt')).text()).toBe('Contact: x')
       const page = await at('/docs/intro/index.html')
       expect(page.headers.get('content-security-policy')).toContain('default-src')
-      expect((await at('/docs/guide.txt', { method: 'HEAD' })).status).toBe(200)
-      for (const path of ['/docs/nothing', '/docs/intro', '/docs/.env', '/docs/%2e%2e/secret']) {
+      const head = await at('/docs/guide.txt', { method: 'HEAD' })
+      expect([head.status, await head.text(), head.headers.get('etag')]).toEqual([200, '', expect.any(String)])
+      expect((await at('/docs/nothing', { method: 'HEAD' })).status).toBe(404)
+      for (const path of ['/docs/nothing', '/docs/.env', '/docs/.hidden/a.txt', '/docs/intro/.well-known/x', '/docs/%2e%2e/secret', '/docs/guide.txt/']) {
         const missing = await at(path)
         expect([path, missing.status, missing.headers.get('content-type')]).toEqual([path, 404, expect.stringContaining('application/json')])
       }
@@ -569,13 +579,65 @@ describe('runContexts, one server for every context', () => {
       expect(refused([context('panel', [], { apps: [{ path: '/spa', app: BUILT }], files: [{ path: '/spa/', folder: docs }], site })])).toThrow('panel\'s app at /spa and its files at /spa/ both answer at /spa')
       expect(refused([context('panel', [], { apps: [{ path: '/api', app: BUILT }], site })])).toThrow('panel\'s app at /api and its API both answer at /api')
       expect(refused([context('panel', [], { files: [{ path: '/notes', folder: docs }], site }), context('notes', [], { page: '/' })])).toThrow('panel and notes both answer at /notes')
-      expect(refused([context('panel', [], { apps: [{ path: 'spa', app: BUILT }], site })])).toThrow('panel\'s app path is spa: a path starts with /')
-      expect(refused([context('panel', [], { files: [{ path: '', folder: docs }], site })])).toThrow('panel\'s files path is : a path starts with /')
-      // At hosts of their own, the same path is fine.
+      for (const path of ['spa', '', '//', '/a//b', '/..', '/a/./b', '/.', '/ayuda/canción', '/ayuda/canci%C3%B3n', '/a b', '/a?b', '/a#b', '/*', '/:id']) {
+        expect(refused([context('panel', [], { apps: [{ path, app: BUILT }], site })])).toThrow(`panel's app path is ${path}: write / or its segments, each of letters, digits, -, _, ~ or . and never . or .., as /spa or /help/guides`)
+      }
+      expect(refused([context('panel', [], { files: [{ path: '/a b', folder: docs }], site })])).toThrow('panel\'s files path is /a b: write /')
+      // A host and every subdomain of its parent meet at a request: two there at one path stop it too.
+      expect(refused([
+        context('auth', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'x.test', subdomains: true, app: '', api: '/api' } }),
+        context('shop', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'shop.x.test', app: '', api: '/shop/api' } }),
+      ])).toThrow('auth and shop both answer at *.x.test/docs and shop.x.test/docs')
+      expect(refused([
+        context('shop', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'shop.x.test', app: '', api: '/shop/api' } }),
+        context('auth', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'x.test', subdomains: true, app: '', api: '/api' } }),
+      ])).toThrow('shop and auth both answer at shop.x.test/docs and *.x.test/docs')
+      // At hosts of their own, the same path is fine; and a path with a / at its end is the path.
       await runContexts([
         context('panel', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'a.test', ...site } }),
-        context('shop', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'b.test', app: '', api: '/shop/api' } }),
+        context('shop', [], { files: [{ path: '/docs', folder: docs }, { path: '/a/', folder: docs }], site: { host: 'b.test', app: '', api: '/shop/api' } }),
       ], { signals: false, serve: { port: 0 } }).stop()
+    })
+
+    test('at every subdomain of a context\'s host, its apps and files answer as at its host', async () => {
+      const app = runContexts([
+        context('auth', [], { files: [{ path: '/docs', folder: docs }], site: { host: 'x.test', subdomains: true, app: '', api: '/api' } }),
+        context('shop', [], { apps: [{ path: '/spa', app: BUILT }], site: { host: 'shop.x.test', app: '', api: '/shop/api' } }),
+      ], { signals: false, serve: { port: 0 } })
+      const at = (path: string, host: string) => fetch(new URL(path, app.server!.url), { headers: { host, accept: 'text/html' } })
+
+      expect(await (await at('/docs/guide.txt', 'x.test')).text()).toBe('the guide')
+      expect(await (await at('/docs/guide.txt', 'shop.x.test')).text()).toBe('the guide')
+      expect(await (await at('/docs/guide.txt', 'other.x.test')).text()).toBe('the guide')
+      expect(await (await at('/spa/x', 'shop.x.test')).text()).toContain('<meta name="newt:app" content="/spa">')
+      expect((await at('/spa/x', 'x.test')).status).toBe(404)
+      await app.stop()
+    })
+
+    test('a page\'s route answers first: pages at the root with /:slug take an app\'s bare path, never what is under it', async () => {
+      const app = runContexts([
+        context('panel', [], { page: '/:slug', apps: [{ path: '/spa', app: BUILT }], site: { app: '', api: '/api' } }),
+      ], { signals: false, serve: { port: 0 } })
+      const at = async (path: string) => (await fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' }, redirect: 'manual' })).text()
+
+      expect(await at('/spa')).toBe('panel\'s page')
+      expect(await at('/spa/')).toContain('A frontend for serve\'s test')
+      expect(await at('/spa/contacts')).toContain('A frontend for serve\'s test')
+      await app.stop()
+    })
+
+    test('under an app or files at no host, any method but a GET or a HEAD is a JSON 404, never serve\'s own frontend', async () => {
+      const app = runContexts([
+        context('panel', [], { apps: [{ path: '/spa', app: BUILT }], files: [{ path: '/docs', folder: docs }], site: { app: '/panel', api: '/panel/api' } }),
+      ], { signals: false, serve: { port: 0, frontend: BUILT } })
+      const at = (path: string, method: string) => fetch(new URL(path, app.server!.url), { method, headers: { accept: 'text/html' } })
+
+      for (const [path, method] of [['/panel/spa/x', 'POST'], ['/panel/spa', 'PUT'], ['/panel/docs/guide.txt', 'DELETE'], ['/panel/docs/nothing', 'POST']]) {
+        const answer = await at(path!, method!)
+        expect([path, method, answer.status, answer.headers.get('content-type')]).toEqual([path, method, 404, expect.stringContaining('application/json')])
+      }
+      expect(await (await at('/elsewhere', 'GET')).text()).toContain('A frontend for serve\'s test')
+      await app.stop()
     })
   })
 

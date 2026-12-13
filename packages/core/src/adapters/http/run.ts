@@ -150,11 +150,22 @@ export function siteOf(context: string, given: Partial<Site> = {}): Site {
   }
 }
 
+/** The parent of a host, as serve reads it: what follows its first dot, or itself with none. */
+const parentOf = (host: string) => host.slice(host.indexOf('.') + 1)
+
 /** What a context serves as it is, its apps and its files, each at its full prefix: its site's app path and its own path. */
 type Served = { what: string, prefix: string } & ({ app: string } | { folder: string })
 
+/** A path of an app or files: `/`, or segments of letters, digits, `-`, `_`, `~` and `.`, each written as it is asked for, never `.` or `..`. */
+const SERVED_PATH = /^\/$|^(\/(?!\.\.?(?:\/|$))[A-Za-z0-9\-_~.]+)+\/?$/
+
 function servedOf({ name, base }: ContextToRun): Served[] {
-  const at = (path: string, kind: string) => base.site.app + prefixOf(path, `${name}'s ${kind} path`)
+  const at = (path: string, kind: string) => {
+    if (!SERVED_PATH.test(path)) {
+      throw new Error(`${name}'s ${kind} path is ${path}: write / or its segments, each of letters, digits, -, _, ~ or . and never . or .., as /spa or /help/guides`)
+    }
+    return base.site.app + prefixOf(path, `${name}'s ${kind} path`)
+  }
   return [
     ...base.apps.map(({ path, app }) => ({ what: `app at ${path}`, prefix: at(path, 'app'), app })),
     ...base.files.map(({ path, folder }) => ({ what: `files at ${path}`, prefix: at(path, 'files'), folder })),
@@ -166,7 +177,11 @@ function servedOf({ name, base }: ContextToRun): Served[] {
  * its API, its pages, an app or files, of one context or of two; one under the other is fine, as the longer path answers first.
  */
 function sitesOf(contexts: ContextToRun[], served: Map<string, Served[]>): ServedSite[] {
-  const taken = new Map<string, { context: string, what: string }>()
+  const taken: { host: string, prefix: string, context: string, what: string }[] = []
+  // A request at a host is for the sites at it and at every subdomain of its parent, as serve finds them: those meet.
+  const meet = (one: string, other: string) => one === other
+    || (one.startsWith('*.') && !other.startsWith('*.') && other !== '' && one === `*.${parentOf(other)}`)
+    || (other.startsWith('*.') && !one.startsWith('*.') && one !== '' && other === `*.${parentOf(one)}`)
   return contexts.map(context => {
     const { site, router, pages } = context.base
     const mine = served.get(context.name)!
@@ -174,12 +189,13 @@ function sitesOf(contexts: ContextToRun[], served: Map<string, Served[]>): Serve
     const paths = [...pages ? [{ what: 'pages', prefix: site.app }] : [], ...mine, { what: 'API', prefix: site.api }]
     for (const host of hosts.length > 0 ? hosts : ['']) {
       for (const { what, prefix } of paths) {
-        const where = `${host}${prefix || '/'}`
-        const owner = taken.get(where)
+        const at = (where: string) => `${where}${prefix || '/'}`
+        const owner = taken.find(each => each.prefix === prefix && meet(each.host, host) && !(each.host !== host && each.context === context.name && each.what === what))
         if (owner) {
+          const where = owner.host === host ? at(host) : `${at(owner.host)} and ${at(host)}`
           throw new Error(owner.context === context.name ? `${owner.context}'s ${owner.what} and its ${what} both answer at ${where}` : `${owner.context} and ${context.name} both answer at ${where}`)
         }
-        taken.set(where, { context: context.name, what })
+        taken.push({ host, prefix, context: context.name, what })
       }
     }
     return {

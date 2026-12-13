@@ -366,9 +366,9 @@ return runContexts(contexts, {
 |---|---|
 | `base.router` | Its routes, served by the shared server (`options.serve`), at its site's API path. |
 | `base.apps` | Its apps, built elsewhere, each `{ path, app }` served at `path` under its site's app path: the folder it was built into, or the address of its dev server. Their pages get `<meta name="newt:app">` with the app's whole path and `<meta name="newt:api">` with its API's, so the frontend never guesses them. |
-| `base.files` | Its folders served as they are, each `{ path, folder }` at `path` under its site's app path: a file that exists, a folder's `index.html` for a path that ends in `/`, and else a JSON 404. |
+| `base.files` | Its folders served as they are, each `{ path, folder }` at `path` under its site's app path: a file that exists, a folder's `index.html` for a path that ends in `/` and a 301 to it without, and else a JSON 404. Dotfiles are never served, but in a `.well-known/` at the folder's root. |
 | `base.pages` | Its pages, painted on the server: an `HttpRouter` that `pagesAt` makes once the context is, set on its base. Its prefix must be its site's app path. A context answers there with its pages, or an app or files, never two: with two, `runContexts` throws before anything starts. |
-| `base.site` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one given, `/<context>` and `/<context>/api` at any host. Two things at one path of one host throw, APIs, pages, apps or files, of one context or of two: a path under another is fine, and the longest answers. |
+| `base.site` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one given, `/<context>` and `/<context>/api` at any host. Two things at one path of one host throw, APIs, pages, apps or files, of one context or of two, and so do a host and a context's subdomains of its parent, which meet at one request: a path under another is fine, and the longest answers. |
 
 `RunContextsOptions`:
 
@@ -467,6 +467,8 @@ Each app of a context (see [runContexts](#runcontexts)) is served as a `Frontend
 
 Paths start with `/`; two frontends at the same path throw, and the longest path that holds a request answers it. Routes of the routers win over frontends, and a path under a router's prefix that no route takes is a 404. See [Serving an app](/guides/app/).
 
+A context's apps and files take part in the same longest-path rule beside its routers' prefixes. Their paths are `/` or segments of letters, digits, `-`, `_`, `~` and `.`, never `.` or `..`, or `runContexts` throws. An app or files at a path of its own answer its bare path with a 301 to it with its `/`, and a method other than `GET` or `HEAD` under it with a JSON 404, at any host. A route of the pages still wins, so pages at the root with `/:slug` take `/spa` itself, never what is under it.
+
 HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-Policy. Its default (`CONTENT_SECURITY_POLICY`), to which `csp` adds or replaces directives (`null` removes one); hashes of inline scripts are added to `script-src`:
 
 | Directive | Sources |
@@ -488,7 +490,7 @@ HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-
 | Export | Signature | What it does |
 |---|---|---|
 | `serve` | `(options: ServeOptions) => Bun.Server` | One server, without contexts. |
-| `serveFrontend` | `(folder: string, csp?, base?, { development?, fallback? }) => (request: Request) => Promise<Response>` | Serves one built folder, as in [Frontends](#frontends). With `fallback: false`, a folder of files as they are: a path with no file answers `null`. |
+| `serveFrontend` | `(folder: string, csp?, base?, { development?, fallback? }) => (request: Request) => Promise<Response>` | Serves one built folder, as in [Frontends](#frontends). With `fallback: false`, a folder of files as they are: a folder asked for without its `/` gets a 301 to it, `.well-known/` is served, and a path with no file answers `null`. |
 | `proxyTo` | `(target: string) => (request, server) => Promise<Response>` | Forwards a request to `target`, adding `X-Forwarded-Host`, `-Proto` and `-For`. |
 | `withHeadersSet` | `(response, headers: Record<string, string \| null>) => Response` | A copy of the response with those headers set (`null` deletes). |
 | `MAX_BODY_BYTES` | `1048576` | The default body limit. |
