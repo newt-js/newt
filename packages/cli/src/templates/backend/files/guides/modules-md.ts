@@ -95,6 +95,14 @@ reads them with \`find\`, and saves them with one \`persist([…])\`.
   in \`note.contract.ts\`, before the filter. Add fields to it there.
 - Reads are \`get(id)\`, \`find(criteria, sort?)\`, \`paginate(criteria, page)\`, \`count(criteria)\` and \`search(text, page)\`;
   \`newt add use-case\` refuses those names. Read by another field with \`find\`; count by one with \`count\`, once a value.
+  A module made before newt generated \`count\` takes it by hand, after \`paginate\`:
+
+  \`\`\`ts
+  @UseCase()
+  async count(criteria: NoteFilter): Promise<number> {
+    return this.repository.count(NoteFilter.toCriteria(criteria))
+  }
+  \`\`\`
 - One \`persist\` is one transaction. To save several entities of the module together, \`persist([a, b])\`.
 - When two saves collide, newt runs the whole use case again. Something it does outside the database (an email, a
   call to an API) runs again too: do that in a worker (see [modules-together.md](modules-together.md)).

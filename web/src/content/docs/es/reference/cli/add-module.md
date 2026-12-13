@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-`newt add module` añade un tipo de cosa a un contexto, como `task` en `tasks`. Escribe un módulo que ya funciona: una entidad, sus campos y su contrato, un repositorio, casos de uso para crear, leer, buscar y listar una página, rutas, una tabla y un test. El módulo nace sin publicar: solo pueden usarlo los módulos de su propio contexto.
+`newt add module` añade un tipo de cosa a un contexto, como `task` en `tasks`. Escribe un módulo que ya funciona: una entidad, sus campos y su contrato, un repositorio, casos de uso para crear, leer, buscar, listar una página y contar, rutas, una tabla y un test. El módulo nace sin publicar: solo pueden usarlo los módulos de su propio contexto.
 
 ## Uso
 

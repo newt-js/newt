@@ -152,7 +152,7 @@ export const NoteFilter = defineFilter({
 \`\`\`
 
 \`NoteFilter.toCriteria(filter)\` and \`NoteFilter.toOrder(sort)\` turn what a client sent into criteria, as the
-generated \`find\` and \`paginate\` do. A client sends \`{ "name": "Todo" }\`, or
+generated \`find\`, \`paginate\` and \`count\` do. A client sends \`{ "name": "Todo" }\`, or
 \`{ "or": [{ "field": "name", "op": "ieq", "value": "todo" }] }\`.
 
 ## Saving

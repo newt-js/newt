@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-`newt add module` adds one kind of thing to a context, such as `task` in `tasks`. It writes a working module: an entity, its fields and its contract, a repository, use cases to create, get, find and list a page, routes, a table and a test. The module starts unpublished: only the modules of its own context can use it.
+`newt add module` adds one kind of thing to a context, such as `task` in `tasks`. It writes a working module: an entity, its fields and its contract, a repository, use cases to create, get, find, list a page and count, routes, a table and a test. The module starts unpublished: only the modules of its own context can use it.
 
 ## Usage
 
