@@ -1,14 +1,15 @@
-import { join }          from 'node:path'
+import { join }           from 'node:path'
 // --------------------------------------------------------
-import { useCaseNames }  from '../../names/use-case-names/use-case-names'
-import { classMembers }  from '../../project/class-members/class-members'
-import { findModule }    from '../../project/find-module/find-module'
-import { indexTypeLine } from '../../templates/module/files/index-ts'
-import { useCaseInput }  from '../../templates/pieces/use-case-ts'
-import { useCaseMember } from '../../templates/pieces/use-case-ts'
-import { useCaseTest }   from '../../templates/pieces/use-case-ts'
-import { defineCommand } from '../command'
-import { CommandError }  from '../command-error/command-error'
+import { useCaseNames }   from '../../names/names'
+import { classMembers }   from '../../project/project'
+import { findModule }     from '../../project/project'
+import { indexTypeLine }  from '../../templates/module/files/index-ts'
+import { useCaseInput }   from '../../templates/pieces/use-case-ts'
+import { useCaseMember }  from '../../templates/pieces/use-case-ts'
+import { useCaseTest }    from '../../templates/pieces/use-case-ts'
+import { BACKEND_OPTION } from '../command'
+import { CommandError }   from '../command'
+import { defineCommand }  from '../command'
 
 const USAGE = 'newt add use-case takes the module and the use case, as in newt add use-case sales/order mark-paid'
 
@@ -19,17 +20,16 @@ export const ADD_USE_CASE = defineCommand({
   summary: 'Adds a use case to a module: the method, its input and its test',
   args: '<context>/<module> <use-case>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args
     if (name === undefined || rest.length > 0) throw new CommandError(USAGE)
-    const { folder, module } = await findModule(given, cwd, options.backend, USAGE)
+    const { folder, module, file } = await findModule(given, cwd, options.backend, USAGE)
     const useCase = useCaseNames(name)
     if (READS.includes(useCase.camel)) {
       throw new CommandError(`${useCase.camel} is one of the reads newt's lint shapes (${READS.join(', ')}): name a use case by what it does`)
     }
-    const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const contract = (await Bun.file(join(cwd, file('.contract.ts'))).text().catch(() => '')).replaceAll('\r\n', '\n')
     const input = useCaseInput(module, useCase)

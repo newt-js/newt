@@ -10,9 +10,9 @@ import type { Stores }            from '../../stores/stores'
 import type { TemplateVersions }  from '../../template-versions/template-versions'
 import { ROOT_AGENTS_BLOCK }      from '../files/root-agents-md'
 import { ROOT_AGENTS_REST }       from '../files/root-agents-md'
+import { APPS_PATTERN }           from '../files/root-package-json'
 import { rootPackageJson }        from '../files/root-package-json'
-import { APPS_PATTERN }           from '../workspace-pattern/workspace-pattern'
-import { workspacePattern }       from '../workspace-pattern/workspace-pattern'
+import { workspacePattern }       from '../files/root-package-json'
 
 export type MonorepoTemplateOptions = { folder: string, name: string, backend: string | undefined, port: number, stores: Stores, versions: TemplateVersions }
 

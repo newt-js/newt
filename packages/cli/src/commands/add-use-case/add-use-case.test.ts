@@ -3,10 +3,10 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../../run/run-command/run-command'
-import { checkGenerated } from '../../testing/check-generated/check-generated'
-import { ORDER_MODULE }   from '../../testing/module-project/module-project'
-import { moduleProject }  from '../../testing/module-project/module-project'
+import { runCommand }     from '../../run/run'
+import { ORDER_MODULE }   from '../../testing/testing'
+import { checkGenerated } from '../../testing/testing'
+import { moduleProject }  from '../../testing/testing'
 import { ADD_USE_CASE }   from './add-use-case'
 
 const addUseCase = (args: string[], cwd: string) => runCommand(ADD_USE_CASE, args, { cwd, ask: null })

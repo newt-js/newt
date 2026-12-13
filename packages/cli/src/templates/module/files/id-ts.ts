@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 
 export function idTs({ type }: ModuleNames): string {
   return `import { Uuid } from '@newt-js/core'

@@ -1,4 +1,4 @@
-import type { DatabaseKind } from '../../../stores/store-databases'
+import type { DatabaseKind } from '../../../stores/stores'
 import type { Stores }       from '../../../stores/stores'
 
 type TestDatabase = { open: string, close: string, note: string }

@@ -1,26 +1,69 @@
-import { basename }           from 'node:path'
-import { join }               from 'node:path'
-import { relative }           from 'node:path'
-import { resolve }            from 'node:path'
-import { sep }                from 'node:path'
+import { basename }                from 'node:path'
+import { dirname }                 from 'node:path'
+import { join }                    from 'node:path'
+import { relative }                from 'node:path'
+import { resolve }                 from 'node:path'
+import { sep }                     from 'node:path'
 // --------------------------------------------------------
-import { checkedName }        from '../../names/checked-name/checked-name'
-import { BACKEND_OPTIONS }    from '../../options/backend-options'
-import { portOf }             from '../../options/port-of/port-of'
-import { storesOf }           from '../../options/stores-of/stores-of'
-import { eslintWarning }      from '../../project/eslint-warning/eslint-warning'
-import { findWorkspaceRoot }  from '../../project/find-workspace-root/find-workspace-root'
-import { isBackend }          from '../../project/is-backend/is-backend'
-import { otherEslintConfigs } from '../../project/other-eslint-configs/other-eslint-configs'
-import { workspaceFolders }   from '../../project/workspace-folders/workspace-folders'
-import { backendTemplate }    from '../../templates/backend/backend-template/backend-template'
-import { rootDependencies }   from '../../templates/monorepo/files/root-package-json'
-import { templateVersions }   from '../../templates/template-versions/template-versions'
-import { defineCommand }      from '../command'
-import { CommandError }       from '../command-error/command-error'
-import { nextPort }           from './next-port/next-port'
-import { usedPorts }          from './used-ports/used-ports'
-import { workspacesChange }   from './workspaces-change/workspaces-change'
+import { checkedName }             from '../../names/names'
+import type { WorkspaceRoot }      from '../../project/project'
+import { envValues }               from '../../project/project'
+import { findWorkspaceRoot }       from '../../project/project'
+import { isBackend }               from '../../project/project'
+import { workspaceFolders }        from '../../project/project'
+import { workspaceTakes }          from '../../project/project'
+import { backendTemplate }         from '../../templates/backend/backend-template/backend-template'
+import { rootDependencies }        from '../../templates/monorepo/files/root-package-json'
+import { workspacePattern }        from '../../templates/monorepo/files/root-package-json'
+import { templateVersions }        from '../../templates/template-versions/template-versions'
+import { BACKEND_OPTIONS }         from '../backend-options'
+import { DEFAULT_PORT }            from '../backend-options'
+import { eslintWarnings }          from '../backend-options'
+import { portOf }                  from '../backend-options'
+import { storesOf }                from '../backend-options'
+import { CommandError }            from '../command'
+import type { CompleteJsonChange } from '../command'
+import { defineCommand }           from '../command'
+
+const PORT_STEP = 10
+
+/** The port after the highest one in use, so backends added one after another never share one. */
+function nextPort(used: Iterable<number>): number {
+  const ports = [...used]
+  return ports.length === 0 ? DEFAULT_PORT : Math.max(...ports) + PORT_STEP
+}
+
+const ENV_FILES = ['.env', '.env.local', '.env.example']
+
+/** The ports the monorepo's workspaces serve on, by their .env, and which workspace has each. */
+async function usedPorts(root: WorkspaceRoot): Promise<Map<number, string>> {
+  const used = new Map<number, string>()
+  for (const pattern of root.patterns) {
+    for (const envFile of ENV_FILES) {
+      for await (const path of new Bun.Glob(`${pattern.replace(/\/$/, '')}/${envFile}`).scan({ cwd: root.folder, dot: true })) {
+        const port = Number(envValues(await Bun.file(join(root.folder, path)).text()).get('PORT'))
+        if (Number.isInteger(port) && port > 0 && !used.has(port)) used.set(port, dirname(path))
+      }
+    }
+  }
+  return used
+}
+
+/** What the root's package.json needs so its workspaces take `folder`: a pattern for its parent, or nothing if one takes it. */
+function workspacesChange(root: WorkspaceRoot, folder: string, cwd: string): CompleteJsonChange | null {
+  const inRoot = relative(root.folder, folder)
+  const taken = workspaceTakes(root.patterns, inRoot)
+  if (taken === 'left out') {
+    throw new CommandError(`The workspaces of package.json leave ${inRoot} out with a ! pattern: take it out to add the backend there`)
+  }
+  if (taken === 'taken') return null
+  const patterns = [workspacePattern(inRoot)]
+  return {
+    action: 'complete-json',
+    path: relative(cwd, join(root.folder, 'package.json')),
+    values: { workspaces: root.shape === 'list' ? patterns : { packages: patterns } },
+  }
+}
 
 export const ADD_BACKEND = defineCommand({
   name: 'add backend',
@@ -69,7 +112,7 @@ export const ADD_BACKEND = defineCommand({
       changes: [...workspaces ? [workspaces] : [], { action: 'complete-json', path: relative(cwd, join(root.folder, 'package.json')), values: rootDependencies(versions) }, ...backend],
       warnings: [
         ...sharing === undefined ? [] : [`Port ${port} is also ${sharing}'s: give one of them another PORT in its .env, or a request may reach either`],
-        ...(await otherEslintConfigs(folder)).map(other => eslintWarning(join(relative(cwd, folder), other))),
+        ...await eslintWarnings(folder, relative(cwd, folder)),
       ],
       nextSteps: [...root.folder === cwd ? [] : [`cd ${relative(cwd, root.folder)}`], 'bun install', `cd ${relative(root.folder, folder)}`, 'bun run dev'],
     }

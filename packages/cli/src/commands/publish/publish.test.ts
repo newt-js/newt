@@ -3,8 +3,8 @@ import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 import { join }          from 'node:path'
 // --------------------------------------------------------
-import { runCommand }    from '../../run/run-command/run-command'
-import { moduleProject } from '../../testing/module-project/module-project'
+import { runCommand }    from '../../run/run'
+import { moduleProject } from '../../testing/testing'
 import { PUBLISH }       from './publish'
 
 const publish = (args: string[], cwd: string) => runCommand(PUBLISH, args, { cwd, ask: null })

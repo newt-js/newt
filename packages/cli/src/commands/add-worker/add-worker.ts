@@ -1,21 +1,22 @@
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { contextNames }     from '../../names/context-names/context-names'
-import { moduleNames }      from '../../names/module-names/module-names'
-import { pieceNames }       from '../../names/piece-names/piece-names'
-import { useCaseNames }     from '../../names/use-case-names/use-case-names'
-import type { FoundModule } from '../../project/find-module/find-module'
-import { findModule }       from '../../project/find-module/find-module'
-import { useCaseOf }        from '../../project/use-case-of/use-case-of'
+import { contextNames }     from '../../names/names'
+import { moduleNames }      from '../../names/names'
+import { pieceNames }       from '../../names/names'
+import { useCaseNames }     from '../../names/names'
+import type { FoundModule } from '../../project/project'
+import { findModule }       from '../../project/project'
+import { useCaseOf }        from '../../project/project'
 import type { WorkerOn }    from '../../templates/pieces/worker-ts'
 import { workerClass }      from '../../templates/pieces/worker-ts'
 import { workerField }      from '../../templates/pieces/worker-ts'
 import { workerFile }       from '../../templates/pieces/worker-ts'
 import { workerTest }       from '../../templates/pieces/worker-ts'
 import { workerTs }         from '../../templates/pieces/worker-ts'
+import { BACKEND_OPTION }   from '../command'
+import { CommandError }     from '../command'
 import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
-import { CommandError }     from '../command-error/command-error'
 
 const USAGE = 'newt add worker takes the module, its use case and --on the event of another module, as in newt add worker sales/order mark-paid --on customer/created for one of its context, or --on auth/user/created for one of a module another context publishes'
 
@@ -48,7 +49,7 @@ function inputFields(contract: string, name: string): string[] {
 
 /** That the module's <m>.deps.ts gives it `key`. */
 async function isGiven(found: FoundModule, key: string, cwd: string): Promise<boolean> {
-  const deps = await Bun.file(join(cwd, found.folder, `${found.module.folder}.deps.ts`)).text().catch(() => '')
+  const deps = await Bun.file(join(cwd, found.file('.deps.ts'))).text().catch(() => '')
   return new RegExp(`^\\s*${key}\\s*:`, 'm').test(deps)
 }
 
@@ -105,18 +106,17 @@ export const ADD_WORKER = defineCommand({
   args: '<context>/<module> <use-case>',
   options: {
     on: { type: 'string', value: 'event', description: 'The event it runs on: of a module of its context it uses, customer/created, or of a module another context publishes, auth/user/created' },
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args
     if (name === undefined || options.on === undefined || rest.length > 0) throw new CommandError(USAGE)
     const found = await findModule(given, cwd, options.backend, USAGE)
-    const { folder, module } = found
+    const { folder, module, file } = found
     const useCase = useCaseNames(name)
     const on = options.on.split('/')
     if (on.length > 3) throw new CommandError(USAGE)
     const event = pieceNames(on.at(-1)!, 'an event')
-    const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const useCaseFound = useCaseOf(code, `${module.type}_Module`, useCase.camel)
     if (!useCaseFound) {

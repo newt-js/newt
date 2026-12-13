@@ -1,8 +1,8 @@
 import { join }                  from 'node:path'
 // --------------------------------------------------------
 import type { FileChange }       from '../../../commands/command'
-import { contextNames }          from '../../../names/context-names/context-names'
-import { CONTEXTS_FOLDER }       from '../../../project/backend-contexts/backend-contexts'
+import { contextNames }          from '../../../names/names'
+import { CONTEXTS_FOLDER }       from '../../../project/project'
 import { openingLines }          from '../../context/context-template/context-template'
 import type { TemplateVersions } from '../../template-versions/template-versions'
 import { AUTH_CONTEXT_TS }       from '../files/auth-context-ts'

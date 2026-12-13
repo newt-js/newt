@@ -1,4 +1,4 @@
-import type { ClusterTemplate } from '../clusters'
+import type { ClusterTemplate } from '../../stores/stores'
 
 /** src/index.ts: the backend, as its tests start it, and its start when run as `bun src/index.ts`. */
 export function srcIndexTs(cluster: ClusterTemplate): string {

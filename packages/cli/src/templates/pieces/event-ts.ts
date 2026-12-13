@@ -1,5 +1,5 @@
-import type { ModuleNames } from '../../names/module-names/module-names'
-import type { PieceNames }  from '../../names/piece-names/piece-names'
+import type { ModuleNames } from '../../names/names'
+import type { PieceNames }  from '../../names/names'
 
 /** An event of a module: its class says its name and the schema of its payload, its entity's fields when the module has the fields newt writes. */
 export function eventTs(module: ModuleNames, event: PieceNames, hasFields: boolean): string {

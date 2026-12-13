@@ -1,10 +1,10 @@
 #!/usr/bin/env bun
 import { join }         from 'node:path'
 // --------------------------------------------------------
-import { terminalAsk }  from './ask/terminal-ask/terminal-ask'
 import { COMMANDS }     from './commands/commands'
 import { findLocalCli } from './find-local-cli/find-local-cli'
 import { run }          from './run/run'
+import { terminalAsk }  from './run/run'
 
 const ALREADY_HANDED_OVER = 'NEWT_CLI_DELEGATED'
 const THIS_PACKAGE = join(import.meta.dir, '..')

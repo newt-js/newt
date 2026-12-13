@@ -2,6 +2,7 @@ import { expect }       from 'bun:test'
 import { test }         from 'bun:test'
 // --------------------------------------------------------
 import { addedImports } from './added-imports'
+import { endOfLine }    from './added-imports'
 
 test('adds the import after the last one', () => {
   expect(addedImports("import { a } from 'a'\n\nconst x = 1\n", ["import { b } from 'b'"])).toBe("import { a } from 'a'\nimport { b } from 'b'\n\nconst x = 1\n")
@@ -37,4 +38,15 @@ test('a module written with .ts or /index is the same module', () => {
 
 test('a name imported as another is not the name newt needs', () => {
   expect(() => addedImports("import { Z as A } from './x'\n", ["import { A } from './x'"])).toThrow("the file imports Z as A from './x' already")
+})
+
+test('past what follows a node on its line: a comma, a comment', () => {
+  expect(endOfLine('a // why\nb', 1)).toEqual({ at: 8, comma: false })
+  expect(endOfLine('a, /* why */\nb', 1)).toEqual({ at: 12, comma: true })
+  expect(endOfLine('a\nb', 1)).toEqual({ at: 1, comma: false })
+})
+
+test('right after the node, and its comma, when code follows on its line', () => {
+  expect(endOfLine('a, c }', 1)).toEqual({ at: 2, comma: true })
+  expect(endOfLine('a }', 1)).toEqual({ at: 1, comma: false })
 })

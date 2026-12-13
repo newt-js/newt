@@ -1,7 +1,6 @@
 import { default as ts } from 'typescript'
 // --------------------------------------------------------
-import { CommandError }  from '../../commands/command-error/command-error'
-import { endOfLine }     from '../end-of-line/end-of-line'
+import { CommandError }  from '../../commands/command'
 
 type Name = { name: string, imported: string, from: string, typeOnly: boolean, node: ts.ImportSpecifier | undefined, declaration: ts.ImportDeclaration }
 
@@ -70,4 +69,14 @@ export function addedImports(text: string, imports: string[]): string {
   }
   const shebang = /^#![^\n]*\n/.exec(edited)?.[0] ?? ''
   return `${shebang}${block}\n\n${edited.slice(shebang.length)}`
+}
+
+/** Where to add a line after a node that ends at `at`: past a comma and a comment that follow it on its line. */
+export function endOfLine(text: string, at: number): { at: number, comma: boolean } {
+  const rest = /^([ \t]*,)?([ \t]*(\/\/[^\n]*|\/\*[^\n]*?\*\/))?[ \t]*(?=\n|$)/.exec(text.slice(at))
+  if (!rest) {
+    const comma = /^[ \t]*,/.exec(text.slice(at))
+    return { at: at + (comma?.[0].length ?? 0), comma: comma !== null }
+  }
+  return { at: at + rest[0].length, comma: rest[1] !== undefined }
 }

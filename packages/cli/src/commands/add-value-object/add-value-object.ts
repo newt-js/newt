@@ -1,13 +1,14 @@
 import { join }              from 'node:path'
 // --------------------------------------------------------
-import { pieceNames }        from '../../names/piece-names/piece-names'
-import { findModule }        from '../../project/find-module/find-module'
+import { pieceNames }        from '../../names/names'
+import { findModule }        from '../../project/project'
 import { foreignIdTs }       from '../../templates/pieces/value-object-ts'
 import { invalidValueTs }    from '../../templates/pieces/value-object-ts'
 import { valueObjectTestTs } from '../../templates/pieces/value-object-ts'
 import { valueObjectTs }     from '../../templates/pieces/value-object-ts'
+import { BACKEND_OPTION }    from '../command'
+import { CommandError }      from '../command'
 import { defineCommand }     from '../command'
-import { CommandError }      from '../command-error/command-error'
 
 const USAGE = 'newt add value-object takes the module and the value object, as in newt add value-object sales/order sku'
 
@@ -16,7 +17,7 @@ export const ADD_VALUE_OBJECT = defineCommand({
   summary: 'Adds a value object to a module, with the error it throws and its test',
   args: '<context>/<module> <value-object>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args

@@ -4,7 +4,7 @@ import { mkdtempSync }  from 'node:fs'
 import { tmpdir }       from 'node:os'
 import { join }         from 'node:path'
 // --------------------------------------------------------
-import { diskFiles }    from '../../testing/disk-files/disk-files'
+import { diskFiles }    from '../../testing/testing'
 import { orderModules } from './order-modules'
 
 async function ordered(content: string): Promise<string> {

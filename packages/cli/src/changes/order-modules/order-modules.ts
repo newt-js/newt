@@ -1,6 +1,8 @@
 import { default as ts }      from 'typescript'
 // --------------------------------------------------------
 import type { ChangeOutcome } from '../change-outcome'
+import { UPDATED }            from '../change-outcome'
+import { UP_TO_DATE }         from '../change-outcome'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
 type Initialized = { statement: ts.VariableStatement, name: string, uses: string[] }
@@ -58,9 +60,7 @@ export async function orderModules(path: string, files: VirtualFiles): Promise<C
   const source = ts.createSourceFile(path, text ?? '', ts.ScriptTarget.Latest, true)
   const modules = initializedIn(source)
   const order = sorted(modules)
-  if (text === null || order.every((each, at) => each === modules[at])) {
-    return { status: 'skipped', note: 'up to date', warnings: [] }
-  }
+  if (text === null || order.every((each, at) => each === modules[at])) return UP_TO_DATE
   // A statement moves with the comments above it.
   const startOf = (statement: ts.Statement) => ts.getLeadingCommentRanges(text, statement.getFullStart())?.[0]?.pos ?? statement.getStart(source)
   let edited = text
@@ -70,5 +70,5 @@ export async function orderModules(path: string, files: VirtualFiles): Promise<C
     edited = `${edited.slice(0, startOf(slot))}${text.slice(startOf(moved), moved.getEnd())}${edited.slice(slot.getEnd())}`
   }
   await files.write(path, edited)
-  return { status: 'updated', warnings: [] }
+  return UPDATED
 }

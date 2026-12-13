@@ -1,5 +1,5 @@
-import type { ModuleNames } from '../../names/module-names/module-names'
-import type { PieceNames }  from '../../names/piece-names/piece-names'
+import type { ModuleNames } from '../../names/names'
+import type { PieceNames }  from '../../names/names'
 
 /** What a worker runs on, as its file and its class tell it: the module of the event, and its context when another's. */
 export type WorkerOn = {

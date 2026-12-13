@@ -1,7 +1,7 @@
-import type { ContextNames } from '../../../names/context-names/context-names'
-import type { ModuleNames }  from '../../../names/module-names/module-names'
-import { fitting }           from '../../fitted-call/fitted-call'
-import type { DatabaseKind } from '../../stores/store-databases'
+import type { ContextNames } from '../../../names/names'
+import type { ModuleNames }  from '../../../names/names'
+import { fitting }           from '../../code/code'
+import type { DatabaseKind } from '../../stores/stores'
 
 /** On sqlite, the context's own migrations on a database in memory; on a server, src/test-database.ts's, real when TEST_DATABASE_URL is set. */
 function databaseOf(database: DatabaseKind): { imports: string, migrations: boolean, open: string, drop: boolean } {

@@ -1,11 +1,11 @@
 import { join }                  from 'node:path'
 // --------------------------------------------------------
 import type { FileChange }       from '../../../commands/command'
-import { STORE_FILES }           from '../../stores/store-files'
+import { CLUSTERS }              from '../../stores/stores'
+import { STORE_FILES }           from '../../stores/stores'
 import type { Stores }           from '../../stores/stores'
 import type { TemplateVersions } from '../../template-versions/template-versions'
 import { BUN_INIT_INDEX_TS }     from '../bun-init/bun-init'
-import { CLUSTERS }              from '../clusters'
 import { AGENTS_BLOCK }          from '../files/agents-md'
 import { AGENTS_REST }           from '../files/agents-md'
 import { CLAUDE_MD }             from '../files/claude-md'

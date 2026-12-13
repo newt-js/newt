@@ -1,9 +1,15 @@
+/** A failure the user can fix: newt prints its message, never a stack trace. */
+export class CommandError extends Error {}
+
 /** What a command answers; `json` when its text is JSON, which goes to stdout even when it fails. */
 export type Output = { code: number, text: string, json?: boolean }
 
 export type Option = { type: 'boolean' | 'string', description: string, short?: string, value?: string }
 
 export type Options = Record<string, Option>
+
+/** --backend, of the commands that work on a backend: which one, in a monorepo with several. */
+export const BACKEND_OPTION = { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' } as const
 
 export type OptionValues<O extends Options> = { [K in keyof O]?: O[K]['type'] extends 'boolean' ? boolean : string }
 
@@ -31,8 +37,6 @@ export type CompleteEnvChange = { action: 'complete-env', path: string, variable
 export type InsertLinesChange = { action: 'insert-lines', path: string, anchor: string, position: 'before' | 'after', lines: string[], imports: string[] }
 
 export type ReplaceLineChange = { action: 'replace-line', path: string, line: string, with: string, imports: string[] }
-
-export type AddConstructorStatementChange = { action: 'add-constructor-statement', path: string, className: string, statement: string }
 
 export type WireModuleChange = { action: 'wire-module', path: string, className: string, name: string, type: string, declaration: string, imports: string[] }
 
@@ -73,7 +77,6 @@ export type FileChange =
   | AppendBlockChange
   | OrderModulesChange
   | WireModuleChange
-  | AddConstructorStatementChange
   | AddTypePropertyChange
   | AddReturnedItemChange
   | OpenUsedContextsChange

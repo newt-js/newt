@@ -1,14 +1,29 @@
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { pieceNames }     from '../../names/piece-names/piece-names'
-import { ERROR_KINDS }    from '../../options/error-kind-of/error-kind-of'
-import { errorKindOf }    from '../../options/error-kind-of/error-kind-of'
-import { findModule }     from '../../project/find-module/find-module'
+import { pieceNames }     from '../../names/names'
+import { findModule }     from '../../project/project'
 import { indexErrorLine } from '../../templates/module/files/index-ts'
+import { ERROR_KINDS }    from '../../templates/pieces/error-ts'
+import type { ErrorKind } from '../../templates/pieces/error-ts'
 import { errorCode }      from '../../templates/pieces/error-ts'
 import { errorTs }        from '../../templates/pieces/error-ts'
+import { BACKEND_OPTION } from '../command'
+import { CommandError }   from '../command'
 import { defineCommand }  from '../command'
-import { CommandError }   from '../command-error/command-error'
+
+const KINDS = Object.keys(ERROR_KINDS).join(', ')
+
+const isKind = (name: string): name is ErrorKind => Object.hasOwn(ERROR_KINDS, name)
+
+function errorKindOf(given: string | undefined): ErrorKind {
+  if (given === undefined) {
+    throw new CommandError(`newt add error needs --kind, which says what HTTP answers it with: ${KINDS}`)
+  }
+  if (!isKind(given)) {
+    throw new CommandError(`'${given}' is not a kind of error: ${KINDS}`)
+  }
+  return given
+}
 
 const USAGE = 'newt add error takes the module and the error, as in newt add error sales/order order-already-paid --kind conflict'
 
@@ -18,7 +33,7 @@ export const ADD_ERROR = defineCommand({
   args: '<context>/<module> <error>',
   options: {
     kind: { type: 'string', value: 'kind', description: `What HTTP answers it with: ${Object.keys(ERROR_KINDS).join(', ')}` },
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args

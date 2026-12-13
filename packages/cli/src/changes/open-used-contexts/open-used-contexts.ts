@@ -4,6 +4,9 @@ import type { OpenUsedContextsChange } from '../../commands/command'
 import type { UsedContext }            from '../../commands/command'
 import { addedImports }                from '../added-imports/added-imports'
 import type { ChangeOutcome }          from '../change-outcome'
+import { UPDATED }                     from '../change-outcome'
+import { UP_TO_DATE }                  from '../change-outcome'
+import { notAsWritten }                from '../change-outcome'
 import type { VirtualFiles }           from '../virtual-files/virtual-files'
 
 const MAX = 80
@@ -87,9 +90,7 @@ export async function openUsedContexts(change: OpenUsedContextsChange, files: Vi
   const initializing = statements.findIndex(each => callOf(each, `${context}_Context.initialize`))
   const signing = statements.findIndex(each => callOf(each, 'router.authenticateWith'))
   const between = statements.slice(signing + 1, initializing)
-  if (text === null || initializing === -1 || signing === -1 || !between.every(each => isOpening(each, source))) {
-    return { status: 'skipped', note: 'not as newt wrote it', failed: true, warnings: [`${path} is not as newt wrote it, so newt did not change it: open ${opened.map(each => each.camel).join(', ')} in its beforeEach, and initialize ${context}_Context with ${uses.join(', ')}`] }
-  }
+  if (text === null || initializing === -1 || signing === -1 || !between.every(each => isOpening(each, source))) return notAsWritten(`${path} is not as newt wrote it, so newt did not change it: open ${opened.map(each => each.camel).join(', ')} in its beforeEach, and initialize ${context}_Context with ${uses.join(', ')}`)
   const initialize = statements[initializing]!
   const call = callOf(initialize, `${context}_Context.initialize`)!
   const indent = /[ \t]*$/.exec(text.slice(0, initialize.getStart(source)))![0]
@@ -104,7 +105,7 @@ export async function openUsedContexts(change: OpenUsedContextsChange, files: Vi
   if (!edited.includes(USED)) edited = edited.replace(/^let context: TestContext\n/m, match => `${match}${USED}\n`)
   edited = closingUsed(edited)
   edited = addedImports(edited, [...IMPORTS, ...change.imports])
-  if (edited === text) return { status: 'skipped', note: 'up to date', warnings: [] }
+  if (edited === text) return UP_TO_DATE
   await files.write(path, edited)
-  return { status: 'updated', warnings: [] }
+  return UPDATED
 }
