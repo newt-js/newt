@@ -1,6 +1,7 @@
-import { fitsSignature }  from '../fits-signature/fits-signature'
-import { ftypSignature }  from '../ftyp-signature/ftyp-signature'
-import type { Signature } from './signature'
+import { mediaType } from '../media-type/media-type'
+
+/** The bytes a type of file starts with, from byte `at`: a null byte is any. */
+type Signature = { bytes: (number | null)[], at?: number, types: string[] }
 
 const ZIP_BASED = ['application/zip', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'application/vnd.openxmlformats-officedocument.presentationml.presentation']
 
@@ -27,8 +28,14 @@ const KNOWN = new Set(SIGNATURES.flatMap(signature => signature.types))
 
 export const SNIFF_BYTES = 16
 
+/** Whether a file whose first bytes are `head` is of the type: one of no known kind fits any type that has no signature, as text. */
 export function matchesType(head: Uint8Array, contentType: string): boolean {
-  const type = contentType.split(';')[0]!.trim().toLowerCase()
-  const found = SIGNATURES.find(signature => fitsSignature(head, signature))
+  const type = mediaType(contentType)
+  const found = SIGNATURES.find(({ bytes, at = 0 }) => bytes.every((byte, index) => byte === null || head[at + index] === byte))
   return found ? found.types.includes(type) : !KNOWN.has(type)
+}
+
+/** The signature of a file of the mp4 family: `ftyp` and its brand, from byte 4. */
+function ftypSignature(brand: string, types: string[]): Signature {
+  return { bytes: [...`ftyp${brand}`].map(char => char.charCodeAt(0)), at: 4, types }
 }

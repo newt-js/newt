@@ -14,6 +14,7 @@ describe('contentDisposition', () => {
 
   test('names the file in plain ASCII and in UTF-8', () => {
     expect(contentDisposition('application/pdf', 'attachment', 'año "1".pdf')).toBe(`attachment; filename="a_o _1_.pdf"; filename*=UTF-8''a%C3%B1o%20%221%22.pdf`)
+    expect(contentDisposition('application/pdf', 'attachment', "it's (1)*.pdf")).toBe(`attachment; filename="it's (1)*.pdf"; filename*=UTF-8''it%27s%20%281%29%2A.pdf`)
   })
 })
 
