@@ -86,6 +86,7 @@ export function registerSalesPages(router: HttpRouter): void {
 }
 ```
 
+- A page goes behind the guard its context's pages are behind: inside the one group with a middleware that holds every page registered so far, as `app.group('/invoices')` under `const app = router.group('', { middleware: signedIn })`. When newt cannot tell which, it registers it on the router, and warns that it is guarded by none.
 - The context's open gives its base its pages, registered, before it returns the context:
 
 ```ts title="src/contexts/sales/sales.context.ts"

@@ -86,6 +86,7 @@ export function registerSalesPages(router: HttpRouter): void {
 }
 ```
 
+- Una página va detrás del guard tras el que están las páginas de su contexto: dentro del único grupo con middleware que tiene todas las páginas registradas hasta entonces, como `app.group('/invoices')` bajo `const app = router.group('', { middleware: signedIn })`. Cuando newt no sabe cuál, la registra en el router y avisa de que no la guarda ninguno.
 - El open del contexto le da a su base sus páginas, registradas, antes de devolver el contexto:
 
 ```ts title="src/contexts/sales/sales.context.ts"

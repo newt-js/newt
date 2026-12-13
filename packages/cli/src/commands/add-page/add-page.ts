@@ -12,6 +12,7 @@ import { pageTsx }          from '../../templates/pieces/pages-tsx'
 import { templateVersions } from '../../templates/template-versions/template-versions'
 import { CommandError }     from '../command'
 import { defineCommand }    from '../command'
+import { pageRegistration } from './pages-group'
 
 const USAGE = 'newt add page takes the context and the page, as in newt add page ws/invoices, or newt add page ws/invoice --path /invoices/:invoiceId'
 
@@ -111,6 +112,8 @@ export const ADD_PAGE = defineCommand({
     const routes = `./${page.folder}/${page.folder}.page.routes`
     const contextCode = await Bun.file(join(cwd, found.contextFile)).text()
     const registered = found.wired && new RegExp(`\\b${register}\\(`).test(contextCode)
+    const pagesCode = await Bun.file(join(cwd, found.pagesFile)).text().catch(() => '')
+    const registration = pageRegistration(pagesCode, register, `register${page.type}Page`, path, found.pagesFile)
     return {
       changes: [
         ...backend.changes,
@@ -122,17 +125,19 @@ export const ADD_PAGE = defineCommand({
           path: found.pagesFile,
           anchor: contextPagesHead(context),
           position: 'end',
-          lines: [`  register${page.type}Page(router.group('${path === '/' ? '' : path}'))`],
+          lines: [registration.line],
           imports: [`import { register${page.type}Page } from '${routes}'`],
         },
         ...registered ? [] : [{ action: 'wire-pages' as const, path: found.contextFile, register, from: `./pages/${found.context}.pages` }],
       ],
-      warnings: backend.warnings,
+      warnings: [...backend.warnings, ...registration.warning === undefined ? [] : [registration.warning]],
       nextSteps: [
         ...installs ? ['bun install: the kit and the JSX its pages are written in'] : [],
         'compose it of the kit\'s components: @newt-js/ui-basecoat, never HTML nor styles of its own',
         `what it shows that changes on its own, newt add region ${found.context}/${page.folder}/<region>; what it changes, newt add action ${found.context}/${page.folder}/<action> --calls <module>.<useCase>`,
-        `who may see it, if not anyone: a guard, its group's middleware, in ${found.pagesFile}: router.group('${path === '/' ? '' : path}', { middleware: guard(…) })`,
+        registration.guardedBy === undefined
+          ? `who may see it, if not anyone: a guard, its group's middleware, in ${found.pagesFile}: router.group('${path === '/' ? '' : path}', { middleware: guard(…) })`
+          : `it is behind the guard of ${registration.guardedBy}, as the other pages, in ${found.pagesFile}`,
         linkStep(found.context, found.siteApp, path),
         ...found.wired || found.authenticates ? [] : [`give its pages who asks: pagesAt's authenticate, in ${found.contextFile}, as its API knows them`],
       ],
