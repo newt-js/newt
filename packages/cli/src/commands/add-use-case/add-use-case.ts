@@ -1,8 +1,8 @@
 import { join }          from 'node:path'
 // --------------------------------------------------------
 import { useCaseNames }  from '../../names/names'
-import { classMembers }  from '../../project/class-members/class-members'
-import { findModule }    from '../../project/find-module/find-module'
+import { classMembers }  from '../../project/project'
+import { findModule }    from '../../project/project'
 import { indexTypeLine } from '../../templates/module/files/index-ts'
 import { useCaseInput }  from '../../templates/pieces/use-case-ts'
 import { useCaseMember } from '../../templates/pieces/use-case-ts'

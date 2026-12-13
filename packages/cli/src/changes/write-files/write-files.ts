@@ -12,7 +12,7 @@ import { relative }          from 'node:path'
 import { sep }               from 'node:path'
 // --------------------------------------------------------
 import { CommandError }      from '../../commands/command'
-import { findWorkspaceRoot } from '../../project/find-workspace-root/find-workspace-root'
+import { findWorkspaceRoot } from '../../project/project'
 
 /** Checks that every file can be written, then writes them; `dryRun` only checks. */
 export async function writeFiles(cwd: string, changed: Map<string, string | null>, dryRun: boolean): Promise<void> {

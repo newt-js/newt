@@ -1,7 +1,7 @@
 import { join }           from 'node:path'
 // --------------------------------------------------------
 import { pieceNames }     from '../../names/names'
-import { findModule }     from '../../project/find-module/find-module'
+import { findModule }     from '../../project/project'
 import { indexErrorLine } from '../../templates/module/files/index-ts'
 import { ERROR_KINDS }    from '../../templates/pieces/error-ts'
 import type { ErrorKind } from '../../templates/pieces/error-ts'

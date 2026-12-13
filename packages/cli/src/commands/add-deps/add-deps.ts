@@ -2,13 +2,12 @@ import { join }                  from 'node:path'
 // --------------------------------------------------------
 import { contextNames }          from '../../names/names'
 import { moduleNames }           from '../../names/names'
-import { backendContexts }       from '../../project/backend-contexts/backend-contexts'
-import { contextDepsGraph }      from '../../project/context-deps-graph/context-deps-graph'
-import { openedBefore }          from '../../project/context-deps-graph/context-deps-graph'
-import { dependencyPath }        from '../../project/dependency-path/dependency-path'
-import type { FoundModule }      from '../../project/find-module/find-module'
-import { findModule }            from '../../project/find-module/find-module'
-import { moduleDepsGraph }       from '../../project/module-deps-graph/module-deps-graph'
+import type { FoundModule }      from '../../project/project'
+import { backendContexts }       from '../../project/project'
+import { contextDepsGraph }      from '../../project/project'
+import { findModule }            from '../../project/project'
+import { moduleDepsGraph }       from '../../project/project'
+import { openedBefore }          from '../../project/project'
 import { contextClassHead }      from '../../templates/context/files/context-ts'
 import { contextInitializeCall } from '../../templates/context/files/context-ts'
 import { contextInitializeHead } from '../../templates/context/files/context-ts'
@@ -21,6 +20,18 @@ import { CommandError }          from '../command'
 import type { FileChange }       from '../command'
 import type { UsedContext }      from '../command'
 import { defineCommand }         from '../command'
+
+/** The modules from `from` to `to` through what each uses, or null when `from` never reaches `to`. */
+function dependencyPath(graph: Map<string, string[]>, from: string, to: string, seen = new Set<string>()): string[] | null {
+  if (from === to) return [to]
+  if (seen.has(from)) return null
+  seen.add(from)
+  for (const next of graph.get(from) ?? []) {
+    const rest = dependencyPath(graph, next, to, seen)
+    if (rest) return [from, ...rest]
+  }
+  return null
+}
 
 const USAGE = 'newt add deps takes the module and what it uses: another module of its context, by its name, or another context whole, by its name, as in newt add deps sales/order invoice, or sales/order auth'
 

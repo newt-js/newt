@@ -1,9 +1,9 @@
 import { join }             from 'node:path'
 // --------------------------------------------------------
 import { useCaseNames }     from '../../names/names'
-import { classMembers }     from '../../project/class-members/class-members'
-import { findModule }       from '../../project/find-module/find-module'
-import { useCaseOf }        from '../../project/use-case-of/use-case-of'
+import { classMembers }     from '../../project/project'
+import { findModule }       from '../../project/project'
+import { useCaseOf }        from '../../project/project'
 import { scheduleTest }     from '../../templates/pieces/task-ts'
 import { scheduledUseCase } from '../../templates/pieces/task-ts'
 import { taskClass }        from '../../templates/pieces/task-ts'

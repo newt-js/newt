@@ -1,9 +1,9 @@
 import { join }             from 'node:path'
 import { relative }         from 'node:path'
 // --------------------------------------------------------
-import { CONTEXTS_FOLDER }  from '../../project/backend-contexts/backend-contexts'
-import { backendContexts }  from '../../project/backend-contexts/backend-contexts'
-import { findBackend }      from '../../project/find-backend/find-backend'
+import { CONTEXTS_FOLDER }  from '../../project/project'
+import { backendContexts }  from '../../project/project'
+import { findBackend }      from '../../project/project'
 import { AUTH }             from '../../templates/auth/auth-template/auth-template'
 import { authTemplate }     from '../../templates/auth/auth-template/auth-template'
 import { templateVersions } from '../../templates/template-versions/template-versions'

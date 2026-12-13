@@ -1,7 +1,7 @@
 import { join }              from 'node:path'
 // --------------------------------------------------------
 import { pieceNames }        from '../../names/names'
-import { findModule }        from '../../project/find-module/find-module'
+import { findModule }        from '../../project/project'
 import { foreignIdTs }       from '../../templates/pieces/value-object-ts'
 import { invalidValueTs }    from '../../templates/pieces/value-object-ts'
 import { valueObjectTestTs } from '../../templates/pieces/value-object-ts'

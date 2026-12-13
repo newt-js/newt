@@ -1,7 +1,7 @@
 import { join }          from 'node:path'
 // --------------------------------------------------------
 import { pieceNames }    from '../../names/names'
-import { findModule }    from '../../project/find-module/find-module'
+import { findModule }    from '../../project/project'
 import { eventTs }       from '../../templates/pieces/event-ts'
 import { CommandError }  from '../command'
 import { defineCommand } from '../command'

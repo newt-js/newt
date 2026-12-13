@@ -1,16 +1,39 @@
 import { join }            from 'node:path'
+import { default as ts }   from 'typescript'
 // --------------------------------------------------------
 import { moduleNames }     from '../../names/names'
 import { useCaseNames }    from '../../names/names'
-import { findModule }      from '../../project/find-module/find-module'
-import { routeFileWith }   from '../../project/route-file-with/route-file-with'
-import { useCaseOf }       from '../../project/use-case-of/use-case-of'
+import { findModule }      from '../../project/project'
+import { useCaseOf }       from '../../project/project'
 import { routesHead }      from '../../templates/module/files/routes-ts'
 import { routeLine }       from '../../templates/pieces/route-ts'
 import { routeTest }       from '../../templates/pieces/route-ts'
 import { CommandError }    from '../command'
 import type { FileChange } from '../command'
 import { defineCommand }   from '../command'
+
+type RegisteredRoute = { file: string, handler: string }
+
+const shapeOf = (path: string) => path.replace(/:[^/]+/g, ':')
+
+/** The routes file under `src` that registers `method` at a path of the shape of `path`, whatever its params are called, with its handler's code; null when none does. `on`: the router or group it is on, `deps.workspace.routes.one`. */
+async function routeFileWith(src: string, method: string, path: string, on = 'router'): Promise<RegisteredRoute | null> {
+  for await (const file of new Bun.Glob('**/*.routes.ts').scan(src)) {
+    const source = ts.createSourceFile(file, await Bun.file(join(src, file)).text(), ts.ScriptTarget.Latest, true)
+    let handler: string | null = null
+    const visit = (node: ts.Node) => {
+      if (handler !== null) return
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === method && node.expression.expression.getText(source) === on) {
+        const [first, ...rest] = node.arguments
+        if (first && ts.isStringLiteralLike(first) && shapeOf(first.text) === shapeOf(path)) handler = rest.map(each => each.getText(source)).join(', ')
+      }
+      ts.forEachChild(node, visit)
+    }
+    visit(source)
+    if (handler !== null) return { file: join('src', file), handler }
+  }
+  return null
+}
 
 const USAGE = 'newt add route takes the module and the use case it calls, as in newt add route sales/order mark-paid'
 
