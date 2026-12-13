@@ -1,17 +1,7 @@
-import { describe }            from 'bun:test'
-import { it }                  from 'bun:test'
-import { RuleTester }          from 'eslint'
-import { default as tseslint } from 'typescript-eslint'
-// --------------------------------------------------------
-import { SEPARATOR }           from './imports-and-exports'
-import { importsAndExports }   from './imports-and-exports'
+import { tester }            from '../../testing/testing'
+import { SEPARATOR }         from './imports-and-exports'
+import { importsAndExports } from './imports-and-exports'
 
-RuleTester.describe = describe
-RuleTester.it = it
-// Bun refuses it.only under CI as soon as it is read: read only when a case asks for it.
-RuleTester.itOnly = (text: string, method: () => void) => it.only(text, method)
-
-const tester = new RuleTester({ languageOptions: { parser: tseslint.parser } })
 const lines = (...each: string[]) => each.join('\n')
 
 tester.run('imports-and-exports', importsAndExports, {

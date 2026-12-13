@@ -1,5 +1,6 @@
 import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
+import { Linter }   from 'eslint'
 
 type MessageId = 'block' | 'config' | 'unnamed' | 'reason'
 
@@ -73,5 +74,31 @@ export const noDisable: TSESLint.RuleModule<MessageId, [{ rules?: string[] }]> =
         }
       },
     }
+  },
+}
+
+/** A message as ESLint hands it to a processor: with the comments that hide it, if any, which its types leave out. */
+type Handed = Linter.LintMessage & { suppressions?: unknown[] }
+
+/**
+ * The processor that keeps `newt/no-disable` from being turned off by the comments it
+ * judges: `/* eslint-disable *\/`, or one naming it, turns off every rule after it, this one
+ * too. ESLint hands a processor every message, those a comment hides marked with their
+ * `suppressions`, and sets the hidden ones apart after it: this takes the mark off the
+ * rule's own, so they are told whatever the comment says. The code is linted as it is, in
+ * one block.
+ */
+export const keepNoDisable: Linter.Processor = {
+  meta: { name: 'newt/keep-no-disable' },
+  supportsAutofix: true,
+  preprocess(text) {
+    return [text]
+  },
+  postprocess(messages) {
+    return messages.flat().map((message: Handed) => {
+      if (message.ruleId !== 'newt/no-disable' || !message.suppressions) return message
+      const { suppressions: _, ...told } = message
+      return told
+    })
   },
 }
