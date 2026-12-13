@@ -7,8 +7,8 @@ import { readSessionCookie }         from '@newt-js/core/http'
 import { sessionCookieName }         from '@newt-js/core/http'
 import { setSessionCookie }          from '@newt-js/core/http'
 // --------------------------------------------------------
-import { SECURE_COOKIES }            from '../../requests'
-import { hostOf }                    from '../../requests'
+import { SECURE_COOKIES }            from '../../http'
+import { hostOf }                    from '../../http'
 import type { SignInSession_Module } from './sign-in-session.module'
 
 /** One cookie per application: signing in to one never replaces the session of another. */

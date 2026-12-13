@@ -21,14 +21,9 @@ import { UserEmailLink_Module }      from './modules/user-email-link/user-email-
 import { UserPasswordReset_Module }  from './modules/user-password-reset/user-password-reset.module'
 import { UserSignUp_Module }         from './modules/user-sign-up/user-sign-up.module'
 import { User_Module }               from './modules/user/user.module'
+import { AUTH_SLUG }                 from './own-application'
 
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
-
-/**
- * auth's own application: the people of whoever uses auth in its process, as studio's panel does. Only a session of it
- * opens auth's routes: one of another application never does.
- */
-const OWN_SLUG = 'auth'
 
 /** Someone of auth's own application, as the context that uses it in its process copies it. */
 export type Auth_Person = { id: string, email: string | null, emailVerified: boolean, name: string }
@@ -142,8 +137,8 @@ export class Auth_Context extends BoundedContext {
   /** Who is calling a context that uses auth in its process: the user of the session of auth's own application in its cookie. */
   authenticator(): Authenticator {
     return async request => {
-      const token = request.cookies.get(sentCookieOf(OWN_SLUG))
-      return token ? this.signInSession.actorOf({ token, applicationSlug: OWN_SLUG }) : null
+      const token = request.cookies.get(sentCookieOf(AUTH_SLUG))
+      return token ? this.signInSession.actorOf({ token, applicationSlug: AUTH_SLUG }) : null
     }
   }
 
@@ -159,13 +154,13 @@ export class Auth_Context extends BoundedContext {
    * it. Either goes on to `returnTo`.
    */
   async entrance({ email, returnTo }: { email: string, returnTo: string }): Promise<{ redirectTo: string }> {
-    const [own] = await this.application.find({ slug: OWN_SLUG })
+    const [own] = await this.application.find({ slug: AUTH_SLUG })
     const user = await this.user.proveEmail({ applicationId: own!.id, email })
     const credentials = await this.userCredential.find({ userId: user.id })
     if (credentials.length === 0) {
       return { redirectTo: (await this.userEmailLink.issue({ userId: user.id, returnTo })).address }
     }
-    const signIn = await this.application.signInUrl(OWN_SLUG)
+    const signIn = await this.application.signInUrl(AUTH_SLUG)
     return { redirectTo: `${signIn}?${new URLSearchParams({ login_hint: email, return_to: returnTo })}` }
   }
 

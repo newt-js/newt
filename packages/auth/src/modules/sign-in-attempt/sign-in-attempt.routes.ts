@@ -2,7 +2,7 @@ import type { ContextBase }              from '@newt-js/core/application'
 import type { HttpRouter }               from '@newt-js/core/http'
 import { bodyOf }                        from '@newt-js/core/http'
 // --------------------------------------------------------
-import { hostOf }                        from '../../requests'
+import { hostOf }                        from '../../http'
 import type { SignInAttemptAnswerInput } from './sign-in-attempt.contract'
 import type { SignInAttemptStartInput }  from './sign-in-attempt.contract'
 import type { SignInAttempt_Module }     from './sign-in-attempt.module'

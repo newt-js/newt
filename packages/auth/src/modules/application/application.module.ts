@@ -6,6 +6,7 @@ import { UseCase }                         from '@newt-js/core'
 import { mapPage }                         from '@newt-js/core'
 import type { ContextBase }                from '@newt-js/core/application'
 // --------------------------------------------------------
+import { AUTH_SLUG }                       from '../../own-application'
 import { Application }                     from './application'
 import { ApplicationCreateInput }          from './application.contract'
 import type { ApplicationDTO }             from './application.contract'
@@ -23,9 +24,6 @@ import { Application_Created }             from './events/application-created'
 import { Application_RegistrationChanged } from './events/application-registration-changed'
 import { Application_Renamed }             from './events/application-renamed'
 import { Application_Updated }             from './events/application-updated'
-
-/** auth's own application: the one at the base's host itself, and not at a subdomain of it. */
-const AUTH_SLUG = 'auth'
 
 /**
  * Where applications are: auth's own at this address, and each other at a subdomain of it. The public address of the

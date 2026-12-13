@@ -2,7 +2,7 @@ import type { ContextBase }            from '@newt-js/core/application'
 import type { HttpRouter }             from '@newt-js/core/http'
 import { bodyOf }                      from '@newt-js/core/http'
 // --------------------------------------------------------
-import { hostOf }                      from '../../requests'
+import { hostOf }                      from '../../http'
 import type { UserSignUpRequestInput } from './user-sign-up.contract'
 import type { UserSignUp_Module }      from './user-sign-up.module'
 

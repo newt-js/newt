@@ -2,7 +2,7 @@ import type { HttpRouter }         from '@newt-js/core/http'
 import { bodyOf }                  from '@newt-js/core/http'
 import { pageRequestFrom }         from '@newt-js/core/http'
 // --------------------------------------------------------
-import { hostOf }                  from '../../requests'
+import { hostOf }                  from '../../http'
 import type { Application_Module } from './application.module'
 
 export function registerApplicationRoutes(

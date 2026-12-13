@@ -2,8 +2,8 @@ import type { ContextBase }           from '@newt-js/core/application'
 import type { HttpRouter }            from '@newt-js/core/http'
 import { bodyOf }                     from '@newt-js/core/http'
 // --------------------------------------------------------
-import { basicCredentials }           from '../../requests'
-import { hostOf }                     from '../../requests'
+import { basicCredentials }           from '../../http'
+import { hostOf }                     from '../../http'
 import type { UserCredential_Deps }   from './user-credential.deps'
 import type { UserCredential_Module } from './user-credential.module'
 

@@ -7,6 +7,7 @@ import { currentActor }                      from '@newt-js/core'
 import { mapPage }                           from '@newt-js/core'
 import type { ContextBase }                  from '@newt-js/core/application'
 // --------------------------------------------------------
+import { AUTH_SLUG }                         from '../../own-application'
 import { ApplicationId }                     from './attributes/application-id'
 import { UserId }                            from './attributes/user-id'
 import { OwnAccess }                         from './errors/own-access'
@@ -30,9 +31,6 @@ import type { User_Deps }                    from './user.deps'
 import { User_Repository }                   from './user.repository'
 import { registerUserRoutes }                from './user.routes'
 import { User_SignUp_On_UserSignUp_Created } from './workers/user.sign-up.on.user-sign-up.created'
-
-/** The slug of auth's own application, which its first migration creates. */
-const AUTH_SLUG = 'auth'
 
 export class User_Module extends Module {
 
