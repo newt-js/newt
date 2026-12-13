@@ -30,7 +30,7 @@ export function pluralsOf(module: string): string[] {
 }
 
 /** Where a file of a module is: its context's folder, its module, and its path inside the module. */
-export type Place = { context: string, module: string, inside: string }
+type Place = { context: string, module: string, inside: string }
 
 /** That two places are in one module: of one context and one name. */
 export function sameModule(one: Place, other: Place): boolean {
@@ -157,14 +157,12 @@ export function moduleOfContext(file: string, contexts: string): Place | null {
   return { context, module, inside: rest.join('/') }
 }
 
-/** Where a file is in its context's app: the context, and its path inside `app/` (`features/clients/clients.tsx`). */
-export type AppPlace = { context: string, inside: string }
-
 /**
- * Where a file is in its context's app, when contexts are the folders of `folder` as the rule's options write it.
+ * Where a file is in its context's app: the context, and its path inside `app/` (`features/clients/clients.tsx`),
+ * when contexts are the folders of `folder` as the rule's options write it.
  * `null` for a file in no app.
  */
-export function appPlaceOf(context: Context, folder: string): AppPlace | null {
+export function appPlaceOf(context: Context, folder: string): { context: string, inside: string } | null {
   const contexts = real(absolute(folder, rootOf(context)))
   const own = contextOf(context.physicalFilename, contexts)
   if (!own || own === ROOT) return null
