@@ -8,8 +8,8 @@ import { test }                      from 'bun:test'
 // --------------------------------------------------------
 import { Auth_Context }              from '../../auth.context'
 import { AUTH }                      from '../../testing'
-import { JSON_HEADERS }              from '../../testing'
 import { authTestContext }           from '../../testing'
+import { jsonRequest }               from '../../testing'
 import { SignInAttemptExpired }      from '../sign-in-attempt'
 import { SignInNotCompleted }        from './errors/sign-in-not-completed'
 import type { SignInSession_Module } from './sign-in-session.module'
@@ -44,9 +44,7 @@ afterEach(() => context.close())
 /** A request to auth, at the subdomain of an application: auth's own unless told. */
 function call(method: string, path: string, body?: unknown, cookie?: string, host = AUTH_HOST) {
   const url = `http://${host}${router.prefix}${path}`
-  const headers = { ...body === undefined ? {} : JSON_HEADERS, ...cookie ? { cookie } : {} }
-  const init = { method, headers, ...body === undefined ? {} : { body: JSON.stringify(body) } }
-  return router.answer(new Request(url, init))
+  return router.answer(jsonRequest(method, url, body, cookie ? { cookie } : {}))
 }
 
 /** The id of an attempt of the admin, with every step done unless told otherwise. */

@@ -9,8 +9,8 @@ import { test }                          from 'bun:test'
 import { ZodError }                      from 'zod'
 // --------------------------------------------------------
 import { Auth_Context }                  from '../../auth.context'
-import { JSON_HEADERS }                  from '../../testing'
 import { authTestContext }               from '../../testing'
+import { jsonRequest }                   from '../../testing'
 import type { ApplicationClient }        from './application-client'
 import type { ApplicationClient_Module } from './application-client.module'
 
@@ -37,10 +37,7 @@ afterEach(() => context.close())
 
 function call(method: string, path: string, body?: unknown) {
   const url = `http://backend.test${router.prefix}${path}`
-  const init = body === undefined
-    ? { method }
-    : { method, headers: JSON_HEADERS, body: JSON.stringify(body) }
-  return router.answer(new Request(url, init))
+  return router.answer(jsonRequest(method, url, body))
 }
 
 function register(changes: object = {}) {

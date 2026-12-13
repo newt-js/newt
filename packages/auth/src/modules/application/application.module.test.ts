@@ -7,8 +7,8 @@ import { test }                    from 'bun:test'
 import { ZodError }                from 'zod'
 // --------------------------------------------------------
 import { Auth_Context }            from '../../auth.context'
-import { JSON_HEADERS }            from '../../testing'
 import { authTestContext }         from '../../testing'
+import { jsonRequest }             from '../../testing'
 import type { Application_Module } from './application.module'
 import { ApplicationNotFound }     from './errors/application-not-found'
 import { SlugTaken }               from './errors/slug-taken'
@@ -35,10 +35,7 @@ afterEach(() => context.close())
 
 function call(method: string, path: string, body?: unknown) {
   const url = `http://backend.test${router.prefix}${path}`
-  const init = body === undefined
-    ? { method }
-    : { method, headers: JSON_HEADERS, body: JSON.stringify(body) }
-  return router.answer(new Request(url, init))
+  return router.answer(jsonRequest(method, url, body))
 }
 
 test('auth has its own application from the first migration', async () => {
