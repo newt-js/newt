@@ -5,8 +5,8 @@ import { test }           from 'bun:test'
 import { currentActor }   from '../../../../domain/actor/current-actor/current-actor'
 import { NotFoundError }  from '../../../../domain/errors/not-found-error/not-found-error'
 import { captureLines }   from '../../../platform/capture-lines/capture-lines'
-import { MAX_BODY_BYTES } from '../max-body-bytes/max-body-bytes'
 import { HttpRouter }     from './http-router'
+import { MAX_BODY_BYTES } from './http-router'
 
 const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'] as const
 
@@ -95,6 +95,18 @@ describe('HttpRouter', () => {
     expect([response.status, response.headers.get('x-thing'), response.headers.get('content-type')]).toEqual([200, '7', 'application/json;charset=utf-8'])
     expect(await response.text()).toBe('')
     expect(await status(call(router, '/api/other', { method: 'HEAD' }))).toBe(405)
+  })
+
+  test('the body a HEAD leaves behind is cancelled', async () => {
+    let cancelled = false
+    const router = new HttpRouter({ public: true })
+    router.get('/things', () => new Response(new ReadableStream({ cancel: () => {
+      cancelled = true
+    } })))
+
+    expect((await call(router, '/api/things', { method: 'HEAD' }))!.body).toBeNull()
+    await Bun.sleep(0)
+    expect(cancelled).toBe(true)
   })
 
   test('paths that differ only in their params\' names are one path, each route with its own names', async () => {
