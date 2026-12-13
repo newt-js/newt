@@ -1,18 +1,17 @@
-import { join }                        from 'node:path'
-import type { ParseArgsOptionsConfig } from 'node:util'
-import { parseArgs }                   from 'node:util'
+import { join }                from 'node:path'
+import { parseArgs }           from 'node:util'
 // --------------------------------------------------------
-import { applyResult }                 from '../changes/apply-change/apply-change'
-import type { FileReport }             from '../changes/change-outcome'
-import type { Report }                 from '../changes/change-outcome'
-import type { Ask }                    from '../commands/command'
-import type { Command }                from '../commands/command'
-import type { CommandContext }         from '../commands/command'
-import { CommandError }                from '../commands/command'
-import type { Option }                 from '../commands/command'
-import type { OptionValues }           from '../commands/command'
-import type { Options }                from '../commands/command'
-import type { Output }                 from '../commands/command'
+import { applyResult }         from '../changes/apply-change/apply-change'
+import type { FileReport }     from '../changes/change-outcome'
+import type { Report }         from '../changes/change-outcome'
+import type { Ask }            from '../commands/command'
+import type { Command }        from '../commands/command'
+import type { CommandContext } from '../commands/command'
+import { CommandError }        from '../commands/command'
+import type { Option }         from '../commands/command'
+import type { OptionValues }   from '../commands/command'
+import type { Options }        from '../commands/command'
+import type { Output }         from '../commands/command'
 
 const HELP_OPTION: Option = { type: 'boolean', short: 'h', description: 'Show this help' }
 
@@ -30,8 +29,6 @@ const JSON_SHAPE = 'With --json, a command prints { dryRun, files: [{ path, stat
 
 const MANIFEST = join(import.meta.dir, '../../package.json')
 
-const DONE = { created: 'created', updated: 'updated', removed: 'removed', skipped: 'skipped' }
-
 const PLANNED = { created: 'will create', updated: 'will update', removed: 'will remove', skipped: 'will skip' }
 
 /** Asks in the terminal; an empty answer takes the suggested one, and the end of input (Ctrl-D) cancels the command. */
@@ -41,10 +38,7 @@ export const terminalAsk: Ask = async (question, suggested) => {
   return answer.trim() || suggested
 }
 
-async function version(): Promise<string> {
-  const { version } = await Bun.file(MANIFEST).json() as { version: string }
-  return version
-}
+const version = async () => (await Bun.file(MANIFEST).json() as { version: string }).version
 
 function columns(rows: [string, string][]): string[] {
   const width = Math.max(0, ...rows.map(([left]) => left.length))
@@ -81,7 +75,7 @@ async function newtHelp(commands: Command[], family?: string): Promise<string> {
 }
 
 function humanReport(report: Report): string {
-  const fileLine = (file: FileReport): [string, string] => [(report.dryRun ? PLANNED : DONE)[file.status], file.note ? `${file.path} (${file.note})` : file.path]
+  const fileLine = (file: FileReport): [string, string] => [report.dryRun ? PLANNED[file.status] : file.status, file.note ? `${file.path} (${file.note})` : file.path]
   const section = (title: string, items: string[]) => items.length === 0 ? [] : [title, ...items.map(item => `  ${item}`)]
   const nothingToDo = report.files.length === 0 && report.warnings.length === 0
   return [
@@ -95,20 +89,22 @@ function humanReport(report: Report): string {
     .join('\n\n')
 }
 
-const parseArgsOptions = (options: Options): ParseArgsOptionsConfig =>
-  Object.fromEntries(Object.entries(options).map(([name, { type, short }]) => [name, short ? { type, short } : { type }]))
+/** What `args` give for `options`, or why they cannot be read. */
+function parsedArgs(args: string[], options: Options) {
+  try {
+    return parseArgs({ args, allowPositionals: true, strict: true, options: Object.fromEntries(Object.entries(options).map(([name, { type, short }]) => [name, short ? { type, short } : { type }])) })
+  } catch (error) {
+    return (error as Error).message
+  }
+}
 
 const failure = (message: string, json: boolean): Output => ({ code: 1, text: json ? JSON.stringify({ error: message }, null, 2) : message, json })
 
 /** Runs a command with what follows its name, and makes its changes: its help with --help, what it would do with --dry-run, as JSON with --json. */
 export async function runCommand(command: Command, args: string[], { cwd, ask }: CommandContext): Promise<Output> {
   const json = args.includes('--json')
-  let parsed
-  try {
-    parsed = parseArgs({ args, allowPositionals: true, strict: true, options: parseArgsOptions({ ...command.options, ...COMMAND_OPTIONS }) })
-  } catch (error) {
-    return failure(`${(error as Error).message}\nRun newt ${command.name} --help.`, json)
-  }
+  const parsed = parsedArgs(args, { ...command.options, ...COMMAND_OPTIONS })
+  if (typeof parsed === 'string') return failure(`${parsed}\nRun newt ${command.name} --help.`, json)
   const { 'help': help, 'json': _json, 'dry-run': dryRun, ...options } = parsed.values
   const twice = Object.keys(parsed.values).find(name => args.filter(arg => arg === `--${name}` || arg.startsWith(`--${name}=`)).length > 1)
   if (twice) return failure(`--${twice} is given twice: give it once`, json)
@@ -142,12 +138,8 @@ export async function run(args: string[], { commands, ...context }: CommandConte
     .toSorted((a, b) => nameWords(b).length - nameWords(a).length)[0]
   if (found) return runCommand(found, [...rest.slice(nameWords(found).length), ...leading], context)
   const json = args.includes('--json')
-  let parsed
-  try {
-    parsed = parseArgs({ args, allowPositionals: true, strict: true, options: parseArgsOptions(NEWT_OPTIONS) })
-  } catch (error) {
-    return failure(`${(error as Error).message}\nRun newt --help.`, json)
-  }
+  const parsed = parsedArgs(args, NEWT_OPTIONS)
+  if (typeof parsed === 'string') return failure(`${parsed}\nRun newt --help.`, json)
   const { values, positionals } = parsed
   if (values.version) {
     return json ? { code: 0, text: JSON.stringify({ version: await version() }, null, 2), json } : { code: 0, text: await version() }

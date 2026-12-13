@@ -102,8 +102,7 @@ export async function applyResult(result: CommandResult, cwd: string, dryRun: bo
     if (content !== null && /(?<!\.d)\.ts$/.test(path)) await files.write(path, linted(path, (await files.read(path))!))
   }
   for (const [path, content] of files.changed()) {
-    const file = Bun.file(join(cwd, path))
-    const before = await file.exists() ? await file.text() : null
+    const before = await Bun.file(join(cwd, path)).text().catch(() => null)
     if (syntaxErrors(path, content) > syntaxErrors(path, before)) failures.push(`newt's change would leave ${path} with syntax errors: tell newt's authors, and make it by hand`)
   }
   if (failures.length > 0) {

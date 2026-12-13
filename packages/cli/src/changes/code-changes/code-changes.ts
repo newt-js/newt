@@ -31,12 +31,16 @@ export function nameOf({ name }: { name?: ts.PropertyName | undefined }): string
   return undefined
 }
 
+/** The class `name` a file declares. */
+export const classIn = (source: ts.SourceFile, name: string) =>
+  source.statements.find((statement): statement is ts.ClassDeclaration => ts.isClassDeclaration(statement) && statement.name?.text === name)
+
 /** Adds a member at the end of a class, with its imports; one the class has already is left alone. */
 export async function addClassMember(change: AddClassMemberChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const { path, className, name, member, imports } = change
   const text = await files.read(path)
   const source = ts.createSourceFile(path, text ?? '', ts.ScriptTarget.Latest, true)
-  const found = source.statements.find((statement): statement is ts.ClassDeclaration => ts.isClassDeclaration(statement) && statement.name?.text === className)
+  const found = classIn(source, className)
   if (text === null || !found) {
     return notAsWritten(`${path} has no class ${className}, so newt did not change it: add to it\n${member}${imports.length > 0 ? `\nwith\n${imports.join('\n')}` : ''}`)
   }

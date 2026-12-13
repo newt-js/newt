@@ -5,6 +5,7 @@ import type { ChangeOutcome } from '../change-outcome'
 import { UPDATED }            from '../change-outcome'
 import { UP_TO_DATE }         from '../change-outcome'
 import { notAsWritten }       from '../change-outcome'
+import { classIn }            from '../code-changes/code-changes'
 import type { TextEdit }      from '../text-edits'
 import { appliedEdits }       from '../text-edits'
 import { block }              from '../text-edits'
@@ -34,7 +35,7 @@ const isSuperCall = (statement: ts.Statement): statement is ts.ExpressionStateme
   ts.isExpressionStatement(statement) && ts.isCallExpression(statement.expression) && statement.expression.expression.kind === ts.SyntaxKind.SuperKeyword
 
 function holderIn(source: ts.SourceFile, className: string): Holder | undefined {
-  const declared = source.statements.find((each): each is ts.ClassDeclaration => ts.isClassDeclaration(each) && each.name?.text === className)
+  const declared = classIn(source, className)
   const initialize = declared?.members.find((each): each is ts.MethodDeclaration & { body: Body } =>
     ts.isMethodDeclaration(each) && isNamed(each.name, 'initialize') && each.body !== undefined)
   const constructor = declared?.members.find((each): each is ts.ConstructorDeclaration & { body: Body } => ts.isConstructorDeclaration(each) && each.body !== undefined)

@@ -6,6 +6,7 @@ import { relative }          from 'node:path'
 import { resolve }           from 'node:path'
 import { default as ts }     from 'typescript'
 // --------------------------------------------------------
+import { classIn }           from '../changes/code-changes/code-changes'
 import { CommandError }      from '../commands/command'
 import type { ContextNames } from '../names/names'
 import type { ModuleNames }  from '../names/names'
@@ -55,9 +56,7 @@ export async function workspaceFolders(root: WorkspaceRoot): Promise<string[]> {
 
 /** A folder is a newt backend when its package.json depends on @newt-js/core and it has newt's src/contexts/contexts.ts: a library that depends on core is not one. */
 export async function isBackend(folder: string): Promise<boolean> {
-  const manifest = Bun.file(join(folder, 'package.json'))
-  if (!await manifest.exists()) return false
-  const { dependencies } = await manifest.json().catch(() => ({})) as { dependencies?: Record<string, string> }
+  const { dependencies } = await Bun.file(join(folder, 'package.json')).json().catch(() => ({})) as { dependencies?: Record<string, string> }
   if (dependencies?.['@newt-js/core'] === undefined) return false
   return Bun.file(join(folder, 'src/contexts/contexts.ts')).exists()
 }
@@ -86,10 +85,9 @@ export async function findBackend(cwd: string, given?: string): Promise<string> 
   if (!root) {
     throw new CommandError('This is not a newt backend: no package.json depending on @newt-js/core here or above. Make one with newt init <name>')
   }
-  const backends = []
-  for (const folder of await workspaceFolders(root)) {
-    if (await isBackend(folder)) backends.push(folder)
-  }
+  const folders = await workspaceFolders(root)
+  const taken = await Promise.all(folders.map(isBackend))
+  const backends = folders.filter((_, at) => taken[at])
   if (backends.length === 1) return backends[0]!
   if (backends.length === 0) {
     throw new CommandError('This monorepo has no newt backend: add one with newt add backend <folder>')
@@ -113,13 +111,10 @@ export async function backendContexts(backend: string): Promise<ContextFolder[]>
   const contexts: ContextFolder[] = []
   for (const name of await foldersIn(join(backend, CONTEXTS_FOLDER))) {
     const folder = join(backend, CONTEXTS_FOLDER, name)
-    if (await Bun.file(join(folder, `${name}.context.ts`)).exists()) {
-      const modules = []
-      for (const each of await foldersIn(join(folder, 'modules'))) {
-        if (await Bun.file(join(folder, 'modules', each, `${each}.module.ts`)).exists()) modules.push(each)
-      }
-      contexts.push({ name, modules })
-    }
+    if (!await Bun.file(join(folder, `${name}.context.ts`)).exists()) continue
+    const modules = await foldersIn(join(folder, 'modules'))
+    const found = await Promise.all(modules.map(each => Bun.file(join(folder, 'modules', each, `${each}.module.ts`)).exists()))
+    contexts.push({ name, modules: modules.filter((_, at) => found[at]) })
   }
   return contexts
 }
@@ -137,8 +132,7 @@ const kindIn = <K extends string>(kinds: Record<K, unknown>, given: unknown): K 
 
 /** The kinds of database and files newt add context gives a new context: those of the backend's package.json, `newt`, as newt init wrote them. */
 export async function backendStores(backend: string): Promise<BackendStores> {
-  const manifest = Bun.file(join(backend, 'package.json'))
-  const { newt } = await manifest.exists() ? await manifest.json().catch(() => ({})) as { newt?: { database?: unknown, files?: unknown } } : {}
+  const { newt } = await Bun.file(join(backend, 'package.json')).json().catch(() => ({})) as { newt?: { database?: unknown, files?: unknown } }
   return { database: kindIn(STORE_DATABASES, newt?.database), files: kindIn(STORE_FILES, newt?.files) }
 }
 
@@ -158,8 +152,7 @@ function importedNames(code: string): Set<string> {
 /** The kind of database a context opens: the adapter of core its <context>.context.ts imports; undefined when it imports none; refuses two. */
 export async function contextDatabase(backend: string, context: string): Promise<DatabaseKind | undefined> {
   const path = join(CONTEXTS_FOLDER, context, `${context}.context.ts`)
-  const file = Bun.file(join(backend, path))
-  const imported = importedNames(await file.exists() ? await file.text() : '')
+  const imported = importedNames(await Bun.file(join(backend, path)).text().catch(() => ''))
   const kinds = (Object.keys(STORE_DATABASES) as DatabaseKind[]).filter(kind => imported.has(`${STORE_DATABASES[kind].from}#${STORE_DATABASES[kind].adapter}`))
   if (kinds.length > 1) {
     throw new CommandError(`${path} imports ${kinds.map(kind => `${STORE_DATABASES[kind].adapter}()`).join(' and ')}, and newt cannot tell which database the context opens: leave it one`)
@@ -176,18 +169,12 @@ export type FoundModule = { backend: string, folder: string, contextFolder: stri
 /** A module of the backend, from `<context>/<module>`; one that is not there says how to add it. */
 export async function findModule(given: string | undefined, cwd: string, backendGiven: string | undefined, usage: string): Promise<FoundModule> {
   const [context, module, ...more] = given?.split('/') ?? []
-  if (context === undefined || module === undefined || more.length > 0) {
-    throw new CommandError(usage)
-  }
+  if (context === undefined || module === undefined || more.length > 0) throw new CommandError(usage)
   const names = { context: contextNames(context), module: moduleNames(module) }
   const backend = await findBackend(cwd, backendGiven)
   const found = (await backendContexts(backend)).find(each => each.name === context)
-  if (!found) {
-    throw new CommandError(`The backend has no context ${context}: add it with newt add context ${context}`)
-  }
-  if (!found.modules.includes(module)) {
-    throw new CommandError(`The context ${context} has no module ${module}: add it with newt add module ${context}/${module}`)
-  }
+  if (!found) throw new CommandError(`The backend has no context ${context}: add it with newt add context ${context}`)
+  if (!found.modules.includes(module)) throw new CommandError(`The context ${context} has no module ${module}: add it with newt add module ${context}/${module}`)
   const contextFolder = relative(cwd, join(backend, CONTEXTS_FOLDER, context))
   const folder = join(contextFolder, 'modules', module)
   const plural = await writtenPlural(join(cwd, folder), names.module)
@@ -218,8 +205,7 @@ const IMPORTED = /from\s+'\.\.\/([a-z0-9-]+)\/([a-z0-9-]+)\.context'/g
 export async function contextDepsGraph(backend: string, contexts: string[]): Promise<Map<string, string[]>> {
   const graph = new Map<string, string[]>()
   for (const name of contexts) {
-    const file = Bun.file(join(backend, CONTEXTS_FOLDER, name, `${name}.context.ts`))
-    const text = await file.exists() ? await file.text() : ''
+    const text = await Bun.file(join(backend, CONTEXTS_FOLDER, name, `${name}.context.ts`)).text().catch(() => '')
     const used = [...text.matchAll(IMPORTED)].filter(match => match[1] === match[2] && match[1] !== name).map(match => match[1]!)
     graph.set(name, [...new Set(used)])
   }
@@ -244,8 +230,7 @@ export async function moduleDepsGraph(modulesFolder: string, modules: string[]):
   const byType = new Map(modules.map(folder => [moduleNames(folder).type, moduleNames(folder).module]))
   const graph = new Map<string, string[]>()
   for (const folder of modules) {
-    const file = Bun.file(join(modulesFolder, folder, `${folder}.deps.ts`))
-    const text = await file.exists() ? await file.text() : ''
+    const text = await Bun.file(join(modulesFolder, folder, `${folder}.deps.ts`)).text().catch(() => '')
     graph.set(moduleNames(folder).module, [...text.matchAll(DEP)].flatMap(match => byType.get(match[1]!) ?? []))
   }
   return graph
@@ -263,9 +248,7 @@ export async function nextMigration(folder: string, table: string): Promise<stri
 
 /** The names of the members a class of `code` declares: its methods, fields, accessors and its constructor's parameter properties. */
 export function classMembers(code: string, className: string): string[] {
-  const source = ts.createSourceFile('module.ts', code, ts.ScriptTarget.Latest, true)
-  const declared = source.statements.find((each): each is ts.ClassDeclaration => ts.isClassDeclaration(each) && each.name?.text === className)
-  return (declared?.members ?? []).flatMap(member => {
+  return (classIn(ts.createSourceFile('module.ts', code, ts.ScriptTarget.Latest, true), className)?.members ?? []).flatMap(member => {
     if (ts.isConstructorDeclaration(member)) {
       return member.parameters.flatMap(parameter => ts.isParameterPropertyDeclaration(parameter, member) && ts.isIdentifier(parameter.name) ? [parameter.name.text] : [])
     }
@@ -279,8 +262,7 @@ type UseCase = { inputs: number, input: string | null, returnsNothing: boolean }
 /** A use case of a module's class in `code`, read from its method: how many inputs it takes, the type of the first, and whether it tells nothing; null when the class has no such method. */
 export function useCaseOf(code: string, className: string, name: string): UseCase | null {
   const source = ts.createSourceFile('module.ts', code, ts.ScriptTarget.Latest, true)
-  const declared = source.statements.find((each): each is ts.ClassDeclaration => ts.isClassDeclaration(each) && each.name?.text === className)
-  const method = declared?.members.find((member): member is ts.MethodDeclaration => ts.isMethodDeclaration(member) && ts.isIdentifier(member.name) && member.name.text === name)
+  const method = classIn(source, className)?.members.find((member): member is ts.MethodDeclaration => ts.isMethodDeclaration(member) && ts.isIdentifier(member.name) && member.name.text === name)
   if (!method) return null
   const returned = method.type?.getText(source).replace(/\s+/g, '')
   const input = method.parameters[0]?.type?.getText(source).replace(/\s+/g, '') ?? null
@@ -291,10 +273,6 @@ const LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:"([^"]*)"|'([^
 
 /** The values an env file defines, as Bun reads them: with export, quotes and comments. */
 export function envValues(text: string): Map<string, string> {
-  const values = new Map<string, string>()
-  for (const line of text.split('\n')) {
-    const match = LINE.exec(line)
-    if (match) values.set(match[1]!, match[2] ?? match[3] ?? match[4] ?? '')
-  }
-  return values
+  const matches = text.split('\n').map(line => LINE.exec(line)).filter(match => match !== null)
+  return new Map(matches.map(match => [match[1]!, match[2] ?? match[3] ?? match[4] ?? '']))
 }

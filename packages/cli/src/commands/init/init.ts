@@ -87,8 +87,7 @@ type AskedChoices = { db?: string | undefined, files?: string | undefined, clust
 
 async function clusterOf(backend: string): Promise<ClusterName | undefined> {
   const code = await Bun.file(join(backend, 'src/index.ts')).text().catch(() => null)
-  if (code === null) return undefined
-  return code.includes('new ValkeyCluster(') ? 'valkey' : 'memory'
+  return code === null ? undefined : code.includes('new ValkeyCluster(') ? 'valkey' : 'memory'
 }
 
 /** The stores of a backend that is there already, which newt keeps over the ones asked, with a warning for each asked otherwise. */
