@@ -5,6 +5,7 @@ import { default as ts } from 'typescript'
 import { extendsNewt }   from '../../ast/ast'
 import { importedAs }    from '../../ast/ast'
 import { isDecorator }   from '../../ast/ast'
+import { isDotted }      from '../../ast/ast'
 import { nodes }         from '../../ast/ast'
 import { parameterOf }   from '../../ast/ast'
 import { typesOf }       from '../../paths/paths'
@@ -78,10 +79,10 @@ export const useCaseParams: TSESLint.RuleModule<'nothing' | 'inline' | 'unparsed
     /** Whether `body` parses `name` with `schema`, or hands it to a private method of `methods` that does. */
     const parses = (body: TSESTree.Node, name: string, schema: string, methods: Map<string, TSESTree.MethodDefinition>, seen: Set<string>): boolean => {
       for (const node of nodes(body)) {
-        if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' || node.callee.computed) continue
+        if (node.type !== 'CallExpression' || !isDotted(node.callee)) continue
         const { object, property } = node.callee
         const hands = node.arguments.findIndex(argument => argument.type === 'Identifier' && argument.name === name)
-        if (hands < 0 || property.type !== 'Identifier') continue
+        if (hands < 0) continue
         if (parsesWith(text(object), property.name, schema)) return true
         const method = object.type === 'ThisExpression' ? methods.get(property.name) : undefined
         if (!method || seen.has(property.name)) continue

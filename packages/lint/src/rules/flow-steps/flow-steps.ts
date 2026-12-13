@@ -3,6 +3,7 @@ import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
 import { importedAs }  from '../../ast/ast'
 import { isDecorator } from '../../ast/ast'
+import { isDotted }    from '../../ast/ast'
 import { nodes }       from '../../ast/ast'
 import { textOf }      from '../../ast/ast'
 
@@ -73,7 +74,7 @@ export const flowSteps: TSESLint.RuleModule<'outside' | 'name' | 'repeated' | 'n
             if (stepAround(node, step, body)) context.report({ node, messageId: 'nested', data: { flow } })
             continue
           }
-          if (node.type !== 'MemberExpression' || node.computed || node.object.type !== 'ThisExpression' || node.property.type !== 'Identifier') continue
+          if (!isDotted(node) || node.object.type !== 'ThisExpression') continue
           if (!OUTSIDE.has(node.property.name) || stepAround(node, step, body)) continue
           context.report({ node, messageId: 'outside', data: { field: node.property.name, flow, step } })
         }

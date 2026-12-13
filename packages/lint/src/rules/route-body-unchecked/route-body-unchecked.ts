@@ -2,6 +2,7 @@ import { ASTUtils }     from '@typescript-eslint/utils'
 import { TSESLint }     from '@typescript-eslint/utils'
 import { TSESTree }     from '@typescript-eslint/utils'
 // --------------------------------------------------------
+import { isDotted }     from '../../ast/ast'
 import type { Context } from '../../paths/paths'
 
 const FUNCTIONS = new Set(['ArrowFunctionExpression', 'FunctionExpression', 'FunctionDeclaration'])
@@ -21,8 +22,7 @@ function isBody(context: Context, node: TSESTree.Node | null | undefined): boole
   const call = node?.type === 'AwaitExpression' ? node.argument : node
   if (call?.type !== 'CallExpression' || call.arguments.length !== 0) return false
   const { callee } = call
-  return callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier' && callee.property.name === 'json'
-    && callee.object.type === 'Identifier' && isRequest(context, call, callee.object.name)
+  return isDotted(callee, 'json') && callee.object.type === 'Identifier' && isRequest(context, call, callee.object.name)
 }
 
 /** A type that says something of the body: anything but `unknown`. */

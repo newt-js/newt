@@ -3,6 +3,7 @@ import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
 import { extendsNewt } from '../../ast/ast'
 import { importedAs }  from '../../ast/ast'
+import { isDotted }    from '../../ast/ast'
 import { textOf }      from '../../ast/ast'
 import { camelCase }   from '../../paths/paths'
 import { modulePlace } from '../../paths/paths'
@@ -65,9 +66,7 @@ export const moduleNames: TSESLint.RuleModule<'module' | 'name'> = {
       ClassExpression: checkClass,
       CallExpression(node) {
         const { callee } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || callee.property.name !== 'define') return
-        const owner = callee.object
-        if (owner.type === 'MemberExpression' && !owner.computed && owner.property.type === 'Identifier' && DEFINES.has(owner.property.name)) named(node.arguments[0])
+        if (isDotted(callee, 'define') && isDotted(callee.object) && DEFINES.has(callee.object.property.name)) named(node.arguments[0])
       },
     }
   },

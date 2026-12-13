@@ -66,10 +66,14 @@ export function importedAs(program: TSESTree.Program, exported: string): Set<str
   return names
 }
 
+/** `x.name`, written with a dot: `this.deps`, `orders.fulfil`; and of that `name`, when it is given. */
+export function isDotted(node: TSESTree.Node | null | undefined, name?: string): node is TSESTree.MemberExpression & { property: TSESTree.Identifier } {
+  return node?.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' && (name === undefined || node.property.name === name)
+}
+
 /** `Module`, `core.Module`, or a name newt's `exported` is imported under (in `names`): one of newt's, as the code names it. */
 function namesNewt(node: TSESTree.Node | null, names: Set<string>, exported: string): boolean {
-  if (node?.type === 'Identifier') return names.has(node.name)
-  return node?.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' && node.property.name === exported
+  return node?.type === 'Identifier' ? names.has(node.name) : isDotted(node, exported)
 }
 
 /** Whether a class extends newt's `exported` (`Module`, `Entity`), as `namesNewt` reads it. */

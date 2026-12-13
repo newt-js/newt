@@ -2,6 +2,7 @@ import { TSESLint }      from '@typescript-eslint/utils'
 import type { TSESTree } from '@typescript-eslint/utils'
 import { default as ts } from 'typescript'
 // --------------------------------------------------------
+import { isDotted }      from '../../ast/ast'
 import { textOf }        from '../../ast/ast'
 import { ROOT }          from '../../paths/paths'
 import { absolute }      from '../../paths/paths'
@@ -125,7 +126,7 @@ export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]>
       },
       CallExpression(node: TSESTree.CallExpression) {
         const { callee } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return
+        if (!isDotted(callee)) return
         // Without types, a group's prefix is checked in the stead of its routes, which it cannot follow.
         if (!METHODS.has(callee.property.name) && (checker || callee.property.name !== 'group')) return
         if (!node.arguments[0] || !isRouter(callee.object)) return
