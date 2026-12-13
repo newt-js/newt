@@ -102,7 +102,7 @@ export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]>
     if (!own || own === '.' || own === ROOT) return {}
     // A module named as its context's singular starts its paths with its plural: `/tasks` answers at /tasks/api/tasks.
     const module = modulePlace(context.filename, root)?.module
-    const ofModule = module !== undefined && pluralsOf(module).includes(own)
+    if (module !== undefined && pluralsOf(module).includes(own)) return {}
     const { checker, map } = typesOf(context)
     const routers = new Set(['router'])
     const isRouter = (node: TSESTree.Expression) => {
@@ -127,10 +127,8 @@ export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]>
         if (!METHODS.has(callee.property.name) && (checker || callee.property.name !== 'group')) return
         if (!node.arguments[0] || !isRouter(callee.object)) return
         const path = pathOf(node, callee.object)
-        const repeatsContext = path === `/${own}` || path?.startsWith(`/${own}/`)
-        if (!path || !repeatsContext || ofModule) return
-        const without = path.slice(own.length + 1) || '/'
-        context.report({ node: node.arguments[0], messageId: 'context', data: { path, context: own, without } })
+        if (path !== `/${own}` && !path?.startsWith(`/${own}/`)) return
+        context.report({ node: node.arguments[0], messageId: 'context', data: { path, context: own, without: path.slice(own.length + 1) || '/' } })
       },
     }
   },

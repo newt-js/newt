@@ -96,10 +96,8 @@ export const useCaseParams: TSESLint.RuleModule<'nothing' | 'inline' | 'unparsed
     const check = (node: TSESTree.ClassDeclaration | TSESTree.ClassExpression) => {
       if (!extendsNewt(node, importedAs(context.sourceCode.ast, 'Module'), 'Module')) return
       const useCases = importedAs(context.sourceCode.ast, 'UseCase')
-      const privates = new Map<string, TSESTree.MethodDefinition>()
-      for (const member of node.body.body) {
-        if (member.type === 'MethodDefinition' && member.key.type === 'Identifier' && member.accessibility === 'private') privates.set(member.key.name, member)
-      }
+      const privates = new Map(node.body.body.flatMap(member =>
+        member.type === 'MethodDefinition' && member.key.type === 'Identifier' && member.accessibility === 'private' ? [[member.key.name, member] as const] : []))
       for (const member of node.body.body) {
         if (member.type !== 'MethodDefinition' || !member.decorators.some(decorator => isDecorator(decorator, useCases, 'UseCase'))) continue
         const useCase = member.key.type === 'Identifier' ? member.key.name : '[computed]'

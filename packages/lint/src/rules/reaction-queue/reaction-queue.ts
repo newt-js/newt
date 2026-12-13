@@ -183,7 +183,7 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
         const { callee, arguments: [callback, options] } = node
         if (!isDotted(callee)) return
         // `<module>.on(event, '<use case>', …)`: its second argument names the use case, as a string.
-        if (callee.property.name === 'on' && node.arguments.length >= 2 && textOf(node.arguments[1]) !== undefined && textOf(node.arguments[0]) === undefined) {
+        if (callee.property.name === 'on' && textOf(node.arguments[1]) !== undefined && textOf(node.arguments[0]) === undefined) {
           if (!isModule(callee.object)) context.report({ node: callee.object, messageId: 'on', data: { module, file } })
           return
         }
