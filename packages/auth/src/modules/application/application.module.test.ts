@@ -190,6 +190,24 @@ test('auth\'s own application is at the host of the base itself, and not at a su
   await expect(applications.fromHost('auth.auth.test:3000')).rejects.toThrow(ApplicationNotFound)
 })
 
+test('auth\'s pages are at each application\'s address, at the root when auth\'s app is', async () => {
+  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
+
+  expect(await applications.signInUrl('auth')).toBe('http://auth.test/sign-in')
+  expect(await applications.accessUrl('ws')).toBe('http://ws.auth.test/access')
+})
+
+test.each(['/auth', '/auth/'])('auth\'s pages are in auth\'s app when it is at %p', async app => {
+  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
+  const database = await SqliteDatabase.open({ path: ':memory:', migrations: MIGRATIONS })
+  const atPath = testContext({ name: 'auth', cluster: new MemoryCluster(), database })
+  const atApp = Auth_Context.initialize(atPath.base, { app })['application']
+
+  expect(await atApp.signInUrl('auth')).toBe('http://auth.test/auth/sign-in')
+  expect(await atApp.accessUrl('ws')).toBe('http://ws.auth.test/auth/access')
+  await atPath.close()
+})
+
 test.each([
   'panel.auth.test:3000',
   'backoffice.auth.test',

@@ -3,9 +3,21 @@ import type { HttpRouter }            from '@newt-js/core/http'
 import { bodyOf }                     from '@newt-js/core/http'
 import { requestHost }                from '@newt-js/core/http'
 // --------------------------------------------------------
-import { basicCredentials }           from './services/basic-credentials'
 import type { UserCredential_Deps }   from './user-credential.deps'
 import type { UserCredential_Module } from './user-credential.module'
+
+/** A client's id and secret in a Basic header, each half form-urlencoded first (RFC 6749 §2.3.1); empty when there are none. */
+function basicCredentials(request: Request): { clientId: string, clientSecret: string } {
+  const [scheme, encoded = ''] = (request.headers.get('authorization') ?? '').split(' ')
+  const decoded = scheme?.toLowerCase() === 'basic' ? Buffer.from(encoded, 'base64').toString() : ''
+  const colon = decoded.indexOf(':')
+  const unescape = (text: string) => decodeURIComponent(text.replaceAll('+', ' '))
+  try {
+    return { clientId: unescape(decoded.slice(0, Math.max(colon, 0))), clientSecret: unescape(decoded.slice(colon + 1)) }
+  } catch {
+    return { clientId: '', clientSecret: '' }
+  }
+}
 
 export function registerUserCredentialRoutes(
   router: HttpRouter,

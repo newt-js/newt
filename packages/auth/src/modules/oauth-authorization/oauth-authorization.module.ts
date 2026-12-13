@@ -30,7 +30,6 @@ import type { OauthAuthorizationUserInfoOutput }                   from './oauth
 import type { OauthAuthorization_Deps }                            from './oauth-authorization.deps'
 import { OauthAuthorization_Repository }                           from './oauth-authorization.repository'
 import { registerOauthAuthorizationRoutes }                        from './oauth-authorization.routes'
-import { sendLogoutToken }                                         from './services/send-logout-token'
 import { OauthAuthorization_SendLogout_On_UserCredential_Updated } from './workers/oauth-authorization.send-logout.on.user-credential.updated'
 import { OauthAuthorization_SendLogout_On_User_AccessRevoked }     from './workers/oauth-authorization.send-logout.on.user.access-revoked'
 
@@ -103,6 +102,24 @@ function withQuery(address: string, params: Record<string, string>): string {
     url.searchParams.set(name, value)
   }
   return url.href
+}
+
+/** How long a client has to take it. */
+const TIMEOUT_MS = 10_000
+
+/** Whether a client took its logout token (OpenID Connect Back-Channel Logout §2.5). */
+async function sendLogoutToken({ address, token }: { address: string, token: string }): Promise<boolean> {
+  try {
+    const response = await fetch(address, {
+      method: 'POST',
+      body: new URLSearchParams({ logout_token: token }),
+      redirect: 'error',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    return response.ok
+  } catch {
+    return false
+  }
 }
 
 /** OpenID Connect for each application: code + PKCE only, as OAuth 2.1 asks. */
