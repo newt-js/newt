@@ -1,36 +1,76 @@
-import type { Clock }              from '../../../../domain/clock/clock'
-import { clockScope }              from '../../../../domain/clock/clock-scope/clock-scope'
-import { systemClock }             from '../../../../domain/clock/system-clock/system-clock'
-import type { EventHandler }       from '../../../../domain/events/bus/event-handler'
-import { eventOfQueue }            from '../../../../domain/events/event-of-queue/event-of-queue'
-import type { Json }               from '../../../../domain/events/event/json'
-import type { PublishedEvent }     from '../../../../domain/events/event/published-event'
-import type { Page }               from '../../../../domain/pagination/page'
-import { toPage }                  from '../../../../domain/pagination/to-page/to-page'
-import { AlreadyReceived }         from '../../../../domain/use-case/already-received/already-received'
-import { reactionScope }           from '../../../../domain/use-case/reaction-scope/reaction-scope'
-import { UseCaseRunner }           from '../../../../domain/use-case/use-case-runner/use-case-runner'
-import { workerScope }             from '../../../../domain/use-case/worker-scope/worker-scope'
-import { uuidV7 }                  from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import type { Job }                from '../../../database/outbox/job'
-import type { JobClosing }         from '../../../database/outbox/job-closing'
-import type { Outbox }             from '../../../database/outbox/outbox'
-import { detached }                from '../../../platform/detached/detached'
-import { log }                     from '../../../platform/log/log'
-import { platformScope }           from '../../../platform/platform-scope/platform-scope'
-import { Platform }                from '../../../platform/platform/platform'
-import { eventNameMatches }        from '../../event-name-matches/event-name-matches'
-import { PollLoop }                from '../../poll-loop/poll-loop'
-import type { DeadJob }            from '../dead-job'
-import { eventNameOf }             from '../event-name-of/event-name-of'
-import type { FlowHandler }        from '../flow-handler'
-import type { JobFlow }            from '../job-flow'
-import type { QueueState }         from '../queue-state'
-import { settlesWithin }           from '../settles-within/settles-within'
-import { warnLost }                from '../warn-lost/warn-lost'
-import type { WorkerOptions }      from '../worker-options'
-import type { WorkerOptionsGiven } from '../worker-options'
-import { WorkerStopped }           from '../worker-stopped/worker-stopped'
+import type { Clock }          from '../../../../domain/clock/clock'
+import { clockScope }          from '../../../../domain/clock/clock-scope/clock-scope'
+import { systemClock }         from '../../../../domain/clock/system-clock/system-clock'
+import type { EventHandler }   from '../../../../domain/events/bus/event-handler'
+import { eventOfQueue }        from '../../../../domain/events/event-of-queue/event-of-queue'
+import type { Json }           from '../../../../domain/events/event/json'
+import type { PublishedEvent } from '../../../../domain/events/event/published-event'
+import type { Page }           from '../../../../domain/pagination/page'
+import { toPage }              from '../../../../domain/pagination/to-page/to-page'
+import { AlreadyReceived }     from '../../../../domain/use-case/already-received/already-received'
+import { reactionScope }       from '../../../../domain/use-case/reaction-scope/reaction-scope'
+import { UseCaseRunner }       from '../../../../domain/use-case/use-case-runner/use-case-runner'
+import { workerScope }         from '../../../../domain/use-case/worker-scope/worker-scope'
+import { uuidV7 }              from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
+import type { Job }            from '../../../database/outbox/job'
+import type { JobClosing }     from '../../../database/outbox/job-closing'
+import type { Outbox }         from '../../../database/outbox/outbox'
+import { log }                 from '../../../platform/log/log'
+import { detached }            from '../../../platform/platform-scope/platform-scope'
+import { platformScope }       from '../../../platform/platform-scope/platform-scope'
+import { Platform }            from '../../../platform/platform/platform'
+import { eventNameMatches }    from '../../event-name-matches/event-name-matches'
+import { PollLoop }            from '../../poll-loop/poll-loop'
+import { settlesWithin }       from '../settles-within/settles-within'
+
+export type WorkerOptions = {
+  concurrency: number
+  pollMs: number
+  leaseMs: number
+  backoffMs: number
+  maxBackoffMs: number
+  keepDoneMs: number
+  seenEveryMs: number
+  orphansCheckEveryMs: number
+}
+
+export type WorkerOptionsGiven = { [K in keyof WorkerOptions]?: WorkerOptions[K] | undefined }
+
+export type JobFlow = { queue: string, kind: 'delivered' | 'redelivered' | 'dead', waitMs: number }
+
+export type QueueState = {
+  queue: string
+  ready: number
+  retrying: number
+  running: number
+  dead: number
+  oldestDueAt: string | null
+  lastSeenAt: string | null
+  orphan: boolean
+}
+
+export type DeadJob = {
+  id: string
+  queue: string
+  event: string
+  attempts: number
+  lastError: string | null
+  createdAt: string
+  diedAt: string
+}
+
+/** What runs the flow of a job, and what is told when it gives up on it. */
+type FlowHandler = {
+  run(id: string, signal: AbortSignal): Promise<void>
+  fail(id: string): Promise<void>
+}
+
+/** Why a stop aborts the jobs still running at its deadline: an abort, as a handler that heeds its signal expects. */
+class WorkerStopped extends DOMException {
+  constructor() {
+    super('The worker stops, and waits no longer for this job', 'AbortError')
+  }
+}
 
 type Registration = { pattern: string, handler: EventHandler, attempts: number, when?: ((payload: Json) => boolean) | undefined, flow?: FlowHandler | undefined }
 
@@ -149,29 +189,31 @@ export class Worker {
     })
   }
 
+  /**
+   * Claims no more, and waits for the jobs it runs until the deadline; then aborts their signals, and waits a grace
+   * more for those that heed it. Those that still run then are left to run out their lease.
+   */
   stop(deadlineMs = STOP_TIMEOUT_MS): Promise<void> {
-    return platformScope.run(this.platform, () => this.stopWithin(deadlineMs))
-  }
-
-  private async stopWithin(deadlineMs: number): Promise<void> {
-    const epoch = this.epoch
-    const stopped = (async () => {
-      await this.loop.stop()
-      await Promise.all(this.runsOf(epoch))
-    })()
-    if (await settlesWithin(stopped, deadlineMs)) {
-      return
-    }
-    for (const [controller, started] of this.running) {
-      if (started === epoch) {
-        controller.abort(new WorkerStopped())
+    return platformScope.run(this.platform, async () => {
+      const epoch = this.epoch
+      const stopped = (async () => {
+        await this.loop.stop()
+        await Promise.all(this.runsOf(epoch))
+      })()
+      if (await settlesWithin(stopped, deadlineMs)) {
+        return
       }
-    }
-    if (await settlesWithin(stopped, ABORTED_GRACE_MS)) {
-      return
-    }
-    const jobs = this.runsOf(epoch).length
-    log.warn(`[Worker] ${jobs} job(s) still run after the stop's deadline: their lease will run out, and another worker take them`, { jobs })
+      for (const [controller, started] of this.running) {
+        if (started === epoch) {
+          controller.abort(new WorkerStopped())
+        }
+      }
+      if (await settlesWithin(stopped, ABORTED_GRACE_MS)) {
+        return
+      }
+      const jobs = this.runsOf(epoch).length
+      log.warn(`[Worker] ${jobs} job(s) still run after the stop's deadline: their lease will run out, and another worker take them`, { jobs })
+    })
   }
 
   private runsOf(epoch: number): Promise<void>[] {
@@ -228,12 +270,9 @@ export class Worker {
     }
   }
 
+  /** The places the claims on their way may fill. */
   private taken(): number {
-    let places = 0
-    for (const room of this.claiming.values()) {
-      places += room
-    }
-    return places
+    return [...this.claiming.values()].reduce((places, room) => places + room, 0)
   }
 
   private track(claimed: Job, epoch: number): void {
@@ -292,14 +331,14 @@ export class Worker {
       if (await this.close(claimed, { status: 'done', lastError: null })) {
         told('delivered')
       } else {
-        warnLost(claimed)
+        this.warnLost(claimed)
       }
     } catch (error) {
       lease.end()
       const { reason } = controller.signal
       if (reason instanceof WorkerStopped && (error === reason || (error as { name?: unknown } | null)?.name === 'AbortError')) {
         if (!await this.close(claimed, { status: 'pending', lastError: claimed.lastError, runAfter: this.later(0), giveBack: true })) {
-          warnLost(claimed)
+          this.warnLost(claimed)
         }
         return
       }
@@ -314,7 +353,7 @@ export class Worker {
       if (closed) {
         told(dead ? 'dead' : 'redelivered')
       } else {
-        warnLost(claimed)
+        this.warnLost(claimed)
       }
     } finally {
       lease.end()
@@ -325,7 +364,7 @@ export class Worker {
   private async react(handler: EventHandler, event: PublishedEvent, queue: string, signal: AbortSignal): Promise<void> {
     const reaction = { event: event.id, queue, received: false }
     try {
-      await detached(() => platformScope.run(this.platform, () => clockScope.run(this.clock, () => workerScope.run(true, () => reactionScope.run(reaction, () => handler(event, signal))))))
+      await this.runAsWorker(() => reactionScope.run(reaction, () => handler(event, signal)))
     } catch (error) {
       if (!(error instanceof AlreadyReceived)) {
         throw error
@@ -335,7 +374,7 @@ export class Worker {
 
   private runFlow(flow: FlowHandler, claimed: Job, signal: AbortSignal): Promise<void> {
     const { flow: id } = JSON.parse(claimed.event) as { flow: string }
-    return detached(() => platformScope.run(this.platform, () => clockScope.run(this.clock, () => workerScope.run(true, () => flow.run(id, signal)))))
+    return this.runAsWorker(() => flow.run(id, signal))
   }
 
   private async failFlow(registration: Registration, claimed: Job): Promise<void> {
@@ -344,7 +383,7 @@ export class Worker {
     }
     const { flow: id } = JSON.parse(claimed.event) as { flow: string }
     try {
-      await detached(() => platformScope.run(this.platform, () => clockScope.run(this.clock, () => workerScope.run(true, () => registration.flow!.fail(id)))))
+      await this.runAsWorker(() => registration.flow!.fail(id))
     } catch (error) {
       log.error(`[Worker] the flow ${id} of ${claimed.queue} could not be ended failed`, { flowId: id, queue: claimed.queue, error })
     }
@@ -392,6 +431,10 @@ export class Worker {
     return { end }
   }
 
+  private warnLost(claimed: Job): void {
+    log.warn(`[Worker] job ${claimed.id} ended after its worker lost its lease: another may have run it too`, { jobId: claimed.id, queue: claimed.queue })
+  }
+
   private renew(claimed: Job, until: number): Promise<boolean> {
     return this.useCaseRunner.run('job.renew', () => this.outbox.renew(claimed, new Date(until).toISOString(), this.later(0)))
   }
@@ -417,7 +460,7 @@ export class Worker {
   async dead(after: string | undefined, limit: number): Promise<Page<DeadJob>> {
     const jobs = await this.outbox.list({ status: 'dead', after, limit: limit + 1 })
     const dead = jobs.map(job => ({
-      id: job.id, queue: job.queue, event: eventNameOf(job.event), attempts: job.attempts, lastError: job.lastError, createdAt: job.createdAt, diedAt: job.updatedAt,
+      id: job.id, queue: job.queue, event: nameOf(job.event), attempts: job.attempts, lastError: job.lastError, createdAt: job.createdAt, diedAt: job.updatedAt,
     }))
     return toPage(dead, { size: limit, cursor: job => job.id })
   }
@@ -481,4 +524,13 @@ export class Worker {
     return new Date(this.time() + ms).toISOString()
   }
 
+}
+
+/** The name of a job's event, as it was kept: unknown if it has none, or is not JSON. */
+function nameOf(event: string): string {
+  try {
+    return String((JSON.parse(event) as { name?: unknown }).name ?? 'unknown')
+  } catch {
+    return 'unknown'
+  }
 }

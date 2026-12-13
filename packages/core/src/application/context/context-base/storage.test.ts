@@ -7,7 +7,7 @@ import { MemoryPublicStorage } from '../../../adapters/files/memory/memory-publi
 import { MemoryStorage }       from '../../../adapters/files/memory/memory-storage/memory-storage'
 import { MemoryCluster }       from '../../cluster/memory-cluster/memory-cluster'
 import { Platform }            from '../../platform/platform/platform'
-import { ContextBase }         from '../context-base/context-base'
+import { ContextBase }         from './context-base'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 

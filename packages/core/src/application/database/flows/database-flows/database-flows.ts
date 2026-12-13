@@ -10,7 +10,20 @@ import { UseCaseRunner } from '../../../../domain/use-case/use-case-runner/use-c
 import { uuidV7 }        from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import { Worker }        from '../../../runtime/worker/worker/worker'
 import type { Database } from '../../database'
-import type { FlowRow }  from '../flow-row'
+
+/** A run of a flow: waiting, at work, or ended, with what each of its steps gave. */
+export type FlowRow = {
+  id: string
+  version: number
+  name: string
+  key: string | null
+  state: 'pending' | 'running' | 'done' | 'failed'
+  input: Json
+  scopes: Record<string, Json>
+  steps: Record<string, { value?: Json }>
+  createdAt: string
+  updatedAt: string
+}
 
 type Served = { worker: Worker, runner: UseCaseRunner }
 
@@ -98,7 +111,7 @@ export class DatabaseFlows implements Flows {
         return steps[name]!.value
       }
       signal.throwIfAborted()
-      const given = await this.runner().run(`${flow.name}.${name}`, () => this.database.run(async () => {
+      const given = await this.served!.runner.run(`${flow.name}.${name}`, () => this.database.run(async () => {
         const value = await fn()
         await this.rows().update(id, version, { steps: { ...steps, [name]: value === undefined ? {} : { value } }, updatedAt: this.clock.now().toISOString() })
         return value
@@ -145,10 +158,6 @@ export class DatabaseFlows implements Flows {
 
   private onWorker(name: string): void {
     this.served!.worker.registerFlow(name, { run: (id, signal) => this.run(id, signal), fail: id => this.fail(id) })
-  }
-
-  private runner(): UseCaseRunner {
-    return this.served!.runner
   }
 
   private guardOf(name: string, key: string): string {

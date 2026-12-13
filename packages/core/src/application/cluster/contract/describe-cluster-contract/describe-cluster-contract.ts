@@ -1,13 +1,16 @@
-import { afterEach }           from 'bun:test'
-import { beforeEach }          from 'bun:test'
-import { describe }            from 'bun:test'
-import { expect }              from 'bun:test'
-import { test }                from 'bun:test'
+import { afterEach }    from 'bun:test'
+import { beforeEach }   from 'bun:test'
+import { describe }     from 'bun:test'
+import { expect }       from 'bun:test'
+import { test }         from 'bun:test'
 // --------------------------------------------------------
-import { captureLines }        from '../../../platform/capture-lines/capture-lines'
-import { pause }               from '../../../testing/pause/pause'
-import type { Cluster }        from '../../cluster'
-import type { ClusterFixture } from '../cluster-fixture'
+import { captureLines } from '../../../platform/capture-lines/capture-lines'
+import type { Cluster } from '../../cluster'
+
+export type ClusterFixture = {
+  open(): Promise<Cluster>
+  close?(cluster: Cluster): Promise<void>
+}
 
 export function describeClusterContract(name: string, fixture: ClusterFixture): void {
   describe(`${name} keeps the Cluster contract`, () => {
@@ -48,7 +51,7 @@ export function describeClusterContract(name: string, fixture: ClusterFixture): 
       await cluster.increment(told, 1, 60_000)
 
       await cluster.forget(told)
-      await pause(80)
+      await Bun.sleep(80)
 
       expect(await cluster.count(short)).toBe(0)
       expect(await cluster.count(told)).toBe(0)
@@ -62,10 +65,10 @@ export function describeClusterContract(name: string, fixture: ClusterFixture): 
       cluster.subscribe(key('other'), () => void heard.push('other'))
 
       await cluster.publish(channel)
-      await pause(30)
+      await Bun.sleep(30)
       stop()
       await cluster.publish(channel)
-      await pause(30)
+      await Bun.sleep(30)
 
       expect(heard.sort()).toEqual(['one', 'two', 'two'])
     })
@@ -81,7 +84,7 @@ export function describeClusterContract(name: string, fixture: ClusterFixture): 
 
       try {
         await cluster.publish(channel)
-        await pause(50)
+        await Bun.sleep(50)
       } finally {
         log.restore()
       }

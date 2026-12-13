@@ -2,8 +2,10 @@ import { noObservability }    from '../../../domain/observability/no-observabili
 import type { Observability } from '../../../domain/observability/observability'
 import type { Cluster }       from '../../cluster/cluster'
 import { MemoryCluster }      from '../../cluster/memory-cluster/memory-cluster'
-import { ConsoleLogger }      from '../../logs/console-logger/console-logger'
-import type { Logger }        from '../../logs/log-line'
+import { ConsoleLogger }      from '../log/log'
+import type { Logger }        from '../log/log'
+import { log }                from '../log/log'
+import { platformScope }      from '../platform-scope/platform-scope'
 
 export type PlatformOptions = {
   logger?: Logger | undefined
@@ -39,5 +41,16 @@ export class Platform {
 
   useObservability(observability: Observability): void {
     this.observabilityInUse = observability
+  }
+}
+
+/** How a platform observes a context's use cases: each runs in its scope, and each warning is said in its log too. */
+export function observedBy(platform: Platform): Observability {
+  return {
+    useCase: (call, run) => platformScope.run(platform, () => platform.observability.useCase(call, run)),
+    warn: (message, fields) => {
+      platformScope.run(platform, () => log.warn(message, fields))
+      platform.observability.warn(message, fields)
+    },
   }
 }

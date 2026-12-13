@@ -4,8 +4,8 @@ import { test }           from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase } from '../../../../adapters/database/memory/memory-database/memory-database'
 import { TestClock }      from '../../../testing/test-clock/test-clock'
-import type { InboxRow }  from '../inbox-row'
 import { DatabaseInbox }  from './database-inbox'
+import type { InboxRow }  from './database-inbox'
 
 describe('DatabaseInbox', () => {
   test('keeps each reaction in newt_inbox, by its event and queue, stamped by its clock', async () => {

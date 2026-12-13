@@ -1,7 +1,7 @@
-import type { LogLevel }  from '../../logs/log-line'
-import type { LogLine }   from '../../logs/log-line'
-import type { LogTarget } from '../log-target'
-import { unscopedLogs }   from '../unscoped-logs/unscoped-logs'
+import type { LogLevel }  from '../log/log'
+import type { LogLine }   from '../log/log'
+import type { LogTarget } from '../log/log'
+import { unscopedLogs }   from '../log/log'
 
 export type CapturedLines = {
   lines: LogLine[]

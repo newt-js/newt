@@ -1,9 +1,7 @@
 import type { Clock }         from '../../../../domain/clock/clock'
 import type { Cluster }       from '../../../cluster/cluster'
-import { checkRule }          from '../check-rule/check-rule'
-import { RateLimitCounter }   from '../rate-limit-counter/rate-limit-counter'
-import type { RateLimitRule } from '../rate-limit-rule'
 import { RateLimit }          from '../rate-limit/rate-limit'
+import type { RateLimitRule } from '../rate-limit/rate-limit'
 
 /** `<module>.<name>`. */
 const NAME = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/
@@ -11,11 +9,8 @@ const NAME = /^[a-z][A-Za-z0-9]*\.[a-z][A-Za-z0-9]*$/
 export class RateLimits {
 
   private readonly limits = new Map<string, RateLimit>()
-  readonly counter: RateLimitCounter
 
-  constructor(cluster: Cluster, context: string, private readonly clock: Clock) {
-    this.counter = new RateLimitCounter(cluster, context)
-  }
+  constructor(private readonly cluster: Cluster, private readonly context: string, private readonly clock: Clock) {}
 
   define(name: string, rule: RateLimitRule): RateLimit {
     if (!NAME.test(name)) {
@@ -24,8 +19,7 @@ export class RateLimits {
     if (this.limits.has(name)) {
       throw new Error(`Rate limit ${name} is defined twice`)
     }
-    checkRule(rule)
-    const limit = new RateLimit(name, rule, this.counter, this.clock)
+    const limit = new RateLimit(name, rule, this.cluster, this.context, this.clock)
     this.limits.set(name, limit)
     return limit
   }

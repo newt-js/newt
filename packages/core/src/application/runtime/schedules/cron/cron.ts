@@ -1,7 +1,3 @@
-import { cronFieldValues } from '../cron-field-values/cron-field-values'
-import { DAY }             from '../start-of-day/start-of-day'
-import { startOfDay }      from '../start-of-day/start-of-day'
-
 const FIELDS = [
   { name: 'minute', min: 0, max: 59 },
   { name: 'hour', min: 0, max: 23 },
@@ -10,7 +6,10 @@ const FIELDS = [
   { name: 'day of week', min: 0, max: 7 },
 ] as const
 
+type CronField = (typeof FIELDS)[number]
+
 const MINUTE = 60_000
+const DAY = 24 * 60 * MINUTE
 const SEARCH_DAYS = 366 * 28
 
 export class Cron {
@@ -30,7 +29,7 @@ export class Cron {
     if (parts.length !== 5) {
       throw new Error(`A cron expression has five fields (minute hour day-of-month month day-of-week): '${expression}' has ${parts.length}`)
     }
-    const [minutes, hours, days, months, weekdays] = parts.map((part, i) => cronFieldValues(part, FIELDS[i]!, expression))
+    const [minutes, hours, days, months, weekdays] = parts.map((part, i) => fieldValues(part, FIELDS[i]!, expression))
     if (weekdays!.has(7)) {
       weekdays!.add(0)
     }
@@ -88,4 +87,47 @@ export class Cron {
     }
     return undefined
   }
+}
+
+/** The values one field of a cron expression takes: numbers, lists, ranges, a star, and steps of each. */
+function fieldValues(part: string, field: CronField, expression: string): Set<number> {
+  const taken = new Set<number>()
+  const wrong = () => new Error(`'${part}' is not a ${field.name} (${field.min}-${field.max}) in the cron expression '${expression}'`)
+  const number = (text: string) => {
+    if (!/^\d+$/.test(text)) {
+      throw wrong()
+    }
+    const value = Number(text)
+    if (value < field.min || value > field.max) {
+      throw wrong()
+    }
+    return value
+  }
+  for (const item of part.split(',')) {
+    const [range, step, ...rest] = item.split('/')
+    if (rest.length > 0 || range === undefined) {
+      throw wrong()
+    }
+    const every = step === undefined ? 1 : number(step)
+    if (every < 1) {
+      throw wrong()
+    }
+    const [from, to] = range === '*'
+      ? [field.min, field.max]
+      : range.includes('-')
+        ? range.split('-').map(number) as [number, number]
+        : [number(range), step === undefined ? number(range) : field.max]
+    if (range.split('-').length > 2 || from > to) {
+      throw wrong()
+    }
+    for (let value = from; value <= to; value += every) {
+      taken.add(value)
+    }
+  }
+  return taken
+}
+
+/** The midnight in UTC of the day a time is in. */
+function startOfDay(time: number): number {
+  return Math.floor(time / DAY) * DAY
 }

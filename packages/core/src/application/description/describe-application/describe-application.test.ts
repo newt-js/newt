@@ -157,11 +157,15 @@ describe('describeApplication', () => {
         super('copy', base, deps)
       }
     }
-    new Copy_Module(shop, { billing: { tax: elsewhere }, changed: told })
+    const panel = { name: 'panel', [Symbol.for('@newt-js/core/context')]: true }
+    const paid = { name: 'tax.paid', [Symbol.for('@newt-js/core/event-emitter')]: true }
+    new Copy_Module(shop, { billing: { tax: elsewhere }, changed: told, taxes: { told, paid }, panel })
 
     expect(describeApplication([shop]).contexts[0]!.modules[0]!.deps).toEqual([
       { name: 'billing.tax', kind: 'module', target: 'billing/tax' },
       { name: 'changed', kind: 'events', target: null, events: ['tax.changed'] },
+      { name: 'taxes', kind: 'events', target: null, events: ['tax.changed', 'tax.paid'] },
+      { name: 'panel', kind: 'context', target: 'panel' },
     ])
   })
 
