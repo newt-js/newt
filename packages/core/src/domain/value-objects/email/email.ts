@@ -1,9 +1,16 @@
-import { z }            from 'zod'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { Text }         from '../text/text'
-import { InvalidEmail } from './invalid-email/invalid-email'
+import { ValidationError } from '../../errors/validation-error/validation-error'
+import { Text }            from '../text/text'
 
 const MAX_LENGTH = 254
+
+export class InvalidEmail extends ValidationError<{ email: string }> {
+  readonly code = 'invalid_email'
+  constructor(email: string) {
+    super(`'${email}' is not a valid email`, { email })
+  }
+}
 
 /** An email address, trimmed and in lower case. */
 export class Email extends Text {

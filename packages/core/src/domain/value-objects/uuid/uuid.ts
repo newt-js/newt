@@ -1,8 +1,15 @@
-import { z }           from 'zod'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { Text }        from '../text/text'
-import { InvalidUuid } from './invalid-uuid/invalid-uuid'
-import { uuidV7 }      from './uuid-v7/uuid-v7'
+import { ValidationError } from '../../errors/validation-error/validation-error'
+import { Text }            from '../text/text'
+import { uuidV7 }          from './uuid-v7/uuid-v7'
+
+export class InvalidUuid extends ValidationError<{ type: string }> {
+  readonly code = 'invalid_uuid'
+  constructor(type: string) {
+    super(`That is not a valid ${type}`, { type })
+  }
+}
 
 /** A UUID v7, the id an entity is given: each module's id extends it, `class OrderId extends Uuid`. */
 export class Uuid extends Text {

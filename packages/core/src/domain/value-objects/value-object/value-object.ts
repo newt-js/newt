@@ -1,7 +1,7 @@
 import { z }               from 'zod'
 // --------------------------------------------------------
 import type { KnownError } from '../../errors/known-error/known-error'
-import { InvalidValue }    from './invalid-value/invalid-value'
+import { ValidationError } from '../../errors/validation-error/validation-error'
 
 export type Primitive = string | number | boolean
 
@@ -13,6 +13,13 @@ type ValueClass = {
 }
 
 const schemas = new WeakMap<object, z.ZodType>()
+
+export class InvalidValue extends ValidationError<{ type: string }> {
+  readonly code = 'invalid_value'
+  constructor(type: string, value: unknown) {
+    super(`'${String(value)}' is not a valid ${type}`, { type })
+  }
+}
 
 /**
  * A value of the domain, to extend: its class says the rules of what it holds, `rules`, and holds the logic of it.
