@@ -8,6 +8,7 @@ import { ABORTED_GRACE_MS }  from '../../application/runtime/worker/worker'
 import { settlesWithin }     from '../../application/runtime/worker/worker'
 import type { ServeOptions } from './serve'
 import type { ServedSite }   from './serve'
+import { prefixOf }          from './serve'
 import { serveContexts }     from './serve'
 
 /** How contexts run: on signals or not, how long their stop may take, served or not, and on what with none. */
@@ -120,14 +121,6 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
   return running
 }
 
-/** A path as a prefix: it starts with /, and '/' is ''. */
-function prefixOf(name: string, path: string): string {
-  if (!path.startsWith('/')) {
-    throw new Error(`${name} is ${path}: a path starts with /`)
-  }
-  return path.replace(/\/+$/, '')
-}
-
 /**
  * Where a context answers, by what is given, then by `.env`, `<CONTEXT>_HOST`, `<CONTEXT>_APP` and `<CONTEXT>_API`,
  * and else at /<context> and /<context>/api, at any host. At a host of its own, its app is at the root unless it says.
@@ -140,8 +133,8 @@ export function siteOf(context: string, given: Partial<Site> = {}): Site {
   return {
     ...(host ? { host: host.toLowerCase() } : {}),
     ...(given.subdomains ? { subdomains: true } : {}),
-    app: prefixOf(`${env}_APP`, app),
-    api: prefixOf(`${env}_API`, api),
+    app: prefixOf(app, `${env}_APP`),
+    api: prefixOf(api, `${env}_API`),
   }
 }
 

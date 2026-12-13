@@ -6,12 +6,21 @@ import { test }                from 'bun:test'
 // --------------------------------------------------------
 import { ConcurrencyConflict } from '../../../errors/errors'
 import { StaleVersion }        from '../../../errors/errors'
+import type { Records }        from '../../records'
 import { TextWithNul }         from '../../records'
 import { GuardTimeout }        from '../../transactions/transactions'
 import { TransactionSpoiled }  from '../../transactions/transactions'
-import type { ContractRow }    from '../records-fixture'
-import type { RecordsFixture } from '../records-fixture'
-import type { RecordsWorld }   from '../records-fixture'
+import type { Transactions }   from '../../transactions/transactions'
+
+export type ContractRow = { id: string, version: number, name: string, size: number, tag: string | null }
+
+export type RecordsWorld = { records: Records<ContractRow>, transactions: Transactions }
+
+export type RecordsFixture = {
+  serial?: boolean | undefined
+  open(): Promise<RecordsWorld>
+  close?(world: RecordsWorld): Promise<void>
+}
 
 export function describeRecordsContract(name: string, fixture: RecordsFixture): void {
   describe(`${name} keeps the Records and Transactions contract`, () => {

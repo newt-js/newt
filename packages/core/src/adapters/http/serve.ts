@@ -206,9 +206,10 @@ export function proxyTo(target: string): (request: Request, server: Bun.Server<u
 }
 
 /** A path as a prefix: without its trailing slashes, '' for the root. */
-function prefixOf(path: string): string {
+/** A path as a prefix: it starts with /, and '/' is ''. `name` says whose it is, when it does not. */
+export function prefixOf(path: string, name = 'A frontend\'s path'): string {
   if (!path.startsWith('/')) {
-    throw new Error(`A frontend's path starts with /: ${path}`)
+    throw new Error(`${name} is ${path}: a path starts with /`)
   }
   return path.replace(/\/+$/, '')
 }
