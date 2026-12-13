@@ -1,3 +1,5 @@
+import { urlComponent }        from '@newt-js/html'
+// --------------------------------------------------------
 import type { BoundedContext } from '../../../../application/context/bounded-context/bounded-context'
 import type { RouteAt }        from '../../../../application/http/router/route-options'
 import type { LivePages }      from '../live/live'
@@ -38,8 +40,8 @@ export function takeName(setup: PagesSetup, name: string, what: string): void {
 }
 
 /**
- * A path as it is registered, `:params` in it, with their values: escaped as a URL's. One it is not given stops it,
- * naming it.
+ * A path as it is registered, `:params` in it, with their values: escaped as a URL's, and `'`, `(`, `)`, `!`, `*` and `~`
+ * too, so no value ends the string of an expression it is in. One it is not given stops it, naming it.
  */
 export function filled(path: string, params: Record<string, string>, what: string): string {
   return path.replace(/:(\w+)/g, (_, name: string) => {
@@ -47,6 +49,6 @@ export function filled(path: string, params: Record<string, string>, what: strin
     if (value === undefined) {
       throw new Error(`${what} is at ${path}, but no ${name} was given: pass it in params, as { params: { ${name} } }`)
     }
-    return encodeURIComponent(value)
+    return urlComponent(value)
   })
 }

@@ -1,3 +1,5 @@
+import { urlComponent }     from '@newt-js/html'
+import { urlLiteral }       from '@newt-js/html'
 import type { z }           from 'zod'
 // --------------------------------------------------------
 import { MalformedBody }    from '../../../../application/http/errors'
@@ -196,7 +198,7 @@ export function formIdAt(name: string): string {
  * `~` too, which a URL keeps as they are, and which would end the expression's string, and run what follows.
  */
 export function queryValueOf(value: unknown): string {
-  return encodeURIComponent(JSON.stringify(value)).replace(/['()!*~]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+  return urlComponent(JSON.stringify(value))
 }
 
 /** What an action takes, as its schema reads it: the props of a form, a button's input. */
@@ -237,7 +239,7 @@ export function post<A extends AnyAction>(action: A, { params, input, done, form
     ...input === undefined ? [] : [`${INPUT}=${queryValueOf(input)}`],
     ...done === undefined ? [] : [`${DONE}=${queryValueOf(done)}`],
   ].join('&')
-  return `@post('${path}${query === '' ? '' : `?${query}`}')`
+  return `@post(${urlLiteral(`${path}${query === '' ? '' : `?${query}`}`)})`
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { Html }           from '@newt-js/html'
+import { urlLiteral }          from '@newt-js/html'
 import { z }                   from 'zod'
 // --------------------------------------------------------
 import { MalformedBody }       from '../../../../application/http/errors'
@@ -233,7 +234,7 @@ export async function paintRegion(definition: RegionDefinition, given: unknown, 
   const one = `'&amp;${KEY}=' + evt.detail.key + (el.querySelector('[${ITEM}=&quot;' + evt.detail.key + '&quot;]') ? '&amp;${PRESENT}' : '')`
   const other = `el.querySelector('[${ITEM}]:not([${ITEM}=&quot;' + evt.detail.key + '&quot;])')`
   const listening = on.length > 0
-    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get('${endpoint}?' + (el.dataset.pinned ?? '') + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
+    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get(${urlLiteral(`${endpoint}?`).replaceAll('&', '&amp;')} + (el.dataset.pinned ?? '') + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
     : ''
   return new Html(`<${opening[1]} id="${name}"${pins}${listening}${opening[2]}>${painted.slice(opening[0].length)}`)
 }
@@ -291,7 +292,7 @@ export function refresh<S extends Signals>(region: Region<S>, { append = false, 
 
 /** `@get` of a region's endpoint with this query, and what its page gave it, as its element keeps it. */
 function asking(name: string, path: string, query: string[]): string {
-  return `@get('${path}?${query.join('&')}' + (document.getElementById('${name}')?.dataset.pinned ?? ''))`
+  return `@get(${urlLiteral(`${path}?${query.join('&')}`)} + (document.getElementById('${name}')?.dataset.pinned ?? ''))`
 }
 
 /** The attribute that marks the row that asks for a region's next page: what that page, once it comes, takes the place of. */

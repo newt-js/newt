@@ -401,3 +401,53 @@ describe('pagesAt', () => {
     await expect(pagesAt(import.meta.dir, '', { styles: ['/nowhere/base.css'] })).rejects.toThrow('The pages\' styles name /nowhere/base.css, which is not there')
   })
 })
+
+describe('pagesAt, what a value puts in an expression', () => {
+  /** Every value a param could be given to end the string of an expression, the expression, or its attribute. */
+  const HOSTILE = ['x\')(alert(1))(\'', 'a"b', 'a\\b', '</script><script>alert(1)</script>', 'a\nb', 'a)b']
+
+  /** The strings of the `@get('…')` and `@post('…')` of a page, as the browser reads its attributes: each a URL's plain characters alone. */
+  function expressionStrings(html: string): string[] {
+    const attributes = [...html.matchAll(/\s(data-[\w:.-]+)="([^"]*)"/g)].map(([, , value]) => value!.replace(/&#39;/g, '\'').replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'))
+    return attributes.flatMap(value => [...value.matchAll(/@(?:get|post)\(('[^']*')/g)].map(([, literal]) => literal!))
+  }
+
+  test('a param of the page, of its region or of its action never ends their strings: live, refresh, repaint and post', async () => {
+    const touch = action('touch', { input: z.object({ id: z.string() }), run: () => undefined })
+    const sheet = region('sheet', {
+      on: ['x.*'],
+      signals: z.object({}),
+      render: (_signals, { params }: RegionProps) => new Html(`<div>${params['id']!.length}</div>`),
+    })
+    const { refresh } = await import('../region/region')
+    const { post } = await import('../action/action')
+    const router = await pagesAt(await folderOf({}), '', { context: contextOf() })
+    const one = router.group('/things/:id')
+    one.get('', page(async ({ live }) => {
+      const { Document } = await import('@newt-js/html')
+      const painted = await sheet({})
+      return Document({ lang: 'en', title: 't', datastar: '/d.js', live, children: new Html(`${painted}<button data-on:click="${post(touch).replaceAll('\'', '&#39;')}"></button><input data-on:input="${refresh(sheet).replaceAll('\'', '&#39;')}">`) })
+    }))
+    one.get('/sheet', sheet)
+    one.post('/touch', touch)
+
+    for (const value of HOSTILE) {
+      const html = await (await router.answer(new Request(`http://ws.test/things/${encodeURIComponent(value)}`))!).text()
+      const strings = expressionStrings(html)
+      expect(strings, value).toHaveLength(4)
+      for (const literal of strings) {
+        expect(literal, value).toMatch(/^'[A-Za-z0-9\-._/?=&%:,;@+]*'$/)
+      }
+      expect(strings[0], value).toContain(`/things/${encodeURIComponent(value).replace(/['()!*~]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)}`)
+    }
+  })
+
+  test('the page as it is asked for, its path raw, is live at its route\'s path, its params escaped', async () => {
+    const router = await pagesAt(await folderOf({}), '')
+    router.group('/contacts/:id').get('', page(({ live }) => new Html(`<p>${live}</p>`)))
+
+    const html = await (await router.answer(new Request('http://ws.test/contacts/x\')(alert(document.domain))(\''))!).text()
+
+    expect(html).toBe('<p>/contacts/x%27%29%28alert%28document.domain%29%29%28%27?newt-live</p>')
+  })
+})

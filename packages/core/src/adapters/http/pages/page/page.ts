@@ -8,6 +8,7 @@ import type { Actor }       from '../../../../domain/actor/actor'
 import { htmlAnswer }       from '../html-answer/html-answer'
 import { currentPage }      from '../page-scope/page-scope'
 import { inPage }           from '../page-scope/page-scope'
+import { filled }           from '../pages-setup/pages-setup'
 import { setupAt }          from '../pages-setup/pages-setup'
 import { urlSignalsOf }     from '../region/region'
 import { withUrlSignals }   from '../region/region'
@@ -59,7 +60,9 @@ export function page<Modules = PageModules>(paint: (props: PageProps<Modules>) =
     const setup = setupAt(at, 'A page')
     return async request => {
       const url = new URL(request.url)
-      const props: PageProps = { ...currentPage()!, live: `${url.pathname}?${LIVE}` }
+      // Its own path, from its route's, its params escaped: never the path as it was asked for, which goes into its
+      // <Document>'s expression as it is.
+      const props: PageProps = { ...currentPage()!, live: `${filled(at.path, request.params as Record<string, string>, 'A page')}?${LIVE}` }
       if (url.searchParams.has(LIVE)) {
         return setup.live.stream(url.pathname.slice(setup.prefix.length) || '/', props)
       }
