@@ -9,12 +9,13 @@ type MessageId = 'componentData' | 'oneUseCase' | 'pageChanges'
 /** What a use case that only reads is called: what a page and a region may ask a module. */
 const READS = /^(get|find|list|paginate|search|count|exists|has|read|load|of|at|by)([A-Z]|$)/
 
-/** What a file of pages is, by its name: one that answers with data, an action, or a component painted with props. */
+/** What a file of pages is, by its name: one that answers with data, an action, a component painted with props, or what registers them. */
 function roleOf(file: string): 'reads' | 'action' | 'component' | 'frame' {
   const base = file.split('/').at(-1)!
-  if (base === 'page.tsx' || base.endsWith('.region.tsx')) return 'reads'
+  if (base.endsWith('.page.tsx') || base.endsWith('.region.tsx')) return 'reads'
   if (base.endsWith('.action.ts')) return 'action'
-  if (base === 'layout.tsx' || base === 'guard.ts') return 'frame'
+  // What registers them, and what they share, as a guard: not a piece that paints.
+  if (base.endsWith('.ts')) return 'frame'
   return 'component'
 }
 
