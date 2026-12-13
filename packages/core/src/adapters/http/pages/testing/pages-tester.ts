@@ -1,9 +1,13 @@
-import type { HttpRouter } from '../../../../application/http/router/http-router'
-import type { AnyAction }  from '../action/action'
-import type { InputOf }    from '../action/action'
-import { post }            from '../action/action'
-import type { Region }     from '../region/region'
-import { refresh }         from '../region/region'
+import type { HttpRouter }   from '../../../../application/http/router/http-router'
+import type { AnyAction }    from '../action/action'
+import type { InputOf }      from '../action/action'
+import { post }              from '../action/action'
+import { signalsNameOf }     from '../action/action'
+import { inPage }            from '../page-scope/page-scope'
+import type { PageProps }    from '../page/page'
+import { LIVE }              from '../page/page'
+import type { Region }       from '../region/region'
+import { refresh }           from '../region/region'
 
 /** One of Datastar's events, as an answer sends it: its name, and each of its lines of data by their first word. */
 export type SentEvent = { event: string, data: Record<string, string> }
@@ -38,18 +42,18 @@ export type PagesTester = {
   open(path: string): Promise<string>
   /** What a request answers, as it is: a status, a redirect. */
   answer(path: string, init?: RequestInit): Promise<Response>
-  /** A region painted on its own with these signals, as Datastar asks for it: its element. */
-  region(region: Region<any>, signals?: Record<string, unknown>): Promise<string>
+  /** A region painted on its own with these signals, as Datastar asks for it: its element. Its path's params, in `params`. */
+  region(region: Region<any>, signals?: Record<string, unknown>, options?: { params?: Record<string, string> }): Promise<string>
   /**
    * One item of a region painted alone, as an event that names its key has a page ask for it: whether the page has it
    * already, `present`. What it answers, read: its item, where it goes, or nothing.
    */
-  item(region: Region<any>, key: string, signals?: Record<string, unknown>, options?: { present?: boolean }): Promise<SentEvent[]>
+  item(region: Region<any>, key: string, signals?: Record<string, unknown>, options?: { present?: boolean, params?: Record<string, string> }): Promise<SentEvent[]>
   /**
    * An action sent as its form sends it, with its input as its form's signals; with `form: false`, as a button sends it,
    * its input in its post. What it answered, read.
    */
-  action<A extends AnyAction>(action: A, input: Partial<InputOf<A>>, options?: { form?: boolean, done?: Record<string, unknown> }): Promise<ActionAnswer>
+  action<A extends AnyAction>(action: A, input: Partial<InputOf<A>>, options?: { form?: boolean, done?: Record<string, unknown>, params?: Record<string, string> }): Promise<ActionAnswer>
   /** A page kept open, its live stream with it. */
   live(path: string): Promise<LivePage>
 }
@@ -77,6 +81,14 @@ function textOf(html: string): string {
 function pathOf(expression: string): string {
   return /@(?:get|post)\('([^']+)'/.exec(expression)![1]!.replace(/\?$/, '')
 }
+
+/** What a test reads as a page painted with these params: where a region or an action is, its params filled. */
+function asIn<T>(params: Record<string, string>, read: () => T): T {
+  return inPage({ params } as PageProps, read)
+}
+
+/** What Datastar says with each request it sends: what has a guard's redirect load the page again. */
+const FROM_DATASTAR = { 'datastar-request': 'true' }
 
 /**
  * The pages of a router, as a test reads them: short, the same in every test. `pagesTester(await pagesAt(…))`.
@@ -108,26 +120,26 @@ export function pagesTester(router: HttpRouter, { headers = {} }: PagesTesterOpt
       }
       return html
     },
-    async item(region, key, signals = {}, { present = false } = {}) {
-      const path = pathOf(refresh(region))
+    async item(region, key, signals = {}, { present = false, params = {} } = {}) {
+      const path = pathOf(asIn(params, () => refresh(region)))
       const query = `key=${encodeURIComponent(key)}${present ? '&present' : ''}&datastar=${encodeURIComponent(JSON.stringify(signals))}`
-      return eventsOf(await (await answer(`${path}?${query}`)).text())
+      return eventsOf(await (await answer(`${path}?${query}`, { headers: FROM_DATASTAR })).text())
     },
-    async region(region, signals = {}) {
-      const path = pathOf(refresh(region))
-      const events = eventsOf(await (await answer(`${path}?datastar=${encodeURIComponent(JSON.stringify(signals))}`)).text())
+    async region(region, signals = {}, { params = {} } = {}) {
+      const path = pathOf(asIn(params, () => refresh(region)))
+      const events = eventsOf(await (await answer(`${path}?datastar=${encodeURIComponent(JSON.stringify(signals))}`, { headers: FROM_DATASTAR })).text())
       const painted = events.find(each => each.event === 'datastar-patch-elements')
       if (painted === undefined) {
         throw new Error(`The region at ${path} painted nothing: ${JSON.stringify(events)}`)
       }
       return painted.data['elements']!
     },
-    async action(action, input, { form = true, done } = {}) {
-      const name = pathOf(post(action)).split('/').at(-1)!
-      const path = pathOf(post(action, { form, ...form ? {} : { input }, ...done === undefined ? {} : { done } }))
+    async action(action, input, { form = true, done, params = {} } = {}) {
+      const name = signalsNameOf(action)
+      const path = pathOf(post(action, { params, form, ...form ? {} : { input }, ...done === undefined ? {} : { done } }))
       const answered = await answer(path, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' },
+        headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', ...FROM_DATASTAR },
         body: JSON.stringify(form ? { [name]: input } : {}),
       })
       const events = answered.headers.get('content-type') === 'text/event-stream' ? eventsOf(await answered.text()) : []
@@ -146,7 +158,7 @@ export function pagesTester(router: HttpRouter, { headers = {} }: PagesTesterOpt
     },
     async live(path) {
       const closing = new AbortController()
-      const stream = await answer(`${prefix}/_newt/live${path === '/' ? '' : path}`, { signal: closing.signal })
+      const stream = await answer(`${prefix}${path === '/' && prefix !== '' ? '' : path}?${LIVE}`, { signal: closing.signal, headers: FROM_DATASTAR })
       if (stream.headers.get('content-type') !== 'text/event-stream') {
         throw new Error(`${path} has no live stream: it answers ${stream.status}`)
       }

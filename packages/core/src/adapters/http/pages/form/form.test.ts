@@ -7,8 +7,7 @@ import { ConflictError }      from '../../../../domain/errors/errors'
 import { UnauthorizedError }  from '../../../../domain/errors/errors'
 import { ValidationError }    from '../../../../domain/errors/errors'
 import { action }             from '../action/action'
-import { actionServedAt }     from '../action/action'
-import { definitionOfAction } from '../action/action'
+import { pagesAt }            from '../pages-at/pages-at'
 import { FieldError }         from './form'
 import { Form }               from './form'
 import { errorEvents }        from './form'
@@ -39,20 +38,27 @@ class SignInAgain extends UnauthorizedError {
 }
 
 describe('Form', () => {
-  test('a form posts to its action through Datastar, with an id from its path and an alert of its own at its end', async () => {
-    const create = action(Create, () => undefined)
-    actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
+  test('a form posts to its action through Datastar, with an id from its name and an alert of its own at its end', async () => {
+    const create = action('create-contact', { input: Create, run: () => undefined })
+    ;(await pagesAt(import.meta.dir, '')).post('/contacts', create)
     const done = encodeURIComponent('{"createContact":{}}')
 
     expect((await Form({ action: create, children: 'fields' })).toString()).toBe(
-      `<form id="form-contacts-create-contact-createContact" data-signals:create-contact="{}" data-on:submit__prevent="@post(&#39;/_newt/actions/contacts/create-contact/createContact?form&amp;done=${done}&#39;)">`
+      `<form id="form-create-contact" data-signals:create-contact="{}" data-on:submit__prevent="@post(&#39;/contacts?form&amp;done=${done}&#39;)">`
       + 'fields<p role="alert" data-error-for="_form"><span></span></p></form>',
     )
   })
 
+  test('the params of its action\'s path are those it is given', async () => {
+    const rename = action('rename-contact', { input: Create, run: () => undefined })
+    ;(await pagesAt(import.meta.dir, '')).post('/contacts/:contactId/rename', rename)
+
+    expect((await Form({ action: rename, params: { contactId: 'c-1' }, children: '' })).toString()).toContain('@post(&#39;/contacts/c-1/rename?form')
+  })
+
   test('its signals are its own, under its action\'s name; done, they go back to what they started with, and the page takes the rest', async () => {
-    const create = action(Create, () => undefined)
-    actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
+    const create = action('create-contact', { input: Create, run: () => undefined })
+    ;(await pagesAt(import.meta.dir, '')).post('/contacts', create)
     const form = (await Form({ action: create, initial: { kind: 'person', name: '' }, done: { creating: false }, children: '' })).toString()
 
     expect(form).toContain('data-signals:create-contact="{&quot;kind&quot;:&quot;person&quot;,&quot;name&quot;:&quot;&quot;}"')
