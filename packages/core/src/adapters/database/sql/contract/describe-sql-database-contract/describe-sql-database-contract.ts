@@ -1,31 +1,58 @@
-import { afterEach }               from 'bun:test'
-import { beforeEach }              from 'bun:test'
-import { describe }                from 'bun:test'
-import { expect }                  from 'bun:test'
-import { test }                    from 'bun:test'
-import { mkdtemp }                 from 'node:fs/promises'
-import { rm }                      from 'node:fs/promises'
-import { tmpdir }                  from 'node:os'
-import { join }                    from 'node:path'
+import { afterEach }           from 'bun:test'
+import { beforeEach }          from 'bun:test'
+import { describe }            from 'bun:test'
+import { expect }              from 'bun:test'
+import { test }                from 'bun:test'
+import { mkdtemp }             from 'node:fs/promises'
+import { rm }                  from 'node:fs/promises'
+import { tmpdir }              from 'node:os'
+import { join }                from 'node:path'
 // --------------------------------------------------------
-import { ContextBase }             from '../../../../../application/context/context-base/context-base'
-import { Platform }                from '../../../../../application/platform/platform/platform'
-import { ConcurrencyConflict }     from '../../../../../domain/errors/concurrency-conflict/concurrency-conflict'
-import { DuplicateValue }          from '../../../../../domain/errors/duplicate-value/duplicate-value'
-import { StaleVersion }            from '../../../../../domain/errors/stale-version/stale-version'
-import type { Records }            from '../../../../../domain/repository/records/records'
-import { GuardTimeout }            from '../../../../../domain/repository/transactions/guard-timeout/guard-timeout'
-import { TransactionSpoiled }      from '../../../../../domain/repository/transactions/transaction-spoiled/transaction-spoiled'
-import { uuidV7 }                  from '../../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import { TransactionConflict }     from '../../transactions/transaction-conflict/transaction-conflict'
-import { item }                    from '../item/item'
-import { pause }                   from '../pause/pause'
-import { quietCluster }            from '../quiet-cluster/quiet-cluster'
-import type { ItemRow }            from '../sql-database-fixture'
-import type { SqlDatabaseFixture } from '../sql-database-fixture'
-import type { SqlDatabaseWorld }   from '../sql-database-fixture'
+import { ContextBase }         from '../../../../../application/context/context-base/context-base'
+import type { Database }       from '../../../../../application/database/database'
+import { Platform }            from '../../../../../application/platform/platform/platform'
+import { ConcurrencyConflict } from '../../../../../domain/errors/concurrency-conflict/concurrency-conflict'
+import { DuplicateValue }      from '../../../../../domain/errors/duplicate-value/duplicate-value'
+import { StaleVersion }        from '../../../../../domain/errors/stale-version/stale-version'
+import type { Records }        from '../../../../../domain/repository/records/records'
+import { GuardTimeout }        from '../../../../../domain/repository/transactions/guard-timeout/guard-timeout'
+import { TransactionSpoiled }  from '../../../../../domain/repository/transactions/transaction-spoiled/transaction-spoiled'
+import { uuidV7 }              from '../../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
+import type { Migrations }     from '../../migrations/migrations'
+import type { SqlRow }         from '../../sql-dialect/sql-dialect'
+import { TransactionConflict } from '../../transaction-conflict/transaction-conflict'
+
+type SqlTestDatabase = Database & {
+  readonly migrations: Migrations
+  query(sql: string, params?: unknown[]): Promise<SqlRow[]>
+}
+
+type SqlDatabaseWorld = {
+  database: SqlTestDatabase
+  twin(): Promise<SqlTestDatabase>
+}
+
+type SqlDatabaseFixture = {
+  open(migrations?: string): Promise<SqlDatabaseWorld>
+  close(world: SqlDatabaseWorld): Promise<void>
+  concurrent: boolean
+}
+
+type ItemRow = {
+  id: string
+  version: number
+  name: string | null
+  code: string
+  active: boolean
+  data: unknown
+  amount: number | null
+}
 
 const NOTE_TABLE = 'CREATE TABLE note (n INTEGER NOT NULL)'
+
+const item = (id: string, over: Partial<Omit<ItemRow, 'id' | 'version'>> = {}) => ({ id, name: id, code: id, active: true, data: null, amount: null, ...over })
+
+const pause = (ms = 20) => Bun.sleep(ms)
 
 export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFixture): void {
   describe(`${name} keeps what a SQL database promises`, () => {
@@ -421,7 +448,7 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
     })
 
     test('the engine runs on it: a job published in a transaction runs once it commits, and goes with it if it rolls back', async () => {
-      const base = new ContextBase({ name: 'shop', platform: new Platform({ cluster: quietCluster() }), database: world.database })
+      const base = new ContextBase({ name: 'shop', platform: new Platform(), database: world.database })
       const mailed: unknown[] = []
       base.bus.subscribe('order.placed', event => void mailed.push(event.payload), { strategy: 'handler', queue: 'mailer.send_on_order.placed' })
 
@@ -513,6 +540,34 @@ export function describeSqlDatabaseContract(name: string, fixture: SqlDatabaseFi
         await Bun.write(join(folder, '00002_half_up.sql'), 'INSERT INTO note (n) VALUES (1);')
         expect(await own.database.migrations.up()).toEqual(['00002_half'])
         expect(await own.database.query('SELECT n FROM note')).toEqual([{ n: 1 }])
+      })
+
+      test('a change of line ends alone is no change to an applied migration', async () => {
+        await Bun.write(join(folder, '00002_other_up.sql'), 'CREATE TABLE other (\n  n INTEGER\n)\n')
+        await Bun.write(join(folder, '00002_other_down.sql'), 'DROP TABLE other')
+        await own.database.migrations.up()
+
+        await Bun.write(join(folder, '00002_other_up.sql'), 'CREATE TABLE other (\r\n  n INTEGER\r\n)\r\n')
+
+        expect((await own.database.migrations.status()).changed).toEqual([])
+        expect(await own.database.migrations.up()).toEqual([])
+      })
+
+      test('refuses a migrations folder that is not there, a number taken twice, a half missing, or a file not named as one', async () => {
+        const refused = async (files: string[], message: string) => {
+          const odd = await mkdtemp(join(tmpdir(), 'newt-migrations-'))
+          try {
+            await Promise.all(files.map(file => Bun.write(join(odd, file), 'SELECT 1')))
+            await expect(fixture.open(odd)).rejects.toThrow(message)
+          } finally {
+            await rm(odd, { recursive: true, force: true })
+          }
+        }
+
+        await expect(fixture.open(join(tmpdir(), 'newt-no-such-folder'))).rejects.toThrow('cannot be read')
+        await refused(['00001_a_up.sql', '00001_a_down.sql', '00001_b_up.sql', '00001_b_down.sql'], 'Migrations 00001_a and 00001_b have the same number')
+        await refused(['00001_a_up.sql'], 'Migration 00001_a is missing its down file')
+        await refused(['0020_x_up.sql', '0020_x_down.sql'], 'Migration 0020_x_down.sql is not named as one, 00001_name_up.sql: it would never run')
       })
     })
 

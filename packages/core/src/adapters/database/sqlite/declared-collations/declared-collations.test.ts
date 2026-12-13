@@ -31,4 +31,15 @@ describe('declaredCollations', () => {
 
     expect(declaredCollations(sql)).toEqual([])
   })
+
+  test('reads every way SQLite quotes a name, undoubling a quote inside it, and skips a comment left open', () => {
+    const sql = 'CREATE TABLE t ("a""b" TEXT COLLATE NOCASE, \'c\'\'d\' TEXT COLLATE NOCASE, `e``f` TEXT COLLATE RTRIM, [g] TEXT COLLATE NOCASE) /* open'
+
+    expect(declaredCollations(sql)).toEqual([
+      { column: 'a"b', collation: 'NOCASE' },
+      { column: "c'd", collation: 'NOCASE' },
+      { column: 'e`f', collation: 'RTRIM' },
+      { column: 'g', collation: 'NOCASE' },
+    ])
+  })
 })

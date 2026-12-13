@@ -1,139 +1,70 @@
-import { AsyncLocalStorage }   from 'node:async_hooks'
-// --------------------------------------------------------
-import type { GuardOptions }   from '../../../../domain/repository/transactions/guard-options'
-import type { SaveInProgress } from '../../../../domain/repository/transactions/save-in-progress'
-import { TransactionSpoiled }  from '../../../../domain/repository/transactions/transaction-spoiled/transaction-spoiled'
-import type { Transactions }   from '../../../../domain/repository/transactions/transactions'
-import { runEach }             from '../run-each/run-each'
+import type { GuardOptions }     from '../../../../domain/repository/transactions/guard-options'
+import type { Transactions }     from '../../../../domain/repository/transactions/transactions'
+import { Lane }                  from '../transaction-scope/transaction-scope'
+import { TransactionScope }      from '../transaction-scope/transaction-scope'
+import type { TransactionSteps } from '../transaction-scope/transaction-scope'
 
-export type Staged = { apply(): void }
+/** What a transaction changed of each map of rows, by id (undefined, deleted): kept apart until it commits. */
+type Staged = Map<Map<string, unknown>, Map<string, unknown>>
 
-type Transaction = {
-  open: boolean
-  saves: Set<string>
-  staged: Map<object, Staged>
-  committed: (() => void)[]
-  rolledBack: (() => void)[]
-  spoiled?: { cause: unknown } | undefined
-}
+/** Transactions in memory, one at a time: what one changes is seen inside it only, until it commits. */
+export class MemoryTransactions extends TransactionScope<Staged> implements Transactions {
 
-const ENDED = 'This call belongs to a transaction that has ended: it came after the transaction committed or rolled back (a call left unawaited, or a branch of a Promise.all still running when another threw). Await every call inside a transaction.'
-
-export class MemoryTransactions implements Transactions {
-
-  private readonly current = new AsyncLocalStorage<Transaction>()
-  private readonly saving = new AsyncLocalStorage<SaveInProgress>()
-  private queue: Promise<void> = Promise.resolve()
-
-  get inTransaction(): boolean {
-    return this.open !== undefined
-  }
-
-  run<T>(fn: () => T | Promise<T>): Promise<T> {
-    return this.enter(fn, false)
-  }
-
-  save<T>(fn: (save: SaveInProgress) => Promise<T>): Promise<T> {
-    return this.enter(() => {
-      const save: SaveInProgress = { modules: this.open!.saves, read: new Set() }
-      return this.saving.run(save, () => fn(save))
-    }, true)
+  constructor() {
+    super({ lane: new Lane() })
   }
 
   async guard(_keys: string[], _options?: GuardOptions): Promise<void> {
     this.assertNotEnded()
-    if (!this.open) {
+    if (!this.inTransaction) {
       throw new Error('A guard is taken inside a transaction')
     }
   }
 
-  afterCommit(fn: () => void): void {
-    this.assertNotEnded()
-    const transaction = this.open
-    if (transaction) {
-      transaction.committed.push(fn)
-    } else {
-      fn()
-    }
-  }
-
-  afterRollback(fn: () => void): void {
-    this.open?.rolledBack.push(fn)
-  }
-
-  reading(records: string): void {
-    this.saving.getStore()?.read.add(records)
-  }
-
-  assertNotEnded(): void {
-    if (this.current.getStore()?.open === false) {
-      throw new Error(ENDED)
-    }
-  }
-
-  staged<S extends Staged>(owner: object, start: () => S): S | undefined {
-    const transaction = this.open
-    if (!transaction) {
+  /** The changes the transaction in progress makes to these rows; none outside one. */
+  changes<V>(rows: Map<string, V>): Map<string, V | undefined> | undefined {
+    const staged = this.state
+    if (!staged) {
       return undefined
     }
-    let staged = transaction.staged.get(owner)
-    if (!staged) {
-      staged = start()
-      transaction.staged.set(owner, staged)
+    let changes = staged.get(rows)
+    if (!changes) {
+      changes = new Map()
+      staged.set(rows, changes)
     }
-    return staged as S
+    return changes as Map<string, V | undefined>
   }
 
-  private get open(): Transaction | undefined {
-    const transaction = this.current.getStore()
-    return transaction?.open ? transaction : undefined
-  }
-
-  private async enter<T>(fn: () => T | Promise<T>, allOrNone: boolean): Promise<T> {
-    const joined = this.open
-    if (joined) {
-      if (!allOrNone) {
-        return fn()
-      }
-      try {
-        return await fn()
-      } catch (error) {
-        joined.spoiled ??= { cause: error }
-        throw error
+  /** These rows as the transaction in progress sees them. */
+  view<V>(rows: Map<string, V>): Map<string, V> {
+    const changes = this.changes(rows)
+    if (!changes?.size) {
+      return rows
+    }
+    const seen = new Map(rows)
+    for (const [id, row] of changes) {
+      if (row === undefined) {
+        seen.delete(id)
+      } else {
+        seen.set(id, row)
       }
     }
-    this.assertNotEnded()
-    const transaction: Transaction = { open: true, saves: new Set(), staged: new Map(), committed: [], rolledBack: [] }
-    const result = await this.inTurn(async () => {
-      let value: T
-      try {
-        value = await this.current.run(transaction, fn)
-      } catch (error) {
-        this.rollBack(transaction)
-        throw error
-      }
-      if (transaction.spoiled) {
-        this.rollBack(transaction)
-        throw new TransactionSpoiled(transaction.spoiled.cause)
-      }
-      transaction.open = false
-      for (const staged of transaction.staged.values()) {
-        staged.apply()
-      }
-      return value
-    })
-    runEach(transaction.committed, 'a callback after a commit failed; the transaction is committed')
-    return result
+    return seen
   }
 
-  private inTurn<T>(fn: () => Promise<T>): Promise<T> {
-    const turn = this.queue.then(fn)
-    this.queue = turn.then(() => {}, () => {})
-    return turn
-  }
-
-  private rollBack(transaction: Transaction): void {
-    transaction.open = false
-    runEach(transaction.rolledBack.reverse(), 'a callback after a rollback failed; the transaction is rolled back')
+  protected started(): { state: Staged, steps: TransactionSteps } {
+    const staged: Staged = new Map()
+    const commit = () => {
+      for (const [rows, changes] of staged) {
+        for (const [id, row] of changes) {
+          if (row === undefined) {
+            rows.delete(id)
+          } else {
+            rows.set(id, row)
+          }
+        }
+      }
+    }
+    return { state: staged, steps: { begin: () => {}, commit, rollback: () => {} } }
   }
 }

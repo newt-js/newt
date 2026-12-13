@@ -1,5 +1,6 @@
 import { Database as SqliteConnection } from 'bun:sqlite'
 import type { SQLQueryBindings }        from 'bun:sqlite'
+import { realpathSync }                 from 'node:fs'
 import { mkdir }                        from 'node:fs/promises'
 import { rm }                           from 'node:fs/promises'
 import { tmpdir }                       from 'node:os'
@@ -12,35 +13,47 @@ import type { Records }                 from '../../../../domain/repository/reco
 import type { StoredRow }               from '../../../../domain/repository/records/stored-row'
 import type { GuardOptions }            from '../../../../domain/repository/transactions/guard-options'
 import type { SaveInProgress }          from '../../../../domain/repository/transactions/save-in-progress'
-import { assertCodePointText }          from '../../sql/dialect/odd-text/odd-text'
-import type { SqlRow }                  from '../../sql/dialect/sql-run'
-import type { SqlRun }                  from '../../sql/dialect/sql-run'
+import { Lane }                         from '../../memory/transaction-scope/transaction-scope'
+import { TransactionScope }             from '../../memory/transaction-scope/transaction-scope'
+import type { TransactionSteps }        from '../../memory/transaction-scope/transaction-scope'
 import { databaseMigrations }           from '../../sql/migrations/database-migrations/database-migrations'
+import { migrated }                     from '../../sql/migrations/database-migrations/database-migrations'
 import type { Migrations }              from '../../sql/migrations/migrations'
-import { SqlOutbox }                    from '../../sql/outbox/sql-outbox/sql-outbox'
-import type { SqlExecutor }             from '../../sql/records/sql-executor'
-import { SqlRecords }                   from '../../sql/records/sql-records/sql-records'
-import { Lane }                         from '../../sql/transactions/lane/lane'
-import { TransactionScope }             from '../../sql/transactions/transaction-scope/transaction-scope'
-import type { TransactionSteps }        from '../../sql/transactions/transaction-scope/transaction-scope'
-import { exactIntegers }                from '../exact-integers/exact-integers'
-import { fileOf }                       from '../file-of/file-of'
-import { sqliteConnection }             from '../sqlite-connection/sqlite-connection'
-import type { SqliteDatabaseOptions }   from '../sqlite-database-options'
-import { sqliteDialect }                from '../sqlite-dialect/sqlite-dialect'
+import { splitStatements }              from '../../sql/migrations/split-statements/split-statements'
+import { MIGRATION_TABLES }             from '../../sql/sql-dialect/sql-dialect'
+import type { SqlDialect }              from '../../sql/sql-dialect/sql-dialect'
+import type { SqlRow }                  from '../../sql/sql-dialect/sql-dialect'
+import type { SqlRun }                  from '../../sql/sql-dialect/sql-dialect'
+import { assertCodePointText }          from '../../sql/sql-dialect/sql-dialect'
+import { quoted }                       from '../../sql/sql-dialect/sql-dialect'
+import { JOB_COLUMNS }                  from '../../sql/sql-outbox/sql-outbox'
+import { SqlOutbox }                    from '../../sql/sql-outbox/sql-outbox'
+import { byRunAfter }                   from '../../sql/sql-outbox/sql-outbox'
+import type { SqlExecutor }             from '../../sql/sql-records/sql-records'
+import { SqlRecords }                   from '../../sql/sql-records/sql-records'
+import { declaredCollations }           from '../declared-collations/declared-collations'
+
+export type SqliteDatabaseOptions = {
+  path: string
+  migrations?: string | undefined
+  waitTimeoutMs?: number | undefined
+}
 
 const FRAMEWORK = join(import.meta.dir, '..', 'migrations')
 const WAIT_TIMEOUT_MS = 30_000
+const BUSY_TIMEOUT_MS = 5_000
 const ROLLED_BACK = 'SQLite rolled the transaction back on its own, after an error inside it: nothing in it is stored'
+const ODD_COLLATIONS = new Set(['NOCASE', 'RTRIM'])
 
+/** The lane of each file, by its real path, and how many databases are open on it: they write one at a time. */
 const lanes = new Map<string, { lane: Lane, users: number }>()
 
-export class SqliteDatabase implements Database {
+/** A database in a SQLite file, with a connection that writes, one transaction at a time, and another that reads. */
+export class SqliteDatabase extends TransactionScope<undefined> implements Database {
 
   readonly outbox: SqlOutbox
   readonly migrations: Migrations
 
-  private readonly scope: TransactionScope<undefined>
   private readonly schema = { generation: 0 }
   private readonly byName = new Map<string, SqlRecords<StoredRow>>()
   private closed = false
@@ -55,80 +68,47 @@ export class SqliteDatabase implements Database {
     const shared = lanes.get(file) ?? { lane: new Lane(), users: 0 }
     shared.users++
     lanes.set(file, shared)
-    this.scope = new TransactionScope<undefined>(true, options.waitTimeoutMs ?? WAIT_TIMEOUT_MS, shared.lane)
-    const inTransaction = <T>(fn: (run: SqlRun) => Promise<T>) => this.run(() => fn((sql, params) => this.executor.all(sql, params ?? [])))
-    this.outbox = new SqlOutbox(sqliteDialect, inTransaction, (sql, params) => this.executor.all(sql, params ?? []))
-    const migrations = databaseMigrations({
+    super({ lane: shared.lane, waitTimeoutMs: options.waitTimeoutMs ?? WAIT_TIMEOUT_MS })
+    const all = (sql: string, params?: unknown[]) => this.executor.all(sql, params ?? [])
+    this.outbox = new SqlOutbox(sqliteDialect, fn => this.run(() => fn(all)), all)
+    this.migrations = databaseMigrations({
+      dialect: sqliteDialect,
       transaction: (_, fn) => this.migrating(fn),
-      read: fn => fn(async (sql, params) => exactIntegers(this.reader.query(sql).all(...(params ?? []) as SQLQueryBindings[]) as SqlRow[])),
-      statements: script => sqliteDialect.statements(script),
-      param: n => sqliteDialect.param(n),
-      quote: name => sqliteDialect.quote(name),
-      tableExists: (run, table) => sqliteDialect.tableExists(run, table),
-    }, FRAMEWORK, options.migrations)
-    const changing = <T>(fn: () => Promise<T>) => async () => {
-      try {
-        return await fn()
-      } finally {
-        this.schema.generation++
-      }
-    }
-    this.migrations = {
-      up: () => changing(() => migrations.up())(),
-      down: () => changing(() => migrations.down())(),
-      status: () => migrations.status(),
-    }
+      read: async (sql, params) => exactIntegers(this.reader.query(sql).all(...(params ?? []) as SQLQueryBindings[]) as SqlRow[]),
+    }, FRAMEWORK, options.migrations, this.schema)
   }
 
+  /** Connects, then runs its migrations and checks its text. */
   static async open(options: SqliteDatabaseOptions): Promise<SqliteDatabase> {
-    const database = await SqliteDatabase.connect(options)
-    try {
-      await database.migrations.up()
-      await database.checkText()
-    } catch (error) {
-      await database.close()
-      throw error
-    }
-    return database
+    return migrated(await SqliteDatabase.connect(options))
   }
 
+  /** Connects to its file, made if it is not there: for ':memory:', a temporary one, deleted on close. */
   static async connect(options: SqliteDatabaseOptions): Promise<SqliteDatabase> {
     const temporary = options.path === ':memory:' ? join(tmpdir(), `newt-sqlite-${crypto.randomUUID()}.db`) : null
     const path = temporary ?? options.path
     await mkdir(dirname(path), { recursive: true })
-    const writer = sqliteConnection(path, false)
-    return new SqliteDatabase(writer, sqliteConnection(path, true), fileOf(path), temporary, options)
+    const writer = connection(path, false)
+    return new SqliteDatabase(writer, connection(path, true), realPathOf(path), temporary, options)
   }
 
   checkText(): Promise<void> {
     return assertCodePointText(sqliteDialect, async (sql, params) => exactIntegers(this.reader.query(sql).all(...(params ?? []) as SQLQueryBindings[]) as SqlRow[]))
   }
 
-  get inTransaction(): boolean {
-    return this.scope.inTransaction
+  override run<T>(fn: () => T | Promise<T>): Promise<T> {
+    return this.told(() => super.run(fn))
   }
 
-  run<T>(fn: () => T | Promise<T>): Promise<T> {
-    return this.told(() => this.scope.run(fn, () => this.start()))
-  }
-
-  save<T>(fn: (save: SaveInProgress) => Promise<T>): Promise<T> {
-    return this.told(() => this.scope.save(fn, () => this.start()))
+  override save<T>(fn: (save: SaveInProgress) => Promise<T>): Promise<T> {
+    return this.told(() => super.save(fn))
   }
 
   async guard(_keys: string[], _options?: GuardOptions): Promise<void> {
-    this.scope.assertNotEnded()
-    if (!this.scope.inTransaction) {
+    this.assertNotEnded()
+    if (!this.inTransaction) {
       throw new Error('A guard is taken inside a transaction')
     }
-  }
-
-  afterCommit(fn: () => void): void {
-    this.scope.afterCommit(fn)
-  }
-
-  afterRollback(fn: () => void): void {
-    this.scope.afterRollback(fn)
   }
 
   records<Row extends StoredRow>(name: string): Records<Row> {
@@ -141,7 +121,7 @@ export class SqliteDatabase implements Database {
   }
 
   async query(sql: string, params: unknown[] = []): Promise<SqlRow[]> {
-    return this.scope.inTransaction ? this.executor.all(sql, params) : this.run(() => this.executor.all(sql, params))
+    return this.inTransaction ? this.executor.all(sql, params) : this.run(() => this.executor.all(sql, params))
   }
 
   async close(): Promise<void> {
@@ -149,7 +129,7 @@ export class SqliteDatabase implements Database {
       return
     }
     this.closed = true
-    await this.scope.drain()
+    await this.drain()
     this.reader.close()
     this.writer.close()
     const shared = lanes.get(this.file)
@@ -161,7 +141,7 @@ export class SqliteDatabase implements Database {
     }
   }
 
-  private start(): { state: undefined, steps: TransactionSteps } {
+  protected started(): { state: undefined, steps: TransactionSteps } {
     return {
       state: undefined,
       steps: {
@@ -184,7 +164,7 @@ export class SqliteDatabase implements Database {
   }
 
   private migrating<T>(fn: (run: SqlRun) => Promise<T>): Promise<T> {
-    return this.scope.exclusive(async () => {
+    return this.exclusive(async () => {
       const run: SqlRun = async (sql, params = []) => {
         const statement = this.writer.prepare(sql)
         try {
@@ -216,8 +196,8 @@ export class SqliteDatabase implements Database {
   }
 
   private on(): SqliteConnection {
-    this.scope.assertNotEnded()
-    if (!this.scope.inTransaction) {
+    this.assertNotEnded()
+    if (!this.inTransaction) {
       return this.reader
     }
     if (!this.writer.inTransaction) {
@@ -229,12 +209,123 @@ export class SqliteDatabase implements Database {
   private readonly executor: SqlExecutor = {
     all: async (sql, params) => exactIntegers(this.on().query(sql).all(...params as SQLQueryBindings[]) as SqlRow[]),
     run: async (sql, params) => {
-      if (!this.scope.inTransaction) {
+      if (!this.inTransaction) {
         throw new Error('A write runs inside a transaction')
       }
       return Number(this.on().query(sql).run(...params as SQLQueryBindings[]).changes)
     },
-    read: table => this.scope.reading(table),
-    write: fn => (this.scope.inTransaction ? fn() : this.run(fn)),
+    read: table => this.reading(table),
+    write: fn => (this.inTransaction ? fn() : this.run(fn)),
   }
+}
+
+/** A connection to the file: one that writes, in WAL mode with foreign keys on, or one that reads only. Both give integers exact. */
+function connection(path: string, readonly: boolean): SqliteConnection {
+  const db = new SqliteConnection(path, readonly ? { readonly: true, safeIntegers: true } : { create: true, readwrite: true, safeIntegers: true })
+  db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`)
+  if (!readonly) {
+    whenNotBusy(() => db.run('PRAGMA journal_mode = WAL'))
+    whenNotBusy(() => db.query('PRAGMA schema_version').get())
+    db.run('PRAGMA synchronous = NORMAL')
+    db.run('PRAGMA foreign_keys = ON')
+  }
+  return db
+}
+
+/** Tries again while another connection holds the file, for as long as the busy timeout. */
+function whenNotBusy(fn: () => void): void {
+  const deadline = Date.now() + BUSY_TIMEOUT_MS
+  for (;;) {
+    try {
+      fn()
+      return
+    } catch (error) {
+      if ((error as { code?: unknown }).code !== 'SQLITE_BUSY' || Date.now() > deadline) {
+        throw error
+      }
+      Bun.sleepSync(10)
+    }
+  }
+}
+
+/** The real path of a file, so two links to it name the same file; the path as it came when there is none. */
+function realPathOf(path: string): string {
+  try {
+    return realpathSync(path)
+  } catch {
+    return path
+  }
+}
+
+/** A whole number a double holds as a number, a bigger one as its exact digits. */
+function exactIntegers(rows: SqlRow[]): SqlRow[] {
+  return rows.map(row => Object.fromEntries(Object.entries(row).map(([name, value]) => {
+    if (typeof value !== 'bigint') {
+      return [name, value]
+    }
+    const number = Number(value)
+    return [name, Number.isSafeInteger(number) ? number : String(value)]
+  })))
+}
+
+const declaredType = (row: SqlRow) => String(row.type ?? '').toUpperCase()
+
+const sqliteDialect: SqlDialect = {
+  param: () => '?',
+  quote: quoted,
+  always: '1',
+  never: '0',
+  distinct: (column, param) => `${column} IS NOT ${param}`,
+  ieq: (column, next) => `lower(${column}) = lower(${next()})`,
+  icontains: (column, next) => `instr(lower(${column}), lower(${next()})) > 0`,
+  boolean: value => (value ? 1 : 0),
+  columns: async (run, table) => {
+    const rows = await run('SELECT name, "notnull" AS required, type, pk FROM pragma_table_info(?)', [table])
+    const which = (holds: (row: SqlRow) => boolean) => new Set(rows.filter(holds).map(row => String(row.name)))
+    return {
+      all: new Set(rows.map(row => String(row.name))),
+      nullable: which(row => Number(row.required) === 0 && Number(row.pk) === 0),
+      big: new Set(),
+      json: which(row => declaredType(row).startsWith('JSON')),
+      boolean: which(row => declaredType(row).startsWith('BOOL')),
+    }
+  },
+  isCollision: error => ['SQLITE_CONSTRAINT_PRIMARYKEY', 'SQLITE_CONSTRAINT_UNIQUE'].includes(String((error as { code?: unknown } | null)?.code)),
+  collidingColumns: async error => {
+    const failed = /^UNIQUE constraint failed: (.+)$/.exec(String((error as { message?: unknown } | null)?.message ?? ''))?.[1]
+    if (!failed || failed.startsWith('index ')) {
+      return []
+    }
+    return failed.split(', ').map(column => column.slice(column.indexOf('.') + 1))
+  },
+  isConflict: () => false,
+  forUpdate: '',
+  claim: async (run, queues, limit, worker, leaseUntil, now) => (await run(`
+    UPDATE newt_job SET status = 'running', locked_by = ?, locked_until = ?, attempts = attempts + 1, updated_at = ?
+    WHERE id IN (
+      SELECT id FROM newt_job
+      WHERE queue IN (${queues.map(() => '?').join(', ')})
+        AND ((status = 'pending' AND run_after <= ?) OR (status = 'running' AND locked_until < ?))
+      ORDER BY run_after, id
+      LIMIT ${limit}
+    )
+    RETURNING ${JOB_COLUMNS.join(', ')}`, [worker, leaseUntil, now, ...queues, now, now])).sort(byRunAfter),
+  upsertQueue: `
+    INSERT INTO newt_job_queue (name, event, attempts, created_at, last_seen_at) VALUES (?, ?, ?, ?, ?)
+    ON CONFLICT (name) DO UPDATE SET event = excluded.event, attempts = excluded.attempts, last_seen_at = excluded.last_seen_at`,
+  statements: script => splitStatements(script, { brackets: true }),
+  tableExists: async (run, table) => (await run("SELECT 1 AS found FROM sqlite_master WHERE type = 'table' AND name = ?", [table])).length > 0,
+  oddText: async run => {
+    const rows = await run("SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+    const odd = await Promise.all(rows.filter(row => !MIGRATION_TABLES.includes(String(row.name))).map(async row => {
+      const table = String(row.name)
+      const indexed = await run('SELECT il.name AS idx, ix.name AS col, ix.coll FROM pragma_index_list(?) il, pragma_index_xinfo(il.name) ix WHERE ix.key = 1 ORDER BY il.name, ix.seqno', [table])
+      return [
+        ...declaredCollations(String(row.sql ?? '')),
+        ...indexed.map(each => ({ column: String(each.col ?? each.idx), collation: String(each.coll ?? '') })),
+      ].filter(each => ODD_COLLATIONS.has(each.collation.toUpperCase())).map(each => `${table}.${each.column} (${each.collation.toUpperCase()})`)
+    }))
+    return [...new Set(odd.flat())]
+  },
+  textHint: 'Leave them as SQLite makes them (BINARY), with no COLLATE NOCASE nor RTRIM: for a comparison that ignores case, there is ieq.',
 }
