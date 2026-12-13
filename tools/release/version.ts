@@ -18,9 +18,9 @@ const manifests = await Promise.all(PACKAGES.map(async ({ folder }) => {
   return { file, text: await file.text() }
 }))
 const current = (JSON.parse(manifests[0]!.text) as { version: string }).version
-if (Bun.semver.order(version!, current) !== 1) refuse(`${version} is not above ${current}, the version the packages are at`)
+if (Bun.semver.order(version, current) !== 1) refuse(`${version} is not above ${current}, the version the packages are at`)
 if ((await $`git status --porcelain`.cwd(ROOT).text()).trim() !== '') refuse('The tree has changes not committed: a release commit holds the release alone')
-const taken = (await Promise.all(PACKAGES.map(async ({ name }) => await publishedAt(name, version!) ? name : null))).filter(Boolean)
+const taken = (await Promise.all(PACKAGES.map(async ({ name }) => await publishedAt(name, version) ? name : null))).filter(Boolean)
 if (taken.length > 0) refuse(`npm has ${taken.map(name => `${name}@${version}`).join(', ')} already: choose a higher version`)
 
 for (const { file, text } of manifests) {
