@@ -1,10 +1,10 @@
 import { z }                       from 'zod'
 // --------------------------------------------------------
-import type { AgentTurnEvents }    from '../../../domain/agent/agent-turn-events/agent-turn-events'
-import { agentTurnEvents }         from '../../../domain/agent/agent-turn-events/agent-turn-events'
 import { AgentTurn }               from '../../../domain/agent/agent-turn/agent-turn'
 import { AgentTurnAlreadyWorking } from '../../../domain/agent/agent-turn/agent-turn'
+import type { AgentTurnEvents }    from '../../../domain/agent/agent-turn/agent-turn'
 import { AgentTurnNotFound }       from '../../../domain/agent/agent-turn/agent-turn'
+import { agentTurnEvents }         from '../../../domain/agent/agent-turn/agent-turn'
 import type { AgentTurnCall }      from '../../../domain/agent/agent-turn/agent-turn.schema'
 import type { AgentTurnDTO }       from '../../../domain/agent/agent-turn/agent-turn.schema'
 import type { AgentTurnRow }       from '../../../domain/agent/agent-turn/agent-turn.schema'

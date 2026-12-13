@@ -4,8 +4,8 @@ import { existsSync }                  from 'node:fs'
 import { join }                        from 'node:path'
 import { z }                           from 'zod'
 // --------------------------------------------------------
-import { agentTool }                   from '../../../../domain/agent/agent-tool/agent-tool'
 import type { AgentConversation }      from '../../../../domain/agent/agent/agent'
+import { agentTool }                   from '../../../../domain/agent/agent/agent'
 import { ClaudeCodeAgent }             from './claude-code-agent'
 import type { ClaudeCodeAgentOptions } from './claude-code-agent'
 

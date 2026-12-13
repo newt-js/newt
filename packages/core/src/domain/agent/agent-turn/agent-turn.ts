@@ -2,13 +2,35 @@ import { Entity }               from '../../entity/entity/entity'
 import type { EntityInput }     from '../../entity/entity/entity'
 import { ConflictError }        from '../../errors/errors'
 import { NotFoundError }        from '../../errors/errors'
+import { DomainEvent }          from '../../events/event/domain-event'
 import type { Json }            from '../../events/event/event-record'
-import type { AgentTurnEvents } from '../agent-turn-events/agent-turn-events'
 import type { AgentUsage }      from '../agent/agent'
 import type { AgentTurnCall }   from './agent-turn.schema'
 import type { AgentTurnDTO }    from './agent-turn.schema'
+import { AgentTurnEventSchema } from './agent-turn.schema'
 import type { AgentTurnFields } from './agent-turn.schema'
 import { AgentTurnSchema }      from './agent-turn.schema'
+
+/** An event of an agent's turns, named as its module says. */
+function turnEvent(eventName: string) {
+  return class extends DomainEvent<typeof AgentTurnEventSchema> {
+    static readonly eventName = eventName
+    static readonly schema = AgentTurnEventSchema
+  }
+}
+
+/** The events of an agent's turns, named after its module: `<agent>.turnCreated`, and so on. */
+export function agentTurnEvents(agent: string) {
+  return {
+    created: turnEvent(`${agent}.turnCreated`),
+    updated: turnEvent(`${agent}.turnUpdated`),
+    started: turnEvent(`${agent}.turnStarted`),
+    /** Answered or failed: it is not taken again but by hand. */
+    finished: turnEvent(`${agent}.turnFinished`),
+  }
+}
+
+export type AgentTurnEvents = ReturnType<typeof agentTurnEvents>
 
 export class AgentTurn extends Entity<typeof AgentTurnSchema> {
 

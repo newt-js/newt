@@ -4,7 +4,7 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 import { z }                from 'zod'
 // --------------------------------------------------------
-import { agentTool }        from '../../../../domain/agent/agent-tool/agent-tool'
+import { agentTool }        from '../../../../domain/agent/agent/agent'
 import { ConflictError }    from '../../../../domain/errors/errors'
 import { AgentToolsServer } from './agent-tools-server'
 

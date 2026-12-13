@@ -3,7 +3,7 @@ import { test }          from 'bun:test'
 import { z }             from 'zod'
 // --------------------------------------------------------
 import { ConflictError } from '../../errors/errors'
-import { agentTool }     from '../agent-tool/agent-tool'
+import { agentTool }     from '../agent/agent'
 import { usedTool }      from './used-tool'
 
 class Full extends ConflictError<{ places: number }> {
