@@ -1,6 +1,6 @@
+import type { FileReport } from '../../changes/change-outcome'
+import type { Report }     from '../../changes/change-outcome'
 import { columns }         from '../../text/columns/columns'
-import type { FileReport } from '../report'
-import type { Report }     from '../report'
 
 const DONE = { created: 'created', updated: 'updated', removed: 'removed', skipped: 'skipped' }
 const PLANNED = { created: 'will create', updated: 'will update', removed: 'will remove', skipped: 'will skip' }

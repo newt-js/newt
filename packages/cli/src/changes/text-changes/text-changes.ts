@@ -1,6 +1,8 @@
 import type { AppendBlockChange }     from '../../commands/command'
+import type { CompleteEnvChange }     from '../../commands/command'
 import type { CreateChange }          from '../../commands/command'
 import type { EnsureBlockChange }     from '../../commands/command'
+import type { EnsureLinesChange }     from '../../commands/command'
 import type { InsertLinesChange }     from '../../commands/command'
 import type { RemoveUnchangedChange } from '../../commands/command'
 import type { ReplaceLineChange }     from '../../commands/command'
@@ -39,35 +41,31 @@ export async function removeUnchanged({ path, content, why }: RemoveUnchangedCha
   return { status: 'removed', note: why, warnings: [] }
 }
 
-/** Adds at the end of a file the lines it lacks, whatever their spaces; creates it when it is not there. */
-export async function ensureLines(path: string, lines: string[], files: VirtualFiles): Promise<ChangeOutcome> {
+/** Adds at the end of a file the lines `missing` finds it lacks, after a line break when it ends without one; creates it when it is not there. */
+async function addLines(path: string, files: VirtualFiles, missing: (text: string) => string[]): Promise<ChangeOutcome> {
   const text = await files.read(path)
-  if (text === null) {
-    await files.write(path, `${lines.join('\n')}\n`)
-    return CREATED
-  }
+  const lines = missing(text ?? '')
+  if (lines.length === 0) return UP_TO_DATE
+  const separator = text === null || text === '' || text.endsWith('\n') ? '' : '\n'
+  await files.write(path, `${text ?? ''}${separator}${lines.join('\n')}\n`)
+  return text === null ? CREATED : UPDATED
+}
+
+/** Adds at the end of a file the lines it lacks, whatever their spaces; creates it when it is not there. */
+export function ensureLines({ path, lines }: EnsureLinesChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const same = (line: string) => line.trim().replace(/\s+/g, ' ')
-  const present = new Set(text.split('\n').map(same))
-  const missing = lines.filter(line => !present.has(same(line)))
-  if (missing.length === 0) return UP_TO_DATE
-  const separator = text === '' || text.endsWith('\n') ? '' : '\n'
-  await files.write(path, `${text}${separator}${missing.join('\n')}\n`)
-  return UPDATED
+  return addLines(path, files, text => {
+    const present = new Set(text.split('\n').map(same))
+    return lines.filter(line => !present.has(same(line)))
+  })
 }
 
 /** Adds to an env file the variables it does not define, never changing a value it has; creates it when it is not there. */
-export async function completeEnv(path: string, variables: Record<string, string>, files: VirtualFiles): Promise<ChangeOutcome> {
-  const text = await files.read(path)
-  const defined = envValues(text ?? '')
-  const missing = Object.entries(variables).filter(([name]) => !defined.has(name)).map(([name, value]) => `${name}=${value}`)
-  if (missing.length === 0) return UP_TO_DATE
-  if (text === null) {
-    await files.write(path, `${missing.join('\n')}\n`)
-    return CREATED
-  }
-  const separator = text === '' || text.endsWith('\n') ? '' : '\n'
-  await files.write(path, `${text}${separator}${missing.join('\n')}\n`)
-  return UPDATED
+export function completeEnv({ path, variables }: CompleteEnvChange, files: VirtualFiles): Promise<ChangeOutcome> {
+  return addLines(path, files, text => {
+    const defined = envValues(text)
+    return Object.entries(variables).filter(([name]) => !defined.has(name)).map(([name, value]) => `${name}=${value}`)
+  })
 }
 
 const START = (name: string) => `<!-- ${name}:start -->`

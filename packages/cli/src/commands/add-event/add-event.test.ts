@@ -4,7 +4,7 @@ import { test }           from 'bun:test'
 import { rm }             from 'node:fs/promises'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { sortedImports }  from '../../changes/sorted-imports/sorted-imports'
+import { linted }         from '../../changes/lint-fixes/lint-fixes'
 import { runCommand }     from '../../run/run-command/run-command'
 import { ORDER_MODULE }   from '../../testing/testing'
 import { checkGenerated } from '../../testing/testing'
@@ -29,7 +29,7 @@ describe('newt add event', () => {
     expect(event).toContain("export class Order_PriceChanged extends DomainEvent<typeof OrderFields> {\n\n  static readonly eventName = 'order.priceChanged'\n  static readonly schema = OrderFields\n\n}")
     const entity = join(backend, ORDER_MODULE, 'order.ts')
     const code = (await Bun.file(entity).text()).replace(/\n\n}\n$/, SHIP)
-    await Bun.write(entity, sortedImports(entity, `import { Order_PriceChanged } from './events/order-price-changed'\n${code}`))
+    await Bun.write(entity, linted(entity, `import { Order_PriceChanged } from './events/order-price-changed'\n${code}`))
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
 

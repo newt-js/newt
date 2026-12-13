@@ -1,6 +1,4 @@
 import { default as ts } from 'typescript'
-// --------------------------------------------------------
-import { importOrder }   from '../import-order/import-order'
 
 type Kind = 'import' | 'export'
 type Line = { kind: Kind, head: string, tail: string, path: string, name: string }
@@ -53,7 +51,7 @@ function expectedText(lines: Line[]): string {
 }
 
 /** `text` with its imports and exports as newt's lint wants them; left as it is when the lint could not fix it either. */
-export function sortedImports(path: string, text: string): string {
+function sortedImports(path: string, text: string): string {
   const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind)
   const statements = [...source.statements]
@@ -72,4 +70,50 @@ export function sortedImports(path: string, text: string): string {
   const comments = text.slice(start, end).split('\n').some(each => /^\s*\/[/*]/.test(each) && each.trim() !== SEPARATOR)
   if (comments) return text
   return `${text.slice(0, start)}${expectedText(lines)}${text.slice(end)}`
+}
+
+type Named = { path: string, name: string }
+
+const byText = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
+
+function rank(path: string): [number, number, string] {
+  if (!path.startsWith('.')) return [0, 0, path]
+  const climbs = path.match(/^(\.\.\/)*/)![0].length / 3
+  return [1, -climbs, path]
+}
+
+/** The order of newt's lint: packages, then local files, the farthest first, then by path and name. */
+function importOrder(a: Named, b: Named): number {
+  const [ga, ca, pa] = rank(a.path)
+  const [gb, cb, pb] = rank(b.path)
+  return ga - gb || ca - cb || byText(pa, pb) || byText(a.name, b.name)
+}
+
+function classesOf(node: ts.Node): ts.ClassLikeDeclaration[] {
+  const own = ts.isClassLike(node) ? [node] : []
+  return [...own, ...node.getChildren().flatMap(classesOf)]
+}
+
+/** `text` with a blank line inside each class of several lines, at each end, as newt's lint wants it. */
+function paddedClasses(path: string, text: string): string {
+  const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, kind)
+  let edited = text
+  const classes = classesOf(source).sort((a, b) => b.getEnd() - a.getEnd())
+  for (const each of classes) {
+    const open = each.members.pos
+    const close = each.getEnd() - 1
+    const body = edited.slice(open, close)
+    if (body.trim() === '' || !body.startsWith('\n') && !/^[ \t]+\n/.test(body)) continue
+    const indent = /\n([ \t]*)$/.exec(body)?.[1]
+    if (indent === undefined) continue
+    const padded = `\n\n${body.replace(/^(?:[ \t]*\n)+/, '').replace(/(?:\n[ \t]*)+$/, '')}\n\n${indent}`
+    edited = `${edited.slice(0, open)}${padded}${edited.slice(close)}`
+  }
+  return edited
+}
+
+/** A .ts file newt wrote to as newt's lint wants it: its imports sorted and aligned, and its classes padded. */
+export function linted(path: string, text: string): string {
+  return paddedClasses(path, sortedImports(path, text))
 }

@@ -69,49 +69,49 @@ describe('removeUnchanged', () => {
 describe('ensureLines', () => {
   test('adds at the end the lines that are missing', async () => {
     const cwd = await folderWith('.gitignore', 'node_modules\n.env\n')
-    expect(await ensureLines('.gitignore', ['node_modules', 'data'], diskFiles(cwd))).toEqual({ status: 'updated', warnings: [] })
+    expect(await ensureLines({ action: 'ensure-lines', path: '.gitignore', lines: ['node_modules', 'data'] }, diskFiles(cwd))).toEqual({ status: 'updated', warnings: [] })
     expect(await Bun.file(join(cwd, '.gitignore')).text()).toBe('node_modules\n.env\ndata\n')
   })
 
   test('adds a line break first when the file ends without one', async () => {
     const cwd = await folderWith('CLAUDE.md', '# Rules')
-    await ensureLines('CLAUDE.md', ['@AGENTS.md'], diskFiles(cwd))
+    await ensureLines({ action: 'ensure-lines', path: 'CLAUDE.md', lines: ['@AGENTS.md'] }, diskFiles(cwd))
     expect(await Bun.file(join(cwd, 'CLAUDE.md')).text()).toBe('# Rules\n@AGENTS.md\n')
   })
 
   test('changes nothing when every line is there', async () => {
     const cwd = await folderWith('.gitignore', 'data\n')
-    expect(await ensureLines('.gitignore', ['data'], diskFiles(cwd))).toEqual({ status: 'skipped', note: 'up to date', warnings: [] })
+    expect(await ensureLines({ action: 'ensure-lines', path: '.gitignore', lines: ['data'] }, diskFiles(cwd))).toEqual({ status: 'skipped', note: 'up to date', warnings: [] })
   })
 
   test('creates the file when it is not there', async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-lines-'))
-    expect((await ensureLines('.gitignore', ['data', '.env'], diskFiles(cwd))).status).toBe('created')
+    expect((await ensureLines({ action: 'ensure-lines', path: '.gitignore', lines: ['data', '.env'] }, diskFiles(cwd))).status).toBe('created')
     expect(await Bun.file(join(cwd, '.gitignore')).text()).toBe('data\n.env\n')
   })
 
   test('a dry run writes nothing', async () => {
     const cwd = await folderWith('.gitignore', 'node_modules\n')
-    expect((await ensureLines('.gitignore', ['data'], virtualFiles(cwd))).status).toBe('updated')
+    expect((await ensureLines({ action: 'ensure-lines', path: '.gitignore', lines: ['data'] }, virtualFiles(cwd))).status).toBe('updated')
     expect(await Bun.file(join(cwd, '.gitignore')).text()).toBe('node_modules\n')
   })
 })
 describe('completeEnv', () => {
   test('adds the variables it does not define', async () => {
     const cwd = await folderWith('.env', 'PORT=3000\n')
-    expect(await completeEnv('.env', { SHOP_DATABASE: 'data/databases/shop/shop.sqlite' }, diskFiles(cwd))).toEqual({ status: 'updated', warnings: [] })
+    expect(await completeEnv({ action: 'complete-env', path: '.env', variables: { SHOP_DATABASE: 'data/databases/shop/shop.sqlite' } }, diskFiles(cwd))).toEqual({ status: 'updated', warnings: [] })
     expect(await Bun.file(join(cwd, '.env')).text()).toBe('PORT=3000\nSHOP_DATABASE=data/databases/shop/shop.sqlite\n')
   })
 
   test('never changes a value it has, even another one', async () => {
     const cwd = await folderWith('.env', 'SHOP_DATABASE=/var/shop.sqlite\nexport PORT = 4000\n')
-    expect((await completeEnv('.env', { SHOP_DATABASE: 'data/databases/shop/shop.sqlite', PORT: '3000' }, diskFiles(cwd))).status).toBe('skipped')
+    expect((await completeEnv({ action: 'complete-env', path: '.env', variables: { SHOP_DATABASE: 'data/databases/shop/shop.sqlite', PORT: '3000' } }, diskFiles(cwd))).status).toBe('skipped')
     expect(await Bun.file(join(cwd, '.env')).text()).toBe('SHOP_DATABASE=/var/shop.sqlite\nexport PORT = 4000\n')
   })
 
   test('creates the file when it is not there', async () => {
     const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-env-'))
-    expect((await completeEnv('.env.test', { SHOP_DATABASE: ':memory:' }, diskFiles(cwd))).status).toBe('created')
+    expect((await completeEnv({ action: 'complete-env', path: '.env.test', variables: { SHOP_DATABASE: ':memory:' } }, diskFiles(cwd))).status).toBe('created')
     expect(await Bun.file(join(cwd, '.env.test')).text()).toBe('SHOP_DATABASE=:memory:\n')
   })
 })
