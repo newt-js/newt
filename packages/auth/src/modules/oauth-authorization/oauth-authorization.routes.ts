@@ -12,7 +12,7 @@ import type { OauthAuthorization_Module } from './oauth-authorization.module'
 const SECURE = Bun.env.AUTH_COOKIE_SECURE !== 'false'
 
 /** The host a request came to, which says the application. */
-export function hostOf(request: Request): string {
+function hostOf(request: Request): string {
   return requestHost(request) ?? new URL(request.url).host
 }
 

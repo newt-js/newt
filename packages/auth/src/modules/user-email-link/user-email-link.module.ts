@@ -12,11 +12,6 @@ import { AccessAlreadyRedeemed }                                     from './err
 import { InvalidUserEmailLink }                                      from './errors/invalid-user-email-link'
 import { UserEmailLink_Created }                                     from './events/user-email-link-created'
 import { UserEmailLink_Updated }                                     from './events/user-email-link-updated'
-import type { LinkEmail }                                            from './services/link-emails'
-import { accessEmail }                                               from './services/link-emails'
-import { accountExistsEmail }                                        from './services/link-emails'
-import { resetEmail }                                                from './services/link-emails'
-import { signUpEmail }                                               from './services/link-emails'
 import { UserEmailLink }                                             from './user-email-link'
 import type { UserEmailLinkDTO }                                     from './user-email-link.contract'
 import { UserEmailLinkIssueInput }                                   from './user-email-link.contract'
@@ -31,6 +26,39 @@ import { UserEmailLink_SendAccessEmail_On_User_AccessGranted }       from './wor
 import { UserEmailLink_SendResetEmail_On_UserPasswordReset_Created } from './workers/user-email-link.send-reset-email.on.user-password-reset.created'
 import { UserEmailLink_SendSignUpEmail_On_User_SignedUp }            from './workers/user-email-link.send-sign-up-email.on.user.signed-up'
 
+/** An email with a link to set a password. Never what someone typed to sign up: an email goes to whoever they wrote. */
+type LinkEmail = { subject: string, text: (link: string) => string }
+
+const NOT_YOU = 'If it was not you, ignore this email.'
+
+function accessEmail(application: string): LinkEmail {
+  return {
+    subject: `You have access to ${application}`,
+    text: link => `Set your password to sign in to ${application}: ${link}`,
+  }
+}
+
+function signUpEmail(application: string): LinkEmail {
+  return {
+    subject: `Finish creating your account in ${application}`,
+    text: link => `Set your password to finish creating your account in ${application}: ${link}\n\n${NOT_YOU}`,
+  }
+}
+
+function resetEmail(application: string): LinkEmail {
+  return {
+    subject: `Choose a new password for ${application}`,
+    text: link => `Choose a new password to sign in to ${application}: ${link}\n\nThe link works for one hour. ${NOT_YOU}`,
+  }
+}
+
+function accountExistsEmail(application: string, signIn: string): { subject: string, text: string } {
+  return {
+    subject: `You already have an account in ${application}`,
+    text: `You asked to create an account in ${application}, and you already have one. Sign in: ${signIn}\n\n${NOT_YOU}`,
+  }
+}
+
 type LinkToSend = { user: UserDTO, purpose: UserEmailLinkPurpose, email: LinkEmail, earlier?: UserEmailLink[] }
 
 /** A token too long to guess. */
@@ -41,13 +69,9 @@ function newToken(): string {
 /** Links sent by email that work once and expire. */
 export class UserEmailLink_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    deps: UserEmailLink_Deps,
-  ): UserEmailLink_Module {
+  static initialize(base: ContextBase, deps: UserEmailLink_Deps): UserEmailLink_Module {
     const repository = new UserEmailLink_Repository(base, deps)
-    const module = new UserEmailLink_Module(base, repository, deps)
-    return module
+    return new UserEmailLink_Module(base, repository, deps)
   }
 
   readonly sendAccessEmailOnUserAccessGranted = new UserEmailLink_SendAccessEmail_On_User_AccessGranted()
