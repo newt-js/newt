@@ -440,6 +440,54 @@ describe('runContexts, one server for every context', () => {
     await rm(docs, { recursive: true })
   })
 
+  test('serve\'s frontend at a path of its own answers there at a context\'s host too, beside its pages at the root', async () => {
+    const spa = await mkdtemp(join(tmpdir(), 'newt-spa-'))
+    await Bun.write(join(spa, 'index.html'), '<p>the spa</p>')
+    await Bun.write(join(spa, 'main.js'), 'spa')
+    const app = runContexts([
+      context('panel', [], { path: '/who', page: '/hello', site: { host: 'panel.test', app: '', api: '/api' } }),
+    ], { signals: false, serve: { port: 0, frontend: [{ path: '/', app: BUILT }, { path: '/spa', app: spa }] } })
+    const at = (path: string, method = 'GET') => fetch(new URL(path, app.server!.url), { method, headers: { host: 'panel.test', accept: 'text/html' } })
+
+    expect(await (await at('/spa/contacts/12')).text()).toBe('<p>the spa</p>')
+    expect(await (await at('/spa/main.js')).text()).toBe('spa')
+    expect(await (await at('/hello')).text()).toBe('panel\'s page')
+    expect(await (await at('/api/who')).json()).toBe('panel')
+    expect((await at('/spa/contacts', 'POST')).status).toBe(404)
+    const missing = await at('/nothing')
+    expect([missing.status, missing.headers.get('content-type')]).toEqual([404, expect.stringContaining('application/json')])
+
+    await app.stop()
+    await rm(spa, { recursive: true })
+  })
+
+  test('serve\'s frontend never takes what a router\'s prefix holds: under the API, the API\'s 404', async () => {
+    const docs = await mkdtemp(join(tmpdir(), 'newt-docs-'))
+    await Bun.write(join(docs, 'index.html'), '<p>the docs</p>')
+    const app = runContexts([
+      context('panel', [], { path: '/who', page: '/hello', site: { host: 'panel.test', app: '', api: '/api' } }),
+    ], { signals: false, serve: { port: 0, frontend: [{ path: '/api/docs', app: docs }] } })
+    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { host: 'panel.test', accept: 'text/html' } })
+
+    const missing = await at('/api/docs/intro')
+    expect([missing.status, missing.headers.get('content-type')]).toEqual([404, expect.stringContaining('application/json')])
+
+    await app.stop()
+    await rm(docs, { recursive: true })
+  })
+
+  test('serve\'s frontend at the root never answers at a context\'s host', async () => {
+    const app = runContexts([
+      context('panel', [], { path: '/who', site: { host: 'panel.test', app: '/panel', api: '/api' } }),
+    ], { signals: false, serve: { port: 0, frontend: BUILT } })
+    const at = (path: string, host: string) => fetch(new URL(path, app.server!.url), { headers: { host, accept: 'text/html' } })
+
+    expect((await at('/anything', 'panel.test')).status).toBe(404)
+    expect(await (await at('/anything', 'elsewhere.test')).text()).toContain('A frontend for serve\'s test')
+
+    await app.stop()
+  })
+
   test('one context with pages and another with an app run side by side, each at its own app path', async () => {
     const log: string[] = []
     const app = runContexts([

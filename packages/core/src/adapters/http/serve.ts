@@ -79,7 +79,8 @@ export function serve(options: ServeOptions): Bun.Server<undefined> {
 
 /**
  * serve, with what runContexts knows of its contexts: where each one answers. A request at a host of one of them
- * is theirs alone; at any other, it is for the contexts at no host, and then for serve's own routes and frontends.
+ * is theirs, but for a frontend of serve's at a path of its own that none of their routers' prefixes holds; at any other, it is for
+ * the contexts at no host, and then for serve's own routes and frontends.
  * Every answer carries the security headers, its own first.
  */
 export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.Server<undefined> {
@@ -127,21 +128,25 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (options.health && (path === HEALTH_PATH || here.some(({ name, router }) => router && path === `/${name}${HEALTH_PATH}`))) {
       return Response.json({ status: stopping ? 'stopping' : 'ok' }, { status: stopping ? 503 : 200 })
     }
-    // A route of their APIs or of their pages; else, of the routers' prefixes and, to a GET or a HEAD, their apps, the
-    // longest the path is under owns it: an app under another context's pages answers in its place.
+    // A route of their APIs or of their pages; else, of the routers' prefixes and, to a GET or a HEAD, their apps and
+    // serve's frontends, the longest the path is under owns it: an app under another context's pages answers in its
+    // place, and so does, at a context's host, a frontend of serve's at a path of its own that no router's prefix holds.
     const routers = here.flatMap(routersOf)
     const routed = answerOf(routers, request, { routesOnly: true })
     if (routed) return routed
     const holder = Math.max(-1, ...routers.filter(router => under(path, router.prefix)).map(router => router.prefix.length))
-    const site = request.method === 'GET' || request.method === 'HEAD'
+    const reads = request.method === 'GET' || request.method === 'HEAD'
+    const site = reads
       ? here.filter(each => apps.has(each.name) && under(path, each.app)).sort((a, b) => b.app.length - a.app.length)[0]
       : undefined
+    const frontend = frontends.find(({ prefix }) => under(path, prefix))
+    const inRouter = routers.some(router => router.prefix && under(path, router.prefix))
+    if (owned && reads && frontend?.prefix && !inRouter && frontend.prefix.length > Math.max(holder, site?.app.length ?? -1)) return frontend.answer(request, server)
     if (site && site.app.length > holder) return apps.get(site.name)!(request, server)
     const answered = answerOf(routers, request)
     if (answered) return answered
     if (site) return apps.get(site.name)!(request, server)
     if (owned) return notFound()
-    const frontend = frontends.find(({ prefix }) => under(path, prefix))
     // Pages at the root hold what no route takes, but for serve's own routes and a frontend at a longer path.
     if (here.some(({ pages }) => pages?.prefix === '')) return answerOf(own, request) ?? (frontend?.prefix ? frontend.answer(request, server) : notFound())
     return answerOf(own, request) ?? (frontend ? frontend.answer(request, server) : new Response('Not found', { status: 404 }))
