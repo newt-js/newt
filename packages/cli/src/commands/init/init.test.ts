@@ -277,4 +277,49 @@ describe('newt init', () => {
     await runCommand(INIT, ['shop'], { cwd: folder, ask: null })
     expect((await runCommand(INIT, ['shop', '--monorepo'], { cwd: folder, ask: null })).text).toBe('shop is a backend: a monorepo goes in a folder of its own, with this backend moved into it by hand')
   })
+
+  test('--backend tidies the folder of the first backend, and refuses one outside the root, the root itself, or one no package takes as its name', async () => {
+    const created = async (backend: string) => (JSON.parse((await runCommand(INIT, ['shop', '--monorepo', '--backend', backend, '--dry-run', '--json'], { cwd: await emptyFolder(), ask: null })).text) as { files: { path: string }[] }).files.map(file => file.path)
+    expect(await created('services/billing/')).toContain('shop/services/billing/src/index.ts')
+    expect(await created('./api')).toContain('shop/api/src/index.ts')
+    for (const given of ['../api', '/api', '.']) {
+      expect((await runCommand(INIT, ['shop', '--monorepo', '--backend', given], { cwd: await emptyFolder(), ask: null })).text).toBe(`--backend ${given} is not a folder inside the monorepo, as apps/api is`)
+    }
+    expect((await runCommand(INIT, ['shop', '--monorepo', '--backend', 'apps/My Api'], { cwd: await emptyFolder(), ask: null })).text).toStartWith("'My Api' cannot name a folder and a package")
+  })
+
+  test('asked, offers its suggestions; a backend named goes in apps/, one given with its path stays there', async () => {
+    const asked: string[] = []
+    const answers: Record<string, string> = { 'Its first backend\'s name, or none?': 'services/core/' }
+    const output = await runCommand(INIT, ['--dry-run'], { cwd: await emptyFolder(), ask: async (question, suggested) => {
+      asked.push(`${question} (${suggested})`)
+      return answers[question] ?? (question === 'A backend or a monorepo?' ? 'Monorepo' : suggested)
+    } })
+    expect(asked).toEqual(['What is your project named? (my-app)', 'A backend or a monorepo? (backend)', "Its first backend's name, or none? (api)"])
+    expect(output.text).toContain('will create  my-app/services/core/src/index.ts')
+    const named = ['shop', 'monorepo', 'None']
+    expect((await runCommand(INIT, ['--dry-run'], { cwd: await emptyFolder(), ask: async () => named.shift()! })).text).not.toContain('shop/apps/')
+  })
+
+  test('asks again on an answer that is neither a backend nor a monorepo, a few times', async () => {
+    const answers = ['shop', 'both', 'backend']
+    expect((await runCommand(INIT, ['--dry-run'], { cwd: await emptyFolder(), ask: async () => answers.shift()! })).text).toContain('will create  shop/src/index.ts')
+    const output = await runCommand(INIT, ['--dry-run'], { cwd: await emptyFolder(), ask: async question => question === 'What is your project named?' ? 'shop' : 'both' })
+    expect(output.text).toBe("'both' is neither: answer backend or monorepo")
+  })
+
+  test('without a name nor someone to ask, says how to give it; it takes one name, which names a folder and a package', async () => {
+    const init = async (args: string[], ask: (() => Promise<string>) | null = null) => (await runCommand(INIT, args, { cwd: await emptyFolder(), ask })).text
+    expect(await init([])).toBe("newt init needs the project's name: newt init <name>, or newt init . for this folder")
+    expect(await init(['a', 'b'])).toBe('newt init takes one name, and was given a b')
+    expect(await init(['Mi Tienda'])).toStartWith("'Mi Tienda' cannot name a folder and a package")
+    expect(await init([], async () => '@acme/shop')).toStartWith("'@acme/shop' cannot name a folder and a package")
+  })
+
+  test('with ., names the project after this folder, as a package takes it', async () => {
+    const cwd = join(await emptyFolder(), 'Mi Tienda')
+    await mkdir(cwd)
+    await runCommand(INIT, ['.'], { cwd, ask: null })
+    expect((await Bun.file(join(cwd, 'package.json')).json()).name).toBe('mi-tienda')
+  })
 })

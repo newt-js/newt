@@ -1,7 +1,15 @@
 import type { ModuleNames } from '../../names/names'
 import type { PieceNames }  from '../../names/names'
-import { ERROR_KINDS }      from '../../options/error-kind-of/error-kind-of'
-import type { ErrorKind }   from '../../options/error-kind-of/error-kind-of'
+
+export const ERROR_KINDS = {
+  'validation': 'ValidationError',
+  'unauthorized': 'UnauthorizedError',
+  'forbidden': 'ForbiddenError',
+  'not-found': 'NotFoundError',
+  'conflict': 'ConflictError',
+} as const
+
+export type ErrorKind = keyof typeof ERROR_KINDS
 
 /** The code of an error of a module: `sales[order].already_paid` for order-already-paid or already-paid. */
 export function errorCode(module: ModuleNames, error: PieceNames): string {

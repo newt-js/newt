@@ -154,4 +154,35 @@ describe('newt add backend', () => {
     expect((await addBackend([], root)).text).toBe('newt add backend takes the folder of the backend, as in newt add backend apps/api')
     expect((await addBackend(['a', 'b'], root)).code).toBe(1)
   })
+
+  test('adds to the workspaces the parent of the folder, or the folder right under the root, in the shape they have', async () => {
+    const workspaces = async (root: string) => (await Bun.file(join(root, 'package.json')).json() as { workspaces: unknown }).workspaces
+    const listed = await monorepoProject()
+    await addBackend(['api'], listed)
+    expect(await workspaces(listed)).toEqual(['packages/*', 'api'])
+    const packages = await monorepoProject({ packages: ['libs/*'] })
+    await addBackend(['apps/api'], packages)
+    expect(await workspaces(packages)).toEqual({ packages: ['libs/*', 'apps/*'] })
+  })
+
+  test('takes a folder any pattern takes as it is, and refuses one a ! pattern leaves out', async () => {
+    for (const pattern of ['apps/api', 'apps/*/', './apps/*']) {
+      const root = await monorepoProject([pattern])
+      await addBackend(['apps/api'], root)
+      expect((await Bun.file(join(root, 'package.json')).json() as { workspaces: string[] }).workspaces).toEqual([pattern])
+    }
+    const root = await monorepoProject(['apps/*', '!apps/legacy'])
+    expect((await addBackend(['apps/legacy'], root)).text).toBe('The workspaces of package.json leave apps/legacy out with a ! pattern: take it out to add the backend there')
+  })
+
+  test("takes the port after the highest of the workspaces' .env, .env.local and .env.example", async () => {
+    const root = await monorepoProject(['apps/*', 'packages/*'])
+    await Bun.write(join(root, 'apps/web/.env.example'), 'PORT=3010 # web\n')
+    await Bun.write(join(root, 'apps/admin/.env'), 'export PORT="4310"\n')
+    await Bun.write(join(root, 'apps/docs/.env'), 'TITLE=docs\n')
+    await addBackend(['apps/api'], root)
+    expect(await Bun.file(join(root, 'apps/api/.env')).text()).toStartWith('PORT=4320\n')
+    const report = JSON.parse((await addBackend(['apps/billing', '--port', '3010', '--json'], root)).text) as { warnings: string[] }
+    expect(report.warnings).toEqual(["Port 3010 is also apps/web's: give one of them another PORT in its .env, or a request may reach either"])
+  })
 })
