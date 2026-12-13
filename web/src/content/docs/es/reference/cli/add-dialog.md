@@ -1,6 +1,6 @@
 ---
 title: newt add dialog
-description: Añade un diálogo a una página, una carpeta propia: el Dialog del kit, y lo que lo abre.
+description: "Añade un diálogo a una página, una carpeta propia: el Dialog del kit, y lo que lo abre."
 sidebar:
   order: 18
 ---

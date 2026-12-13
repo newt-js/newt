@@ -1,6 +1,6 @@
 ---
 title: newt add dialog
-description: Adds a dialog to a page, a folder of its own: the kit's Dialog, and the handle that opens it.
+description: "Adds a dialog to a page, a folder of its own: the kit's Dialog, and the handle that opens it."
 sidebar:
   order: 18
 ---
