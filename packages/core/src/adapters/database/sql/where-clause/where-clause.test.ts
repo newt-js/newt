@@ -3,7 +3,7 @@ import { expect }          from 'bun:test'
 import { test }            from 'bun:test'
 // --------------------------------------------------------
 import { criteriaTree }    from '../../../../domain/criteria/criteria-tree/criteria-tree'
-import type { Condition }  from '../../../../domain/criteria/criteria/condition'
+import type { Condition }  from '../../../../domain/criteria/criteria/criteria'
 import type { Criteria }   from '../../../../domain/criteria/criteria/criteria'
 import type { SqlDialect } from '../sql-dialect/sql-dialect'
 import { whereClause }     from './where-clause'

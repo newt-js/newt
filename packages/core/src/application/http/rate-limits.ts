@@ -1,4 +1,4 @@
-import { findCurrentActor }   from '../../domain/actor/find-current-actor/find-current-actor'
+import { findCurrentActor }   from '../../domain/actor/actor'
 import { RateLimit }          from '../runtime/rate-limit/rate-limit'
 import type { RateLimitTake } from '../runtime/rate-limit/rate-limit'
 import type { HttpRequest }   from './request'

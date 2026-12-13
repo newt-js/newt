@@ -1,7 +1,7 @@
-import type { Condition }    from '../criteria/condition'
-import type { Operator }     from '../criteria/condition'
+import type { Condition }    from '../criteria/criteria'
 import type { Criteria }     from '../criteria/criteria'
-import type { CriteriaNode } from '../criteria/criteria-node'
+import type { CriteriaNode } from '../criteria/criteria'
+import type { Operator }     from '../criteria/criteria'
 
 const OPERATORS = new Set<string>(['eq', 'ne', 'in', 'gt', 'gte', 'lt', 'lte', 'ieq', 'icontains'] satisfies Operator[])
 

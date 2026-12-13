@@ -1,9 +1,9 @@
 import { compare }           from '../compare/compare'
 import { criteriaTree }      from '../criteria-tree/criteria-tree'
-import type { Condition }    from '../criteria/condition'
-import type { Operator }     from '../criteria/condition'
+import type { Condition }    from '../criteria/criteria'
 import type { Criteria }     from '../criteria/criteria'
-import type { CriteriaNode } from '../criteria/criteria-node'
+import type { CriteriaNode } from '../criteria/criteria'
+import type { Operator }     from '../criteria/criteria'
 
 /** Whether a row meets the criteria, as SQL would answer: a missing field is null, and only A to Z ignore case. */
 export function matches<Row>(row: Row, criteria: Criteria<Row> = {}): boolean {

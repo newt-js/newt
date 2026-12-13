@@ -2,7 +2,7 @@ import { describe }      from 'bun:test'
 import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 // --------------------------------------------------------
-import { currentActor }  from '../../../domain/actor/current-actor/current-actor'
+import { currentActor }  from '../../../domain/actor/actor'
 import { systemClock }   from '../../../domain/clock/clock'
 import { MemoryCluster } from '../../cluster/memory-cluster/memory-cluster'
 import { RateLimits }    from '../../runtime/rate-limit/rate-limit'

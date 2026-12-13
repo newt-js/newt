@@ -2,7 +2,7 @@ import { describe }       from 'bun:test'
 import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 // --------------------------------------------------------
-import { currentActor }   from '../../../domain/actor/current-actor/current-actor'
+import { currentActor }   from '../../../domain/actor/actor'
 import { NotFoundError }  from '../../../domain/errors/errors'
 import { captureLines }   from '../../platform/log/log'
 import { HttpRouter }     from './http-router'

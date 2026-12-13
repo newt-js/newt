@@ -1,8 +1,8 @@
 import { z }               from 'zod'
 // --------------------------------------------------------
 import { ValidationError } from '../../errors/errors'
-import type { Operator }   from '../criteria/condition'
 import type { Criteria }   from '../criteria/criteria'
+import type { Operator }   from '../criteria/criteria'
 
 /** A field a client may filter by: the row field it stands for, the schema of its value, and the operators it allows. */
 export type FilterField = {

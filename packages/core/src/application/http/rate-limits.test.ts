@@ -2,7 +2,7 @@ import { describe }        from 'bun:test'
 import { expect }          from 'bun:test'
 import { test }            from 'bun:test'
 // --------------------------------------------------------
-import { runAsActor }      from '../../domain/actor/run-as-actor/run-as-actor'
+import { runAsActor }      from '../../domain/actor/actor'
 import { systemClock }     from '../../domain/clock/clock'
 import { TooManyRequests } from '../../domain/errors/errors'
 import type { Cluster }    from '../cluster/cluster'

@@ -1,4 +1,4 @@
-import { findCurrentActor }    from '../../../domain/actor/find-current-actor/find-current-actor'
+import { findCurrentActor }    from '../../../domain/actor/actor'
 import type { Clock }          from '../../../domain/clock/clock'
 import { clockScope }          from '../../../domain/clock/clock'
 import type { EventBus }       from '../../../domain/events/event-bus'

@@ -1,5 +1,5 @@
-import type { Condition }    from '../../../../domain/criteria/criteria/condition'
-import type { CriteriaNode } from '../../../../domain/criteria/criteria/criteria-node'
+import type { Condition }    from '../../../../domain/criteria/criteria/criteria'
+import type { CriteriaNode } from '../../../../domain/criteria/criteria/criteria'
 import type { SqlDialect }   from '../sql-dialect/sql-dialect'
 
 /** How a field is kept: its column, and each value it is compared with. */

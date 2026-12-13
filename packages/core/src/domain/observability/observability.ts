@@ -12,3 +12,8 @@ export interface Observability {
 export type UseCaseAttempt = {
   retrying(error: unknown, attempt: number): void
 }
+
+export const noObservability: Observability = {
+  useCase: (_, run) => run({ retrying: () => {} }),
+  warn: () => {},
+}

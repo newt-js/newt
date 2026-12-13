@@ -1,4 +1,4 @@
-import { runAsActor }         from '../../../domain/actor/run-as-actor/run-as-actor'
+import { runAsActor }         from '../../../domain/actor/actor'
 import type { Cors }          from '../cors'
 import { CrossOriginRefused } from '../errors'
 import { NotSignedIn }        from '../errors'

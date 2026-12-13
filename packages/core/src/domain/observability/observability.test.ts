@@ -2,7 +2,7 @@ import { describe }        from 'bun:test'
 import { expect }          from 'bun:test'
 import { test }            from 'bun:test'
 // --------------------------------------------------------
-import { noObservability } from './no-observability'
+import { noObservability } from './observability'
 
 describe('noObservability', () => {
   test('runs the use case and gives back what it gives, watching nothing', async () => {

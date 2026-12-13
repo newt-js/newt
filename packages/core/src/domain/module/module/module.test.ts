@@ -9,10 +9,11 @@ import type { EventHandler }  from '../../events/event-bus'
 import type { Subscription }  from '../../events/event-bus'
 import { DomainEvent }        from '../../events/event/domain-event'
 import { UseCaseRunner }      from '../../use-case/use-case-runner/use-case-runner'
-import { isModule }           from '../is-module/is-module'
 import { Task }               from '../task/task'
 import { Worker }             from '../worker/worker'
+import { MODULE_BRAND }       from './module'
 import { Module }             from './module'
+import { isModule }           from './module'
 
 const PlacedSchema = z.object({ id: z.string(), total: z.number() })
 
@@ -260,5 +261,17 @@ describe('a module', () => {
 
   test('carries the brand of a module', () => {
     expect(isModule(new Orders())).toBe(true)
+  })
+})
+
+describe('isModule', () => {
+  test('sees the brand, whichever copy of the framework made it', () => {
+    expect(isModule({ name: 'order', [MODULE_BRAND]: true })).toBe(true)
+    expect(isModule({ name: 'order', [Symbol.for('@newt-js/core/module')]: true })).toBe(true)
+  })
+
+  test('is false for anything without it', () => {
+    expect(isModule({ name: 'order' })).toBe(false)
+    expect(isModule(null)).toBe(false)
   })
 })

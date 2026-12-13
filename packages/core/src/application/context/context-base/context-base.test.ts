@@ -3,7 +3,7 @@ import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase }       from '../../../adapters/database/memory/memory-database/memory-database'
-import { runAsActor }           from '../../../domain/actor/run-as-actor/run-as-actor'
+import { runAsActor }           from '../../../domain/actor/actor'
 import { ConcurrencyConflict }  from '../../../domain/errors/errors'
 import { StaleVersion }         from '../../../domain/errors/errors'
 import type { EventRecord }     from '../../../domain/events/event/event-record'

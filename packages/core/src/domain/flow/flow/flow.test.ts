@@ -3,7 +3,7 @@ import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 // --------------------------------------------------------
 import { Module }        from '../../module/module/module'
-import { defineScope }   from '../../scope/define-scope'
+import { defineScope }   from '../../scope/scope'
 import { UseCaseRunner } from '../../use-case/use-case-runner/use-case-runner'
 import type { FlowCall } from '../flows'
 import type { FlowRun }  from '../flows'

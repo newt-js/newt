@@ -1,4 +1,4 @@
-import { runtimeScope } from '../scope/runtime-scope/runtime-scope'
+import { runtimeScope } from '../scope/scope'
 
 export type ReactionRun = { event: string, queue: string, received: boolean }
 

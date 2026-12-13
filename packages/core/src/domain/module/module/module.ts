@@ -8,14 +8,21 @@ import type { Json }         from '../../events/event/event-record'
 import { flowNameOf }        from '../../flow/flow/flow'
 import type { FlowCall }     from '../../flow/flows'
 import type { Step }         from '../../flow/flows'
-import { captureScopes }     from '../../scope/define-scope'
+import { captureScopes }     from '../../scope/scope'
 import { UseCaseRunner }     from '../../use-case/use-case-runner/use-case-runner'
-import { MODULE_BRAND }      from '../is-module/is-module'
 import type { Reaction }     from '../reaction/reaction'
 import type { Task }         from '../task/task'
 import { useCaseOfTask }     from '../task/task'
 import type { Worker }       from '../worker/worker'
 import { useCaseOfWorker }   from '../worker/worker'
+
+export const MODULE_BRAND: unique symbol = Symbol.for('@newt-js/core/module')
+
+export type BrandedModule = { readonly name: string, readonly useCaseRunner: { readonly registry: { readonly context: string } } }
+
+export function isModule(value: unknown): value is BrandedModule {
+  return typeof value === 'object' && value !== null && (value as { [MODULE_BRAND]?: unknown })[MODULE_BRAND] === true
+}
 
 /** Where a module's tasks are scheduled: its context's `base.schedules`. */
 export type TaskSchedules = { define(name: string, cron: string): EventSource<Json> & { readonly name: string } }

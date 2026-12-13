@@ -3,7 +3,7 @@ import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 import { z }                    from 'zod'
 // --------------------------------------------------------
-import { NoActor }              from '../../domain/actor/no-actor/no-actor'
+import { NoActor }              from '../../domain/actor/actor'
 import { InvalidEntity }        from '../../domain/entity/entity-error/entity-error'
 import { ConflictError }        from '../../domain/errors/errors'
 import { KnownError }           from '../../domain/errors/errors'

@@ -1,7 +1,5 @@
 export *                from './criteria-tree/criteria-tree'
-export *                from './criteria/condition'
 export *                from './criteria/criteria'
-export *                from './criteria/criteria-node'
 export { defineFilter } from './filter/define-filter/define-filter'
 export *                from './filter/filter'
 export *                from './matches/matches'

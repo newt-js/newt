@@ -2,9 +2,9 @@ import { describe }      from 'bun:test'
 import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 // --------------------------------------------------------
-import { captureScopes } from './define-scope'
-import { defineScope }   from './define-scope'
-import { runInScopes }   from './run-in-scopes/run-in-scopes'
+import { captureScopes } from './scope'
+import { defineScope }   from './scope'
+import { runInScopes }   from './scope'
 
 describe('defineScope', () => {
   test('carries a value down to everything run in it, across awaits', async () => {

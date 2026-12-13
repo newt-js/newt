@@ -1,4 +1,9 @@
-import type { RegisteredModule } from '../registered-module'
+export type RegisteredModule = {
+  instance: { readonly name: string }
+  className: string
+  deps: object | undefined
+  useCases: Map<string, object>
+}
 
 export type RegisteredSubscription = {
   event: string

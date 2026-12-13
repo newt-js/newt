@@ -1,5 +1,5 @@
-import { noObservability }    from '../../../domain/observability/no-observability/no-observability'
 import type { Observability } from '../../../domain/observability/observability'
+import { noObservability }    from '../../../domain/observability/observability'
 import type { Cluster }       from '../../cluster/cluster'
 import { MemoryCluster }      from '../../cluster/memory-cluster/memory-cluster'
 import { ConsoleLogger }      from '../log/log'
