@@ -54,12 +54,9 @@ export const moduleEntity: TSESLint.RuleModule<'elsewhere' | 'second'> = {
     const check = (node: ClassNode) => {
       if (!isEntity(node)) return
       found++
-      const name = node.id?.name ?? 'an anonymous class'
-      if (!ownFile) {
-        context.report({ node: node.id ?? node, messageId: 'elsewhere', data: { name, module: place.module } })
-      } else if (found > 1) {
-        context.report({ node: node.id ?? node, messageId: 'second', data: { name, module: place.module } })
-      }
+      if (ownFile && found === 1) return
+      const data = { name: node.id?.name ?? 'an anonymous class', module: place.module }
+      context.report({ node: node.id ?? node, messageId: ownFile ? 'second' : 'elsewhere', data })
     }
     return {
       Program: program => {

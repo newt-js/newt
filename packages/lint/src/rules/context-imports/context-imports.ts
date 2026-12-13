@@ -104,13 +104,11 @@ export const contextImports: TSESLint.RuleModule<'other' | 'declared' | 'root' |
       if (!other || other === own || allowed.includes(other)) return
       if (other === ROOT) {
         context.report({ node, messageId: 'root', data: { path: specifier } })
-      } else if (own === ROOT && isContextsList(context.physicalFilename, folder) && real(path) === posix.join(real(folder), other, `${other}.context`)) {
-        return
-      } else if (own === ROOT) {
-        context.report({ node, messageId: 'fromRoot', data: { path: specifier, other } })
-      } else {
+      } else if (own !== ROOT) {
         const data = { path: specifier, other, context: own, uses: allowed.length ? allowed.join(', ') : 'no other context' }
         context.report({ node, messageId: given ? 'other' : 'declared', data })
+      } else if (!isContextsList(context.physicalFilename, folder) || real(path) !== posix.join(real(folder), other, `${other}.context`)) {
+        context.report({ node, messageId: 'fromRoot', data: { path: specifier, other } })
       }
     })
   },

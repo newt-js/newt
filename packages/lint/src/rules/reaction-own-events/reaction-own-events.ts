@@ -1,6 +1,7 @@
 import { TSESLint }    from '@typescript-eslint/utils'
 import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
+import { isDotted }    from '../../ast/ast'
 import { nodes }       from '../../ast/ast'
 import { textOf }      from '../../ast/ast'
 import { unwrap }      from '../../ast/ast'
@@ -13,8 +14,7 @@ function holderOf(emitter: TSESTree.Node | undefined): TSESTree.Node | undefined
   const event = unwrap(emitter)
   if (event?.type !== 'MemberExpression' || event.computed) return undefined
   const events = event.object
-  if (events.type !== 'MemberExpression' || events.computed || events.property.type !== 'Identifier' || events.property.name !== 'events') return undefined
-  return events.object
+  return isDotted(events, 'events') ? events.object : undefined
 }
 
 /** The name of the event read from `events`: `placed` of `orders.events.placed`. */
@@ -57,7 +57,7 @@ export const reactionOwnEvents: TSESLint.RuleModule<'own'> = {
       },
       CallExpression(node) {
         const { callee, arguments: [first, second, third] } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return
+        if (!isDotted(callee)) return
         // `<module>.on(<module>.events.<event>, '<use case>', …)`.
         if (callee.property.name === 'on' && textOf(second) !== undefined) {
           const holder = holderOf(first)

@@ -3,6 +3,7 @@ import { TSESTree }    from '@typescript-eslint/utils'
 import { readdirSync } from 'node:fs'
 import { posix }       from 'node:path'
 // --------------------------------------------------------
+import { isDotted }    from '../../ast/ast'
 import { textOf }      from '../../ast/ast'
 import { camelCase }   from '../../paths/paths'
 import { modulePlace } from '../../paths/paths'
@@ -47,7 +48,7 @@ export const routeParent: TSESLint.RuleModule<'parent'> = {
     return {
       CallExpression(node: TSESTree.CallExpression) {
         const { callee } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier' || !METHODS.has(callee.property.name)) return
+        if (!isDotted(callee) || !METHODS.has(callee.property.name)) return
         const path = textOf(node.arguments[0])
         const segment = path && /^\/([^/:]+)\/:/.exec(path)?.[1]
         if (!segment || ofItself.includes(segment)) return

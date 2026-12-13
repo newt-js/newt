@@ -4,6 +4,7 @@ import { existsSync }  from 'node:fs'
 import { readdirSync } from 'node:fs'
 import { posix }       from 'node:path'
 // --------------------------------------------------------
+import { isDotted }    from '../../ast/ast'
 import { nodes }       from '../../ast/ast'
 import { camelCase }   from '../../paths/paths'
 import { slashed }     from '../../paths/paths'
@@ -30,17 +31,14 @@ type Methods = Map<string, TSESTree.MethodDefinition>
 
 /** The method of the class `this.<name>(…)` calls, when it is one. */
 function ownMethodCalled(call: TSESTree.CallExpression, methods: Methods): TSESTree.MethodDefinition | undefined {
-  const callee = call.callee
-  if (callee.type !== 'MemberExpression' || callee.object.type !== 'ThisExpression' || callee.computed || callee.property.type !== 'Identifier') return undefined
-  return methods.get(callee.property.name)
+  return isDotted(call.callee) && call.callee.object.type === 'ThisExpression' ? methods.get(call.callee.property.name) : undefined
 }
 
 /** Whether a node writes: calls `persist`, or a method of the class that does. */
 function writes(node: TSESTree.Node, methods: Methods, seen = new Set<TSESTree.MethodDefinition>()): boolean {
   for (const each of nodes(node)) {
     if (each.type !== 'CallExpression') continue
-    const callee = each.callee
-    if (callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier' && callee.property.name === 'persist') return true
+    if (isDotted(each.callee, 'persist')) return true
     const method = ownMethodCalled(each, methods)
     if (method && !seen.has(method)) {
       seen.add(method)
@@ -80,9 +78,7 @@ export const workerOneWrite: TSESLint.RuleModule<'afterWrite' | 'inLoop'> = {
     if (workerUseCases.size === 0) return {}
     return {
       ClassBody(body) {
-        const methods: Methods = new Map(body.body
-          .filter((each): each is TSESTree.MethodDefinition => each.type === 'MethodDefinition' && each.key.type === 'Identifier')
-          .map(each => [(each.key as TSESTree.Identifier).name, each]))
+        const methods: Methods = new Map(body.body.flatMap(each => each.type === 'MethodDefinition' && each.key.type === 'Identifier' ? [[each.key.name, each] as const] : []))
         const checked = new Set<TSESTree.Node>()
         /** Reports what comes after the first write of `statements`, and goes into the blocks and methods that write. */
         const check = (statements: TSESTree.Statement[], useCase: string): void => {

@@ -1,6 +1,7 @@
 import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
 // --------------------------------------------------------
+import { isDotted } from '../../ast/ast'
 
 /** The methods of a list that call their callback once per item. */
 const PER_ITEM = new Set([
@@ -12,10 +13,8 @@ const PER_ITEM = new Set([
 function callsDeps(call: TSESTree.CallExpression): boolean {
   let node: TSESTree.Node = call.callee
   while (node.type === 'MemberExpression') {
-    const object: TSESTree.Expression = node.object
-    if (object.type === 'MemberExpression' && object.object.type === 'ThisExpression' && !object.computed
-      && object.property.type === 'Identifier' && object.property.name === 'deps') return true
-    node = object
+    if (isDotted(node.object, 'deps') && node.object.object.type === 'ThisExpression') return true
+    node = node.object
   }
   return false
 }
@@ -24,9 +23,7 @@ function callsDeps(call: TSESTree.CallExpression): boolean {
 function perItemMethod(callback: TSESTree.Node, parent: TSESTree.Node): string | null {
   if (callback.type !== 'ArrowFunctionExpression' && callback.type !== 'FunctionExpression') return null
   if (parent.type !== 'CallExpression' || !parent.arguments.some(argument => argument === callback)) return null
-  const callee: TSESTree.Expression = parent.callee
-  if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return null
-  return PER_ITEM.has(callee.property.name) ? callee.property.name : null
+  return isDotted(parent.callee) && PER_ITEM.has(parent.callee.property.name) ? parent.callee.property.name : null
 }
 
 /** The loop a statement is, when the node reached from `child` runs once per turn of it: `null` when it runs once. */
@@ -43,16 +40,12 @@ function loopOf(loop: TSESTree.Node, child: TSESTree.Node): string | null {
 
 /** The loop, or the call that runs a callback once per item, a node runs in, within its method: `null` for none. */
 function perItem(node: TSESTree.Node): string | null {
-  let child: TSESTree.Node = node
-  let parent: TSESTree.Node | undefined = node.parent
-  while (parent) {
+  for (let child = node, parent = node.parent; parent; child = parent, parent = parent.parent) {
     if (parent.type === 'MethodDefinition' || parent.type === 'PropertyDefinition') return null
     const loop = loopOf(parent, child)
     if (loop) return loop
     const method = perItemMethod(child, parent)
     if (method) return `.${method}()`
-    child = parent
-    parent = parent.parent
   }
   return null
 }

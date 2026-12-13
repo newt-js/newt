@@ -111,19 +111,18 @@ export const appFiles: TSESLint.RuleModule<'root' | 'kind' | 'kinds' | 'loose' |
         }
       },
       ImportDeclaration(node) {
+        const local = node.source.value.startsWith('.')
+        const reachedPath = posix.join(posix.dirname(inside), node.source.value)
         const kind = kindOf(inside)
-        const reached = node.source.value.startsWith('.') ? kindOf(posix.join(posix.dirname(inside), node.source.value)) : null
+        const reached = local ? kindOf(reachedPath) : null
         const allowed = kind === null ? undefined : KINDS.get(kind)
         if (allowed && reached !== null && reached !== kind && !allowed.has(reached)) {
           const may = [...allowed].map(each => `${each}/`).join(', ')
           context.report({ node, messageId: 'kinds', data: { inside, other: reached, kind, allowed: may ? `the kit and ${may} alone` : 'the kit alone' } })
         }
-        const other = featureOf(posix.join(posix.dirname(inside), node.source.value))
-        if (top === 'features' && node.source.value.startsWith('.') && other !== null && other !== segments[1]) {
-          context.report({ node, messageId: 'feature', data: { inside, other } })
-        }
-        if (top !== 'features' && node.source.value.startsWith('.') && other !== null && node.importKind !== 'type') {
-          context.report({ node, messageId: 'lazy', data: { inside, other } })
+        const other = local ? featureOf(reachedPath) : null
+        if (other !== null && (top === 'features' ? other !== segments[1] : node.importKind !== 'type')) {
+          context.report({ node, messageId: top === 'features' ? 'feature' : 'lazy', data: { inside, other } })
         }
         if (mayRequest || node.source.value !== '@newt-js/client' || isTypeOnly(node.source)) return
         for (const specifier of node.specifiers) {

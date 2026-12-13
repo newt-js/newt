@@ -2,6 +2,7 @@ import { ASTUtils }     from '@typescript-eslint/utils'
 import { TSESLint }     from '@typescript-eslint/utils'
 import { TSESTree }     from '@typescript-eslint/utils'
 // --------------------------------------------------------
+import { isDotted }     from '../../ast/ast'
 import { keyOf }        from '../../ast/ast'
 import type { Context } from '../../paths/paths'
 
@@ -36,7 +37,7 @@ export const routePublicRateLimit: TSESLint.RuleModule<'limit'> = {
     return {
       CallExpression(node) {
         const { callee } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return
+        if (!isDotted(callee)) return
         const method = callee.property.name
         if (!WRITES.has(method) || node.arguments.length < 3) return
         const options = optionsOf(context, node.arguments[2])

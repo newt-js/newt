@@ -5,11 +5,7 @@ import { extendsNewt } from '../../ast/ast'
 import { importedAs }  from '../../ast/ast'
 import { isDecorator } from '../../ast/ast'
 import { isHidden }    from '../../ast/ast'
-
-function nameOf(member: TSESTree.MethodDefinition | TSESTree.PropertyDefinition): string {
-  if (member.key.type === 'Identifier') return member.key.name
-  return member.key.type === 'Literal' ? String(member.key.value) : '[computed]'
-}
+import { keyOf }       from '../../ast/ast'
 
 /**
  * A member anyone holding the module may call: neither private, protected, `#`, static,
@@ -65,9 +61,9 @@ export const useCasePublicMethods: TSESLint.RuleModule<'method' | 'field'> = {
         }
         if (!isPublicCall(member)) continue
         if (member.type === 'PropertyDefinition') {
-          context.report({ node: member.key, messageId: 'field', data: { name: nameOf(member), module } })
+          context.report({ node: member.key, messageId: 'field', data: { name: keyOf(member) ?? '[computed]', module } })
         } else if (!member.decorators.some(decorator => isDecorator(decorator, useCases, 'UseCase'))) {
-          context.report({ node: member.key, messageId: 'method', data: { name: nameOf(member), module } })
+          context.report({ node: member.key, messageId: 'method', data: { name: keyOf(member) ?? '[computed]', module } })
         }
       }
     }
