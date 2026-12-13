@@ -156,7 +156,8 @@ export class OauthAuthorization_Module extends Module {
   /** The OpenID configuration of the application at a host: each one has its own issuer. */
   @UseCase()
   async discovery(host: string): Promise<OauthAuthorizationDiscoveryOutput> {
-    const issuer = await this.issuerAt(host)
+    const { url } = await this.deps.application.fromHost(host)
+    const issuer = `${url}${this.prefix}`
     return {
       issuer,
       authorization_endpoint: `${issuer}/oauth-authorizations/authorize`,
@@ -386,11 +387,6 @@ export class OauthAuthorization_Module extends Module {
       throw new InvalidAuthorizationRequest()
     }
     return client
-  }
-
-  private async issuerAt(host: string): Promise<string> {
-    const { url } = await this.deps.application.fromHost(host)
-    return `${url}${this.prefix}`
   }
 
 }
