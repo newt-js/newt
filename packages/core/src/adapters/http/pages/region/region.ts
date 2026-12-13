@@ -231,8 +231,9 @@ export async function paintRegion(definition: RegionDefinition, given: unknown, 
   // other, all of it: empty, it says so as it does, and its last one taken away, it says it is empty.
   // What its page gave it, kept on its element: what it asks for itself with, live or refreshed.
   const pins = Object.keys(pinned).length > 0 ? ` ${PINNED}="&amp;${PIN}=${queryValueOf(pinned)}"` : ''
-  const one = `'&amp;${KEY}=' + evt.detail.key + (el.querySelector('[${ITEM}=&quot;' + evt.detail.key + '&quot;]') ? '&amp;${PRESENT}' : '')`
-  const other = `el.querySelector('[${ITEM}]:not([${ITEM}=&quot;' + evt.detail.key + '&quot;])')`
+  // Its key, whatever it holds, escaped as the URL's and as the selector's: no key ends either.
+  const one = `'&amp;${KEY}=' + encodeURIComponent(evt.detail.key) + (el.querySelector('[${ITEM}=&quot;' + CSS.escape(evt.detail.key) + '&quot;]') ? '&amp;${PRESENT}' : '')`
+  const other = `el.querySelector('[${ITEM}]:not([${ITEM}=&quot;' + CSS.escape(evt.detail.key) + '&quot;])')`
   const listening = on.length > 0
     ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get(${urlLiteral(`${endpoint}?`).replaceAll('&', '&amp;')} + (el.dataset.pinned ?? '') + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
     : ''
