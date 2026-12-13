@@ -44,10 +44,7 @@ export abstract class BaseRepository<E extends Entity<EntitySchema>, D extends R
       await hooks.after?.()
       for (const entity of entities) {
         const events = entity[forRepository].takeEvents()
-        if (!changed.has(entity)) {
-          continue
-        }
-        for (const event of events) {
+        for (const event of changed.has(entity) ? events : []) {
           await this.deps.bus.publish(event)
         }
       }

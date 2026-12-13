@@ -136,9 +136,7 @@ export class Worker {
       throw new Error(`A handler named '${name}' is subscribed already`)
     }
     this.registrations.set(name, { pattern, handler, attempts, when })
-    return () => {
-      this.registrations.delete(name)
-    }
+    return () => void this.registrations.delete(name)
   }
 
   /** The jobs of a flow, each of one of its runs, `{ name, flow: <its id> }`: they react to no event. */
@@ -150,17 +148,13 @@ export class Worker {
       throw new Error(`A flow named '${name}' is registered already`)
     }
     this.registrations.set(name, { pattern: name, handler: () => {}, attempts, flow })
-    return () => {
-      this.registrations.delete(name)
-    }
+    return () => void this.registrations.delete(name)
   }
 
   onFlow(listener: (step: JobFlow) => void): () => void {
     const each = (step: JobFlow) => listener(step)
     this.flows.add(each)
-    return () => {
-      this.flows.delete(each)
-    }
+    return () => void this.flows.delete(each)
   }
 
   async enqueue(event: PublishedEvent): Promise<string[]> {
