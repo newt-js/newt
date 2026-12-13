@@ -6,13 +6,13 @@ import { z }                     from 'zod'
 import type { Clock }            from '../../clock/clock'
 import { clockScope }            from '../../clock/clock-scope/clock-scope'
 import type { EntityInput }      from '../entity-input'
-import { EntityAlreadyDeleted }  from '../errors/entity-already-deleted/entity-already-deleted'
-import { EventWithoutChange }    from '../errors/event-without-change/event-without-change'
+import { EntityAlreadyDeleted }  from '../errors/entity-error/entity-error'
+import { EventWithoutChange }    from '../errors/entity-error/entity-error'
+import { NewEntityNotDeletable } from '../errors/entity-error/entity-error'
+import { UnknownEntityField }    from '../errors/entity-error/entity-error'
 import { InvalidEntity }         from '../errors/invalid-entity/invalid-entity'
-import { NewEntityNotDeletable } from '../errors/new-entity-not-deletable/new-entity-not-deletable'
-import { UnknownEntityField }    from '../errors/unknown-entity-field/unknown-entity-field'
-import { forRepository }         from '../for-repository/for-repository'
 import { Entity }                from './entity'
+import { forRepository }         from './entity'
 
 const ThingSchema = z.object({
   id: z.string(),
@@ -275,6 +275,24 @@ describe('its schema', () => {
     const { updatedAt: __, ...withoutUpdated } = shape
     expect(() => Any.read(z.object(withoutCreated) as unknown as Schema)).toThrow("Any's schema does not name createdAt")
     expect(() => Any.read(z.object(withoutUpdated) as unknown as Schema)).toThrow("Any's schema does not name updatedAt")
+  })
+
+  test('is checked once, however many entities read it', () => {
+    let reads = 0
+    const schema = z.object(shape)
+    const watched = new Proxy(schema, { get: (target, key, receiver) => {
+      if (key === 'def') {
+        reads++
+      }
+      return Reflect.get(target, key, receiver)
+    } })
+
+    Any.read(watched)
+    const once = reads
+    Any.read(watched)
+
+    expect(once).toBeGreaterThan(0)
+    expect(reads).toBe(once)
   })
 })
 

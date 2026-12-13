@@ -1,6 +1,6 @@
 import type { EntitySchema }   from '../../entity/entity-schema'
 import { Entity }              from '../../entity/entity/entity'
-import { forRepository }       from '../../entity/for-repository/for-repository'
+import { forRepository }       from '../../entity/entity/entity'
 import type { FlowCall }       from '../../flow/flow-call'
 import type { Flows }          from '../../flow/flows'
 import type { RepositoryDeps } from '../repository-deps'

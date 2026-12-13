@@ -8,8 +8,8 @@ import type { DTO }         from '../../value-objects/plain/plain'
 import { plain }            from '../../value-objects/plain/plain'
 import { Uuid }             from '../../value-objects/uuid/uuid'
 import type { EntityInput } from '../entity-input'
-import { forRepository }    from '../for-repository/for-repository'
 import { Entity }           from './entity'
+import { forRepository }    from './entity'
 
 class OrderId extends Uuid {
   declare private readonly isOrderId: true

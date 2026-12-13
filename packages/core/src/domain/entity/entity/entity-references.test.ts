@@ -3,8 +3,8 @@ import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 import { z }             from 'zod'
 // --------------------------------------------------------
-import { Entity }        from '../entity/entity'
-import { forRepository } from '../for-repository/for-repository'
+import { Entity }        from './entity'
+import { forRepository } from './entity'
 
 type CustomerDTO = { id: string, name: string }
 type ProductDTO = { id: string, name: string }
