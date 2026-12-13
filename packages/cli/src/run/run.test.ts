@@ -2,9 +2,7 @@ import { afterEach }     from 'bun:test'
 import { describe }      from 'bun:test'
 import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
-import { mkdtempSync }   from 'node:fs'
 import { readdirSync }   from 'node:fs'
-import { tmpdir }        from 'node:os'
 import { join }          from 'node:path'
 // --------------------------------------------------------
 import { defineCommand } from '../commands/command'
@@ -12,6 +10,7 @@ import { ADD }           from '../testing/fake-commands'
 import { ADD_BACKEND }   from '../testing/fake-commands'
 import { BROKEN }        from '../testing/fake-commands'
 import { INIT }          from '../testing/fake-commands'
+import { emptyFolder }   from '../testing/testing'
 import { run }           from './run'
 import { runCommand }    from './run'
 import { terminalAsk }   from './run'
@@ -19,8 +18,6 @@ import { terminalAsk }   from './run'
 const CONTEXT = { commands: [INIT, ADD_BACKEND], cwd: '/project', ask: null }
 
 const { version } = await Bun.file(new URL('../../package.json', import.meta.url)).json() as { version: string }
-
-const emptyFolder = () => mkdtempSync(join(tmpdir(), 'newt-cli-run-'))
 
 const HELP = [
   `newt ${version}`,

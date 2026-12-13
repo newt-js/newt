@@ -1,11 +1,10 @@
 import { describe }      from 'bun:test'
 import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
-import { mkdtempSync }   from 'node:fs'
-import { tmpdir }        from 'node:os'
 import { join }          from 'node:path'
 // --------------------------------------------------------
 import { diskFiles }     from '../../testing/testing'
+import { emptyFolder }   from '../../testing/testing'
 import { folderWith }    from '../../testing/testing'
 import { virtualFiles }  from '../virtual-files/virtual-files'
 import { completeJson }  from './json-changes'
@@ -35,7 +34,7 @@ describe('completeJson', () => {
   })
 
   test('creates the file when it is not there', async () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-json-'))
+    const cwd = emptyFolder()
     expect((await completeJson('package.json', { name: 'shop' }, diskFiles(cwd))).status).toBe('created')
     expect(await Bun.file(join(cwd, 'package.json')).json()).toEqual({ name: 'shop' })
   })
@@ -78,7 +77,7 @@ describe('completeJson', () => {
 const CHANGE = { action: 'remove-json-key' as const, path: 'package.json', key: 'module', value: 'index.ts', whenMissing: 'index.ts' }
 
 async function folderWithFiles(files: Record<string, string>): Promise<string> {
-  const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-key-'))
+  const cwd = emptyFolder()
   for (const [path, content] of Object.entries(files)) await Bun.write(join(cwd, path), content)
   return cwd
 }

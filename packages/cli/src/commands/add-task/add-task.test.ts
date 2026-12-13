@@ -3,15 +3,12 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../../run/run'
 import { ORDER_MODULE }   from '../../testing/testing'
 import { checkGenerated } from '../../testing/testing'
 import { moduleProject }  from '../../testing/testing'
+import { run }            from '../../testing/testing'
 import { ADD_USE_CASE }   from '../add-use-case/add-use-case'
-import type { Command }   from '../command'
 import { ADD_TASK }       from './add-task'
-
-const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
 
 const read = (backend: string, file: string) => Bun.file(join(backend, ORDER_MODULE, file)).text()
 

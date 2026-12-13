@@ -1,8 +1,8 @@
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 // --------------------------------------------------------
-import { runCommand }       from '../run/run'
 import { moduleProject }    from '../testing/testing'
+import { run }              from '../testing/testing'
 import { ADD_DEPS }         from './add-deps/add-deps'
 import { ADD_ERROR }        from './add-error/add-error'
 import { ADD_EVENT }        from './add-event/add-event'
@@ -27,8 +27,8 @@ const AGAIN: [Command, string[]][] = [
 test('each command run again changes nothing, and says so', async () => {
   const backend = await moduleProject()
   for (const [command, args] of AGAIN) {
-    expect((await runCommand(command, args, { cwd: backend, ask: null })).code).toBe(0)
-    const again = await runCommand(command, [...args, '--json'], { cwd: backend, ask: null })
+    expect((await run(command, args, backend)).code).toBe(0)
+    const again = await run(command, [...args, '--json'], backend)
     expect(again.code).toBe(0)
     expect((JSON.parse(again.text) as { files: { path: string, status: string }[] }).files.filter(file => file.status !== 'skipped')).toEqual([])
   }

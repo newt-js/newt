@@ -1,11 +1,10 @@
-import { describe }     from 'bun:test'
-import { expect }       from 'bun:test'
-import { test }         from 'bun:test'
-import { mkdirSync }    from 'node:fs'
-import { mkdtempSync }  from 'node:fs'
-import { realpathSync } from 'node:fs'
-import { tmpdir }       from 'node:os'
-import { join }         from 'node:path'
+import { describe }    from 'bun:test'
+import { expect }      from 'bun:test'
+import { test }        from 'bun:test'
+import { mkdirSync }   from 'node:fs'
+import { join }        from 'node:path'
+// --------------------------------------------------------
+import { emptyFolder } from './testing/testing'
 
 const BIN = join(import.meta.dir, 'bin.ts')
 
@@ -14,8 +13,6 @@ async function runNewt(args: string[], cwd: string, env: Record<string, string> 
   const [stdout, stderr, code] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text(), child.exited])
   return { code, stdout, stderr }
 }
-
-const emptyFolder = () => realpathSync(mkdtempSync(join(tmpdir(), 'newt-cli-bin-')))
 
 async function projectWithItsOwnCli(): Promise<string> {
   const root = emptyFolder()

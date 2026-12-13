@@ -1,19 +1,16 @@
 import { describe }           from 'bun:test'
 import { expect }             from 'bun:test'
 import { test }               from 'bun:test'
-import { mkdtempSync }        from 'node:fs'
 import { mkdir }              from 'node:fs/promises'
-import { mkdtemp }            from 'node:fs/promises'
-import { realpath }           from 'node:fs/promises'
-import { tmpdir }             from 'node:os'
 import { basename }           from 'node:path'
 import { join }               from 'node:path'
 // --------------------------------------------------------
 import { ADD_BACKEND }        from '../commands/add-backend/add-backend'
 import { INIT }               from '../commands/init/init'
-import { runCommand }         from '../run/run'
+import { emptyFolder }        from '../testing/testing'
 import { generate }           from '../testing/testing'
 import { monorepoProject }    from '../testing/testing'
+import { run }                from '../testing/testing'
 import { backendContexts }    from './project'
 import { backendPackageName } from './project'
 import { backendStores }      from './project'
@@ -45,7 +42,7 @@ describe('findWorkspaceRoot', () => {
   })
 
   test('null where no package.json above has workspaces', async () => {
-    const folder = await realpath(await mkdtemp(join(tmpdir(), 'newt-cli-root-')))
+    const folder = emptyFolder()
     await Bun.write(join(folder, 'package.json'), '{ "name": "alone" }')
     expect(await findWorkspaceRoot(folder)).toBeNull()
   })
@@ -70,7 +67,7 @@ describe('findBackend', () => {
   })
 
   async function folderWith(manifest: unknown, contextsTs = true): Promise<string> {
-    const folder = await mkdtemp(join(tmpdir(), 'newt-cli-is-backend-'))
+    const folder = emptyFolder()
     if (manifest !== undefined) await Bun.write(join(folder, 'package.json'), JSON.stringify(manifest))
     if (contextsTs) await Bun.write(join(folder, 'src/contexts/contexts.ts'), '')
     return folder
@@ -96,7 +93,7 @@ describe('findBackend', () => {
 
   async function monorepoWithBackends(...folders: string[]): Promise<string> {
     const root = await monorepoProject(['apps/*', 'packages/*'])
-    for (const folder of folders) await runCommand(ADD_BACKEND, [folder], { cwd: root, ask: null })
+    for (const folder of folders) await run(ADD_BACKEND, [folder], root)
     return root
   }
 
@@ -139,13 +136,13 @@ describe('findBackend', () => {
   })
 
   test('outside any backend or monorepo says how to make one', async () => {
-    const folder = await realpath(await mkdtemp(join(tmpdir(), 'newt-cli-nowhere-')))
+    const folder = emptyFolder()
     await expect(findBackend(folder)).rejects.toThrow('This is not a newt backend: no package.json depending on @newt-js/core here or above. Make one with newt init <name>')
   })
 })
 
 test('each context with its <name>.context.ts, and the folders of its modules, those with their <name>.module.ts, sorted', async () => {
-  const backend = await mkdtemp(join(tmpdir(), 'newt-cli-contexts-'))
+  const backend = emptyFolder()
   await Bun.write(join(backend, 'src/contexts/sales/sales.context.ts'), '')
   for (const module of ['order', 'line', 'invoice']) {
     await Bun.write(join(backend, 'src/contexts/sales/modules', module, `${module}.module.ts`), '')
@@ -161,22 +158,22 @@ test('each context with its <name>.context.ts, and the folders of its modules, t
 })
 
 test('none in a backend without src/contexts', async () => {
-  expect(await backendContexts(await mkdtemp(join(tmpdir(), 'newt-cli-contexts-')))).toEqual([])
+  expect(await backendContexts(emptyFolder())).toEqual([])
 })
 
 test('the name of its package, without its scope', async () => {
-  const backend = await mkdtemp(join(tmpdir(), 'newt-cli-package-'))
+  const backend = emptyFolder()
   await Bun.write(join(backend, 'package.json'), '{ "name": "@acme/shop" }')
   expect(await backendPackageName(backend)).toBe('shop')
 })
 
 test("its folder's name without a package name", async () => {
-  const backend = await mkdtemp(join(tmpdir(), 'newt-cli-package-'))
+  const backend = emptyFolder()
   expect(await backendPackageName(backend)).toBe(basename(backend))
 })
 
 async function backendWith(files: Record<string, string>): Promise<string> {
-  const backend = await mkdtemp(join(tmpdir(), 'newt-cli-stores-'))
+  const backend = emptyFolder()
   for (const [path, content] of Object.entries(files)) await Bun.write(join(backend, path), content)
   return backend
 }
@@ -206,7 +203,7 @@ test('none without one of newt\'s, or with an import of a type alone; and refuse
 })
 
 test('each context, with the contexts its <ctx>.context.ts imports', async () => {
-  const backend = mkdtempSync(join(tmpdir(), 'newt-cli-contexts-'))
+  const backend = emptyFolder()
   await Bun.write(join(backend, 'src/contexts/auth/auth.context.ts'), 'export class Auth_Context {}\n')
   await Bun.write(join(backend, 'src/contexts/panel/panel.context.ts'), "import type { Auth_Context } from '../auth/auth.context'\n")
   await Bun.write(join(backend, 'src/contexts/backoffice/backoffice.context.ts'), "import type { Auth_Context } from '../auth/auth.context'\nimport type { Panel_Context } from '../panel/panel.context'\n")
@@ -221,14 +218,14 @@ test('the contexts one is opened with, and theirs, each after the ones it is ope
 })
 
 test('what each module of a context uses, by the types its deps name, whatever their keys', async () => {
-  const context = mkdtempSync(join(tmpdir(), 'newt-cli-graph-'))
+  const context = emptyFolder()
   await Bun.write(join(context, 'order/order.deps.ts'), 'export type Order_Deps = {\n  bee: Invoice_Module;\n}\n')
   await Bun.write(join(context, 'invoice/invoice.deps.ts'), 'export type Invoice_Deps = { order: Order_Module }\n')
   expect(await moduleDepsGraph(context, ['order', 'invoice', 'customer'])).toEqual(new Map([['order', ['invoice']], ['invoice', ['order']], ['customer', []]]))
 })
 
 async function folderWith(files: string[]): Promise<string> {
-  const folder = await mkdtemp(join(tmpdir(), 'newt-cli-migrations-'))
+  const folder = emptyFolder()
   for (const file of files) await Bun.write(join(folder, file), '')
   return folder
 }

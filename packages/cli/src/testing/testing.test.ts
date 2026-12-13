@@ -1,13 +1,11 @@
 import { describe }         from 'bun:test'
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
-import { mkdtemp }          from 'node:fs/promises'
-import { realpath }         from 'node:fs/promises'
-import { tmpdir }           from 'node:os'
 import { join }             from 'node:path'
 // --------------------------------------------------------
 import { defineCommand }    from '../commands/command'
 import { checkGenerated }   from './testing'
+import { emptyFolder }      from './testing'
 import { generate }         from './testing'
 import { linkDependencies } from './testing'
 
@@ -68,7 +66,7 @@ describe('checkGenerated', () => {
 })
 
 async function projectDependingOn(dependencies: Record<string, string>): Promise<string> {
-  const folder = await realpath(await mkdtemp(join(tmpdir(), 'newt-cli-link-')))
+  const folder = emptyFolder()
   await Bun.write(join(folder, 'package.json'), JSON.stringify({ dependencies }))
   return folder
 }

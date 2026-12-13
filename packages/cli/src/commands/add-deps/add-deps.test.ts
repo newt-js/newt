@@ -3,16 +3,13 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../../run/run'
 import { checkGenerated } from '../../testing/testing'
 import { moduleProject }  from '../../testing/testing'
+import { run }            from '../../testing/testing'
 import { ADD_CONTEXT }    from '../add-context/add-context'
 import { ADD_MODULE }     from '../add-module/add-module'
-import type { Command }   from '../command'
 import { PUBLISH }        from '../publish/publish'
 import { ADD_DEPS }       from './add-deps'
-
-const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
 
 const SALES = 'src/contexts/sales'
 
