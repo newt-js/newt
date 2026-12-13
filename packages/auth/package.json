@@ -13,7 +13,7 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./client": "./src/client/index.ts"
+    "./client": "./src/client/oidc-client.ts"
   },
   "dependencies": {
     "@newt-js/core": "workspace:*",
