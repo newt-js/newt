@@ -4,8 +4,8 @@ import { relative }                from 'node:path'
 import type { WorkspaceRoot }      from '../../../project/find-workspace-root/find-workspace-root'
 import { workspaceTakes }          from '../../../project/workspace-takes/workspace-takes'
 import { workspacePattern }        from '../../../templates/monorepo/workspace-pattern/workspace-pattern'
+import { CommandError }            from '../../command'
 import type { CompleteJsonChange } from '../../command'
-import { CommandError }            from '../../command-error/command-error'
 
 /** What the root's package.json needs so its workspaces take `folder`: a pattern for its parent, or nothing if one takes it. */
 export function workspacesChange(root: WorkspaceRoot, folder: string, cwd: string): CompleteJsonChange | null {

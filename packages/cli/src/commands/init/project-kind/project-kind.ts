@@ -1,5 +1,5 @@
 import type { Ask }     from '../../command'
-import { CommandError } from '../../command-error/command-error'
+import { CommandError } from '../../command'
 
 export type ProjectKind = 'backend' | 'monorepo'
 

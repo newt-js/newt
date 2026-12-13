@@ -1,4 +1,4 @@
-import { CommandError }     from '../../commands/command-error/command-error'
+import { CommandError }     from '../../commands/command'
 import { CLUSTERS }         from '../../templates/backend/clusters'
 import type { ClusterName } from '../../templates/backend/clusters'
 

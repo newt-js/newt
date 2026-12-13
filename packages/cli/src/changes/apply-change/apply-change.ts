@@ -1,9 +1,9 @@
 import { join }               from 'node:path'
 import { default as ts }      from 'typescript'
 // --------------------------------------------------------
+import { CommandError }       from '../../commands/command'
 import type { CommandResult } from '../../commands/command'
 import type { FileChange }    from '../../commands/command'
-import { CommandError }       from '../../commands/command-error/command-error'
 import type { ChangeOutcome } from '../change-outcome'
 import type { FileReport }    from '../change-outcome'
 import type { Report }        from '../change-outcome'

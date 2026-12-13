@@ -1,10 +1,10 @@
 import { join }          from 'node:path'
 // --------------------------------------------------------
-import { pieceNames }    from '../../names/piece-names/piece-names'
+import { pieceNames }    from '../../names/names'
 import { findModule }    from '../../project/find-module/find-module'
 import { eventTs }       from '../../templates/pieces/event-ts'
+import { CommandError }  from '../command'
 import { defineCommand } from '../command'
-import { CommandError }  from '../command-error/command-error'
 
 const USAGE = 'newt add event takes the module and the event, as in newt add event sales/order shipped'
 

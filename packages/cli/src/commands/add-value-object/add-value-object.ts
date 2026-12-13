@@ -1,13 +1,13 @@
 import { join }              from 'node:path'
 // --------------------------------------------------------
-import { pieceNames }        from '../../names/piece-names/piece-names'
+import { pieceNames }        from '../../names/names'
 import { findModule }        from '../../project/find-module/find-module'
 import { foreignIdTs }       from '../../templates/pieces/value-object-ts'
 import { invalidValueTs }    from '../../templates/pieces/value-object-ts'
 import { valueObjectTestTs } from '../../templates/pieces/value-object-ts'
 import { valueObjectTs }     from '../../templates/pieces/value-object-ts'
+import { CommandError }      from '../command'
 import { defineCommand }     from '../command'
-import { CommandError }      from '../command-error/command-error'
 
 const USAGE = 'newt add value-object takes the module and the value object, as in newt add value-object sales/order sku'
 

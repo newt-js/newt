@@ -1,5 +1,5 @@
-import type { ContextNames } from '../../../names/context-names/context-names'
-import type { ModuleNames }  from '../../../names/module-names/module-names'
+import type { ContextNames } from '../../../names/names'
+import type { ModuleNames }  from '../../../names/names'
 import { fitting }           from '../../fitted-call/fitted-call'
 import type { DatabaseKind } from '../../stores/store-databases'
 

@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 import { fitting }          from '../../fitted-call/fitted-call'
 
 /** `export type <name> = <type>`, its type on a line of its own when it does not fit. */

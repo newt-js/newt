@@ -1,6 +1,6 @@
 import { default as ts } from 'typescript'
 // --------------------------------------------------------
-import { CommandError }  from '../../commands/command-error/command-error'
+import { CommandError }  from '../../commands/command'
 
 type Name = { name: string, imported: string, from: string, typeOnly: boolean, node: ts.ImportSpecifier | undefined, declaration: ts.ImportDeclaration }
 

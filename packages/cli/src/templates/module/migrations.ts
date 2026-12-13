@@ -1,4 +1,4 @@
-import type { ModuleNames }  from '../../names/module-names/module-names'
+import type { ModuleNames }  from '../../names/names'
 import type { DatabaseKind } from '../stores/store-databases'
 
 type Migration = { up: string, down: string }

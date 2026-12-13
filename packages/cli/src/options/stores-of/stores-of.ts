@@ -1,4 +1,4 @@
-import { CommandError }    from '../../commands/command-error/command-error'
+import { CommandError }    from '../../commands/command'
 import { STORE_DATABASES } from '../../templates/stores/store-databases'
 import { STORE_FILES }     from '../../templates/stores/store-files'
 import type { Stores }     from '../../templates/stores/stores'

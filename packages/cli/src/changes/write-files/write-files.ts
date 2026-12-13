@@ -11,7 +11,7 @@ import { join }              from 'node:path'
 import { relative }          from 'node:path'
 import { sep }               from 'node:path'
 // --------------------------------------------------------
-import { CommandError }      from '../../commands/command-error/command-error'
+import { CommandError }      from '../../commands/command'
 import { findWorkspaceRoot } from '../../project/find-workspace-root/find-workspace-root'
 
 /** Checks that every file can be written, then writes them; `dryRun` only checks. */

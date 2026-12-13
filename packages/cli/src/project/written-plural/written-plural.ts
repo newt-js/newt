@@ -1,6 +1,6 @@
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import type { ModuleNames } from '../../names/module-names/module-names'
+import type { ModuleNames } from '../../names/names'
 
 const kebab = (camel: string) => camel.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
 

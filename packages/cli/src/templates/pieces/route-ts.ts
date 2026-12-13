@@ -1,5 +1,5 @@
-import type { ModuleNames } from '../../names/module-names/module-names'
-import type { PieceNames }  from '../../names/piece-names/piece-names'
+import type { ModuleNames } from '../../names/names'
+import type { PieceNames }  from '../../names/names'
 import { quoted }           from '../quoted/quoted'
 
 /** `takesId`: its input is the entity's id itself, a string it parses (`get(id: string)`), not a DTO that carries it. `on`: the group it hangs from, `router` by default. */

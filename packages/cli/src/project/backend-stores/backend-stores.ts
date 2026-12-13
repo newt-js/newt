@@ -1,7 +1,7 @@
 import { join }              from 'node:path'
 import { default as ts }     from 'typescript'
 // --------------------------------------------------------
-import { CommandError }      from '../../commands/command-error/command-error'
+import { CommandError }      from '../../commands/command'
 import type { DatabaseKind } from '../../templates/stores/store-databases'
 import { STORE_DATABASES }   from '../../templates/stores/store-databases'
 import type { FilesKind }    from '../../templates/stores/store-files'

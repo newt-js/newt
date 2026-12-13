@@ -1,6 +1,6 @@
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { useCaseNames }     from '../../names/use-case-names/use-case-names'
+import { useCaseNames }     from '../../names/names'
 import { cronOf }           from '../../options/cron-of/cron-of'
 import { classMembers }     from '../../project/class-members/class-members'
 import { findModule }       from '../../project/find-module/find-module'
@@ -10,9 +10,9 @@ import { scheduledUseCase } from '../../templates/pieces/task-ts'
 import { taskClass }        from '../../templates/pieces/task-ts'
 import { taskFile }         from '../../templates/pieces/task-ts'
 import { taskTs }           from '../../templates/pieces/task-ts'
+import { CommandError }     from '../command'
 import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
-import { CommandError }     from '../command-error/command-error'
 
 const USAGE = 'newt add task takes the module, the use case it runs and --cron, as in newt add task sales/order purge-expired --cron "0 3 * * *"'
 

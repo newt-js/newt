@@ -1,9 +1,9 @@
 import { basename }      from 'node:path'
 // --------------------------------------------------------
-import { checkedName }   from '../../../names/checked-name/checked-name'
-import { packageNameOf } from '../../../names/package-name-of/package-name-of'
+import { checkedName }   from '../../../names/names'
+import { packageNameOf } from '../../../names/names'
 import type { Ask }      from '../../command'
-import { CommandError }  from '../../command-error/command-error'
+import { CommandError }  from '../../command'
 
 export type ProjectFolder = { folder: string, name: string }
 

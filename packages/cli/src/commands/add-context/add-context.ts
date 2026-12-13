@@ -2,7 +2,7 @@ import { readdir }            from 'node:fs/promises'
 import { join }               from 'node:path'
 import { relative }           from 'node:path'
 // --------------------------------------------------------
-import { contextNames }       from '../../names/context-names/context-names'
+import { contextNames }       from '../../names/names'
 import { CONTEXTS_FOLDER }    from '../../project/backend-contexts/backend-contexts'
 import { backendPackageName } from '../../project/backend-package-name/backend-package-name'
 import { backendStores }      from '../../project/backend-stores/backend-stores'
@@ -11,8 +11,8 @@ import { contextTemplate }    from '../../templates/context/context-template/con
 import { STORE_DATABASES }    from '../../templates/stores/store-databases'
 import { databaseName }       from '../../templates/stores/store-databases'
 import { bucketName }         from '../../templates/stores/store-files'
+import { CommandError }       from '../command'
 import { defineCommand }      from '../command'
-import { CommandError }       from '../command-error/command-error'
 
 /** The longest database or bucket name Postgres, MySQL and S3 all take whole. */
 const MAX_NAME = 63

@@ -1,7 +1,7 @@
 import { join }               from 'node:path'
 // --------------------------------------------------------
 import type { FileChange }    from '../../../commands/command'
-import type { ContextNames }  from '../../../names/context-names/context-names'
+import type { ContextNames }  from '../../../names/names'
 import { CONTEXTS_FOLDER }    from '../../../project/backend-contexts/backend-contexts'
 import type { BackendStores } from '../../../project/backend-stores/backend-stores'
 import { AUTH_KEPT }          from '../../backend/files/src-auth-ts'

@@ -1,5 +1,5 @@
-import type { ModuleNames } from '../../names/module-names/module-names'
-import type { PieceNames }  from '../../names/piece-names/piece-names'
+import type { ModuleNames } from '../../names/names'
+import type { PieceNames }  from '../../names/names'
 import { ERROR_KINDS }      from '../../options/error-kind-of/error-kind-of'
 import type { ErrorKind }   from '../../options/error-kind-of/error-kind-of'
 

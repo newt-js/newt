@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 import { fittedCall }       from '../../fitted-call/fitted-call'
 import { fitting }          from '../../fitted-call/fitted-call'
 import { moduleLines }      from '../module-lines/module-lines'

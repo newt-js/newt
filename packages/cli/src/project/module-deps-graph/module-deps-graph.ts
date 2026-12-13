@@ -1,6 +1,6 @@
 import { join }        from 'node:path'
 // --------------------------------------------------------
-import { moduleNames } from '../../names/module-names/module-names'
+import { moduleNames } from '../../names/names'
 
 const DEP = /:\s*(\w+)_Module\b/g
 

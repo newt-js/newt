@@ -3,7 +3,7 @@ import { join }              from 'node:path'
 import { relative }          from 'node:path'
 import { resolve }           from 'node:path'
 // --------------------------------------------------------
-import { CommandError }      from '../../commands/command-error/command-error'
+import { CommandError }      from '../../commands/command'
 import { findWorkspaceRoot } from '../find-workspace-root/find-workspace-root'
 import { isBackend }         from '../is-backend/is-backend'
 import { workspaceFolders }  from '../workspace-folders/workspace-folders'

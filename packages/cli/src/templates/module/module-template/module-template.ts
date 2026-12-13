@@ -1,8 +1,8 @@
 import { join }              from 'node:path'
 // --------------------------------------------------------
 import type { FileChange }   from '../../../commands/command'
-import type { ContextNames } from '../../../names/context-names/context-names'
-import type { ModuleNames }  from '../../../names/module-names/module-names'
+import type { ContextNames } from '../../../names/names'
+import type { ModuleNames }  from '../../../names/names'
 import { CONTEXTS_FOLDER }   from '../../../project/backend-contexts/backend-contexts'
 import { fittedCall }        from '../../fitted-call/fitted-call'
 import { fitting }           from '../../fitted-call/fitted-call'

@@ -1,4 +1,4 @@
-import { CommandError } from '../../commands/command-error/command-error'
+import { CommandError } from '../../commands/command'
 
 export const ERROR_KINDS = {
   'validation': 'ValidationError',

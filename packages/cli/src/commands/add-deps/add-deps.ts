@@ -1,7 +1,7 @@
 import { join }                  from 'node:path'
 // --------------------------------------------------------
-import { contextNames }          from '../../names/context-names/context-names'
-import { moduleNames }           from '../../names/module-names/module-names'
+import { contextNames }          from '../../names/names'
+import { moduleNames }           from '../../names/names'
 import { backendContexts }       from '../../project/backend-contexts/backend-contexts'
 import { contextDepsGraph }      from '../../project/context-deps-graph/context-deps-graph'
 import { openedBefore }          from '../../project/context-deps-graph/context-deps-graph'
@@ -17,10 +17,10 @@ import { contextUsesHead }       from '../../templates/context/files/context-ts'
 import { routesHead }            from '../../templates/module/files/routes-ts'
 import { moduleLines }           from '../../templates/module/module-lines/module-lines'
 import { depsTs }                from '../../templates/pieces/deps-ts'
+import { CommandError }          from '../command'
 import type { FileChange }       from '../command'
 import type { UsedContext }      from '../command'
 import { defineCommand }         from '../command'
-import { CommandError }          from '../command-error/command-error'
 
 const USAGE = 'newt add deps takes the module and what it uses: another module of its context, by its name, or another context whole, by its name, as in newt add deps sales/order invoice, or sales/order auth'
 

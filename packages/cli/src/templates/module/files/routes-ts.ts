@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 import { fitting }          from '../../fitted-call/fitted-call'
 
 /** The head of the routes function: given the module's deps once it has them. */

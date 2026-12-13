@@ -1,4 +1,4 @@
-import { CommandError } from '../../commands/command-error/command-error'
+import { CommandError } from '../../commands/command'
 
 const FIELDS = [
   { name: 'minute', min: 0, max: 59 },

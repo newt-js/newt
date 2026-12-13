@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 import { fittedCall }       from '../../fitted-call/fitted-call'
 
 /** The lines of a module that change when it starts to take deps: without them, and with them. */

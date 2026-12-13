@@ -8,11 +8,11 @@ import type { Report }                 from '../changes/change-outcome'
 import type { Ask }                    from '../commands/command'
 import type { Command }                from '../commands/command'
 import type { CommandContext }         from '../commands/command'
+import { CommandError }                from '../commands/command'
 import type { Option }                 from '../commands/command'
 import type { OptionValues }           from '../commands/command'
 import type { Options }                from '../commands/command'
 import type { Output }                 from '../commands/command'
-import { CommandError }                from '../commands/command-error/command-error'
 
 const HELP_OPTION: Option = { type: 'boolean', short: 'h', description: 'Show this help' }
 

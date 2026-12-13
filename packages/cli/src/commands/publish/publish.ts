@@ -1,8 +1,8 @@
 import { join }          from 'node:path'
 // --------------------------------------------------------
 import { findModule }    from '../../project/find-module/find-module'
+import { CommandError }  from '../command'
 import { defineCommand } from '../command'
-import { CommandError }  from '../command-error/command-error'
 
 const USAGE = 'newt publish takes the context and the module it publishes, as in newt publish panel/workspace'
 

@@ -1,16 +1,16 @@
 import { join }            from 'node:path'
 // --------------------------------------------------------
-import { moduleNames }     from '../../names/module-names/module-names'
-import { useCaseNames }    from '../../names/use-case-names/use-case-names'
+import { moduleNames }     from '../../names/names'
+import { useCaseNames }    from '../../names/names'
 import { findModule }      from '../../project/find-module/find-module'
 import { routeFileWith }   from '../../project/route-file-with/route-file-with'
 import { useCaseOf }       from '../../project/use-case-of/use-case-of'
 import { routesHead }      from '../../templates/module/files/routes-ts'
 import { routeLine }       from '../../templates/pieces/route-ts'
 import { routeTest }       from '../../templates/pieces/route-ts'
+import { CommandError }    from '../command'
 import type { FileChange } from '../command'
 import { defineCommand }   from '../command'
-import { CommandError }    from '../command-error/command-error'
 
 const USAGE = 'newt add route takes the module and the use case it calls, as in newt add route sales/order mark-paid'
 

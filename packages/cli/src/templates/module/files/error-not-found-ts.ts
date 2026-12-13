@@ -1,4 +1,4 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
+import type { ModuleNames } from '../../../names/names'
 
 export function errorNotFoundTs({ name, type, words }: ModuleNames): string {
   return `import { NotFoundError } from '@newt-js/core'

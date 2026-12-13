@@ -1,12 +1,12 @@
 import { join }               from 'node:path'
 // --------------------------------------------------------
-import { pieceNames }         from '../../names/piece-names/piece-names'
-import { RESERVED_WORDS }     from '../../names/reserved-words/reserved-words'
-import { TEMPLATE_VARIABLES } from '../../names/template-names/template-names'
+import { RESERVED_WORDS }     from '../../names/names'
+import { TEMPLATE_VARIABLES } from '../../names/names'
+import { pieceNames }         from '../../names/names'
 import { findModule }         from '../../project/find-module/find-module'
 import { serviceTs }          from '../../templates/pieces/service-ts'
+import { CommandError }       from '../command'
 import { defineCommand }      from '../command'
-import { CommandError }       from '../command-error/command-error'
 
 const USAGE = 'newt add service takes the module and the service, as in newt add service sales/order price-rounding'
 

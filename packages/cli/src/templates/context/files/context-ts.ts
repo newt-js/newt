@@ -1,4 +1,4 @@
-import type { ContextNames } from '../../../names/context-names/context-names'
+import type { ContextNames } from '../../../names/names'
 import type { DatabaseKind } from '../../stores/store-databases'
 import { STORE_DATABASES }   from '../../stores/store-databases'
 import type { FilesKind }    from '../../stores/store-files'
