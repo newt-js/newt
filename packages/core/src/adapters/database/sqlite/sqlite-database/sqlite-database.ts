@@ -73,8 +73,16 @@ export class SqliteDatabase extends TransactionScope<undefined> implements Datab
     this.outbox = new SqlOutbox(sqliteDialect, fn => this.run(() => fn(all)), all)
     this.migrations = databaseMigrations({
       dialect: sqliteDialect,
-      transaction: (_, fn) => this.migrating(fn),
-      read: async (sql, params) => exactIntegers(this.reader.query(sql).all(...(params ?? []) as SQLQueryBindings[]) as SqlRow[]),
+      // Each statement prepared alone, and let go of: a migration changes the tables the ones kept would read.
+      transaction: (_, fn) => this.run(() => fn(async (sql, params = []) => {
+        const statement = this.writer.prepare(sql)
+        try {
+          return exactIntegers(statement.all(...params as SQLQueryBindings[]) as SqlRow[])
+        } finally {
+          statement.finalize()
+        }
+      })),
+      read: this.read,
     }, FRAMEWORK, options.migrations, this.schema)
   }
 
@@ -93,7 +101,7 @@ export class SqliteDatabase extends TransactionScope<undefined> implements Datab
   }
 
   checkText(): Promise<void> {
-    return assertCodePointText(sqliteDialect, async (sql, params) => exactIntegers(this.reader.query(sql).all(...(params ?? []) as SQLQueryBindings[]) as SqlRow[]))
+    return assertCodePointText(sqliteDialect, this.read)
   }
 
   override run<T>(fn: () => T | Promise<T>): Promise<T> {
@@ -163,30 +171,6 @@ export class SqliteDatabase extends TransactionScope<undefined> implements Datab
     }
   }
 
-  private migrating<T>(fn: (run: SqlRun) => Promise<T>): Promise<T> {
-    return this.exclusive(async () => {
-      const run: SqlRun = async (sql, params = []) => {
-        const statement = this.writer.prepare(sql)
-        try {
-          return exactIntegers(statement.all(...params as SQLQueryBindings[]) as SqlRow[])
-        } finally {
-          statement.finalize()
-        }
-      }
-      this.writer.run('BEGIN IMMEDIATE')
-      try {
-        const value = await fn(run)
-        this.writer.run('COMMIT')
-        return value
-      } catch (error) {
-        if (this.writer.inTransaction) {
-          this.writer.run('ROLLBACK')
-        }
-        throw error
-      }
-    })
-  }
-
   private async told<T>(fn: () => Promise<T>): Promise<T> {
     try {
       return await fn()
@@ -205,6 +189,9 @@ export class SqliteDatabase extends TransactionScope<undefined> implements Datab
     }
     return this.writer
   }
+
+  /** Reads outside a transaction, on the connection that reads. */
+  private readonly read: SqlRun = async (sql, params = []) => exactIntegers(this.reader.query(sql).all(...params as SQLQueryBindings[]) as SqlRow[])
 
   private readonly executor: SqlExecutor = {
     all: async (sql, params) => exactIntegers(this.on().query(sql).all(...params as SQLQueryBindings[]) as SqlRow[]),

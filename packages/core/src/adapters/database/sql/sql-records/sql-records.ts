@@ -39,7 +39,7 @@ export class SqlRecords<Row extends StoredRow> implements Records<Row> {
     readonly name: string,
     private readonly executor: SqlExecutor,
     private readonly dialect: SqlDialect,
-    private readonly schema: { readonly generation: number } = { generation: 0 },
+    private readonly schema: { readonly generation: number },
   ) {}
 
   async find(criteria?: Criteria<Row>, options: FindOptions<Row> = {}): Promise<Row[]> {
