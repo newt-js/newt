@@ -7,10 +7,13 @@ import type { UploadAddress }        from '../../../../domain/file-storage/adapt
 import type { UploadAddressOptions } from '../../../../domain/file-storage/adapter/upload-address-options'
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
 import { mediaType }                 from '../../../../domain/file-storage/media-type/media-type'
-import { toBytes }                   from '../to-bytes/to-bytes'
 
 type Kept = { bytes: Uint8Array<ArrayBuffer>, contentType: string | null }
 
+const toBytes = async (body: Blob | Uint8Array<ArrayBuffer> | string): Promise<Uint8Array<ArrayBuffer>> =>
+  typeof body === 'string' ? new TextEncoder().encode(body) : body instanceof Uint8Array ? body : new Uint8Array(await body.arrayBuffer())
+
+/** Files in memory, lost on stop; send() answers its own addresses, as a browser would reach them. */
 export class MemoryStorage implements StorageAdapter {
   protected readonly kept = new Map<string, Kept>()
 

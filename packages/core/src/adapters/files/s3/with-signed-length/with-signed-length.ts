@@ -1,7 +1,11 @@
-import { encoded } from '../encoded/encoded'
-import { hmac }    from '../hmac/hmac'
-import { sha256 }  from '../sha256/sha256'
+/** As encodeURIComponent, and the signs it leaves too, as S3 signs them. */
+const encoded = (text: string) => encodeURIComponent(text).replace(/[!'()*]/g, sign => `%${sign.charCodeAt(0).toString(16).toUpperCase()}`)
 
+const hmac = (key: string | Uint8Array, text: string) => new Bun.CryptoHasher('sha256', key).update(text).digest()
+
+const sha256 = (text: string) => new Bun.CryptoHasher('sha256').update(text).digest('hex')
+
+/** A presigned PUT signed again with its content-length among its headers, so S3 takes no other size. */
 export function withSignedLength(address: string, length: number, headers: Record<string, string>, secretAccessKey: string): string {
   const url = new URL(address)
   const signed = Object.entries({ ...headers, 'content-length': String(length), host: url.host })

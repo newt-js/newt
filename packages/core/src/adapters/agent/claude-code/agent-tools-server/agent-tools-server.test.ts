@@ -38,7 +38,7 @@ let server: AgentToolsServer
 
 beforeEach(() => {
   failures = []
-  server = AgentToolsServer.open({ tools: [seat], onFailure: error => failures.push(error) })
+  server = new AgentToolsServer({ tools: [seat], onFailure: error => failures.push(error) })
 })
 
 afterEach(() => server.close())

@@ -59,7 +59,20 @@ describe('SmtpEmailSender', () => {
   })
 
   test('refuses to be from something that is no address', () => {
-    expect(() => new SmtpEmailSender({ url: 'smtp://mail.test', from: 'Shop' })).toThrow('EMAIL_FROM is not an address')
+    for (const from of ['Shop', 'Shop <hello>', '']) {
+      expect(() => new SmtpEmailSender({ url: 'smtp://mail.test', from })).toThrow('EMAIL_FROM is not an address')
+    }
+  })
+
+  test('is from an address alone, or a name and an address, quoted or not', async () => {
+    server = startSmtpServer()
+
+    for (const from of ['hello@shop.test', ' "Shop, Inc." <hello@shop.test> ', '<no-reply@localhost>']) {
+      await new SmtpEmailSender({ url: server.url, from }).send(MESSAGE)
+    }
+
+    expect(server.received.map(each => each.from)).toEqual(['<hello@shop.test>', '<hello@shop.test>', '<no-reply@localhost>'])
+    expect(server.received[1]!.data).toContain('From: "Shop, Inc." <hello@shop.test>')
   })
 
   test('keeps accents', async () => {
