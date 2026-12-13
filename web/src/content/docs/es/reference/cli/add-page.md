@@ -47,7 +47,7 @@ Next steps:
   bun install: the kit and the JSX its pages are written in
   compose it of the kit's components: @newt-js/ui-basecoat, never HTML nor styles of its own
   what it shows that changes on its own, newt add region; what it changes, newt add action
-  link to it with its whole path as a string, its site's app path in it: '/sales/orders', as .env leaves it: SALES_APP moves it
+  link to it with its path as a string under its site's app path, which newt cannot read here (siteOf's is /sales unless SALES_HOST or SALES_APP say otherwise): `/orders`
 ```
 
 - `package.json` recibe `@newt-js/ui-basecoat` y `@newt-js/html`, con la misma versión que da a `@newt-js/core`.
@@ -62,7 +62,7 @@ const PAGES_FOLDER = join(import.meta.dir, 'pages')
     return context
 ```
 
-- No se escribe ningún fichero de rutas: un enlace a la página es un string, su ruta completa con la ruta de app de su sitio dentro. Los siguientes pasos la imprimen cuando pueden leer el sitio del contexto: `/sales/orders` para `sales`, en `/sales` por `siteOf`, o `` `/sales/orders/${id}` `` para `orders/[id]`. Un sitio hecho con `siteOf` se mueve con `<CONTEXTO>_APP`, y sus enlaces con él. Un parámetro que no es un id que genera newt, como un slug, pasa por `encodeURIComponent`.
+- No se escribe ningún fichero de rutas: un enlace a la página es un string, su ruta completa con la ruta de app de su sitio dentro. Los siguientes pasos la imprimen completa cuando el open del contexto escribe su sitio tal cual, `site: { app: '/sales', … }`: `` `/sales/orders/${id}` `` para `orders/[id]`. Un sitio hecho con `siteOf`, como aquí, está en `/<contexto>` salvo que `<CONTEXTO>_HOST` o `<CONTEXTO>_APP` digan otra cosa, y sus enlaces se mueven con él: `/sales/orders` tal como lo deja el `.env`. Un parámetro que no es un id que genera newt, como un slug, pasa por `encodeURIComponent`.
 - Un backend con un `pages.gen.ts` de antes lo borra y escribe cada `href(…)` como su string: `href('/orders/:id', { id })` es `` `/sales/orders/${id}` ``.
 
 Ejecutarlo otra vez para la misma página no cambia nada.

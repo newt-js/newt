@@ -114,8 +114,9 @@ in its comment that a person approved, and its \`.css\`, which reads only the ki
 
 A link is a string: the page's whole path, its site's app path in it. Of a context at \`/\`, \`/contacts\` and
 \`\` \`/contacts/\${contact.id}\` \`\`; of one at \`/sales\`, \`/sales/orders\` and \`\` \`/sales/orders/\${order.id}\` \`\`.
-\`newt add page\` prints it whole when it can read the context's site. A site made by \`siteOf\` moves with
-\`<CONTEXT>_APP\`: moved, its links are written again.
+\`newt add page\` prints it whole when the context's open writes its site as it is, \`site: { app: '/sales', … }\`.
+A site made by \`siteOf\` is at \`/<context>\` unless \`<CONTEXT>_HOST\` or \`<CONTEXT>_APP\` say otherwise: moved, its
+links are written again.
 
 A param that is not an id newt makes, as a slug or a name, goes through \`encodeURIComponent\`:
 \`\` \`/tags/\${encodeURIComponent(tag.name)}\` \`\`.

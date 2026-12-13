@@ -3,7 +3,6 @@ import { join }             from 'node:path'
 import { default as ts }    from 'typescript'
 // --------------------------------------------------------
 import type { FileChange }  from '../../changes/apply-change/apply-change'
-import type { SiteApp }     from '../../project/project'
 import { findPages }        from '../../project/project'
 import { layoutTsx }        from '../../templates/pieces/pages-tsx'
 import { pageTsx }          from '../../templates/pieces/pages-tsx'
@@ -69,15 +68,16 @@ async function backendForPages(cwd: string, backend: string): Promise<ForPages> 
 }
 
 /**
- * How to link to a page: its whole path, its site's app path in it, as a string, its params in a template, when the
- * context's file says its site; else its path under that one, which newt cannot read.
+ * How to link to a page: a template of its whole path, its site's app path in it, when its context's file writes that
+ * as it is; else of its path, under that one, which `siteOf` puts at /<context> unless .env says otherwise.
  */
-export function linkStep(site: SiteApp | undefined, path: string): string {
-  if (site === undefined) return `link to it with its path as a string, under its site's app path, which newt cannot read in its context: ${path}`
-  const whole = path === '/' ? site.app || '/' : `${site.app}${path}`
-  const filled = whole.replace(/:(\w+)/g, (_, name: string) => `\${${name}}`)
-  const link = filled === whole ? `'${whole}'` : `\`${filled}\``
-  return `link to it with its whole path as a string, its site's app path in it: ${link}${site.env ? `, as .env leaves it: ${site.env} moves it` : ''}`
+export function linkStep(context: string, site: string | undefined, path: string): string {
+  const template = (whole: string) => `\`${whole.replace(/:(\w+)/g, (_, name: string) => `\${${name}}`)}\``
+  if (site === undefined) {
+    const env = context.replaceAll('-', '_').toUpperCase()
+    return `link to it with its path as a string under its site's app path, which newt cannot read here (siteOf's is /${context} unless ${env}_HOST or ${env}_APP say otherwise): ${template(path)}`
+  }
+  return `link to it with its whole path as a string, its site's app path in it: ${template(path === '/' ? site || '/' : `${site}${path}`)}`
 }
 
 export const ADD_PAGE = defineCommand({
@@ -110,7 +110,7 @@ export const ADD_PAGE = defineCommand({
         ...installs ? ['bun install: the kit and the JSX its pages are written in'] : [],
         'compose it of the kit\'s components: @newt-js/ui-basecoat, never HTML nor styles of its own',
         'what it shows that changes on its own, newt add region; what it changes, newt add action',
-        linkStep(found.siteApp, path),
+        linkStep(found.context, found.siteApp, path),
         ...found.wired || found.authenticates ? [] : [`give its pages who asks: pagesAt's authenticate, in ${found.contextFile}, as its API knows them`],
       ],
     }
