@@ -12,3 +12,10 @@ export function fittedCall(indent: string, head: string, args: string[], tail = 
   const each = args.map(arg => `${indent}  ${arg},`).join('\n')
   return `${indent}${head}(\n${each}\n${indent})${tail}`
 }
+
+const ESCAPES: Record<string, string> = { '\\': '\\\\', '\'': '\\\'', '\n': '\\n', '\r': '\\r' }
+
+/** A string literal in single quotes for generated code, whatever the text holds. */
+export function quoted(text: string): string {
+  return `'${[...text].map(char => ESCAPES[char] ?? char).join('')}'`
+}

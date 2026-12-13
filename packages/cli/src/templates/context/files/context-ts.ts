@@ -1,8 +1,8 @@
 import type { ContextNames } from '../../../names/names'
-import type { DatabaseKind } from '../../stores/store-databases'
-import { STORE_DATABASES }   from '../../stores/store-databases'
-import type { FilesKind }    from '../../stores/store-files'
-import { STORE_FILES }       from '../../stores/store-files'
+import type { DatabaseKind } from '../../stores/stores'
+import type { FilesKind }    from '../../stores/stores'
+import { STORE_DATABASES }   from '../../stores/stores'
+import { STORE_FILES }       from '../../stores/stores'
 
 /** The line of <ctx>.context.ts that hands the context to run. */
 export const CONTEXT_TO_RUN = 'return context'

@@ -1,5 +1,5 @@
 import type { ModuleNames } from '../../../names/names'
-import { fitting }          from '../../fitted-call/fitted-call'
+import { fitting }          from '../../code/code'
 
 /** `export type <name> = <type>`, its type on a line of its own when it does not fit. */
 const typeLine = (name: string, type: string) => fitting(`export type ${name} = ${type}`, `export type ${name} =\n  ${type}`)

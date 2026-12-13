@@ -6,8 +6,8 @@ import type { BackendStores } from '../../../project/project'
 import { CONTEXTS_FOLDER }    from '../../../project/project'
 import { AUTH_KEPT }          from '../../backend/files/src-auth-ts'
 import { SRC_AUTH_TS }        from '../../backend/files/src-auth-ts'
-import { STORE_DATABASES }    from '../../stores/store-databases'
-import { STORE_FILES }        from '../../stores/store-files'
+import { STORE_DATABASES }    from '../../stores/stores'
+import { STORE_FILES }        from '../../stores/stores'
 import { contextTs }          from '../files/context-ts'
 
 export type ContextTemplateOptions = { backend: string, packageName: string, names: ContextNames, stores: Required<{ [K in keyof BackendStores]: NonNullable<BackendStores[K]> }>, migrated?: boolean, besideAuth?: boolean }

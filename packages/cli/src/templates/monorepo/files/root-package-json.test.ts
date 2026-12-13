@@ -1,7 +1,7 @@
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 // --------------------------------------------------------
-import { workspacePattern } from './workspace-pattern'
+import { workspacePattern } from './root-package-json'
 
 test('every folder beside it', () => {
   expect(workspacePattern('apps/api')).toBe('apps/*')

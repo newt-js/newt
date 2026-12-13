@@ -1,7 +1,6 @@
 import type { ModuleNames } from '../../../names/names'
-import { fittedCall }       from '../../fitted-call/fitted-call'
-import { fitting }          from '../../fitted-call/fitted-call'
-import { moduleLines }      from '../module-lines/module-lines'
+import { fittedCall }       from '../../code/code'
+import { fitting }          from '../../code/code'
 
 export function moduleTs(names: ModuleNames): string {
   const { folder, module, type } = names
@@ -79,4 +78,16 @@ ${fitting(`    const ${module} = ${type}.create(props)`, `    const ${module} =\
   }
 }
 `
+}
+
+/** The lines of a module that change when it starts to take deps: without them, and with them. */
+export function moduleLines({ name, type }: ModuleNames, withDeps: boolean) {
+  const deps = (text: string) => withDeps ? text : ''
+  return {
+    initialize: `  static initialize(\n    base: ContextBase,\n${deps(`    deps: ${type}_Deps,\n`)}  ): ${type}_Module {`,
+    created: `    const repository = new ${type}_Repository(base)\n${fittedCall('    ', `const module = new ${type}_Module`, ['base', 'repository', ...withDeps ? ['deps'] : []])}`,
+    constructor: `  private constructor(\n    base: ContextBase,\n    private readonly repository: ${type}_Repository,\n${deps(`    private readonly deps: ${type}_Deps,\n`)}  ) {`,
+    super: `    super('${name}', base${deps(', deps')})`,
+    routes: `    this.routes = register${type}Routes(base.router, this${deps(', deps')})`,
+  }
 }

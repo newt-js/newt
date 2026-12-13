@@ -1,7 +1,7 @@
 import type { ModuleNames } from '../../names/names'
 import type { PieceNames }  from '../../names/names'
-import { fittedCall }       from '../fitted-call/fitted-call'
-import { fitting }          from '../fitted-call/fitted-call'
+import { fittedCall }       from '../code/code'
+import { fitting }          from '../code/code'
 
 /** A value object of a module: a text its rules check, the error it throws for anything else, and its logic. */
 export function valueObjectTs(value: PieceNames): string {

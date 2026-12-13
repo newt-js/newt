@@ -11,10 +11,10 @@ import type { ContextNames } from '../names/names'
 import type { ModuleNames }  from '../names/names'
 import { contextNames }      from '../names/names'
 import { moduleNames }       from '../names/names'
-import type { DatabaseKind } from '../templates/stores/store-databases'
-import { STORE_DATABASES }   from '../templates/stores/store-databases'
-import type { FilesKind }    from '../templates/stores/store-files'
-import { STORE_FILES }       from '../templates/stores/store-files'
+import type { DatabaseKind } from '../templates/stores/stores'
+import type { FilesKind }    from '../templates/stores/stores'
+import { STORE_DATABASES }   from '../templates/stores/stores'
+import { STORE_FILES }       from '../templates/stores/stores'
 
 export type WorkspaceRoot = { folder: string, patterns: string[], shape: 'list' | 'packages' }
 

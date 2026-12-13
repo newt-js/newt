@@ -1,6 +1,6 @@
 import type { ModuleNames } from '../../names/names'
 import type { PieceNames }  from '../../names/names'
-import { quoted }           from '../quoted/quoted'
+import { quoted }           from '../code/code'
 
 /** `takesId`: its input is the entity's id itself, a string it parses (`get(id: string)`), not a DTO that carries it. `on`: the group it hangs from, `router` by default. */
 export type RouteShape = { method: string, path: string, takesInput: boolean, takesId: boolean, returnsNothing: boolean, on?: string }

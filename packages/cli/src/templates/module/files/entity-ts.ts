@@ -1,6 +1,6 @@
 import type { ModuleNames } from '../../../names/names'
-import { fittedCall }       from '../../fitted-call/fitted-call'
-import { fitting }          from '../../fitted-call/fitted-call'
+import { fittedCall }       from '../../code/code'
+import { fitting }          from '../../code/code'
 
 export function entityTs({ folder, module, type }: ModuleNames): string {
   return `import { Entity, type EntityInput } from '@newt-js/core'

@@ -1,5 +1,5 @@
 import type { ModuleNames } from '../../../names/names'
-import { fitting }          from '../../fitted-call/fitted-call'
+import { fitting }          from '../../code/code'
 
 /** The head of the routes function: given the module's deps once it has them. */
 export const routesHead = ({ type, plural }: ModuleNames, withDeps: boolean) =>

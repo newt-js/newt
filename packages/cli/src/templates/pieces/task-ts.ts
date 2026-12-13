@@ -1,6 +1,6 @@
 import type { ModuleNames } from '../../names/names'
 import type { PieceNames }  from '../../names/names'
-import { quoted }           from '../quoted/quoted'
+import { quoted }           from '../code/code'
 
 /** `purge-expired` as the file of its task, `order.purge-expired`, without `.ts`. */
 export const taskFile = (module: ModuleNames, useCase: PieceNames) => `${module.folder}.${useCase.folder}`

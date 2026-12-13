@@ -1,8 +1,8 @@
 import { join }            from 'node:path'
 // --------------------------------------------------------
-import { CLUSTERS }        from '../templates/backend/clusters'
-import { STORE_DATABASES } from '../templates/stores/store-databases'
-import { STORE_FILES }     from '../templates/stores/store-files'
+import { CLUSTERS }        from '../templates/stores/stores'
+import { STORE_DATABASES } from '../templates/stores/stores'
+import { STORE_FILES }     from '../templates/stores/stores'
 import type { Stores }     from '../templates/stores/stores'
 import { CommandError }    from './command'
 
