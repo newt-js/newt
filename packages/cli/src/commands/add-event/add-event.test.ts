@@ -6,9 +6,9 @@ import { join }           from 'node:path'
 // --------------------------------------------------------
 import { sortedImports }  from '../../changes/sorted-imports/sorted-imports'
 import { runCommand }     from '../../run/run-command/run-command'
-import { checkGenerated } from '../../testing/check-generated/check-generated'
-import { ORDER_MODULE }   from '../../testing/module-project/module-project'
-import { moduleProject }  from '../../testing/module-project/module-project'
+import { checkGenerated } from '../../testing/testing'
+import { ORDER_MODULE }   from '../../testing/testing'
+import { moduleProject }  from '../../testing/testing'
 import { ADD_EVENT }      from './add-event'
 
 const addEvent = (args: string[], cwd: string) => runCommand(ADD_EVENT, args, { cwd, ask: null })

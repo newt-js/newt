@@ -32,8 +32,6 @@ export type InsertLinesChange = { action: 'insert-lines', path: string, anchor: 
 
 export type ReplaceLineChange = { action: 'replace-line', path: string, line: string, with: string, imports: string[] }
 
-export type AddConstructorStatementChange = { action: 'add-constructor-statement', path: string, className: string, statement: string }
-
 export type WireModuleChange = { action: 'wire-module', path: string, className: string, name: string, type: string, declaration: string, imports: string[] }
 
 export type OrderModulesChange = { action: 'order-modules', path: string }
@@ -73,7 +71,6 @@ export type FileChange =
   | AppendBlockChange
   | OrderModulesChange
   | WireModuleChange
-  | AddConstructorStatementChange
   | AddTypePropertyChange
   | AddReturnedItemChange
   | OpenUsedContextsChange

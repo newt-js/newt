@@ -3,6 +3,9 @@ import { default as ts }         from 'typescript'
 import type { WireModuleChange } from '../../commands/command'
 import { addedImports }          from '../added-imports/added-imports'
 import type { ChangeOutcome }    from '../change-outcome'
+import { UPDATED }               from '../change-outcome'
+import { UP_TO_DATE }            from '../change-outcome'
+import { notAsWritten }          from '../change-outcome'
 import type { VirtualFiles }     from '../virtual-files/virtual-files'
 
 type Body = ts.Block
@@ -112,7 +115,7 @@ export async function wireModule({ path, className, name, type, declaration, imp
   const found = text === null ? undefined : holderIn(source, className)
   if (text === null || !found) {
     const what = [...imports, declaration.trim(), `${name} in the object the new ${className}(…) its initialize returns is given`, `private readonly ${name}: ${type}`, `${name}: ${type} in the type of its constructor's last parameter`, `this.${name} = <that parameter>.${name}`].join('; ')
-    return { status: 'skipped', note: 'not as newt wrote it', failed: true, warnings: [`${path} is not as newt wrote it, so newt did not change it: add ${what}`] }
+    return notAsWritten(`${path} is not as newt wrote it, so newt did not change it: add ${what}`)
   }
   const { initialize, returned, given, fields, constructor, parameter, superCall } = found
   const edits: Edit[] = []
@@ -134,12 +137,10 @@ export async function wireModule({ path, className, name, type, declaration, imp
     const after = constructor.body.statements.filter(each => assigns(each)).at(-1) ?? superCall
     edits.push(lineAfter(text, after, `this.${name} = ${parameter.name.text}.${name}`))
   }
-  if (edits.length === 0 && addedImports(text, imports) === text) {
-    return { status: 'skipped', note: 'up to date', warnings: [] }
-  }
+  if (edits.length === 0 && addedImports(text, imports) === text) return UP_TO_DATE
   const edited = edits
     .sort((one, other) => other.at - one.at)
     .reduce((current, edit) => `${current.slice(0, edit.at)}${edit.text}${current.slice(edit.at + (edit.length ?? 0))}`, text)
   await files.write(path, addedImports(edited, imports))
-  return { status: 'updated', warnings: [] }
+  return UPDATED
 }

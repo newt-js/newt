@@ -2,7 +2,7 @@ import { expect }          from 'bun:test'
 import { test }            from 'bun:test'
 import { join }            from 'node:path'
 // --------------------------------------------------------
-import { monorepoProject } from '../../../testing/monorepo-project/monorepo-project'
+import { monorepoProject } from '../../../testing/testing'
 import { usedPorts }       from './used-ports'
 
 test("the ports in the workspaces' .env and .env.example, with the workspace of each", async () => {

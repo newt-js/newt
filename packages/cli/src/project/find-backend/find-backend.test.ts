@@ -10,8 +10,8 @@ import { join }            from 'node:path'
 import { ADD_BACKEND }     from '../../commands/add-backend/add-backend'
 import { INIT }            from '../../commands/init/init'
 import { runCommand }      from '../../run/run-command/run-command'
-import { generate }        from '../../testing/generate/generate'
-import { monorepoProject } from '../../testing/monorepo-project/monorepo-project'
+import { generate }        from '../../testing/testing'
+import { monorepoProject } from '../../testing/testing'
 import { findBackend }     from './find-backend'
 
 const backendProject = async () => join(await generate(INIT, ['shop']), 'shop')

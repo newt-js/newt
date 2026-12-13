@@ -3,7 +3,7 @@ import { test }             from 'bun:test'
 import { mkdir }            from 'node:fs/promises'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { monorepoProject }  from '../../testing/monorepo-project/monorepo-project'
+import { monorepoProject }  from '../../testing/testing'
 import { workspaceFolders } from './workspace-folders'
 
 test("the folders its patterns take that have a package.json, sorted", async () => {

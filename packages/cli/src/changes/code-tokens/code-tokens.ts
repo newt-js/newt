@@ -32,3 +32,12 @@ export function codeTokens(code: string): CodeToken[] {
     .filter((token, at) => !dropped.has(at) && (token.kind !== Kind.CommaToken || (at + 1 < tokens.length && !CLOSING.has(tokens[at + 1]!.kind))))
     .map(({ text, start, end }) => ({ text, start, end }))
 }
+
+/** Where `searched` is in `tokens`, by their text; -1 when it is not. */
+export function indexOfTokens(tokens: CodeToken[], searched: CodeToken[], from = 0): number {
+  if (searched.length === 0) return -1
+  for (let at = from; at + searched.length <= tokens.length; at++) {
+    if (searched.every((token, offset) => tokens[at + offset]!.text === token.text)) return at
+  }
+  return -1
+}
