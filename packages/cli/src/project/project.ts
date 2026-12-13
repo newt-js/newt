@@ -7,7 +7,7 @@ import { resolve }           from 'node:path'
 import { default as ts }     from 'typescript'
 // --------------------------------------------------------
 import { classIn }           from '../changes/code-changes/code-changes'
-import { contextScreens }    from '../changes/wire-pages/wire-pages'
+import { firstIn }           from '../changes/code-changes/code-changes'
 import { CommandError }      from '../commands/command'
 import type { ContextNames } from '../names/names'
 import type { ModuleNames }  from '../names/names'
@@ -209,13 +209,109 @@ export type FoundPages = {
   hasPage: boolean,
   /** Whether its `pages/` has the frame of every page, `layout.tsx`. */
   hasLayout: boolean,
-  /** Its context's file, from `cwd`, and what it says. */
+  /** Its context's file, from `cwd`. */
   contextFile: string,
-  contextCode: string,
-  /** Whether its context gives its base its pages already: `pagesAt(…)`, or `….pages = …`. */
+  /** Whether its context gives its base its pages already: `pagesAt(…)`, or `base.pages` assigned. */
   wired: boolean,
   /** Whether its context has an `authenticate` its pages can know who asks with. */
   authenticates: boolean,
+}
+
+/** An expression as it is, without what only types it: `x as const`, `x satisfies T`, `(x)`, `<T>x`. */
+function unwrapped(node: ts.Expression): ts.Expression {
+  let each = node
+  while (ts.isAsExpression(each) || ts.isSatisfiesExpression(each) || ts.isParenthesizedExpression(each) || ts.isTypeAssertionExpression(each)) each = each.expression
+  return each
+}
+
+const statementsOf = (node: ts.Node): readonly ts.Statement[] =>
+  ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node) || ts.isCaseClause(node) || ts.isDefaultClause(node) ? node.statements : []
+
+/** Whether a binding names `name`: `name`, or inside `{ name }`, `[name]`, `{ a: name }`. */
+const binds = (binding: ts.BindingName, name: string): boolean => ts.isIdentifier(binding)
+  ? binding.text === name
+  : binding.elements.some(each => !ts.isOmittedExpression(each) && binds(each.name, name))
+
+/**
+ * The declaration of the variable `name` where `from` is, by its scope: the nearest block that declares it, and what it
+ * starts as; `parameter` for a function's parameter, plain or taken apart; none when nothing here declares it.
+ */
+function declarationOf(name: string, from: ts.Node): { starts: ts.Expression | undefined } | 'parameter' | undefined {
+  for (let node = from.parent; node as ts.Node | undefined; node = node.parent) {
+    if (ts.isFunctionLike(node) && node.parameters.some(each => binds(each.name, name))) return 'parameter'
+    for (const statement of statementsOf(node)) {
+      if (!ts.isVariableStatement(statement)) continue
+      const found = statement.declarationList.declarations.find(each => binds(each.name, name))
+      if (found) return { starts: ts.isIdentifier(found.name) ? found.initializer : undefined }
+    }
+    if (ts.isSourceFile(node)) return undefined
+  }
+  return undefined
+}
+
+const isUndefined = (node: ts.Expression | undefined) => node !== undefined && ts.isIdentifier(unwrapped(node)) && (unwrapped(node) as ts.Identifier).text === 'undefined'
+
+/** The object a call is given at `argument`: written in the call, or the one the variable it is given starts as. */
+function objectGiven(call: ts.CallExpression, argument: number): ts.ObjectLiteralExpression | undefined {
+  const given = call.arguments[argument] && unwrapped(call.arguments[argument])
+  const declared = given && ts.isIdentifier(given) ? declarationOf(given.text, call) : undefined
+  const object = given && ts.isIdentifier(given) ? (typeof declared === 'object' ? declared.starts : undefined) : given
+  const found = object && unwrapped(object)
+  return found && ts.isObjectLiteralExpression(found) ? found : undefined
+}
+
+/** Whether an object names an app that is something: `app: undefined`, or `{ app }` of an `app` that starts as nothing, is none. */
+const namesApp = (object: ts.ObjectLiteralExpression | undefined) => (object?.properties ?? []).some(property => {
+  const name = property.name
+  if (!name || !(ts.isIdentifier(name) || ts.isStringLiteral(name)) || name.text !== 'app') return false
+  if (ts.isPropertyAssignment(property)) return !isUndefined(property.initializer)
+  if (!ts.isShorthandPropertyAssignment(property)) return true
+  const declared = declarationOf('app', property)
+  return typeof declared !== 'object' || (declared.starts !== undefined && !isUndefined(declared.starts))
+})
+
+/** Whether the class around a node extends one imported from `from`: newt's auth's context, whose open takes an app. */
+function extendsFrom(node: ts.Node, source: ts.SourceFile, from: string): boolean {
+  let around: ts.Node | undefined = node
+  while (around && !ts.isClassLike(around)) around = around.parent
+  const extended = around && ts.isClassLike(around) ? around.heritageClauses?.find(each => each.token === ts.SyntaxKind.ExtendsKeyword)?.types[0]?.expression : undefined
+  if (!extended || !ts.isIdentifier(extended)) return false
+  return source.statements.some(statement => ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier) && statement.moduleSpecifier.text === from
+    && statement.importClause?.namedBindings !== undefined && ts.isNamedImports(statement.importClause.namedBindings)
+    && statement.importClause.namedBindings.elements.some(each => each.name.text === extended.text))
+}
+
+const ASSIGNMENTS = new Set([ts.SyntaxKind.EqualsToken, ts.SyntaxKind.QuestionQuestionEqualsToken, ts.SyntaxKind.BarBarEqualsToken, ts.SyntaxKind.AmpersandAmpersandEqualsToken])
+
+/** `base.pages`, or `<x>.base.pages`: a context's base's pages. */
+const isBasePages = (node: ts.Expression) => ts.isPropertyAccessExpression(node) && node.name.text === 'pages'
+  && ((ts.isIdentifier(node.expression) && node.expression.text === 'base') || (ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'base'))
+
+/**
+ * What a context's file says of its screens. `app`, when it is given an app: `ContextBase.open({ …, app })`, the object
+ * written in the call or the one the variable it is given starts as, by its scope; or, in a class that extends newt's
+ * auth's context, `super.open(platform, place, site, app)`. `app: undefined` is none. What it cannot see by reading, a
+ * spread, an alias of ContextBase, a computed key or an object made elsewhere, it leaves to runContexts, which refuses
+ * both as it starts. `pages`, when it gives its base its pages: a call to `pagesAt(…)`, or `base.pages`/`<x>.base.pages`
+ * assigned. `authenticate`, when it imports or declares one.
+ */
+export function contextScreens(code: string): { app: boolean, pages: boolean, authenticate: boolean } {
+  const source = ts.createSourceFile('context.ts', code, ts.ScriptTarget.Latest, true)
+  const app = firstIn(source, node => {
+    if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression) || node.expression.name.text !== 'open') return undefined
+    const { expression } = node.expression
+    if (expression.kind === ts.SyntaxKind.SuperKeyword) {
+      return node.arguments.length >= 4 && !isUndefined(node.arguments[3]) && extendsFrom(node, source, '@newt-js/auth') ? true : undefined
+    }
+    return ts.isIdentifier(expression) && expression.text === 'ContextBase' && namesApp(objectGiven(node, 0)) ? true : undefined
+  }) ?? false
+  const pages = firstIn(source, node => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'pagesAt') return true
+    return ts.isBinaryExpression(node) && ASSIGNMENTS.has(node.operatorToken.kind) && isBasePages(node.left) ? true : undefined
+  }) ?? false
+  const authenticate = firstIn(source, node => (ts.isImportSpecifier(node) || ts.isVariableDeclaration(node) || ts.isFunctionDeclaration(node))
+    && node.name !== undefined && ts.isIdentifier(node.name) && node.name.text === 'authenticate' ? true : undefined) ?? false
+  return { app, pages, authenticate }
 }
 
 /** A folder of a context's pages, from `<context>/<path>`: `ws/invoices/[id]`; `ws` alone, its first page. */
@@ -231,8 +327,7 @@ export async function findPages(given: string | undefined, cwd: string, backendG
   if (!found) throw new CommandError(`The backend has no context ${context}: add it with newt add context ${context}`)
   const contextFolder = relative(cwd, join(backend, CONTEXTS_FOLDER, context))
   const contextFile = join(contextFolder, `${context}.context.ts`)
-  const contextCode = await Bun.file(join(cwd, contextFile)).text()
-  const screens = contextScreens(contextCode)
+  const screens = contextScreens(await Bun.file(join(cwd, contextFile)).text())
   if (screens.app) throw new CommandError(`${context} has an app: a context's screens are pages or an app, never both`)
   const pages = join(contextFolder, 'pages')
   const inside = segments.join('/')
@@ -249,7 +344,6 @@ export async function findPages(given: string | undefined, cwd: string, backendG
     hasPage,
     hasLayout,
     contextFile,
-    contextCode,
     wired: screens.pages,
     authenticates: screens.authenticate,
   }

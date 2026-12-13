@@ -62,6 +62,6 @@ const PAGES = join(import.meta.dir, 'pages')
     return context
 ```
 
-- The page's path goes in `pages.gen.ts` at once, for `href`.
+- The page's path goes in `pages.gen.ts` at once, for `href`, when the file is there; until then, `pagesAt` writes it as it runs.
 
 Running it again for the same page changes nothing.

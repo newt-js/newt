@@ -62,6 +62,6 @@ const PAGES = join(import.meta.dir, 'pages')
     return context
 ```
 
-- La ruta de la página entra en `pages.gen.ts` en el acto, para `href`.
+- La ruta de la página entra en `pages.gen.ts` en el acto, para `href`, si el fichero ya existe; si no, `pagesAt` lo escribe al arrancar.
 
 Ejecutarlo otra vez para la misma página no cambia nada.

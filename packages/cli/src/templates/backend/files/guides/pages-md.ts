@@ -10,7 +10,8 @@ components, \`@newt-js/ui-basecoat\`, for how they look. A page is a composition
 HTML of its own and no styles.
 
 Each \`.tsx\` of pages starts with \`/** @jsxImportSource @newt-js/html */\`: its JSX is HTML, whatever JSX the
-backend's other \`.tsx\` are, a React app's too. Never set \`jsxImportSource\` in tsconfig.json.
+backend's other \`.tsx\` are, a React app's too. Never set \`jsxImportSource\` in tsconfig.json: \`newt add page\` warns
+when it is. Pages written before, without it: \`bun run lint --fix\` writes it.
 
 The first \`newt add page\` does all a context's pages need, and the next ones leave it as it is: the backend's
 package.json takes \`@newt-js/ui-basecoat\` and \`@newt-js/html\` (then \`bun install\`), its tsconfig.json compiles

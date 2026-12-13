@@ -2,9 +2,9 @@ import { describe }       from 'bun:test'
 import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 // --------------------------------------------------------
+import { contextScreens } from '../../project/project'
 import { emptyFolder }    from '../../testing/testing'
 import { virtualFiles }   from '../virtual-files/virtual-files'
-import { contextScreens } from './wire-pages'
 import { wirePages }      from './wire-pages'
 
 /** A context's file as one writes it by hand: ctx, not context, and no MIGRATIONS_FOLDER. */
@@ -74,15 +74,21 @@ describe('contextScreens', () => {
     expect(app("const options = { name: 'a', app: 'x' } as const; await ContextBase.open(options)")).toBe(true)
     expect(app("const options = { name: 'a', app: 'x' } satisfies Opts; await ContextBase.open(options)")).toBe(true)
     expect(app("const options: Opts = { app: 'x' }; async function f() { await ContextBase.open(options) }")).toBe(true)
-    expect(app("return super.open(platform, place, site, join(import.meta.dir, 'dist'))")).toBe(true)
+    const onAuth = (open: string) => `import { Auth_Context as Newt_Auth_Context } from '@newt-js/auth'\nexport class Auth_Context extends Newt_Auth_Context {\n  static override async open(platform, place) {\n    ${open}\n  }\n}`
+    expect(app(onAuth("return super.open(platform, place, site, join(import.meta.dir, 'dist'))"))).toBe(true)
+    expect(app(onAuth('return super.open(platform, place, site)'))).toBe(false)
+    expect(app(onAuth('return super.open(platform, place, site, undefined)'))).toBe(false)
   })
 
   test('none: its site\'s app path, app: undefined, a same-named variable elsewhere, super.open without an app', () => {
     expect(app("await ContextBase.open({ site: { app: '/x' } })")).toBe(false)
     expect(app("await ContextBase.open({ name: 'a', app: undefined })")).toBe(false)
     expect(app("function f() { const options = { app: 'x' } }\nconst options = { name: 'a' }\nawait ContextBase.open(options)")).toBe(false)
-    expect(app('return super.open(platform, place, site)')).toBe(false)
-    expect(app('return super.open(platform, place, site, undefined)')).toBe(false)
+    expect(app("class A extends Other { static open() { return super.open(platform, place, site, 'x') } }")).toBe(false)
+    expect(app("const app = undefined\nawait ContextBase.open({ name: 'a', app })")).toBe(false)
+    expect(app("let app\nawait ContextBase.open({ name: 'a', app })")).toBe(false)
+    expect(app("const options = { app: 'x' }\nasync function f({ options }) { await ContextBase.open(options) }")).toBe(false)
+    expect(app("const options = { app: 'x' }\nasync function f([options]) { await ContextBase.open(options) }")).toBe(false)
     expect(app("// app: 'x'\nawait ContextBase.open({ name: 'a' })")).toBe(false)
   })
 

@@ -100,9 +100,9 @@ function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wan
       if (after === undefined) last.push(entry)
       else before.set(after, [...before.get(after) ?? [], entry])
     }
-    // Before the first key after them, laid out as that one is.
+    // Before the first key after them, and the comment above it, laid out as that one is.
     for (const [after, entries] of before) {
-      const start = after.getStart(source)
+      const start = ts.getLeadingCommentRanges(text, after.getFullStart())?.[0]?.pos ?? after.getStart(source)
       const lineStart = text.lastIndexOf('\n', start - 1) + 1
       const indent = text.slice(lineStart, start)
       result.edits.push({ from: start, text: entries.map(entry => indent.trim() === '' ? `${entry},\n${indent}` : `${entry}, `).join('') })

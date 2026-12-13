@@ -119,6 +119,35 @@ describe('newt add page, region and action', () => {
     expect(await Bun.file(join(backend, 'src/contexts/back-office/pages/layout.tsx')).text()).toContain('title="Back office"')
   })
 
+  test('a spec of core it cannot say for the kit, newt\'s own; a folder named core, the kit\'s beside it', async () => {
+    const { version } = await Bun.file(join(import.meta.dir, '../../../package.json')).json() as { version: string }
+    for (const [core, html] of [
+      ['file:../newt/packages/core', 'file:../newt/packages/html'],
+      ['workspace:*', 'workspace:*'],
+      ['1.2.3', '1.2.3'],
+      ['file:../newt-core-1.0.0.tgz', `^${version}`],
+      ['file:./vendor/newt-core', `^${version}`],
+      ['github:newt-js/newt', `^${version}`],
+      ['https://example.com/core.tgz', `^${version}`],
+    ]) {
+      const backend = await moduleProject()
+      const manifest = join(backend, 'package.json')
+      const json = await Bun.file(manifest).json() as { dependencies: Record<string, string> }
+      await Bun.write(manifest, JSON.stringify({ ...json, dependencies: { ...json.dependencies, '@newt-js/core': core } }, null, 2))
+      expect((await run(ADD_PAGE, ['sales/orders'], backend)).code).toBe(0)
+      expect((await Bun.file(manifest).json() as { dependencies: Record<string, string> }).dependencies['@newt-js/html'], core).toBe(html!)
+    }
+  })
+
+  test('a tsconfig that sets a jsxImportSource is told to take it out, and left', async () => {
+    const backend = await moduleProject()
+    const tsconfig = join(backend, 'tsconfig.json')
+    const config = await Bun.file(tsconfig).json() as { compilerOptions: Record<string, unknown> }
+    await Bun.write(tsconfig, JSON.stringify({ ...config, compilerOptions: { ...config.compilerOptions, jsx: 'react-jsx', jsxImportSource: '@newt-js/html' } }, null, 2))
+    const report = JSON.parse((await run(ADD_PAGE, ['sales/orders', '--json'], backend)).text) as { warnings: string[] }
+    expect(report.warnings).toEqual(['tsconfig.json sets jsxImportSource to @newt-js/html, which every .tsx without a pragma of its own takes: take it out; pages say theirs, /** @jsxImportSource @newt-js/html */, and a React app takes React\'s'])
+  })
+
   test('a page at its folders\' path, composed of the kit, with its region and an action that calls one use case', async () => {
     const backend = await withPages()
 

@@ -17,15 +17,17 @@ const USAGE = 'newt add page takes the context and the page\'s path, as in newt 
 const PAGES_PACKAGES = ['@newt-js/html', '@newt-js/ui-basecoat']
 
 /** Words as a title says them: `back-office`, `Back office`. */
-export const titleOf = (words: string) => `${words[0]!.toUpperCase()}${words.slice(1).replaceAll('-', ' ')}`
+const titleOf = (words: string) => `${words[0]!.toUpperCase()}${words.slice(1).replaceAll('-', ' ')}`
 
 /**
- * The spec of one of newt's packages, as the backend gives `@newt-js/core` its own: `^0.4.0`, `workspace:*` as they are;
- * `link:@newt-js/core` and `file:../newt/packages/core` with its name, or its folder, in place of core's.
+ * The spec of one of newt's packages, as the backend gives `@newt-js/core` its own: a range or `workspace:` as it is;
+ * `link:@newt-js/core`, `npm:@newt-js/core@…` and a folder `…/core` with its name in place of core's. One it cannot say
+ * for another package, a tarball, a folder of another name, a git or https address: newt's own, `fallback`.
  */
-function specLike(core: string, name: string): string {
+function specLike(core: string, name: string, fallback: string): string {
   if (core.includes('@newt-js/core')) return core.replace('@newt-js/core', name)
-  return /^(file|link|portal):/.test(core) ? core.replace(/(^[a-z]+:|\/)core\/?$/, `$1${name.slice('@newt-js/'.length)}`) : core
+  if (/^(file|link|portal):(.*\/)?core\/?$/.test(core)) return core.replace(/core\/?$/, name.slice('@newt-js/'.length))
+  return /^(workspace:|[~^<>=*]|v?\d|latest$)/.test(core) ? core : fallback
 }
 
 /** Whether an include pattern of a tsconfig takes .tsx files: `**\/*.tsx`, `**\/*.{ts,tsx}`, `**\/*`, `src`. */
@@ -43,8 +45,9 @@ async function backendForPages(cwd: string, backend: string): Promise<ForPages> 
   const manifest = join(backend, 'package.json')
   const { dependencies = {}, devDependencies = {} } = await Bun.file(join(cwd, manifest)).json().catch(() => ({})) as Record<string, Record<string, string> | undefined>
   const lacking = PAGES_PACKAGES.filter(name => dependencies[name] === undefined && devDependencies[name] === undefined)
-  const core = dependencies['@newt-js/core'] ?? devDependencies['@newt-js/core'] ?? (await templateVersions()).newt
-  const changes: FileChange[] = lacking.length === 0 ? [] : [{ action: 'complete-json', path: manifest, values: { dependencies: Object.fromEntries(lacking.map(name => [name, specLike(core, name)])) }, sorted: true }]
+  const { newt } = await templateVersions()
+  const core = dependencies['@newt-js/core'] ?? devDependencies['@newt-js/core'] ?? newt
+  const changes: FileChange[] = lacking.length === 0 ? [] : [{ action: 'complete-json', path: manifest, values: { dependencies: Object.fromEntries(lacking.map(name => [name, specLike(core, name, newt)])) }, sorted: true }]
   const warnings: string[] = []
   const tsconfig = join(backend, 'tsconfig.json')
   const file = join(cwd, tsconfig)
@@ -53,7 +56,10 @@ async function backendForPages(cwd: string, backend: string): Promise<ForPages> 
   // Its own include, before parsing it adds what it extends.
   const { include } = own.config as { include?: unknown }
   // Its JSX as it compiles it, from what it extends too.
-  const { jsx } = ts.parseJsonConfigFileContent(own.config, ts.sys, dirname(file), undefined, file).options
+  const { jsx, jsxImportSource } = ts.parseJsonConfigFileContent(own.config, ts.sys, dirname(file), undefined, file).options
+  if (jsxImportSource !== undefined && jsxImportSource !== 'react') {
+    warnings.push(`${tsconfig} sets jsxImportSource to ${jsxImportSource}, which every .tsx without a pragma of its own takes: take it out; pages say theirs, /** @jsxImportSource @newt-js/html */, and a React app takes React's`)
+  }
   if (jsx === undefined) changes.push({ action: 'complete-json', path: tsconfig, values: { compilerOptions: { jsx: 'react-jsx' } } })
   else if (jsx !== ts.JsxEmit.ReactJSX && jsx !== ts.JsxEmit.ReactJSXDev) {
     warnings.push(`${tsconfig} compiles JSX as ${ts.JsxEmit[jsx]}: pages need react-jsx, with their /** @jsxImportSource @newt-js/html */; newt left it as it is`)

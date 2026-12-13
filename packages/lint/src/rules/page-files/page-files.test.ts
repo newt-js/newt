@@ -85,7 +85,7 @@ tester.run('page-files: each .tsx says its JSX', asRule(pageFiles), {
     {
       code: 'export default page(() => <Page />)',
       filename: at('contacts/page.tsx'),
-      errors: [{ messageId: 'jsxSource', data: { file: 'contacts/page.tsx' } }],
+      errors: [{ message: 'contacts/page.tsx must start with /** @jsxImportSource @newt-js/html */: a page is HTML, its JSX @newt-js/html\'s, whatever JSX the backend\'s other .tsx are. eslint --fix writes it, in every page that lacks it.' }],
       output: `${PRAGMA}\nexport default page(() => <Page />)`,
     },
     {

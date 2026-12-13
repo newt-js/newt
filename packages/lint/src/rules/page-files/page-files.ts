@@ -106,7 +106,7 @@ export const pageFiles: TSESLint.RuleModule<MessageId> = {
       actionFile: '{{name}} is an action outside a *.action.ts: pagesAt answers only those of a *.action.ts; put it in {{file}}.',
       regionFile: '{{name}} is a region outside a *.region.tsx: pagesAt paints again only those of a *.region.tsx; put it in {{file}}.',
       piece: 'A {{file}} exports its {{expected}}.',
-      jsxSource: '{{file}} starts with ${JSX_PRAGMA}: a page is HTML, its JSX @newt-js/html\'s, whatever JSX the backend\'s other .tsx are. --fix writes it.',
+      jsxSource: `{{file}} must start with ${JSX_PRAGMA}: a page is HTML, its JSX @newt-js/html's, whatever JSX the backend's other .tsx are. eslint --fix writes it, in every page that lacks it.`,
       imports: '{{specifier}}: {{area}} imports {{allowed}} of the pages, never what is above it nor beside it. What two pages use goes in components/blocks/.',
     },
     schema: [],
