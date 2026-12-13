@@ -169,7 +169,8 @@ export class HttpRouter {
    * inside the router's own layer, then inside those every route goes through.
    */
   private register(method: HttpMethod, path: string, given: HttpRoute<any> | Routable, own: OwnOptions, middleware?: (route: HttpRoute) => HttpRoute): void {
-    const pattern = new PathPattern(`${this.prefix}${path}`)
+    // With no prefix, '' is the root: a group at '' and its route at '' answer '/'.
+    const pattern = new PathPattern(`${this.prefix}${path}` || '/')
     const entry = this.table.get(pattern.shape) ?? { pattern, byMethod: new Map<HttpMethod, Registered>() }
     if (entry.byMethod.has(method)) {
       throw new Error(`Route ${method} ${pattern.path} is registered twice`)
