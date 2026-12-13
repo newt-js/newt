@@ -55,9 +55,11 @@ export type ServedSite = {
   app: string
   api: string
   router?: HttpRouter
-  /** Its app: a built folder, or a dev server's address. */
-  frontend?: string
-  /** Its pages, at its app's prefix, in its app's place: asked beside its API. */
+  /** Its apps, each at its full prefix: a built folder, or a dev server's address. */
+  apps?: { prefix: string, app: string }[]
+  /** Its folders of files, each at its full prefix, served as they are. */
+  files?: { prefix: string, folder: string }[]
+  /** Its pages, at its app's prefix: asked beside its API. */
   pages?: HttpRouter
 }
 
@@ -79,8 +81,7 @@ export function serve(options: ServeOptions): Bun.Server<undefined> {
 
 /**
  * serve, with what runContexts knows of its contexts: where each one answers. A request at a host of one of them
- * is theirs, but for a frontend of serve's at a path of its own that none of their routers' prefixes holds; at any other, it is for
- * the contexts at no host, and then for serve's own routes and frontends.
+ * is theirs alone; at any other, it is for the contexts at no host, and then for serve's own routes and frontends.
  * Every answer carries the security headers, its own first.
  */
 export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.Server<undefined> {
@@ -103,8 +104,14 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (frontends.findIndex(other => other.prefix === prefix) !== i) throw new Error(`Two frontends at ${path}`)
   })
   frontends.sort((a, b) => b.prefix.length - a.prefix.length)
-  // Each context's app, whose pages say where it is.
-  const apps = new Map(sites.flatMap(site => site.frontend === undefined ? [] : [[site.name, withSiteMeta(appAt(site.app, site.frontend), site)] as const]))
+  // What each context serves as it is: its apps, whose pages say where each is, and its files, with no page for what is not there.
+  const mountsOf = new Map(sites.map(site => [site.name, [
+    ...(site.apps ?? []).map(({ prefix, app }) => ({ prefix, answer: withSiteMeta(appAt(prefix, app), { app: prefix, api: site.api }) })),
+    ...(site.files ?? []).map(({ prefix, folder }) => {
+      const files = serveFrontend(folder, options.csp, prefix, { fallback: false })
+      return { prefix, answer: (async request => await files(request) ?? notFound()) as Handler }
+    }),
+  ]]))
 
   // The sites a request is for: those at its host, with its port and without, or one level under; else those at none.
   const byHost = new Map<string, ServedSite[]>()
@@ -129,24 +136,20 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
       return Response.json({ status: stopping ? 'stopping' : 'ok' }, { status: stopping ? 503 : 200 })
     }
     // A route of their APIs or of their pages; else, of the routers' prefixes and, to a GET or a HEAD, their apps and
-    // serve's frontends, the longest the path is under owns it: an app under another context's pages answers in its
-    // place, and so does, at a context's host, a frontend of serve's at a path of its own that no router's prefix holds.
+    // their files, the longest the path is under owns it: an app under another context's pages answers in its place.
     const routers = here.flatMap(routersOf)
     const routed = answerOf(routers, request, { routesOnly: true })
     if (routed) return routed
     const holder = Math.max(-1, ...routers.filter(router => under(path, router.prefix)).map(router => router.prefix.length))
-    const reads = request.method === 'GET' || request.method === 'HEAD'
-    const site = reads
-      ? here.filter(each => apps.has(each.name) && under(path, each.app)).sort((a, b) => b.app.length - a.app.length)[0]
+    const mount = request.method === 'GET' || request.method === 'HEAD'
+      ? here.flatMap(each => mountsOf.get(each.name)!).filter(each => under(path, each.prefix)).sort((a, b) => b.prefix.length - a.prefix.length)[0]
       : undefined
-    const frontend = frontends.find(({ prefix }) => under(path, prefix))
-    const inRouter = routers.some(router => router.prefix && under(path, router.prefix))
-    if (owned && reads && frontend?.prefix && !inRouter && frontend.prefix.length > Math.max(holder, site?.app.length ?? -1)) return frontend.answer(request, server)
-    if (site && site.app.length > holder) return apps.get(site.name)!(request, server)
+    if (mount && mount.prefix.length > holder) return mount.answer(request, server)
     const answered = answerOf(routers, request)
     if (answered) return answered
-    if (site) return apps.get(site.name)!(request, server)
+    if (mount) return mount.answer(request, server)
     if (owned) return notFound()
+    const frontend = frontends.find(({ prefix }) => under(path, prefix))
     // Pages at the root hold what no route takes, but for serve's own routes and a frontend at a longer path.
     if (here.some(({ pages }) => pages?.prefix === '')) return answerOf(own, request) ?? (frontend?.prefix ? frontend.answer(request, server) : notFound())
     return answerOf(own, request) ?? (frontend ? frontend.answer(request, server) : new Response('Not found', { status: 404 }))
@@ -274,11 +277,11 @@ function wrapped(routes: Bun.Serve.Routes<undefined, string>, note: (handler: Ha
 }
 
 /**
- * A context's app, whose pages say where it is: `<meta name="newt:app">` with its path, '' for the root, and
+ * A context's app, whose pages say where it is: `<meta name="newt:app">` with its full path, '' for the root, and
  * `<meta name="newt:api">` with its API's, so the frontend never guesses them. A page is asked for as it is, never
  * gzipped, so it can be rewritten.
  */
-function withSiteMeta(answer: Handler, site: Pick<ServedSite, 'app' | 'api'>): Handler {
+function withSiteMeta(answer: Handler, site: { app: string, api: string }): Handler {
   const escaped = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;')
   const meta = `<meta name="newt:app" content="${escaped(site.app)}"><meta name="newt:api" content="${escaped(site.api)}">`
   return async (request, server) => {

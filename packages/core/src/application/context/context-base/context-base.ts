@@ -31,6 +31,16 @@ import type { WorkerOptionsGiven } from '../../runtime/worker/worker'
 import { ContextBus }              from '../context-bus/context-bus'
 import { jobsChannel }             from '../context-bus/context-bus'
 
+/**
+ * An app a context serves, built elsewhere: `app` is the folder it was built into, or the address of its dev server;
+ * `path` is where, under its site's app path, `/` for that path itself. A path with no file gets its index.html, and
+ * its pages are told where it is and where its context's API is, by `<meta name="newt:app">` and `<meta name="newt:api">`.
+ */
+export type ContextApp = { path: string, app: string }
+
+/** A folder a context serves as it is, at `path` under its site's app path, `/` for that path itself: a path with no file is a 404. */
+export type ContextFiles = { path: string, folder: string }
+
 export type ContextBaseOptions = {
   name: string
   platform: Platform
@@ -44,8 +54,10 @@ export type ContextBaseOptions = {
   email?: EmailSender | undefined
   /** Where it answers: its router is at its API, at its host. Without one, at /<name> and /<name>/api, at any host. */
   site?: Site | undefined
-  /** Its app, built elsewhere: the folder it was built into, or the address of its dev server. */
-  app?: string | undefined
+  /** Its apps, built elsewhere, each at a path under its site's app path. */
+  apps?: ContextApp[] | undefined
+  /** Its folders of files, served as they are, each at a path under its site's app path. */
+  files?: ContextFiles[] | undefined
   /** The options of all its routes: CORS, public… */
   routes?: RouteOptions | undefined
 }
@@ -57,7 +69,8 @@ export type ContextBaseOptions = {
 export type ContextBaseOpenOptions = Omit<ContextBaseOptions, 'database' | 'storage' | 'email'> & {
   /** Its engine, `sqlite()` or `postgres()`, and the folder of its migrations. */
   database: { adapter: DatabaseAdapter, migrations: string }
-  files: FilesAdapter
+  /** Where its files are kept, `localFiles()` or `s3Files()`. */
+  storage: FilesAdapter
   /** What sends its emails, `smtpEmail()`, if it sends any. */
   email?: EmailAdapter | undefined
   place: DataPlace
@@ -109,13 +122,15 @@ export class ContextBase implements RepositoryDeps {
   readonly email: EmailSender
   /** Where it answers: its app under one path, its API under another, at a host of its own or at any. */
   readonly site: Site
-  /** Its app, built elsewhere: the folder it was built into, or the address of its dev server; none if it has none. */
-  readonly app: string | undefined
+  /** Its apps, built elsewhere, each at its path under its site's app path, as it was given them. */
+  readonly apps: readonly ContextApp[]
+  /** Its folders of files, served as they are, each at its path under its site's app path, as it was given them. */
+  readonly files: readonly ContextFiles[]
   /** Its routes, at its site's API: its modules register theirs on it. It keeps the answers of its idempotent routes in its database. */
   readonly router: HttpRouter
   /**
    * Its pages, painted on the server: a router at its site's app path, which `pagesAt` makes once its context is made,
-   * as it gives them its modules; none if it has none. Its site's app path takes its pages or its app, never both. Set
+   * as it gives them its modules; none if it has none. Its site's app path takes its pages or an app or files, never two. Set
    * them in its open, before it runs: runContexts reads them once, as it starts.
    */
   pages: HttpRouter | undefined
@@ -155,7 +170,8 @@ export class ContextBase implements RepositoryDeps {
     }
     this.rateLimits = new RateLimits(this.platform.cluster, options.name, clock)
     this.site = siteOf(options)
-    this.app = options.app
+    this.apps = options.apps ?? []
+    this.files = options.files ?? []
     this.router = router ?? routerOf(options, options.database)
   }
 
@@ -164,12 +180,12 @@ export class ContextBase implements RepositoryDeps {
    * its router, which serves its files when they are kept on disk. Its files or its email cannot open, so the context
    * does not start: the database it opened is closed.
    */
-  static async open({ database, files, email, place, ...options }: ContextBaseOpenOptions): Promise<ContextBase> {
+  static async open({ database, storage, email, place, ...options }: ContextBaseOpenOptions): Promise<ContextBase> {
     const opened = await database.adapter.open(options.name, database.migrations, place)
     const router = routerOf(options, opened)
     try {
-      const storage = await files.open(options.name, { router, place })
-      return new ContextBase({ ...options, database: opened, storage, email: await email?.open(options.name, { place }) }, router)
+      const files = await storage.open(options.name, { router, place })
+      return new ContextBase({ ...options, database: opened, storage: files, email: await email?.open(options.name, { place }) }, router)
     } catch (error) {
       await opened.close()
       throw error

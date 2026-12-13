@@ -35,61 +35,75 @@ async function wired(code: string): Promise<{ outcome: Awaited<ReturnType<typeof
 }
 
 describe('wirePages', () => {
-  test('wires before the return that ends its static open, by what it keeps the context in; PAGES above the class\'s comment', async () => {
+  test('wires before the return that ends its static open, by what it keeps the context in; PAGES_FOLDER above the class\'s comment', async () => {
     const { outcome, text } = await wired(BY_HAND)
     expect(outcome.status).toBe('updated')
     expect(text).toContain("import { basecoat } from '@newt-js/ui-basecoat'")
     expect(text).toContain("import { join } from 'node:path'")
     expect(text).toContain("import { pagesAt } from '@newt-js/core/http'")
-    expect(text).toContain("const PAGES = join(import.meta.dir, 'pages')\n\n/** Notes: what people write down. */\nexport class Notes_Context")
+    expect(text).toContain("const PAGES_FOLDER = join(import.meta.dir, 'pages')\n\n/** Notes: what people write down. */\nexport class Notes_Context")
     expect(text).toContain('  static helper(context: Notes_Context): Notes_Context {\n    return context\n  }')
-    expect(text).toContain('    ctx.base.pages = await pagesAt(PAGES, ctx.base.site.app, { ui: basecoat, context: ctx })\n    return ctx\n')
+    expect(text).toContain('    ctx.base.pages = await pagesAt(PAGES_FOLDER, ctx.base.site.app, { ui: basecoat, context: ctx })\n    return ctx\n')
     // Run again: wired, it changes nothing.
     expect((await wired(text!)).outcome.status).toBe('skipped')
   })
 
-  test('reuses a PAGES that says the same; refuses one of its own', async () => {
-    const same = BY_HAND.replace('/** Notes', 'const PAGES = join(import.meta.dir, "pages")\n\n/** Notes')
-    expect((await wired(same)).text!.match(/const PAGES/g)).toHaveLength(1)
-    const other = await wired(BY_HAND.replace('/** Notes', 'const PAGES = 3\n\n/** Notes'))
+  test('reuses a PAGES_FOLDER that says the same; refuses one of its own', async () => {
+    const same = BY_HAND.replace('/** Notes', 'const PAGES_FOLDER = join(import.meta.dir, "pages")\n\n/** Notes')
+    expect((await wired(same)).text!.match(/const PAGES_FOLDER/g)).toHaveLength(1)
+    const other = await wired(BY_HAND.replace('/** Notes', 'const PAGES_FOLDER = 3\n\n/** Notes'))
     expect(other.outcome.failed).toBe(true)
-    expect(other.outcome.warnings[0]).toBe("c.ts has a PAGES of its own, so newt did not wire its pages: rename it, then run newt add page again; newt's is const PAGES = join(import.meta.dir, 'pages')")
+    expect(other.outcome.warnings[0]).toBe("c.ts has a PAGES_FOLDER of its own, so newt did not wire its pages: rename it, then run newt add page again; newt's is const PAGES_FOLDER = join(import.meta.dir, 'pages')")
   })
 
   test('where its open does not end returning its context, it says all there is to write', async () => {
     const { outcome } = await wired(BY_HAND.replace('    return ctx\n', '    return Promise.resolve(ctx)\n'))
     expect(outcome.failed).toBe(true)
-    expect(outcome.warnings[0]).toBe("c.ts has no static open that ends returning its context, so newt did not wire its pages: add import { pagesAt } from '@newt-js/core/http'; import { basecoat } from '@newt-js/ui-basecoat'; import { join } from 'node:path'; const PAGES = join(import.meta.dir, 'pages'); and in its open, before it returns the context, context.base.pages = await pagesAt(PAGES, context.base.site.app, { ui: basecoat, context })")
+    expect(outcome.warnings[0]).toBe("c.ts has no static open that ends returning its context, so newt did not wire its pages: add import { pagesAt } from '@newt-js/core/http'; import { basecoat } from '@newt-js/ui-basecoat'; import { join } from 'node:path'; const PAGES_FOLDER = join(import.meta.dir, 'pages'); and in its open, before it returns the context, context.base.pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: basecoat, context })")
   })
 })
 
 describe('contextScreens', () => {
-  const app = (code: string) => contextScreens(code).app
+  const atAppPath = (code: string) => contextScreens(code).atAppPath
   const pages = (code: string) => contextScreens(code).pages
 
-  test('an app given to ContextBase.open, in the call or in the options by their scope, or to super.open', () => {
-    expect(app("await ContextBase.open({ name: 'a', app: join(import.meta.dir, 'dist') })")).toBe(true)
-    expect(app("const app = 'x'; await ContextBase.open({ name: 'a', app })")).toBe(true)
-    expect(app("await ContextBase.open({ 'app': Bun.env.APP })")).toBe(true)
-    expect(app("const options = { name: 'a', app: 'x' } as const; await ContextBase.open(options)")).toBe(true)
-    expect(app("const options = { name: 'a', app: 'x' } satisfies Opts; await ContextBase.open(options)")).toBe(true)
-    expect(app("const options: Opts = { app: 'x' }; async function f() { await ContextBase.open(options) }")).toBe(true)
+  test('an app or files at its site\'s app path given to ContextBase.open, in the call or by their scope, or an app to super.open', () => {
+    expect(atAppPath("await ContextBase.open({ name: 'a', apps: [{ path: '/', app: join(import.meta.dir, 'dist') }] })")).toBe(true)
+    expect(atAppPath("await ContextBase.open({ name: 'a', files: [{ path: '/', folder: 'x' }] })")).toBe(true)
+    expect(atAppPath("await ContextBase.open({ name: 'a', apps: [{ path: '/spa', app: 'x' }, { 'path': '//', app: 'y' }] })")).toBe(true)
+    expect(atAppPath("const apps = [{ path: '/', app: 'x' }]; await ContextBase.open({ name: 'a', apps })")).toBe(true)
+    expect(atAppPath("const spa = { path: '/', app: 'x' } as const; await ContextBase.open({ 'apps': [spa] })")).toBe(true)
+    expect(atAppPath("const options = { name: 'a', apps: [{ path: '/', app: 'x' }] } as const; await ContextBase.open(options)")).toBe(true)
+    expect(atAppPath("const options = { files: [{ path: '/', folder: 'x' }] } satisfies Opts; await ContextBase.open(options)")).toBe(true)
+    expect(atAppPath("const options: Opts = { apps: [{ path: '/', app: 'x' }] }; async function f() { await ContextBase.open(options) }")).toBe(true)
     const onAuth = (open: string) => `import { Auth_Context as Newt_Auth_Context } from '@newt-js/auth'\nexport class Auth_Context extends Newt_Auth_Context {\n  static override async open(platform, place) {\n    ${open}\n  }\n}`
-    expect(app(onAuth("return super.open(platform, place, site, join(import.meta.dir, 'dist'))"))).toBe(true)
-    expect(app(onAuth('return super.open(platform, place, site)'))).toBe(false)
-    expect(app(onAuth('return super.open(platform, place, site, undefined)'))).toBe(false)
+    expect(atAppPath(onAuth("return super.open(platform, place, site, join(import.meta.dir, 'dist'))"))).toBe(true)
+    expect(atAppPath(onAuth('return super.open(platform, place, site)'))).toBe(false)
+    expect(atAppPath(onAuth('return super.open(platform, place, site, undefined)'))).toBe(false)
   })
 
-  test('none: its site\'s app path, app: undefined, a same-named variable elsewhere, super.open without an app', () => {
-    expect(app("await ContextBase.open({ site: { app: '/x' } })")).toBe(false)
-    expect(app("await ContextBase.open({ name: 'a', app: undefined })")).toBe(false)
-    expect(app("function f() { const options = { app: 'x' } }\nconst options = { name: 'a' }\nawait ContextBase.open(options)")).toBe(false)
-    expect(app("class A extends Other { static open() { return super.open(platform, place, site, 'x') } }")).toBe(false)
-    expect(app("const app = undefined\nawait ContextBase.open({ name: 'a', app })")).toBe(false)
-    expect(app("let app\nawait ContextBase.open({ name: 'a', app })")).toBe(false)
-    expect(app("const options = { app: 'x' }\nasync function f({ options }) { await ContextBase.open(options) }")).toBe(false)
-    expect(app("const options = { app: 'x' }\nasync function f([options]) { await ContextBase.open(options) }")).toBe(false)
-    expect(app("// app: 'x'\nawait ContextBase.open({ name: 'a' })")).toBe(false)
+  test('what it cannot read counts as there: a list or an entry made elsewhere, a spread, a path not written as a string', () => {
+    expect(atAppPath("await ContextBase.open({ apps: appsOf(x) })")).toBe(true)
+    expect(atAppPath("async function f(apps) { await ContextBase.open({ apps }) }")).toBe(true)
+    expect(atAppPath("await ContextBase.open({ apps: [...others] })")).toBe(true)
+    expect(atAppPath("await ContextBase.open({ apps: [spa] })")).toBe(true)
+    expect(atAppPath("await ContextBase.open({ files: [{ ...docs, path: '/docs' }] })")).toBe(true)
+    expect(atAppPath("await ContextBase.open({ apps: [{ path: SPA_PATH, app: 'x' }] })")).toBe(true)
+    expect(atAppPath("await ContextBase.open({ apps: [{ app: 'x' }] })")).toBe(true)
+  })
+
+  test('none: paths of their own, an empty list, apps: undefined, its site\'s app path, a same-named variable elsewhere, super.open without an app', () => {
+    expect(atAppPath("await ContextBase.open({ apps: [{ path: '/spa', app: 'x' }], files: [{ path: `/docs/`, folder: 'y' }] })")).toBe(false)
+    expect(atAppPath("const spa = { path: '/spa', app: 'x' }\nawait ContextBase.open({ apps: [spa] })")).toBe(false)
+    expect(atAppPath("await ContextBase.open({ name: 'a', apps: [], files: undefined })")).toBe(false)
+    expect(atAppPath("await ContextBase.open({ site: { app: '/x' } })")).toBe(false)
+    expect(atAppPath("await ContextBase.open({ name: 'a', app: 'x' })")).toBe(false)
+    expect(atAppPath("function f() { const options = { apps: [{ path: '/', app: 'x' }] } }\nconst options = { name: 'a' }\nawait ContextBase.open(options)")).toBe(false)
+    expect(atAppPath("class A extends Other { static open() { return super.open(platform, place, site, 'x') } }")).toBe(false)
+    expect(atAppPath("const apps = undefined\nawait ContextBase.open({ name: 'a', apps })")).toBe(false)
+    expect(atAppPath("let apps\nawait ContextBase.open({ name: 'a', apps })")).toBe(false)
+    expect(atAppPath("const options = { apps: [{ path: '/', app: 'x' }] }\nasync function f({ options }) { await ContextBase.open(options) }")).toBe(false)
+    expect(atAppPath("// apps: [{ path: '/' }]\nawait ContextBase.open({ name: 'a' })")).toBe(false)
   })
 
   test('pages given: pagesAt, or its base\'s pages assigned; never another pages', () => {

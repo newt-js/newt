@@ -135,6 +135,20 @@ describe('serveFrontend', () => {
     expect(await (await serveFrontend(folder, undefined, '/backoffice')(new Request('http://app.test/backoffice/assets/app.js'))).text()).toBe('console.log(1)')
   })
 
+  test('without its fallback: a file, a folder\'s index.html by its path with /, else null; never a 503 or a reload', async () => {
+    const files = serveFrontend(folder, undefined, '/docs', { fallback: false })
+    const get = (path: string) => files(new Request(`http://app.test${path}`))
+    expect(await (await get('/docs/assets/app.js'))!.text()).toBe('console.log(1)')
+    expect(await (await get('/docs/'))!.text()).toBe('<div id="root"></div>')
+    expect(await (await get('/docs/consent.html'))!.text()).toBe('consent')
+    for (const path of ['/docs/nothing', '/docs/assets', '/docs/.env', '/docs/.git/config', '/docs/__newt/live-reload.js']) {
+      expect(await get(path)).toBeNull()
+    }
+    const empty = await mkdtemp(join(tmpdir(), 'newt-files-'))
+    expect(await serveFrontend(empty, undefined, '', { fallback: false })(new Request('http://app.test/'))).toBeNull()
+    await rm(empty, { recursive: true })
+  })
+
   test('in development, under a prefix, its script listens at the prefix\'s path', async () => {
     const script = await serveFrontend(folder, undefined, '/auth', { development: true })(new Request('http://app.test/auth/__newt/live-reload.js'))
 

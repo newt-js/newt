@@ -112,7 +112,7 @@ Read the one for what you are about to do. Each is short.
 | [data.md](data.md) | adding a field, a migration, a filter, a read, or an id of another module |
 | [modules-together.md](modules-together.md) | making modules work together: deps, events, workers, flows, tasks |
 | [http.md](http.md) | adding routes, sign-in, guards, or data that belongs to one account (workspaces, teams) |
-| [pages.md](pages.md) or [front.md](front.md) | a context's screens: pages (pages.md) or a built app (front.md), one or the other per context |
+| [pages.md](pages.md) or [front.md](front.md) | a context's screens: pages (pages.md) or a built app (front.md), one or the other at its site's app path |
 | [testing.md](testing.md) | writing or fixing a test |
 | [contexts.md](contexts.md) | adding a context, newt's auth or signing in through it, using one context from another, files, email, \`.env\` |
 | [lint.md](lint.md) | a lint error whose fix is not obvious |

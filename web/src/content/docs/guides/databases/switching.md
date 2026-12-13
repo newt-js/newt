@@ -48,11 +48,11 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: postgres(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 ```
 
-Keep `files` as it is: files do not change. So that the contexts you add later open the new database too, change `newt` in `package.json`, which `newt add context` reads:
+Keep `storage` as it is: files do not change. So that the contexts you add later open the new database too, change `newt` in `package.json`, which `newt add context` reads:
 
 ```json title="package.json"
 "newt": {

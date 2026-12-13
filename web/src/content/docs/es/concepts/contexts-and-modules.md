@@ -142,7 +142,7 @@ export class Tasks_Context extends BoundedContext {
       place,
       site,
       database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-      files: localFiles(),
+      storage: localFiles(),
     })
     base.router.authenticateWith(authenticate)
     const context = Tasks_Context.initialize(base)
@@ -152,7 +152,7 @@ export class Tasks_Context extends BoundedContext {
 }
 ```
 
-`siteOf('tasks')` dice dónde responde el contexto: su app en `/tasks` y su API en `/tasks/api`, salvo que `.env` los mueva. `open` devuelve el propio contexto: `runContexts` lee de su base su router, su sitio y su app. Los tests llaman a `initialize` con una base propia, de `testContext`.
+`siteOf('tasks')` dice dónde responde el contexto: su app en `/tasks` y su API en `/tasks/api`, salvo que `.env` los mueva. `open` devuelve el propio contexto: `runContexts` lee de su base su router, su sitio, sus páginas, sus apps y sus ficheros. Los tests llaman a `initialize` con una base propia, de `testContext`.
 
 El `initialize` de cada módulo crea su repositorio y el módulo, que registra sus rutas y guarda sus grupos en `routes`. Sus workers y sus tareas programadas son campos del módulo, que el contexto pone en marcha al abrirse:
 

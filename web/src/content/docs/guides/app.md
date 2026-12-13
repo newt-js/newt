@@ -5,13 +5,13 @@ sidebar:
   order: 5
 ---
 
-newt is a backend: it writes no frontend app. A context's screens are an app or pages its backend paints (`newt add page`), one or the other: a context with an app has no pages, and `newt add page` refuses it. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
+newt is a backend: it writes no frontend app. A context's screens are an app or pages its backend paints (`newt add page`), and its site's app path serves one of them: a context with an app there has no pages, and `newt add page` refuses it. An app at a path of its own, such as `/spa`, sits beside its pages. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
 
 The app is either the folder it was built into, or, while you develop, the address of its dev server.
 
 ## Give it to the context
 
-The context gives its app to its base, as `app` in `ContextBase.open`, next to its site. `runContexts` reads it from there, `base.app`, and serves it:
+The context gives its apps to its base, in `apps` in `ContextBase.open`, next to its site: each at a `path` under its site's app path, `/` for that path itself. `runContexts` reads them from there, `base.apps`, and serves them:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 import { join } from 'node:path'
@@ -26,9 +26,9 @@ import { join } from 'node:path'
       platform,
       place,
       site,
-      app: Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist'),
+      apps: [{ path: '/', app: Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist') }],
       database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-      files: localFiles(),
+      storage: localFiles(),
     })
     // …
     return context
@@ -39,6 +39,18 @@ import { join } from 'node:path'
 - An `http://` or `https://` address is a dev server: newt forwards each request under the app's path to it.
 
 The folder cannot be one that holds the backend, since everything in it would be served, `.env` included.
+
+An app at a path of its own, `{ path: '/spa', app }`, answers at `/tasks/spa`, and its pages are told so. Two things at one path of one host, apps, files, pages or APIs, of one context or of two, throw before anything starts; one under another is fine, as the longer path answers first.
+
+### Files as they are
+
+Files with no app around them, such as a documentation site already built, go in `files`, each at its path as well:
+
+```ts
+files: [{ path: '/docs', folder: join(import.meta.dir, '../../../docs/dist') }],
+```
+
+A file that exists is served as it is, with the same headers as an app's; a path that ends in `/` gets its folder's `index.html`. Anything else is a 404, never a page. Files at the site's app path leave no room for pages either.
 
 ## How it is served
 

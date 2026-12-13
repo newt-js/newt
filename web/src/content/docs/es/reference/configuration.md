@@ -242,7 +242,7 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 ```
 
@@ -252,10 +252,11 @@ const base = await ContextBase.open({
 | `platform` | La plataforma compartida. | ninguno |
 | `place` | `'configured'`, donde diga `.env`, o `'memory'`, como quieren los tests. | ninguno |
 | `site` | Dónde responde: `{ host?, subdomains?, app, api }`. Su router está en `site.api`, en `site.host`. | `/<contexto>` y `/<contexto>/api`, en cualquier host |
-| `app` | Su app: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. Mira [Servir una app](/es/guides/app/). | ninguna |
+| `apps` | Sus apps, cada una `{ path, app }`: `app` es la carpeta donde se construyó, o la dirección de su servidor de desarrollo, en `path` bajo el camino de app de su sitio. Mira [Servir una app](/es/guides/app/). | ninguna |
+| `files` | Sus carpetas servidas tal cual, cada una `{ path, folder }` bajo el camino de app de su sitio. Mira [Ficheros tal cual](/es/guides/app/#ficheros-tal-cual). | ninguno |
 | `routes` | Las opciones de todas sus rutas: `cors`, `public`… | ninguna |
 | `database` | `{ adapter, migrations }`: el adaptador de su base de datos (`sqlite()`, `postgres()`, `mysql()`) y la carpeta de sus migraciones. | ninguno |
-| `files` | Dónde van sus ficheros: `localFiles()` o `s3Files()`. | ninguno |
+| `storage` | Dónde se guardan sus ficheros: `localFiles()` o `s3Files()`. | ninguno |
 | `email` | Lo que envía sus emails: `smtpEmail()`. | ninguno: enviar un email lanza un error |
 | `clock` | El reloj del que lee la hora. | el reloj del sistema |
 | `worker` | Los ajustes del worker: `concurrency`, `pollMs`, `leaseMs`, `backoffMs`, `maxBackoffMs`, `keepDoneMs`, `seenEveryMs`, `orphansCheckEveryMs`. | mira [@newt-js/core](/es/reference/core/) |

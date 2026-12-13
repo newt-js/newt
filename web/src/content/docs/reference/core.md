@@ -728,10 +728,11 @@ What every module of a context shares.
 | `storage` | — | `StorageOptions`. |
 | `email` | — | `EmailSender`: what sends its [emails](/concepts/email/). Without one, sending throws. |
 | `site` | `{ app: '/<name>', api: '/<name>/api' }`, at any host | `Site`: where it answers. Its router is at `site.api`, at `site.host`. See [Sites](/reference/http/#sites). |
-| `app` | — | Its app, built elsewhere: the folder it was built into, or the address of its dev server. See [Serving an app](/guides/app/). |
+| `apps` | `[]` | `ContextApp[]`: its apps, built elsewhere, each `{ path, app }`: `app` is the folder it was built into, or the address of its dev server; `path` is where under its site's app path, `/` for that path itself. Its pages are told where it is. See [Serving an app](/guides/app/). |
+| `files` | `[]` | `ContextFiles[]`: its folders served as they are, each `{ path, folder }` under its site's app path; a path with no file is a 404. See [Files as they are](/guides/app/#files-as-they-are). |
 | `routes` | — | `RouteOptions`: the options of all its routes (`cors`, `public`…). See [route options](/reference/http/#route-options). |
 
-Members: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `site`, `app`, `router`, `close()`.
+Members: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `site`, `apps`, `files`, `router`, `pages`, `close()`.
 
 `router` is its `HttpRouter`: the base makes it at its site's API path and host, with its `routes` options, its database (which keeps the answers of idempotent routes) and its clock. Its modules register their routes on it, and its context gives it its guards.
 
@@ -747,7 +748,7 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
   email: smtpEmail(), // only if it sends emails
 })
 base.router.authenticateWith(authenticate)
@@ -755,12 +756,12 @@ const context = Work_Context.initialize(base)
 return context
 ```
 
-`ContextBaseOpenOptions` is every `ContextBaseOptions` but `database`, `storage` and `email` (so `clock`, `worker`, `writeRule`, `guardRule`, `conflictRetries`, `site`, `app` and `routes` too), plus:
+`ContextBaseOpenOptions` is every `ContextBaseOptions` but `database`, `storage` and `email` (so `clock`, `worker`, `writeRule`, `guardRule`, `conflictRetries`, `site`, `apps`, `files` and `routes` too), plus:
 
 | Option | Type | Meaning |
 |---|---|---|
 | `database` | `{ adapter: DatabaseAdapter, migrations: string }` | Its engine (`sqlite()`, `postgres()`…) and the folder of its migrations. |
-| `files` | `FilesAdapter` | Where its files go (`localFiles()`, `s3Files()`…). |
+| `storage` | `FilesAdapter` | Where its files are kept (`localFiles()`, `s3Files()`…). |
 | `email` | `EmailAdapter \| undefined` | What sends its emails (`smtpEmail()`), if it sends any. |
 | `place` | `DataPlace` | `'configured'`, where `.env` says, or `'memory'`, lost on stop, as tests want. |
 
@@ -803,7 +804,7 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 ```
 

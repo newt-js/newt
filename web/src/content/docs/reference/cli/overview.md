@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends, and the pages a context paints on the server (`newt add page`, `newt add region`, `newt add action`); there is no command for a frontend app, which [may be built](/guides/app/#build-it-with-newts-packages) on `@newt-js/client` and `@newt-js/react`. A context's screens are its pages or an app, one or the other: `newt add page` refuses a context with an app. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
+`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends, and the pages a context paints on the server (`newt add page`, `newt add region`, `newt add action`); there is no command for a frontend app, which [may be built](/guides/app/#build-it-with-newts-packages) on `@newt-js/client` and `@newt-js/react`. A context's site's app path serves its pages or an app, one or the other: `newt add page` refuses a context with an app there. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
 
 ## How to run it
 

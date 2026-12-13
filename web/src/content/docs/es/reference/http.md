@@ -27,7 +27,7 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 base.router.authenticateWith(authenticate)
 ```
@@ -365,9 +365,10 @@ return runContexts(contexts, {
 | De la base | Qué es |
 |---|---|
 | `base.router` | Sus rutas, servidas por el servidor compartido (`options.serve`), en el camino de API de su sitio. |
-| `base.app` | Su app, construida aparte, servida en el camino de app de su sitio: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. Sus páginas reciben `<meta name="newt:app">` y `<meta name="newt:api">` con esos caminos, para que el frontend nunca los adivine. |
-| `base.pages` | Sus páginas, pintadas en el servidor: un `HttpRouter` que hace `pagesAt` una vez hecho el contexto, puesto en su base. Su prefijo tiene que ser el camino de app de su sitio. Un contexto responde ahí con sus páginas o con su app, nunca con las dos: con las dos, `runContexts` lanza un error antes de arrancar nada. |
-| `base.site` | Dónde responde: su host, su camino de app y su camino de API (mira [Sitios](#sitios)). Si no se le da, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos contextos en el mismo camino de un host lanzan un error. |
+| `base.apps` | Sus apps, construidas aparte, cada una `{ path, app }` servida en `path` bajo el camino de app de su sitio: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. Sus páginas reciben `<meta name="newt:app">` con el camino entero de la app y `<meta name="newt:api">` con el de su API, para que el frontend nunca los adivine. |
+| `base.files` | Sus carpetas servidas tal cual, cada una `{ path, folder }` en `path` bajo el camino de app de su sitio: un fichero que existe, el `index.html` de una carpeta para un camino que acaba en `/`, y si no un 404 JSON. |
+| `base.pages` | Sus páginas, pintadas en el servidor: un `HttpRouter` que hace `pagesAt` una vez hecho el contexto, puesto en su base. Su prefijo tiene que ser el camino de app de su sitio. Un contexto responde ahí con sus páginas, o con una app o unos ficheros, nunca con dos: con dos, `runContexts` lanza un error antes de arrancar nada. |
+| `base.site` | Dónde responde: su host, su camino de app y su camino de API (mira [Sitios](#sitios)). Si no se le da, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos cosas en el mismo camino de un host lanzan un error, APIs, páginas, apps o ficheros, de un contexto o de dos: un camino bajo otro está bien, y responde el más largo. |
 
 `RunContextsOptions`:
 
@@ -457,14 +458,14 @@ type FrontendMount = {
 }
 ```
 
-La `app` de un contexto (mira [runContexts](#runcontexts)) se sirve como un `FrontendMount` en el camino de app de su sitio; el `frontend` de `serve` monta otros.
+Cada app de un contexto (mira [runContexts](#runcontexts)) se sirve como un `FrontendMount` en su camino bajo el camino de app de su sitio; el `frontend` de `serve` monta otros, en los hosts que no tiene ningún contexto.
 
 | `app` | Se sirve como |
 |---|---|
 | `http://…` o `https://…` (un servidor de desarrollo) | Cada petición bajo `path` se le reenvía, con `X-Forwarded-Host`, `-Proto` y `-For`. Los WebSockets no se reenvían. |
 | cualquier otro `string` (una carpeta compilada) | Los ficheros de la carpeta. Un camino sin fichero recibe `index.html`. Los ficheros que empiezan por punto nunca se sirven. Sin `index.html` → 503. El texto va comprimido con gzip si el navegador lo acepta. Cada fichero va con `Cache-Control: no-cache` y un `ETag`; un `If-None-Match` que coincide recibe `304`. |
 
-Los caminos empiezan por `/`; dos frontends en el mismo camino lanzan un error, y responde el camino más largo que contiene la petición. Las rutas de los routers ganan a los frontends, y un camino bajo el prefijo de un router que no coge ninguna ruta da 404. En el host de un contexto, un frontend de `serve` en un camino propio (no `/`) responde ahí también, en todos esos hosts, cuando ningún prefijo de router contiene el camino (las páginas en la raíz no cuentan) ni lo contiene una app de contexto más larga: las páginas de un contexto en `/` y una app construida en `/spa` comparten host. Una ruta de las páginas sigue ganando, así que unas páginas en la raíz con `/:slug` se quedan con `/spa` mismo. Mira [Servir una app](/es/guides/app/).
+Los caminos empiezan por `/`; dos frontends en el mismo camino lanzan un error, y responde el camino más largo que contiene la petición. Las rutas de los routers ganan a los frontends, y un camino bajo el prefijo de un router que no coge ninguna ruta da 404. Mira [Servir una app](/es/guides/app/).
 
 Las páginas HTML de una carpeta compilada llevan `x-frame-options: DENY` y una Content-Security-Policy. Esta es la de por defecto (`CONTENT_SECURITY_POLICY`); `csp` añade o reemplaza directivas (`null` quita una), y los hashes de los scripts en línea se añaden a `script-src`:
 
@@ -487,7 +488,7 @@ Las páginas HTML de una carpeta compilada llevan `x-frame-options: DENY` y una 
 | Export | Firma | Qué hace |
 |---|---|---|
 | `serve` | `(options: ServeOptions) => Bun.Server` | Un servidor, sin contextos. |
-| `serveFrontend` | `(folder: string, csp?, base?) => (request: Request) => Promise<Response>` | Sirve una carpeta compilada, como en [Frontends](#frontends). |
+| `serveFrontend` | `(folder: string, csp?, base?, { development?, fallback? }) => (request: Request) => Promise<Response>` | Sirve una carpeta compilada, como en [Frontends](#frontends). Con `fallback: false`, una carpeta de ficheros tal cual: un camino sin fichero responde `null`. |
 | `proxyTo` | `(target: string) => (request, server) => Promise<Response>` | Reenvía una petición a `target`, añadiendo `X-Forwarded-Host`, `-Proto` y `-For`. |
 | `withHeadersSet` | `(response, headers: Record<string, string \| null>) => Response` | Una copia de la respuesta con esas cabeceras (`null` borra). |
 | `MAX_BODY_BYTES` | `1048576` | El límite de cuerpo por defecto. |

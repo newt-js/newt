@@ -54,7 +54,7 @@ describe('newt add context', () => {
     const context = await read(join(backend, 'src/contexts/sales/sales.context.ts'))
     expect(context).toContain("const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')\n")
     expect(context).toContain("    const site = siteOf('sales')\n")
-    expect(context).toContain("const base = await ContextBase.open({\n      name: 'sales',\n      platform,\n      place,\n      site,\n      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },\n      files: localFiles(),")
+    expect(context).toContain("const base = await ContextBase.open({\n      name: 'sales',\n      platform,\n      place,\n      site,\n      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },\n      storage: localFiles(),")
     expect(context).toContain('    return context\n')
     expect(context).toContain('    base.router.authenticateWith(authenticate)\n')
     expect(await read(join(backend, 'src/auth.ts'))).toContain('export const authenticate: Authenticator = async () => null')

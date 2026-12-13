@@ -181,7 +181,7 @@ describe('newt init', () => {
       expect((await Bun.file(join(folder, 'package.json')).json() as { newt: unknown }).newt).toEqual({ database: db, files })
       await run(ADD_CONTEXT, ['sales'], folder)
       const context = await Bun.file(join(folder, 'src/contexts/sales/sales.context.ts')).text()
-      expect(context).toContain(`database: { adapter: ${STORE_DATABASES[db as DatabaseKind].adapter}(), migrations: MIGRATIONS_FOLDER },\n      files: ${STORE_FILES[files as FilesKind].adapter}(),`)
+      expect(context).toContain(`database: { adapter: ${STORE_DATABASES[db as DatabaseKind].adapter}(), migrations: MIGRATIONS_FOLDER },\n      storage: ${STORE_FILES[files as FilesKind].adapter}(),`)
       await run(ADD_MODULE, ['sales/order'], folder)
       expect(await checkGenerated(folder)).toEqual([])
     }, 30_000)

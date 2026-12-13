@@ -5,13 +5,13 @@ sidebar:
   order: 5
 ---
 
-newt es un backend: no escribe ninguna app de frontend. Las pantallas de un contexto son una app o páginas que pinta su backend (`newt add page`), una cosa o la otra: un contexto con app no tiene páginas, y `newt add page` lo rechaza. La app de un contexto la haces con lo que quieras, Vite, Bun o cualquier otra cosa, y newt la sirve junto a la API del contexto, en el mismo origen. Para una app de React, newt ofrece aquello con lo que piensa, `@newt-js/client` y `@newt-js/react`, y las reglas de lint que la mantienen en forma: mira [Hazla con los paquetes de newt](#hazla-con-los-paquetes-de-newt). Los componentes los eliges tú.
+newt es un backend: no escribe ninguna app de frontend. Las pantallas de un contexto son una app o páginas que pinta su backend (`newt add page`), y el camino de app de su sitio sirve una de ellas: un contexto con una app ahí no tiene páginas, y `newt add page` lo rechaza. Una app en un camino propio, como `/spa`, convive con sus páginas. La app de un contexto la haces con lo que quieras, Vite, Bun o cualquier otra cosa, y newt la sirve junto a la API del contexto, en el mismo origen. Para una app de React, newt ofrece aquello con lo que piensa, `@newt-js/client` y `@newt-js/react`, y las reglas de lint que la mantienen en forma: mira [Hazla con los paquetes de newt](#hazla-con-los-paquetes-de-newt). Los componentes los eliges tú.
 
 La app es o la carpeta donde se construyó o, mientras desarrollas, la dirección de su servidor de desarrollo.
 
 ## Dásela al contexto
 
-El contexto le da su app a su base, como `app` en `ContextBase.open`, junto a su sitio. `runContexts` la lee de ahí, `base.app`, y la sirve:
+El contexto le da sus apps a su base, en `apps` en `ContextBase.open`, junto a su sitio: cada una en un `path` bajo el camino de app de su sitio, `/` para ese mismo camino. `runContexts` las lee de ahí, `base.apps`, y las sirve:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 import { join } from 'node:path'
@@ -26,9 +26,9 @@ import { join } from 'node:path'
       platform,
       place,
       site,
-      app: Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist'),
+      apps: [{ path: '/', app: Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist') }],
       database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-      files: localFiles(),
+      storage: localFiles(),
     })
     // …
     return context
@@ -39,6 +39,18 @@ import { join } from 'node:path'
 - Una dirección `http://` o `https://` es un servidor de desarrollo: newt le reenvía cada petición bajo el camino de la app.
 
 La carpeta no puede ser una que contenga el backend, porque se serviría todo lo que hay en ella, `.env` incluido.
+
+Una app en un camino propio, `{ path: '/spa', app }`, responde en `/tasks/spa`, y sus páginas lo saben. Dos cosas en un mismo camino de un mismo host, apps, ficheros, páginas o APIs, de un contexto o de dos, lanzan un error antes de arrancar nada; una bajo otra está bien, porque responde primero el camino más largo.
+
+### Ficheros tal cual
+
+Los ficheros sin una app alrededor, como un sitio de documentación ya construido, van en `files`, cada uno también en su camino:
+
+```ts
+files: [{ path: '/docs', folder: join(import.meta.dir, '../../../docs/dist') }],
+```
+
+Un fichero que existe se sirve tal cual, con las mismas cabeceras que los de una app; un camino que acaba en `/` recibe el `index.html` de su carpeta. Todo lo demás da 404, nunca una página. Unos ficheros en el camino de app del sitio tampoco dejan sitio para páginas.
 
 ## Cómo se sirve
 

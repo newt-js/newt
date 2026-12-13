@@ -36,22 +36,36 @@ const EVERY_MS = 250
  * never in a frame; text gzipped; each with its ETag, so a browser asks again and gets a 304 when it did not change.
  * In development, its pages reload themselves each time it is built again.
  */
-export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | false, base = '', { development = false } = {}) {
+export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | false, base?: string, options?: { development?: boolean, fallback?: true }): (request: Request) => Promise<Response>
+/**
+ * Without its fallback, a folder of files as they are: a file that exists, the index.html of a folder asked for by
+ * its path, or null; never reloaded.
+ */
+export function serveFrontend(folder: string, csp: ContentSecurityPolicy | false | undefined, base: string, options: { fallback: false }): (request: Request) => Promise<Response | null>
+export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | false, base = '', { development = false, fallback = true }: { development?: boolean, fallback?: boolean } = {}) {
   const index = Bun.file(join(folder, 'index.html'))
   // A page's policy and a file's gzip are made once, and again only when it changes.
   const policies = new Map<string, { modified: number, policy: string }>()
   const gzipped = new Map<string, { modified: number, bytes: Uint8Array<ArrayBuffer> }>()
-  const reload = development ? liveReload(folder, base) : null
+  const reload = development && fallback ? liveReload(folder, base) : null
 
-  return async (request: Request): Promise<Response> => {
+  return async (request: Request): Promise<Response | null> => {
     const reloading = await reload?.answer(request)
     if (reloading) {
       return reloading
     }
+    const pathname = new URL(request.url).pathname.slice(base.length) || '/'
+    if (!fallback) {
+      const found = await fileAt(folder, pathname.endsWith('/') ? `${pathname}index.html` : pathname)
+      return found ? answerWith(found, request) : null
+    }
     if (!(await index.exists())) {
       return new Response('The frontend is not built: its folder has no index.html', { status: 503 })
     }
-    const file = await fileAt(folder, new URL(request.url).pathname.slice(base.length) || '/') ?? index
+    return answerWith(await fileAt(folder, pathname) ?? index, request)
+  }
+
+  async function answerWith(file: Bun.BunFile, request: Request): Promise<Response> {
     const { size, mtimeMs: modified } = await stat(file.name!)
     const etag = `W/"${size.toString(36)}-${Math.trunc(modified).toString(36)}"`
     const page = file.type.startsWith('text/html')
