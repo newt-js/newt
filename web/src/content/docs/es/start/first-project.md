@@ -134,7 +134,7 @@ Next steps:
   other contexts reach it only once tasks publishes it: newt publish tasks/task
 ```
 
-El módulo trae cuatro casos de uso (`create`, `get`, `find`, `paginate`), una tabla y tres rutas:
+El módulo trae cinco casos de uso (`create`, `get`, `find`, `paginate`, `count`), una tabla y tres rutas:
 
 ```ts title="src/contexts/tasks/modules/task/task.routes.ts"
 export function registerTaskRoutes(

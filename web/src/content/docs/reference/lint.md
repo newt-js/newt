@@ -272,14 +272,14 @@ Why: a type checks nothing at run time; the schema does.
 
 ### newt/use-case-reads
 
-In a `*.module.ts`, `find` and `paginate` read by criteria and `get` by id, never by text; `search` takes exactly `(text, page)`.
+In a `*.module.ts`, `find`, `paginate` and `count` read by criteria and `get` by id, never by text; `count` takes exactly `(criteria)`, and `search` exactly `(text, page)`.
 
 ```ts
 async find(text: SearchText) { /* ... */ }                      // wrong
 async search(text: SearchText, page: PageRequest) { /* ... */ } // right
 ```
 
-Why: every module reads the same four ways: `find(criteria, sort?)`, `get(id)`, `paginate(criteria, page, sort?)`, `search(text, page)`.
+Why: every module reads the same five ways: `find(criteria, sort?)`, `get(id)`, `paginate(criteria, page, sort?)`, `count(criteria)`, `search(text, page)`.
 
 ### newt/use-case-resolved
 

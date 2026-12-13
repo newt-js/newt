@@ -85,6 +85,8 @@ ${fitting(`  const page = await ${plural}.paginate({ name: 'Second' }, { size: 1
   expect(page).toMatchObject({ items: [{ id: second.id }], total: 1 })
   const all = await ${plural}.paginate({}, { size: 10 })
   expect(all.total).toBe(3)
+  expect(await ${plural}.count({ name: 'First' })).toBe(2)
+  expect(await ${plural}.count({})).toBe(3)
 })
 
 test('refuses a name it cannot keep', async () => {

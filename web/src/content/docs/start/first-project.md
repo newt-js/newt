@@ -134,7 +134,7 @@ Next steps:
   other contexts reach it only once tasks publishes it: newt publish tasks/task
 ```
 
-The module comes with four use cases (`create`, `get`, `find`, `paginate`), a table, and three routes:
+The module comes with five use cases (`create`, `get`, `find`, `paginate`, `count`), a table, and three routes:
 
 ```ts title="src/contexts/tasks/modules/task/task.routes.ts"
 export function registerTaskRoutes(

@@ -77,7 +77,7 @@ Next steps:
 - `<context>.context.ts` gets the line that starts the module in `initialize`, and keeps it in a private field.
 - The first module of a context removes `migrations/.gitkeep`.
 - `index.ts` is what other modules may import of it: its module's type, its DTOs and its errors.
-- The use cases are `create`, `get`, `find` and `paginate`, and the event `created` is in the module's `events`: `created: new DomainEventEmitter(this.bus, Task_Created)`.
+- The use cases are `create`, `get`, `find`, `paginate` and `count`, and the event `created` is in the module's `events`: `created: new DomainEventEmitter(this.bus, Task_Created)`.
 - The routes are `POST /<plural>`, `GET /<plural>` and `GET /<plural>/:id`, under `/<context>/api`. `register<Module>Routes` returns `{ one: router.group('/<plural>/:<module>Id') }`: the group the routes of modules that live under one of its entities hang from (see [`newt add route`](/reference/cli/add-route/#under-another-modules-path)).
 - Running the command again for the same module skips every file.
 

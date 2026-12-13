@@ -13,7 +13,7 @@ import { defineCommand }  from '../command'
 
 const USAGE = 'newt add use-case takes the module and the use case, as in newt add use-case sales/order mark-paid'
 
-const READS = ['find', 'get', 'paginate', 'search']
+const READS = ['count', 'find', 'get', 'paginate', 'search']
 
 export const ADD_USE_CASE = defineCommand({
   name: 'add use-case',
