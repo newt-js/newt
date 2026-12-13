@@ -137,10 +137,11 @@ describe('contextScreens', () => {
     expect(siteApp("await ContextBase.open({ name: 'ws', site: { host: 'x', app: '', api: '/api' } })")).toBe('')
     expect(siteApp("const site = { app: '/sales', api: '/sales/api' } as const\nawait ContextBase.open({ name: 'sales', site })")).toBe('/sales')
     expect(siteApp("const options = { site: { app: '/back/office' } }\nawait ContextBase.open(options)")).toBe('/back/office')
-    // What it does not read: .env moves siteOf's, a path pagesAt would not take as it is, what may change, two opens.
+    // A / at its end is none, as ContextBase takes the site: `/` is the root.
+    expect(siteApp("await ContextBase.open({ site: { app: '/' } })")).toBe('')
+    expect(siteApp("await ContextBase.open({ site: { app: '/sales/' } })")).toBe('/sales')
+    // What it does not read: .env moves siteOf's, a path that is not one, what may change, two opens.
     expect(siteApp("import { siteOf } from '@newt-js/core/http'\nawait ContextBase.open({ site: siteOf('sales') })")).toBeUndefined()
-    expect(siteApp("await ContextBase.open({ site: { app: '/' } })")).toBeUndefined()
-    expect(siteApp("await ContextBase.open({ site: { app: '/sales/' } })")).toBeUndefined()
     expect(siteApp("await ContextBase.open({ site: { app: 'sales' } })")).toBeUndefined()
     expect(siteApp("await ContextBase.open({ site: { app: Bun.env.APP } })")).toBeUndefined()
     expect(siteApp("let site = { app: '/sales' }\nsite = { app: '/' }\nawait ContextBase.open({ site })")).toBeUndefined()

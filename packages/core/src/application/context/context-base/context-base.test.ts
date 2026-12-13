@@ -46,6 +46,12 @@ function logged<T>(base: ContextBase, log: string[], fn: () => Promise<T>): Prom
 const created: EventRecord = { name: 'user.created', payload: { id: 'u1' }, occurredAt: '' }
 const settle = () => Bun.sleep(0)
 
+test('a site it is given has its paths as prefixes: / is the root, and none ends in /', () => {
+  const database = new MemoryDatabase()
+  expect(new ContextBase({ name: 'ws', platform, database, site: { host: 'x.test', app: '/', api: '/api/' } }).site).toEqual({ host: 'x.test', app: '', api: '/api' })
+  expect(new ContextBase({ name: 'ws', platform, database, site: { app: '/sales/', api: '/sales/api' } }).site).toEqual({ app: '/sales', api: '/sales/api' })
+})
+
 describe('the bus', () => {
   test('writes the jobs in the transaction, and runs the rest once it commits', async () => {
     const log: string[] = []
