@@ -1,12 +1,15 @@
 import type { ServiceClass } from '@newt-js/client'
 import { Injector }          from '@newt-js/client'
+import { rootInjector }      from '@newt-js/client'
 import type { ReactNode }    from 'react'
+import { createContext }     from 'react'
 import { useContext }        from 'react'
 import { useEffect }         from 'react'
 import { useRef }            from 'react'
 import { useState }          from 'react'
-// --------------------------------------------------------
-import { InjectorContext }   from './injector-context'
+
+/** The injector of the closest `Provide` above, or the app's. */
+const InjectorContext = createContext(rootInjector)
 
 type ProvideProps = {
   services: ServiceClass[]
@@ -35,4 +38,9 @@ export function Provide({ services, children }: ProvideProps) {
   }, [injector])
 
   return <InjectorContext.Provider value={injector}>{children}</InjectorContext.Provider>
+}
+
+/** For a component: the service from the closest `Provide` above, or the app's. */
+export function useService<T>(service: ServiceClass<T>): T {
+  return useContext(InjectorContext).get(service)
 }
