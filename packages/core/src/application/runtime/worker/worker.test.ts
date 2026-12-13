@@ -26,6 +26,7 @@ import { captureLines }              from '../../platform/log/log'
 import { Platform }                  from '../../platform/platform/platform'
 import { Worker }                    from './worker'
 import type { WorkerOptions }        from './worker'
+import { eventNameMatches }          from './worker'
 import { settlesWithin }             from './worker'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
@@ -1121,5 +1122,25 @@ describe('settlesWithin', () => {
     expect(await settlesWithin(Promise.resolve(), 10)).toBe(true)
     expect(await settlesWithin(Promise.reject(new Error('no')), 10)).toBe(true)
     expect(await settlesWithin(new Promise(() => {}), 10)).toBe(false)
+  })
+})
+
+describe('eventNameMatches', () => {
+  test('a name takes that event only', () => {
+    expect(eventNameMatches('product.created', 'product.created')).toBe(true)
+    expect(eventNameMatches('product.created', 'product.updated')).toBe(false)
+    expect(eventNameMatches('product', 'product.created')).toBe(false)
+  })
+
+  test('a prefix ending in .* takes every event under it, and nothing beside it', () => {
+    expect(eventNameMatches('product.*', 'product.created')).toBe(true)
+    expect(eventNameMatches('product.*', 'product.price.changed')).toBe(true)
+    expect(eventNameMatches('product.*', 'productX.created')).toBe(false)
+    expect(eventNameMatches('product.*', 'product')).toBe(false)
+    expect(eventNameMatches('product.*', 'old.product.created')).toBe(false)
+  })
+
+  test('only .* makes a prefix', () => {
+    expect(eventNameMatches('product*', 'product.created')).toBe(false)
   })
 })

@@ -3,13 +3,13 @@ import type { Criteria }      from '../../../../domain/criteria/criteria/criteri
 import { matches }            from '../../../../domain/criteria/matches/matches'
 import { DuplicateValue }     from '../../../../domain/errors/errors'
 import { StaleVersion }       from '../../../../domain/errors/errors'
-import { holdsNul }           from '../../../../domain/repository/holds-nul/holds-nul'
 import type { FindOptions }   from '../../../../domain/repository/records'
 import type { NewRow }        from '../../../../domain/repository/records'
 import type { Records }       from '../../../../domain/repository/records'
 import type { RowCount }      from '../../../../domain/repository/records'
 import type { StoredRow }     from '../../../../domain/repository/records'
-import { TextWithNul }        from '../../../../domain/repository/text-with-nul/text-with-nul'
+import { TextWithNul }        from '../../../../domain/repository/records'
+import { holdsNul }           from '../../../../domain/repository/records'
 import { MemoryTransactions } from '../memory-transactions/memory-transactions'
 
 export class MemoryRecords<Row extends StoredRow> implements Records<Row> {

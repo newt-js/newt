@@ -21,7 +21,7 @@ import { captureLines }         from '../../../platform/log/log'
 import { Platform }             from '../../../platform/platform/platform'
 import { TestClock }            from '../../../testing/test-clock/test-clock'
 import type { Database }        from '../../database'
-import type { FlowRow }         from '../../flows/database-flows/database-flows'
+import type { FlowRow }         from '../../database-flows'
 import type { DatabaseFixture } from '../database-fixture'
 
 const shelfScope = defineScope<string>('flows-contract-shelf')

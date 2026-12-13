@@ -6,7 +6,7 @@ import { test }                from 'bun:test'
 // --------------------------------------------------------
 import { ConcurrencyConflict } from '../../../errors/errors'
 import { StaleVersion }        from '../../../errors/errors'
-import { TextWithNul }         from '../../text-with-nul/text-with-nul'
+import { TextWithNul }         from '../../records'
 import { GuardTimeout }        from '../../transactions/transactions'
 import { TransactionSpoiled }  from '../../transactions/transactions'
 import type { ContractRow }    from '../records-fixture'

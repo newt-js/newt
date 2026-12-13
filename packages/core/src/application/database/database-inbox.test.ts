@@ -2,8 +2,8 @@ import { describe }       from 'bun:test'
 import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 // --------------------------------------------------------
-import { MemoryDatabase } from '../../../../adapters/database/memory/memory-database/memory-database'
-import { TestClock }      from '../../../testing/test-clock/test-clock'
+import { MemoryDatabase } from '../../adapters/database/memory/memory-database/memory-database'
+import { TestClock }      from '../testing/test-clock/test-clock'
 import { DatabaseInbox }  from './database-inbox'
 import type { InboxRow }  from './database-inbox'
 

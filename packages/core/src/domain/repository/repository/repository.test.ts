@@ -20,11 +20,11 @@ import type { FindOptions }       from '../records'
 import type { NewRow }            from '../records'
 import type { Records }           from '../records'
 import type { StoredRow }         from '../records'
-import type { RepositoryDeps }    from '../repository-deps'
 import type { SaveInProgress }    from '../transactions/transactions'
 import { TransactionSpoiled }     from '../transactions/transactions'
 import type { Transactions }      from '../transactions/transactions'
 import { Repository }             from './repository'
+import type { RepositoryDeps }    from './repository'
 import type { RepositoryOptions } from './repository'
 
 const ThingSchema = z.object({ id: z.string(), name: z.string(), createdAt: z.string().default(''), updatedAt: z.string().default('') })

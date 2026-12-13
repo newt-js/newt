@@ -3,7 +3,7 @@ import type { EntitySchema }   from '../../entity/entity/entity'
 import { forRepository }       from '../../entity/entity/entity'
 import type { FlowCall }       from '../../flow/flows'
 import type { Flows }          from '../../flow/flows'
-import type { RepositoryDeps } from '../repository-deps'
+import type { RepositoryDeps } from '../repository/repository'
 
 export type SaveHooks = {
   before?: () => void | Promise<void>

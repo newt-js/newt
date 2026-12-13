@@ -1,8 +1,9 @@
-import { describe } from 'bun:test'
-import { expect }   from 'bun:test'
-import { test }     from 'bun:test'
+import { describe }    from 'bun:test'
+import { expect }      from 'bun:test'
+import { test }        from 'bun:test'
 // --------------------------------------------------------
-import { holdsNul } from './holds-nul'
+import { TextWithNul } from './records'
+import { holdsNul }    from './records'
 
 describe('holdsNul', () => {
   test('finds NUL in text, however deep, keys of objects too', () => {
@@ -24,5 +25,15 @@ describe('holdsNul', () => {
     expect(holdsNul({ lines: [1, true, null, 'x'] })).toBe(false)
     expect(holdsNul(new Uint8Array([0]))).toBe(false)
     expect(holdsNul(null)).toBe(false)
+  })
+})
+
+describe('TextWithNul', () => {
+  test('is a validation error: text no database of newt keeps', () => {
+    const error = new TextWithNul()
+
+    expect(error.kind).toBe('validation')
+    expect(error.code).toBe('text_with_nul')
+    expect(error.message).toContain('lone surrogate')
   })
 })

@@ -8,7 +8,7 @@ import type { ReactionRun }     from '../../../../domain/use-case/inbox'
 import { uuidV7 }               from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import { TestClock }            from '../../../testing/test-clock/test-clock'
 import type { Database }        from '../../database'
-import { DatabaseInbox }        from '../../inbox/database-inbox/database-inbox'
+import { DatabaseInbox }        from '../../database-inbox'
 import type { DatabaseFixture } from '../database-fixture'
 
 export function describeInboxContract(name: string, fixture: DatabaseFixture): void {

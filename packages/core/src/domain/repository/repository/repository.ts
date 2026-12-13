@@ -4,12 +4,14 @@ import { allOf }               from '../../criteria/criteria/criteria'
 import { Entity }              from '../../entity/entity/entity'
 import type { EntitySchema }   from '../../entity/entity/entity'
 import { forRepository }       from '../../entity/entity/entity'
+import type { EventPublisher } from '../../events/event-bus'
 import type { Loads }          from '../../module/resolve-reference/resolve-reference'
 import type { Resolved }       from '../../module/resolve-reference/resolve-reference'
 import { resolveReference }    from '../../module/resolve-reference/resolve-reference'
 import type { Page }           from '../../pagination/pagination'
 import type { PageRequest }    from '../../pagination/pagination'
 import { toPage }              from '../../pagination/pagination'
+import { UseCaseRunner }       from '../../use-case/use-case-runner/use-case-runner'
 import type { ValueOf }        from '../../value-objects/plain/plain'
 import { plain }               from '../../value-objects/plain/plain'
 import type { Primitive }      from '../../value-objects/value-object/value-object'
@@ -22,7 +24,15 @@ import type { Records }        from '../records'
 import type { Row }            from '../records'
 import type { RowCount }       from '../records'
 import type { StoredRow }      from '../records'
-import type { RepositoryDeps } from '../repository-deps'
+import type { Transactions }   from '../transactions/transactions'
+
+export type RepositoryDeps = {
+  /** Where a repository reads its table: the context's database. */
+  readonly database: { records<Row extends StoredRow>(table: string): Records<Row> }
+  readonly transactions: Transactions
+  readonly bus: EventPublisher
+  readonly useCaseRunner?: UseCaseRunner | undefined
+}
 
 export type ReadOptions<Row> = FindOptions<Row> & { everyScope?: boolean | undefined }
 

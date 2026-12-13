@@ -19,7 +19,6 @@ import { log }                 from '../../platform/log/log'
 import { detached }            from '../../platform/platform-scope/platform-scope'
 import { platformScope }       from '../../platform/platform-scope/platform-scope'
 import { Platform }            from '../../platform/platform/platform'
-import { eventNameMatches }    from '../event-name-matches/event-name-matches'
 import { PollLoop }            from '../poll-loop/poll-loop'
 
 export type WorkerOptions = {
@@ -543,4 +542,14 @@ export async function settlesWithin(promise: Promise<unknown>, ms: number): Prom
   } finally {
     clearTimeout(timer)
   }
+}
+
+export function eventNameMatches(pattern: string, name: string): boolean {
+  if (pattern === name) {
+    return true
+  }
+  if (pattern.endsWith('.*')) {
+    return name.startsWith(pattern.slice(0, -1))
+  }
+  return false
 }

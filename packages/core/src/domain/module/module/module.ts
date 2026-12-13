@@ -10,7 +10,6 @@ import type { FlowCall }     from '../../flow/flows'
 import type { Step }         from '../../flow/flows'
 import { captureScopes }     from '../../scope/scope'
 import { UseCaseRunner }     from '../../use-case/use-case-runner/use-case-runner'
-import type { Reaction }     from '../reaction/reaction'
 import type { Task }         from '../task/task'
 import { useCaseOfTask }     from '../task/task'
 import type { Worker }       from '../worker/worker'
@@ -135,3 +134,16 @@ export abstract class Module {
 }
 
 type UseCaseName<M> = Exclude<keyof M & string, keyof Module>
+
+export type Reaction<UseCase, TPayload, TSeen extends TPayload> =
+  UseCase extends (...values: infer Args) => unknown
+    ? [] extends Args
+      ? [args?: (payload: TSeen, meta: EventMeta) => Args, options?: ReactionOptions<TPayload, TSeen>]
+      : [args: (payload: TSeen, meta: EventMeta) => Args, options?: ReactionOptions<TPayload, TSeen>]
+    : never
+
+export type ReactionOptions<TPayload, TSeen extends TPayload> = {
+  queue?: HandlerQueue
+  attempts?: number
+  when?: ((payload: TPayload) => payload is TSeen) | ((payload: TPayload) => boolean)
+}

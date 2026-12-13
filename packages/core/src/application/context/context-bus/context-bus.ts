@@ -14,8 +14,8 @@ import { log }                 from '../../platform/log/log'
 import { detached }            from '../../platform/platform-scope/platform-scope'
 import { platformScope }       from '../../platform/platform-scope/platform-scope'
 import { Platform }            from '../../platform/platform/platform'
-import { eventNameMatches }    from '../../runtime/event-name-matches/event-name-matches'
 import { Worker }              from '../../runtime/worker/worker'
+import { eventNameMatches }    from '../../runtime/worker/worker'
 
 export type ContextBusParts = {
   name: string
