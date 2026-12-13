@@ -5,6 +5,7 @@ import { CREATED }                  from '../change-outcome'
 import type { ChangeOutcome }       from '../change-outcome'
 import { UPDATED }                  from '../change-outcome'
 import { UP_TO_DATE }               from '../change-outcome'
+import { nameOf }                   from '../code-changes/code-changes'
 import type { VirtualFiles }        from '../virtual-files/virtual-files'
 
 const DEFAULT_INDENT = '  '
@@ -39,9 +40,9 @@ export async function removeJsonKey({ path, in: parent, key, value, whenMissing 
   const source = ts.parseJsonText(path, text)
   const top = source.statements[0]?.expression
   const root = parent === undefined || !top || !ts.isObjectLiteralExpression(top) ? top
-    : top.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && propertyKey(each) === parent)?.initializer
+    : top.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && nameOf(each) === parent)?.initializer
   if (!root || !ts.isObjectLiteralExpression(root)) return UP_TO_DATE
-  const property = root.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && propertyKey(each) === key)
+  const property = root.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && nameOf(each) === key)
   if (!property || JSON.stringify(jsonValue(text, property.initializer, source)) !== JSON.stringify(value)) return UP_TO_DATE
   const after = text.slice(property.getEnd())
   const comma = /^\s*,/.exec(after)
@@ -59,7 +60,7 @@ export async function removeJsonKey({ path, in: parent, key, value, whenMissing 
   return UPDATED
 }
 
-export type JsonEdits = { edits: TextEdit[], conflicts: string[] }
+type JsonEdits = { edits: TextEdit[], conflicts: string[] }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -70,13 +71,13 @@ function written(value: unknown, indent: string, unit: string): string {
 }
 
 /** The edits that add to a JSON node what `wanted` has and it lacks, and the values it has that differ from `wanted`'s. */
-export function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wanted: unknown, unit: string, at = ''): JsonEdits {
+function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wanted: unknown, unit: string, at = ''): JsonEdits {
   if (ts.isObjectLiteralExpression(node) && isRecord(wanted)) {
     const indent = `${/([ \t]*)\S?$/.exec(text.slice(0, node.getEnd() - 1))?.[1] ?? ''}${unit}`
     const missing: string[] = []
     const result: JsonEdits = { edits: [], conflicts: [] }
     for (const [key, want] of Object.entries(wanted)) {
-      const property = node.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && propertyKey(each) === key)
+      const property = node.properties.find((each): each is ts.PropertyAssignment => ts.isPropertyAssignment(each) && nameOf(each) === key)
       if (!property) {
         missing.push(`${JSON.stringify(key)}: ${written(want, indent, unit)}`)
         continue
@@ -101,7 +102,7 @@ export function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expressi
 type Container = ts.ObjectLiteralExpression | ts.ArrayLiteralExpression
 
 /** The edit that adds entries at the end of an object or an array of a JSON file, laid out as it is: one per line, or on its line. */
-export function jsonInsertion(text: string, source: ts.SourceFile, container: Container, entries: string[], unit: string): TextEdit {
+function jsonInsertion(text: string, source: ts.SourceFile, container: Container, entries: string[], unit: string): TextEdit {
   const items: readonly ts.Node[] = ts.isObjectLiteralExpression(container) ? container.properties : container.elements
   const start = container.getStart(source)
   const end = container.getEnd()
@@ -128,21 +129,13 @@ export function jsonInsertion(text: string, source: ts.SourceFile, container: Co
 }
 
 /** The value a node of a JSON or JSONC file holds. */
-export function jsonValue(text: string, node: ts.Node, source: ts.SourceFile): unknown {
+function jsonValue(text: string, node: ts.Node, source: ts.SourceFile): unknown {
   return (ts.parseConfigFileTextToJson('value.json', `{"value": ${text.slice(node.getStart(source), node.getEnd())}}`).config as { value: unknown }).value
 }
 
-export type TextEdit = { from: number, to: number, text: string }
+type TextEdit = { from: number, to: number, text: string }
 
 /** `text` with each edit made, by the positions in the text as it was. */
-export function appliedEdits(text: string, edits: TextEdit[]): string {
+function appliedEdits(text: string, edits: TextEdit[]): string {
   return edits.toSorted((a, b) => b.from - a.from).reduce((edited, { from, to, text: inserted }) => `${edited.slice(0, from)}${inserted}${edited.slice(to)}`, text)
-}
-
-export function propertyKey(property: ts.ObjectLiteralElementLike): string | undefined {
-  const name = property.name
-  if (!name) return undefined
-  if (ts.isIdentifier(name) || ts.isStringLiteral(name) || ts.isPrivateIdentifier(name)) return name.text
-  if (ts.isComputedPropertyName(name) && ts.isStringLiteral(name.expression)) return name.expression.text
-  return undefined
 }

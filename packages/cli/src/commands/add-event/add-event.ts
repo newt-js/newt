@@ -1,10 +1,11 @@
-import { join }          from 'node:path'
+import { join }           from 'node:path'
 // --------------------------------------------------------
-import { pieceNames }    from '../../names/names'
-import { findModule }    from '../../project/project'
-import { eventTs }       from '../../templates/pieces/event-ts'
-import { CommandError }  from '../command'
-import { defineCommand } from '../command'
+import { pieceNames }     from '../../names/names'
+import { findModule }     from '../../project/project'
+import { eventTs }        from '../../templates/pieces/event-ts'
+import { BACKEND_OPTION } from '../command'
+import { CommandError }   from '../command'
+import { defineCommand }  from '../command'
 
 const USAGE = 'newt add event takes the module and the event, as in newt add event sales/order shipped'
 
@@ -16,7 +17,7 @@ export const ADD_EVENT = defineCommand({
   summary: 'Adds an event to a module, in its events/ folder',
   args: '<context>/<module> <event>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args

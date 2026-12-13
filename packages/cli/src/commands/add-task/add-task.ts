@@ -9,6 +9,7 @@ import { scheduledUseCase } from '../../templates/pieces/task-ts'
 import { taskClass }        from '../../templates/pieces/task-ts'
 import { taskFile }         from '../../templates/pieces/task-ts'
 import { taskTs }           from '../../templates/pieces/task-ts'
+import { BACKEND_OPTION }   from '../command'
 import { CommandError }     from '../command'
 import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
@@ -52,7 +53,7 @@ export const ADD_TASK = defineCommand({
   args: '<context>/<module> <use-case>',
   options: {
     cron: { type: 'string', value: 'cron', description: 'When it runs, in five fields and in UTC: "0 3 * * *" is every day at 3:00 UTC' },
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args

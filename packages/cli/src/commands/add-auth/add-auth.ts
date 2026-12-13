@@ -7,6 +7,7 @@ import { findBackend }      from '../../project/project'
 import { AUTH }             from '../../templates/auth/auth-template/auth-template'
 import { authTemplate }     from '../../templates/auth/auth-template/auth-template'
 import { templateVersions } from '../../templates/template-versions/template-versions'
+import { BACKEND_OPTION }   from '../command'
 import { defineCommand }    from '../command'
 
 /** The contexts that still answer where siteOf says, at any host but those another context takes. */
@@ -25,7 +26,7 @@ export const ADD_AUTH = defineCommand({
   summary: "Adds newt's auth to the backend, from @newt-js/auth: a context of sign-in in src/contexts/auth, opened as the others are",
   args: '',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ cwd, options }) => {
     const backend = await findBackend(cwd, options.backend)

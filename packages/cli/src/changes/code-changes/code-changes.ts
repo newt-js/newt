@@ -10,11 +10,10 @@ import type { ChangeOutcome }           from '../change-outcome'
 import { UPDATED }                      from '../change-outcome'
 import { UP_TO_DATE }                   from '../change-outcome'
 import { notAsWritten }                 from '../change-outcome'
-import { propertyKey }                  from '../json-changes/json-changes'
 import type { VirtualFiles }            from '../virtual-files/virtual-files'
 
-function memberName(member: ts.ClassElement): string | undefined {
-  const name = member.name
+/** The name a member of a class, an object or a type is declared by: `a`, `'a'`, `#a` or `['a']` are all `a`. */
+export function nameOf({ name }: { name?: ts.PropertyName | undefined }): string | undefined {
   if (!name) return undefined
   if (ts.isIdentifier(name) || ts.isStringLiteral(name)) return name.text
   if (ts.isPrivateIdentifier(name)) return name.text.slice(1)
@@ -31,7 +30,7 @@ export async function addClassMember(change: AddClassMemberChange, files: Virtua
   if (text === null || !found) {
     return notAsWritten(`${path} has no class ${className}, so newt did not change it: add to it\n${member}${imports.length > 0 ? `\nwith\n${imports.join('\n')}` : ''}`)
   }
-  if (found.members.some(each => memberName(each) === name)) return UP_TO_DATE
+  if (found.members.some(each => nameOf(each) === name)) return UP_TO_DATE
   const close = found.getEnd() - 1
   const before = text.slice(0, close).replace(/\s*$/, '')
   const edited = `${before}\n\n${member.replace(/\n*$/, '')}\n${text.slice(close)}`
@@ -79,7 +78,7 @@ export async function addObjectProperty(change: AddObjectPropertyChange, files: 
   if ('field' in change) {
     const object = fieldIn(source, change.field)
     if (text === null || !object) return notAsWritten(`${path} has no field ${change.field} that starts as an object, so newt did not change it: add ${key}: ${value} to it`)
-    if (object.properties.some(each => propertyKey(each) === key)) {
+    if (object.properties.some(each => nameOf(each) === key)) {
       return UP_TO_DATE
     }
     await files.write(path, addedImports(withProperty(text, source, object, property), imports))
@@ -90,7 +89,7 @@ export async function addObjectProperty(change: AddObjectPropertyChange, files: 
   const object = found?.object
   const creatable = found && !object && createArgument && found.call.arguments.length === argument
   if (text === null || (!object && !creatable)) return notAsWritten(`${path} calls no ${call} with an object, so newt did not change it: add ${key}: ${value} to it`)
-  if (object?.properties.some(each => propertyKey(each) === key)) {
+  if (object?.properties.some(each => nameOf(each) === key)) {
     return UP_TO_DATE
   }
   const last = found!.call.arguments.at(-1)
@@ -114,7 +113,7 @@ function inline(text: string, start: number, end: number, properties: string[]):
 }
 
 /** `text` with a property added at the end of an object, on its line or on one of its own, as the object is written. */
-export function withProperty(text: string, source: ts.SourceFile, object: ts.ObjectLiteralExpression, property: string): string {
+function withProperty(text: string, source: ts.SourceFile, object: ts.ObjectLiteralExpression, property: string): string {
   const start = object.getStart(source)
   const multiline = text.slice(start, object.getEnd()).includes('\n')
   const last = object.properties.at(-1)
@@ -138,8 +137,6 @@ export function withProperty(text: string, source: ts.SourceFile, object: ts.Obj
   const withComma = comma ? text.slice(0, at) : `${text.slice(0, last.getEnd())},${text.slice(last.getEnd(), at)}`
   return `${withComma}\n${indent}${property},${text.slice(at)}`
 }
-
-const keyOf = (member: ts.TypeElement) => member.name && ts.isIdentifier(member.name) ? member.name.text : undefined
 
 function typeIn(source: ts.SourceFile, name: string): ts.TypeLiteralNode | undefined {
   const alias = source.statements.find((statement): statement is ts.TypeAliasDeclaration => ts.isTypeAliasDeclaration(statement) && statement.name.text === name)
@@ -174,7 +171,7 @@ export async function addTypeProperty(change: AddTypePropertyChange, files: Virt
   const source = ts.createSourceFile(path, text ?? '', ts.ScriptTarget.Latest, true)
   const type = typeIn(source, change.type)
   if (text === null || !type) return notAsWritten(`${path} has no type ${change.type} = { … }, so newt did not change it: add ${key}: ${value} to it`)
-  if (type.members.some(each => keyOf(each) === key)) {
+  if (type.members.some(each => nameOf(each) === key)) {
     return UP_TO_DATE
   }
   await files.write(path, addedImports(withMember(text, source, type, `${key}: ${value}`), imports))

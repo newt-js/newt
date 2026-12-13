@@ -8,6 +8,9 @@ export type Option = { type: 'boolean' | 'string', description: string, short?: 
 
 export type Options = Record<string, Option>
 
+/** --backend, of the commands that work on a backend: which one, in a monorepo with several. */
+export const BACKEND_OPTION = { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' } as const
+
 export type OptionValues<O extends Options> = { [K in keyof O]?: O[K]['type'] extends 'boolean' ? boolean : string }
 
 export type Ask = (question: string, suggested: string) => Promise<string>

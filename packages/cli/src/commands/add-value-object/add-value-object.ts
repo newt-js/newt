@@ -6,6 +6,7 @@ import { foreignIdTs }       from '../../templates/pieces/value-object-ts'
 import { invalidValueTs }    from '../../templates/pieces/value-object-ts'
 import { valueObjectTestTs } from '../../templates/pieces/value-object-ts'
 import { valueObjectTs }     from '../../templates/pieces/value-object-ts'
+import { BACKEND_OPTION }    from '../command'
 import { CommandError }      from '../command'
 import { defineCommand }     from '../command'
 
@@ -16,7 +17,7 @@ export const ADD_VALUE_OBJECT = defineCommand({
   summary: 'Adds a value object to a module, with the error it throws and its test',
   args: '<context>/<module> <value-object>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args

@@ -5,6 +5,7 @@ import { TEMPLATE_VARIABLES } from '../../names/names'
 import { pieceNames }         from '../../names/names'
 import { findModule }         from '../../project/project'
 import { serviceTs }          from '../../templates/pieces/service-ts'
+import { BACKEND_OPTION }     from '../command'
 import { CommandError }       from '../command'
 import { defineCommand }      from '../command'
 
@@ -15,7 +16,7 @@ export const ADD_SERVICE = defineCommand({
   summary: 'Adds a service to a module: logic its use cases share',
   args: '<context>/<module> <service>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args

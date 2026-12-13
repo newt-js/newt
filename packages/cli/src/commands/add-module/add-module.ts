@@ -9,6 +9,7 @@ import { contextDatabase } from '../../project/project'
 import { findBackend }     from '../../project/project'
 import { nextMigration }   from '../../project/project'
 import { moduleTemplate }  from '../../templates/module/module-template/module-template'
+import { BACKEND_OPTION }  from '../command'
 import { CommandError }    from '../command'
 import { defineCommand }   from '../command'
 
@@ -19,7 +20,7 @@ export const ADD_MODULE = defineCommand({
   summary: 'Adds a module to a context, unpublished: its entity, use cases, routes, table and test',
   args: '<context>/<module>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
     plural: { type: 'string', value: 'name', description: "Its plural, for its routes and its code, when English's rules miss it: --plural people" },
   },
   run: async ({ args, cwd, options }) => {

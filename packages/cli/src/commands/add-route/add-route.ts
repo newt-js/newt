@@ -8,6 +8,7 @@ import { useCaseOf }       from '../../project/project'
 import { routesHead }      from '../../templates/module/files/routes-ts'
 import { routeLine }       from '../../templates/pieces/route-ts'
 import { routeTest }       from '../../templates/pieces/route-ts'
+import { BACKEND_OPTION }  from '../command'
 import { CommandError }    from '../command'
 import type { FileChange } from '../command'
 import { defineCommand }   from '../command'
@@ -55,7 +56,7 @@ export const ADD_ROUTE = defineCommand({
   options: {
     method: { type: 'string', value: 'method', description: `${METHODS.join(', ')}; post by default` },
     path: { type: 'string', value: 'path', description: "Its path under /<context>/api; /<module's plural>/:id/<use-case> by default" },
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args

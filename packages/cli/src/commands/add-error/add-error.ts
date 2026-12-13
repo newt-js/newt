@@ -7,6 +7,7 @@ import { ERROR_KINDS }    from '../../templates/pieces/error-ts'
 import type { ErrorKind } from '../../templates/pieces/error-ts'
 import { errorCode }      from '../../templates/pieces/error-ts'
 import { errorTs }        from '../../templates/pieces/error-ts'
+import { BACKEND_OPTION } from '../command'
 import { CommandError }   from '../command'
 import { defineCommand }  from '../command'
 
@@ -32,7 +33,7 @@ export const ADD_ERROR = defineCommand({
   args: '<context>/<module> <error>',
   options: {
     kind: { type: 'string', value: 'kind', description: `What HTTP answers it with: ${Object.keys(ERROR_KINDS).join(', ')}` },
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args

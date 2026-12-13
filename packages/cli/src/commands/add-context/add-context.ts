@@ -11,6 +11,7 @@ import { contextTemplate }    from '../../templates/context/context-template/con
 import { STORE_DATABASES }    from '../../templates/stores/stores'
 import { bucketName }         from '../../templates/stores/stores'
 import { databaseName }       from '../../templates/stores/stores'
+import { BACKEND_OPTION }     from '../command'
 import { CommandError }       from '../command'
 import { defineCommand }      from '../command'
 
@@ -34,7 +35,7 @@ export const ADD_CONTEXT = defineCommand({
   summary: "Adds a bounded context to the backend, on a database of its own and with its files, of the backend's kinds",
   args: '<name>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [name, ...rest] = args

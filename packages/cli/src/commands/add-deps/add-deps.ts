@@ -16,6 +16,7 @@ import { contextUsesHead }       from '../../templates/context/files/context-ts'
 import { moduleLines }           from '../../templates/module/files/module-ts'
 import { routesHead }            from '../../templates/module/files/routes-ts'
 import { depsTs }                from '../../templates/pieces/deps-ts'
+import { BACKEND_OPTION }        from '../command'
 import { CommandError }          from '../command'
 import type { FileChange }       from '../command'
 import type { UsedContext }      from '../command'
@@ -151,7 +152,7 @@ export const ADD_DEPS = defineCommand({
   summary: 'Lets a module use another module of its context, or another context whole, which it reaches through the modules that context publishes',
   args: '<context>/<module> <module | context>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, other, ...rest] = args

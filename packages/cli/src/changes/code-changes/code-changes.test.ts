@@ -4,7 +4,6 @@ import { test }                         from 'bun:test'
 import { mkdtempSync }                  from 'node:fs'
 import { tmpdir }                       from 'node:os'
 import { join }                         from 'node:path'
-import { default as ts }                from 'typescript'
 // --------------------------------------------------------
 import type { AddObjectPropertyChange } from '../../commands/command'
 import { diskFiles }                    from '../../testing/testing'
@@ -14,7 +13,6 @@ import { addClassMember }               from './code-changes'
 import { addObjectProperty }            from './code-changes'
 import { addReturnedItem }              from './code-changes'
 import { addTypeProperty }              from './code-changes'
-import { withProperty }                 from './code-changes'
 
 describe('addClassMember', () => {
   const FILE = "import { Module } from 'core'\n\nexport class Order_Module extends Module {\n  get(): number {\n    return 1\n  }\n}\n\nexport const after = 1\n"
@@ -116,33 +114,36 @@ describe('addObjectProperty', () => {
     expect((await addObjectProperty(CHANGE, diskFiles(cwd))).warnings).toEqual(['m.ts calls no build with an object, so newt did not change it: add shipped: Order_Shipped to it'])
   })
 })
-describe('addTypeProperty', () => {
-  function added(code: string): string {
-    const source = ts.createSourceFile('f.ts', code, ts.ScriptTarget.Latest, true)
-    const object = (source.statements[0] as ts.VariableStatement).declarationList.declarations[0]!.initializer as ts.ObjectLiteralExpression
-    return withProperty(code, source, object, 'b')
+describe('addObjectProperty, as the object is written', () => {
+  /** `code`'s object, given to a call, with the property b. */
+  async function added(code: string): Promise<string> {
+    const cwd = await folderWith('m.ts', code.replace('= {', '= build(x, {').replace(/}\n$/, '})\n'))
+    await addObjectProperty({ action: 'add-object-property', path: 'm.ts', call: 'build', argument: 1, key: 'b', value: 'b', imports: [] }, diskFiles(cwd))
+    return (await Bun.file(join(cwd, 'm.ts')).text()).replace('= build(x, {', '= {').replace(/}\)\n$/, '}\n')
   }
 
-  test('on the line of the object, or on one of its own', () => {
-    expect(added('const o = { a }\n')).toBe('const o = { a, b }\n')
-    expect(added('const o = {\n  a,\n}\n')).toBe('const o = {\n  a,\n  b,\n}\n')
-    expect(added('const o = {\n  a\n}\n')).toBe('const o = {\n  a,\n  b,\n}\n')
+  test('on the line of the object, or on one of its own', async () => {
+    expect(await added('const o = { a }\n')).toBe('const o = { a, b }\n')
+    expect(await added('const o = {\n  a,\n}\n')).toBe('const o = {\n  a,\n  b,\n}\n')
+    expect(await added('const o = {\n  a\n}\n')).toBe('const o = {\n  a,\n  b,\n}\n')
   })
 
-  test('after the comment of the last property, which stays its own', () => {
-    expect(added('const o = {\n  a, // why\n}\n')).toBe('const o = {\n  a, // why\n  b,\n}\n')
-    expect(added('const o = {\n  a // why\n}\n')).toBe('const o = {\n  a, // why\n  b,\n}\n')
+  test('after the comment of the last property, which stays its own', async () => {
+    expect(await added('const o = {\n  a, // why\n}\n')).toBe('const o = {\n  a, // why\n  b,\n}\n')
+    expect(await added('const o = {\n  a // why\n}\n')).toBe('const o = {\n  a, // why\n  b,\n}\n')
   })
 
-  test('before the close, when the object closes on its last line', () => {
-    expect(added('const o = { a,\n  c }\n')).toBe('const o = { a,\n  c,\n  b }\n')
+  test('before the close, when the object closes on its last line', async () => {
+    expect(await added('const o = { a,\n  c }\n')).toBe('const o = { a,\n  c,\n  b }\n')
   })
 
-  test('on lines of its own, when its line would pass 80 characters', () => {
+  test('on lines of its own, when its line would pass 80 characters', async () => {
     const long = `const o = { ${'a'.repeat(60)}, ${'c'.repeat(10)} }\n`
-    expect(added(long)).toBe(`const o = {\n  ${'a'.repeat(60)},\n  ${'c'.repeat(10)},\n  b,\n}\n`)
+    expect(await added(long)).toBe(`const o = {\n  ${'a'.repeat(60)},\n  ${'c'.repeat(10)},\n  b,\n}\n`)
   })
+})
 
+describe('addTypeProperty', () => {
   const CHANGE = { action: 'add-type-property' as const, path: 'd.ts', type: 'Deps', key: 'auth', value: 'Auth_Context', imports: [] }
 
   async function edited(content: string, change = CHANGE): Promise<string> {

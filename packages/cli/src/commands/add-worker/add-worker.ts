@@ -13,6 +13,7 @@ import { workerField }      from '../../templates/pieces/worker-ts'
 import { workerFile }       from '../../templates/pieces/worker-ts'
 import { workerTest }       from '../../templates/pieces/worker-ts'
 import { workerTs }         from '../../templates/pieces/worker-ts'
+import { BACKEND_OPTION }   from '../command'
 import { CommandError }     from '../command'
 import type { FileChange }  from '../command'
 import { defineCommand }    from '../command'
@@ -105,7 +106,7 @@ export const ADD_WORKER = defineCommand({
   args: '<context>/<module> <use-case>',
   options: {
     on: { type: 'string', value: 'event', description: 'The event it runs on: of a module of its context it uses, customer/created, or of a module another context publishes, auth/user/created' },
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args
