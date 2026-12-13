@@ -1,9 +1,10 @@
 /** docs/newt/pages.md: a context's pages, painted on the server with the kit and Datastar. */
 export const PAGES_MD = `# Pages
 
-A context's screens are one of two: pages its backend paints, this guide, or an app built apart, [front.md](front.md).
-One or the other per context, never both: its site's app path serves one. A context with an app has no pages, and
-\`newt add page\` refuses it.
+A context's screens are pages its backend paints, this guide, or an app built apart, [front.md](front.md). Its site's
+app path serves one thing: its pages, or an app or files there. An app or files at a path of their own sit beside its
+pages, as \`ContextBase.open\`'s \`apps: [{ path: '/spa', app }]\` or \`files: [{ path: '/docs', folder }]\`. A context
+with an app or files at its site's app path has no pages, and \`newt add page\` refuses it.
 
 Pages are painted on the server: JSX that is HTML, never React; Datastar for what changes in the browser; and a kit of
 components, \`@newt-js/ui-basecoat\`, for how they look. A page is a composition of the kit's components: it writes no
@@ -19,9 +20,9 @@ JSX as \`react-jsx\` and takes \`.tsx\`, the context gets \`pages/layout.tsx\`, 
 gives its base its pages once the context is made:
 
 \`\`\`ts
-const PAGES = join(import.meta.dir, 'pages')
+const PAGES_FOLDER = join(import.meta.dir, 'pages')
 // …
-context.base.pages = await pagesAt(PAGES, context.base.site.app, { ui: basecoat, context, authenticate })
+context.base.pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: basecoat, context, authenticate })
 \`\`\`
 
 ## Its files
@@ -117,7 +118,7 @@ in its comment that a person approved, and its \`.css\`, which reads only the ki
 ## Tests
 
 \`\`\`ts
-const pages = pagesTester(await pagesAt(PAGES, '', { context, authenticate }))
+const pages = pagesTester(await pagesAt(PAGES_FOLDER, '', { context, authenticate }))
 const live = await pages.live('/contacts')
 expect((await pages.action(createContact, { kind: 'person', name: ' ' })).errors.name).toBeDefined()
 await pages.action(createContact, { kind: 'person', name: 'Ana' })

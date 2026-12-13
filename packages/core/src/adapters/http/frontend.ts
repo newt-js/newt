@@ -36,22 +36,43 @@ const EVERY_MS = 250
  * never in a frame; text gzipped; each with its ETag, so a browser asks again and gets a 304 when it did not change.
  * In development, its pages reload themselves each time it is built again.
  */
-export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | false, base = '', { development = false } = {}) {
+export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | false, base?: string, options?: { development?: boolean, fallback?: true }): (request: Request) => Promise<Response>
+/**
+ * Without its fallback, a folder of files as they are: a file that exists, the index.html of a folder asked for by
+ * its path with a / at its end, a 301 to that path for one asked without it, or null; never a dotfile but in
+ * `.well-known/`, and never reloaded.
+ */
+export function serveFrontend(folder: string, csp: ContentSecurityPolicy | false | undefined, base: string, options: { fallback: false }): (request: Request) => Promise<Response | null>
+export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | false, base = '', { development = false, fallback = true }: { development?: boolean, fallback?: boolean } = {}) {
   const index = Bun.file(join(folder, 'index.html'))
   // A page's policy and a file's gzip are made once, and again only when it changes.
   const policies = new Map<string, { modified: number, policy: string }>()
   const gzipped = new Map<string, { modified: number, bytes: Uint8Array<ArrayBuffer> }>()
-  const reload = development ? liveReload(folder, base) : null
+  const reload = development && fallback ? liveReload(folder, base) : null
 
-  return async (request: Request): Promise<Response> => {
+  return async (request: Request): Promise<Response | null> => {
     const reloading = await reload?.answer(request)
     if (reloading) {
       return reloading
     }
+    const url = new URL(request.url)
+    const pathname = url.pathname.slice(base.length) || '/'
+    if (!fallback) {
+      const found = await fileAt(folder, pathname.endsWith('/') ? `${pathname}index.html` : pathname, { wellKnown: true })
+      if (found) return answerWith(found, request)
+      // A folder asked for without its /: there, its page's relative links would miss. Only a path as plain as it is
+      // asked for moves, to a Location made from its own segments under the base: never another host.
+      const plain = pathname.endsWith('/') ? null : plainPath(pathname)
+      const folderPage = plain === null ? null : await fileAt(folder, `${plain}/index.html`, { wellKnown: true })
+      return folderPage ? new Response(null, { status: 301, headers: { location: `${base}${plain}/${url.search}` } }) : null
+    }
     if (!(await index.exists())) {
       return new Response('The frontend is not built: its folder has no index.html', { status: 503 })
     }
-    const file = await fileAt(folder, new URL(request.url).pathname.slice(base.length) || '/') ?? index
+    return answerWith(await fileAt(folder, pathname) ?? index, request)
+  }
+
+  async function answerWith(file: Bun.BunFile, request: Request): Promise<Response> {
     const { size, mtimeMs: modified } = await stat(file.name!)
     const etag = `W/"${size.toString(36)}-${Math.trunc(modified).toString(36)}"`
     const page = file.type.startsWith('text/html')
@@ -93,11 +114,31 @@ export function takesGzip(header: string | null): boolean {
   })
 }
 
-/** The file a request's path names in a built frontend's folder; none for a path that leaves it, or a dotfile or a file in a dot-folder, `.env` or `.git`. */
-async function fileAt(folder: string, pathname: string): Promise<Bun.BunFile | null> {
+/**
+ * A path as it is, its segments decoded and encoded again: null for one that does not say the same so, with an empty
+ * segment, a `.` or `..`, an encoded `/` or a `\`, which a Location could take to another host.
+ */
+function plainPath(pathname: string): string | null {
+  try {
+    if (!pathname.startsWith('/') || /%2f|%5c|\\/i.test(pathname)) return null
+    const segments = pathname.slice(1).split('/').map(decodeURIComponent)
+    if (segments.some(segment => segment === '' || segment === '.' || segment === '..' || segment.includes('\0'))) return null
+    return `/${segments.map(encodeURIComponent).join('/')}`
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The file a request's path names in a built frontend's folder; none for a path that leaves it, or a dotfile or a file
+ * in a dot-folder, `.env` or `.git`, but, when told, in a `.well-known/` at its root.
+ */
+async function fileAt(folder: string, pathname: string, { wellKnown = false } = {}): Promise<Bun.BunFile | null> {
   try {
     const path = normalize(decodeURIComponent(pathname))
-    if (path === '/' || path.includes('\0') || path.split('/').some(segment => segment.startsWith('.'))) {
+    const segments = path.split('/').slice(1)
+    const hidden = segments.some((segment, i) => segment.startsWith('.') && !(wellKnown && i === 0 && segment === '.well-known'))
+    if (path === '/' || path.includes('\0') || hidden) {
       return null
     }
     const file = Bun.file(join(folder, path))

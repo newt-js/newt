@@ -19,7 +19,7 @@ export type RunContextsOptions = {
   platformWithoutContexts?: Platform
 }
 
-/** A context to run: its base says where it answers, its router, and its pages or its app. */
+/** A context to run: its base says where it answers, its router, its pages, its apps and its files. */
 export type ContextToRun = Pick<BoundedContext, 'name' | 'base' | 'start' | 'stopWorker' | 'close'>
 
 /** Contexts that run: their server, when served, each of them by its name, and their stop. */
@@ -58,11 +58,16 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
   if (withoutContexts && withoutContexts !== platform) {
     throw new Error(`platformWithoutContexts is not the platform of ${contexts.map(context => context.name).join(', ')}: give them the same, or none`)
   }
-  // Its site's app path takes its pages or its app, at that path.
+  // Its site's app path takes its pages, or an app or files: what each serves is where it says.
+  const served = new Map(contexts.map(context => [context.name, servedOf(context)]))
   for (const context of contexts) {
-    const { site, app, pages } = context.base
-    if (pages && app) {
-      throw new Error(`${context.name} has both pages and an app: its site's app path takes one`)
+    const { site, pages } = context.base
+    for (const [what, path] of [['app', site.app], ['API', site.api]] as const) {
+      servedPathOf(path || '/', `${context.name}'s site's ${what} path`)
+    }
+    const atSite = served.get(context.name)!.find(each => each.prefix === site.app)
+    if (pages && atSite) {
+      throw new Error(`${context.name} has both pages and ${'app' in atSite ? 'an app' : 'files'} at its site's app path: it takes one`)
     }
     if (pages && pages.prefix !== site.app) {
       throw new Error(`${context.name}'s pages are at ${pages.prefix || '/'}: its site has its app at ${site.app || '/'}`)
@@ -70,7 +75,7 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
   }
   let server: Bun.Server<undefined> | undefined
   if (options.serve) {
-    server = serveContexts({ ...options.serve, health: options.serve.health ?? true }, sitesOf(contexts))
+    server = serveContexts({ ...options.serve, health: options.serve.health ?? true }, sitesOf(contexts, served))
   }
   for (const context of contexts) {
     context.start()
@@ -134,6 +139,7 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
 /**
  * Where a context answers, by what is given, then by `.env`, `<CONTEXT>_HOST`, `<CONTEXT>_APP` and `<CONTEXT>_API`,
  * and else at /<context> and /<context>/api, at any host. At a host of its own, its app is at the root unless it says.
+ * Each is `/` or plain segments, as newt serves at, or it throws naming its variable.
  */
 export function siteOf(context: string, given: Partial<Site> = {}): Site {
   const env = envNameOf(context)
@@ -143,29 +149,63 @@ export function siteOf(context: string, given: Partial<Site> = {}): Site {
   return {
     ...(host ? { host: host.toLowerCase() } : {}),
     ...(given.subdomains ? { subdomains: true } : {}),
-    app: prefixOf(app, `${env}_APP`),
-    api: prefixOf(api, `${env}_API`),
+    app: servedPathOf(app, `${env}_APP`),
+    api: servedPathOf(api, `${env}_API`),
   }
 }
 
+/** What a context serves as it is, its apps and its files, each at its full prefix: its site's app path and its own path. */
+type Served = { what: string, prefix: string } & ({ app: string } | { folder: string })
+
 /**
- * Where serve answers each context. Two that answer at one path of one host stop it before anything starts; one under
- * the other is fine, as the longer path answers first.
+ * A path newt serves at, as it is asked for: `/`, or segments of letters, digits and `- _ ~ . @ + ( ) ! $ & ' , ; =`,
+ * never `.` or `..`, nor one that would have to be encoded, `:` or `*`.
  */
-function sitesOf(contexts: ContextToRun[]): ServedSite[] {
-  const taken = new Map<string, string>()
+const SERVED_PATH = /^\/$|^(\/(?!\.\.?(?:\/|$))[A-Za-z0-9\-_~.@+()!$&',;=]+)+\/?$/
+
+/** A path newt serves at, as a prefix, or what to write instead, said of `name`. */
+function servedPathOf(path: string, name: string): string {
+  if (!SERVED_PATH.test(path)) {
+    throw new Error(`${name} is ${path}: write / or its segments, each of letters, digits and - _ ~ . @ + ( ) ! $ & ' , ; =, never . or .., as /spa or /help/guides`)
+  }
+  return prefixOf(path, name)
+}
+
+function servedOf({ name, base }: ContextToRun): Served[] {
+  const at = (path: string, kind: string) => base.site.app + servedPathOf(path, `${name}'s ${kind} path`)
+  return [
+    ...base.apps.map(({ path, app }) => ({ what: `app at ${path}`, prefix: at(path, 'app'), app })),
+    ...base.files.map(({ path, folder }) => ({ what: `files at ${path}`, prefix: at(path, 'files'), folder })),
+  ]
+}
+
+/**
+ * Where serve answers each context. Two that answer at one path of one host stop it before anything starts, be they
+ * its API, its pages, an app or files, of one context or of two; one under the other is fine, as the longer path answers
+ * first. A host and a subdomain another context takes, `*.<host>`, do not meet: at that host, the one given it answers first.
+ */
+function sitesOf(contexts: ContextToRun[], served: Map<string, Served[]>): ServedSite[] {
+  const taken = new Map<string, { context: string, what: string }>()
   return contexts.map(context => {
-    const { site, router, app, pages } = context.base
+    const { site, router, pages } = context.base
+    const mine = served.get(context.name)!
     const hosts = site.host ? (site.subdomains ? [site.host, `*.${site.host}`] : [site.host]) : []
-    const paths = [site.api, ...app || pages ? [site.app] : []]
+    const paths = [...pages ? [{ what: 'pages', prefix: site.app }] : [], ...mine, { what: 'API', prefix: site.api }]
     for (const host of hosts.length > 0 ? hosts : ['']) {
-      for (const path of paths) {
-        const where = `${host}${path || '/'}`
+      for (const { what, prefix } of paths) {
+        const where = `${host}${prefix || '/'}`
         const owner = taken.get(where)
-        if (owner) throw new Error(owner === context.name ? `${owner}'s ${pages ? 'pages' : 'app'} and its API both answer at ${where}` : `${owner} and ${context.name} both answer at ${where}`)
-        taken.set(where, context.name)
+        if (owner) {
+          throw new Error(owner.context === context.name ? `${owner.context}'s ${owner.what} and its ${what} both answer at ${where}` : `${owner.context} and ${context.name} both answer at ${where}`)
+        }
+        taken.set(where, { context: context.name, what })
       }
     }
-    return { name: context.name, hosts, app: site.app, api: site.api, router, ...app ? { frontend: app } : {}, ...pages ? { pages } : {} }
+    return {
+      name: context.name, hosts, app: site.app, api: site.api, router,
+      apps: mine.flatMap(each => 'app' in each ? [{ prefix: each.prefix, app: each.app }] : []),
+      files: mine.flatMap(each => 'folder' in each ? [{ prefix: each.prefix, folder: each.folder }] : []),
+      ...pages ? { pages } : {},
+    }
   })
 }

@@ -63,7 +63,7 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: mysql(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 ```
 

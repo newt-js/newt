@@ -5,7 +5,7 @@ sidebar:
   order: 15
 ---
 
-`newt add page` adds a page a context paints on the server, at the path its folders say: `sales/orders/[id]` is `/sales/orders/:id`. A context's screens are its pages or a built app, never both: on a context whose open gives `ContextBase.open` an `app`, it refuses. How pages are written is in the backend's `docs/newt/pages.md`.
+`newt add page` adds a page a context paints on the server, at the path its folders say: `sales/orders/[id]` is `/sales/orders/:id`. A context's site's app path serves its pages, or an app or files, never two: on a context whose open gives `ContextBase.open` an app or files at `/` in `apps` or `files`, or ones it cannot read where, it refuses. An app at a path of its own, `{ path: '/spa', app }`, is fine. How pages are written is in the backend's `docs/newt/pages.md`.
 
 ## Usage
 
@@ -56,9 +56,9 @@ Next steps:
 - The context's open gives its base its pages, before it returns the context:
 
 ```ts title="src/contexts/sales/sales.context.ts"
-const PAGES = join(import.meta.dir, 'pages')
+const PAGES_FOLDER = join(import.meta.dir, 'pages')
 // …
-    context.base.pages = await pagesAt(PAGES, context.base.site.app, { ui: basecoat, context, authenticate })
+    context.base.pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: basecoat, context, authenticate })
     return context
 ```
 

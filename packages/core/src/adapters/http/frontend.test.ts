@@ -135,6 +135,39 @@ describe('serveFrontend', () => {
     expect(await (await serveFrontend(folder, undefined, '/backoffice')(new Request('http://app.test/backoffice/assets/app.js'))).text()).toBe('console.log(1)')
   })
 
+  test('without its fallback: a file, a folder\'s index.html by its path with /, a 301 to it without, .well-known, else null; never a 503 or a reload', async () => {
+    const files = serveFrontend(folder, undefined, '/docs', { fallback: false })
+    const get = (path: string) => files(new Request(`http://app.test${path}`))
+    expect(await (await get('/docs/assets/app.js'))!.text()).toBe('console.log(1)')
+    expect(await (await get('/docs/'))!.text()).toBe('<div id="root"></div>')
+    expect(await (await get('/docs/consent.html'))!.text()).toBe('consent')
+    for (const path of ['/docs/nothing', '/docs/assets', '/docs/.env', '/docs/.git/config', '/docs/__newt/live-reload.js']) {
+      expect(await get(path)).toBeNull()
+    }
+    await Bun.write(join(folder, 'guide', 'index.html'), 'the guide')
+    await Bun.write(join(folder, '.well-known', 'security.txt'), 'Contact: x')
+    expect(await (await get('/docs/guide/'))!.text()).toBe('the guide')
+    const moved = (await get('/docs/guide?v=1'))!
+    expect([moved.status, moved.headers.get('location')]).toEqual([301, '/docs/guide/?v=1'])
+    expect(await (await get('/docs/.well-known/security.txt'))!.text()).toBe('Contact: x')
+    expect(await get('/docs/guide/.well-known')).toBeNull()
+    // A Location is made of the path's own segments under its base: never another host, never a path that says it otherwise.
+    const atRoot = serveFrontend(folder, undefined, '', { fallback: false })
+    const raw = (path: string) => atRoot(new Request(`http://app.test${path}`))
+    for (const path of ['//evil.com/..%2f', '//evil.com/..%2F..%2Fguide', '///evil.com/..%2f', '/\\evil.com/..%2f', '/%5cevil.com/..%2fguide', '/guide/..%2f..%2fguide', '/guide%2f']) {
+      const answer = await raw(path)
+      expect([path, answer?.status ?? null, answer?.headers.get('location') ?? null]).toEqual([path, null, null])
+    }
+    expect((await raw('/guide?next=//evil.com'))!.headers.get('location')).toBe('/guide/?next=//evil.com')
+    await Bun.write(join(folder, 'a b', 'index.html'), 'spaced folder')
+    expect((await raw('/a%20b'))!.headers.get('location')).toBe('/a%20b/')
+    // With its fallback, .well-known is a dotfolder as any other: the page.
+    expect(await (await serveFrontend(folder)(new Request('http://app.test/.well-known/security.txt'))).text()).toBe('<div id="root"></div>')
+    const empty = await mkdtemp(join(tmpdir(), 'newt-files-'))
+    expect(await serveFrontend(empty, undefined, '', { fallback: false })(new Request('http://app.test/'))).toBeNull()
+    await rm(empty, { recursive: true })
+  })
+
   test('in development, under a prefix, its script listens at the prefix\'s path', async () => {
     const script = await serveFrontend(folder, undefined, '/auth', { development: true })(new Request('http://app.test/auth/__newt/live-reload.js'))
 

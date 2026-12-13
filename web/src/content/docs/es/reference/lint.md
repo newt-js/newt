@@ -619,7 +619,7 @@ Por qué: un componente con aspecto propio es el último recurso, hecho con la a
 
 ## Las páginas de un contexto
 
-Con `contexts`, estas reglas revisan las páginas que un contexto pinta en el servidor, bajo `<context>/pages/` (`.ts` y `.tsx`), hechas con `newt add page`, `newt add region` y `newt add action`. Un contexto tiene páginas o una app, nunca las dos cosas.
+Con `contexts`, estas reglas revisan las páginas que un contexto pinta en el servidor, bajo `<context>/pages/` (`.ts` y `.tsx`), hechas con `newt add page`, `newt add region` y `newt add action`. El camino de app del sitio de un contexto tiene sus páginas o una app, nunca las dos cosas.
 
 | Regla | Qué pide |
 |---|---|

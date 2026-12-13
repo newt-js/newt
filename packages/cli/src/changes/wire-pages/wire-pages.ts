@@ -13,7 +13,7 @@ import type { VirtualFiles }  from '../virtual-files/virtual-files'
 export type WirePagesChange = { action: 'wire-pages', path: string }
 
 /** Where a context's pages are, beside its file, as newt names it. */
-const PAGES_FOLDER = 'const PAGES = join(import.meta.dir, \'pages\')'
+const PAGES_LINE = 'const PAGES_FOLDER = join(import.meta.dir, \'pages\')'
 
 /** The imports its wiring needs. */
 const PAGES_IMPORTS = [
@@ -27,7 +27,7 @@ const sourceOf = (code: string) => ts.createSourceFile('context.ts', code, ts.Sc
 /** The line that gives a context's base its pages, for the context `context` is kept by. */
 function pagesLine(context: string, authenticate: boolean): string {
   const given = context === 'context' ? 'context' : `context: ${context}`
-  return `${context}.base.pages = await pagesAt(PAGES, ${context}.base.site.app, { ui: basecoat, ${given}${authenticate ? ', authenticate' : ''} })`
+  return `${context}.base.pages = await pagesAt(PAGES_FOLDER, ${context}.base.site.app, { ui: basecoat, ${given}${authenticate ? ', authenticate' : ''} })`
 }
 
 /** A top-level `const <name> = …` of a file. */
@@ -51,7 +51,7 @@ function openReturn(source: ts.SourceFile): { returned: ts.ReturnStatement & { e
 
 /**
  * Gives a context's base its pages, in its open, once: before the `return <context>` that ends its `static open`, with
- * `const PAGES` after its `MIGRATIONS_FOLDER`, or above its class, and their imports. Nothing when it gives them already.
+ * `const PAGES_FOLDER` after its `MIGRATIONS_FOLDER`, or above its class, and their imports. Nothing when it gives them already.
  */
 export async function wirePages({ path }: WirePagesChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path) ?? ''
@@ -61,19 +61,19 @@ export async function wirePages({ path }: WirePagesChange, files: VirtualFiles):
   const found = openReturn(source)
   if (!found) {
     const line = pagesLine('context', screens.authenticate)
-    return notAsWritten(`${path} has no static open that ends returning its context, so newt did not wire its pages: add ${PAGES_IMPORTS.join('; ')}; ${PAGES_FOLDER}; and in its open, before it returns the context, ${line}`)
+    return notAsWritten(`${path} has no static open that ends returning its context, so newt did not wire its pages: add ${PAGES_IMPORTS.join('; ')}; ${PAGES_LINE}; and in its open, before it returns the context, ${line}`)
   }
   const edits: TextEdit[] = []
-  const pages = constIn(source, 'PAGES')
+  const pages = constIn(source, 'PAGES_FOLDER')
   if (pages) {
-    const given = pages.declarationList.declarations.find(each => ts.isIdentifier(each.name) && each.name.text === 'PAGES')!.initializer
+    const given = pages.declarationList.declarations.find(each => ts.isIdentifier(each.name) && each.name.text === 'PAGES_FOLDER')!.initializer
     if (!given || compact(given.getText(source)) !== compact('join(import.meta.dir, \'pages\')')) {
-      return notAsWritten(`${path} has a PAGES of its own, so newt did not wire its pages: rename it, then run newt add page again; newt's is ${PAGES_FOLDER}`)
+      return notAsWritten(`${path} has a PAGES_FOLDER of its own, so newt did not wire its pages: rename it, then run newt add page again; newt's is ${PAGES_LINE}`)
     }
   } else {
     const migrations = constIn(source, 'MIGRATIONS_FOLDER')
     const above = ts.getLeadingCommentRanges(text, found.declared.getFullStart())?.[0]?.pos ?? found.declared.getStart(source)
-    edits.push(migrations ? { from: migrations.getEnd(), text: `\n${PAGES_FOLDER}` } : { from: above, text: `${PAGES_FOLDER}\n\n` })
+    edits.push(migrations ? { from: migrations.getEnd(), text: `\n${PAGES_LINE}` } : { from: above, text: `${PAGES_LINE}\n\n` })
   }
   const { returned } = found
   const lineStart = text.lastIndexOf('\n', returned.getStart(source) - 1) + 1

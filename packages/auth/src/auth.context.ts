@@ -122,9 +122,9 @@ export class Auth_Context extends BoundedContext {
       platform,
       place,
       site,
-      app,
+      apps: app ? [{ path: '/', app }] : [],
       database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-      files: localFiles(),
+      storage: localFiles(),
       email: smtpEmail(),
     })
     const context = this.initialize(base, { app: site.app })

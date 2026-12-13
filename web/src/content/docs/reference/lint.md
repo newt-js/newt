@@ -619,7 +619,7 @@ Why: a component that looks its own way is the last resort, made with a person's
 
 ## A context's pages
 
-With `contexts`, these rules check the pages a context paints on the server, under `<context>/pages/` (`.ts` and `.tsx`), made with `newt add page`, `newt add region` and `newt add action`. A context has pages or an app, never both.
+With `contexts`, these rules check the pages a context paints on the server, under `<context>/pages/` (`.ts` and `.tsx`), made with `newt add page`, `newt add region` and `newt add action`. A context's site's app path has its pages or an app, never both.
 
 | Rule | What it wants |
 |---|---|

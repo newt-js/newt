@@ -159,7 +159,7 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 | `scopes/` | los [scopes](/es/concepts/actor-and-scope/#scope) del contexto, como el espacio de trabajo actual; ningún comando la escribe |
 
 - Las migraciones van por parejas: `<número>_<tabla>_up.sql` hace el cambio y `<número>_<tabla>_down.sql` lo deshace. El backend ejecuta las pendientes al abrir la base de datos. Consulta [base de datos y migraciones](/es/concepts/database/).
-- Las rutas del contexto viven bajo `/<contexto>/api/`, y su app, si [le das una](/es/guides/app/), o sus páginas, si su base tiene `pages` (un `HttpRouter`), en `/<contexto>`: una cosa o la otra.
+- Las rutas del contexto viven bajo `/<contexto>/api/`, y su app, si [le das una](/es/guides/app/), o sus páginas, si su base tiene `pages` (un `HttpRouter`), en `/<contexto>`: una cosa o la otra ahí, y otras apps o ficheros en caminos propios bajo él.
 
 ## Un módulo: `modules/<módulo>/`
 

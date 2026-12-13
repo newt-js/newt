@@ -79,7 +79,7 @@ ${siteLines(folder, besideAuth)}
       place,
       site,
       database: { adapter: ${database.adapter}(), migrations: MIGRATIONS_FOLDER },
-      files: ${files.adapter}(),
+      storage: ${files.adapter}(),
     })
     base.router.authenticateWith(authenticate)
 ${contextInitializeCall(names, false)}

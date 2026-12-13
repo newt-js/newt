@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt crea backends, y las páginas que un contexto pinta en el servidor (`newt add page`, `newt add region`, `newt add action`); no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. Las pantallas de un contexto son sus páginas o una app, una cosa o la otra: `newt add page` rechaza un contexto con app. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
+`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt crea backends, y las páginas que un contexto pinta en el servidor (`newt add page`, `newt add region`, `newt add action`); no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. El camino de app del sitio de un contexto sirve sus páginas o una app, una cosa o la otra: `newt add page` rechaza un contexto con una app ahí. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
 
 ## Cómo ejecutarlo
 

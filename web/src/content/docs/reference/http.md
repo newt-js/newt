@@ -27,7 +27,7 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 base.router.authenticateWith(authenticate)
 ```
@@ -365,9 +365,10 @@ return runContexts(contexts, {
 | From the base | Meaning |
 |---|---|
 | `base.router` | Its routes, served by the shared server (`options.serve`), at its site's API path. |
-| `base.app` | Its app, built elsewhere, served at its site's app path: the folder it was built into, or the address of its dev server. Its pages get `<meta name="newt:app">` and `<meta name="newt:api">` with those paths, so the frontend never guesses them. |
-| `base.pages` | Its pages, painted on the server: an `HttpRouter` that `pagesAt` makes once the context is, set on its base. Its prefix must be its site's app path. A context answers there with its pages or its app, never both: with both, `runContexts` throws before anything starts. |
-| `base.site` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one given, `/<context>` and `/<context>/api` at any host. Two contexts at one path of one host throw. |
+| `base.apps` | Its apps, built elsewhere, each `{ path, app }` served at `path` under its site's app path: the folder it was built into, or the address of its dev server. Their pages get `<meta name="newt:app">` with the app's whole path and `<meta name="newt:api">` with its API's, so the frontend never guesses them. |
+| `base.files` | Its folders served as they are, each `{ path, folder }` at `path` under its site's app path: a file that exists, a folder's `index.html` for a path that ends in `/` and a 301 to it without, and else a JSON 404. Dotfiles are never served, but in a `.well-known/` at the folder's root. |
+| `base.pages` | Its pages, painted on the server: an `HttpRouter` that `pagesAt` makes once the context is, set on its base. Its prefix must be its site's app path. A context answers there with its pages, or an app or files, never two: with two, `runContexts` throws before anything starts. |
+| `base.site` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one given, `/<context>` and `/<context>/api` at any host. Two things at one path of one host throw, APIs, pages, apps or files, of one context or of two: a path under another is fine, and the longest answers. A host given to a context answers before another's subdomains of its parent, `*.<host>`: `admin.x.com` before `x.com`'s. |
 
 `RunContextsOptions`:
 
@@ -413,7 +414,7 @@ type Site = {
 
 Without a `site`, a context's base takes `{ app: '/<context>', api: '/<context>/api' }`, at any host.
 
-`siteOf(context: string, given?: Partial<Site>): Site` takes what `given` says, then `.env`'s `<CONTEXT>_HOST`, `<CONTEXT>_APP` and `<CONTEXT>_API` (the name upper-case, `-` as `_`), and else `/<context>` and `/<context>/api`. At a host of its own, its app is at the root unless it says. A path starts with `/`, or it throws; `'/'` is `''`. To move them: `siteOf('tasks', { app: '/', api: '/api' })`.
+`siteOf(context: string, given?: Partial<Site>): Site` takes what `given` says, then `.env`'s `<CONTEXT>_HOST`, `<CONTEXT>_APP` and `<CONTEXT>_API` (the name upper-case, `-` as `_`), and else `/<context>` and `/<context>/api`. At a host of its own, its app is at the root unless it says. A path is `/` or plain segments, as for apps and files (see [Frontends](#frontends)), or it throws naming its variable; `'/'` is `''`. `runContexts` checks a site given by hand the same. To move them: `siteOf('tasks', { app: '/', api: '/api' })`.
 
 ### Serve options
 
@@ -457,14 +458,16 @@ type FrontendMount = {
 }
 ```
 
-A context's `app` (see [runContexts](#runcontexts)) is served as a `FrontendMount` at its site's app path; `serve`'s `frontend` mounts others.
+Each app of a context (see [runContexts](#runcontexts)) is served as a `FrontendMount` at its path under its site's app path; `serve`'s `frontend` mounts others, at hosts no context has.
 
 | `app` | Served as |
 |---|---|
 | `http://…` or `https://…` (a dev server) | Every request under `path` is forwarded to it, with `X-Forwarded-Host`, `-Proto` and `-For`. WebSockets are not forwarded. |
 | any other `string` (a built folder) | Files of the folder. A path with no file gets `index.html`. Dotfiles are never served. No `index.html` → 503. Text is gzipped when the browser takes it. Every file goes with `Cache-Control: no-cache` and an `ETag`; a matching `If-None-Match` gets `304`. |
 
-Paths start with `/`; two frontends at the same path throw, and the longest path that holds a request answers it. Routes of the routers win over frontends, and a path under a router's prefix that no route takes is a 404. At a context's host, a `serve` frontend at a path of its own (not `/`) answers there too, at every such host, when no router's prefix holds the path (pages at the root don't count) and no longer app of a context does: a context's pages at `/` and a built app at `/spa` share one host. A route of the pages still wins, so pages at the root with `/:slug` take `/spa` itself. See [Serving an app](/guides/app/).
+Paths start with `/`; two frontends at the same path throw, and the longest path that holds a request answers it. Routes of the routers win over frontends, and a path under a router's prefix that no route takes is a 404. See [Serving an app](/guides/app/).
+
+A context's apps and files take part in the same longest-path rule beside its routers' prefixes. Their paths are `/` or segments of letters, digits and `- _ ~ . @ + ( ) ! $ & ' , ; =`, never `.` or `..`, nor anything to encode, `:` or `*`, or `runContexts` throws. An app or files at a path of its own answer its bare path with a 301 to it with its `/`, and a method other than `GET` or `HEAD` under it with a JSON 404, at any host. A route of the pages still wins, so pages at the root with `/:slug` take `/spa` itself, never what is under it.
 
 HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-Policy. Its default (`CONTENT_SECURITY_POLICY`), to which `csp` adds or replaces directives (`null` removes one); hashes of inline scripts are added to `script-src`:
 
@@ -487,7 +490,7 @@ HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-
 | Export | Signature | What it does |
 |---|---|---|
 | `serve` | `(options: ServeOptions) => Bun.Server` | One server, without contexts. |
-| `serveFrontend` | `(folder: string, csp?, base?) => (request: Request) => Promise<Response>` | Serves one built folder, as in [Frontends](#frontends). |
+| `serveFrontend` | `(folder: string, csp?, base?, { development?, fallback? }) => (request: Request) => Promise<Response>` | Serves one built folder, as in [Frontends](#frontends). With `fallback: false`, a folder of files as they are: a folder asked for without its `/` gets a 301 to it, `.well-known/` is served, and a path with no file answers `null`. |
 | `proxyTo` | `(target: string) => (request, server) => Promise<Response>` | Forwards a request to `target`, adding `X-Forwarded-Host`, `-Proto` and `-For`. |
 | `withHeadersSet` | `(response, headers: Record<string, string \| null>) => Response` | A copy of the response with those headers set (`null` deletes). |
 | `MAX_BODY_BYTES` | `1048576` | The default body limit. |

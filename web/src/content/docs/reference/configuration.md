@@ -242,7 +242,7 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 ```
 
@@ -252,10 +252,11 @@ const base = await ContextBase.open({
 | `platform` | The shared platform. | none |
 | `place` | `'configured'`, where `.env` says, or `'memory'`, as tests want. | none |
 | `site` | Where it answers: `{ host?, subdomains?, app, api }`. Its router is at `site.api`, at `site.host`. | `/<context>` and `/<context>/api`, at any host |
-| `app` | Its app: the folder it was built into, or its dev server's address. See [Serving an app](/guides/app/). | none |
+| `apps` | Its apps, each `{ path, app }`: `app` is the folder it was built into, or its dev server's address, at `path` under its site's app path. See [Serving an app](/guides/app/). | none |
+| `files` | Its folders served as they are, each `{ path, folder }` under its site's app path. See [Files as they are](/guides/app/#files-as-they-are). | none |
 | `routes` | The options of all its routes: `cors`, `public`… | none |
 | `database` | `{ adapter, migrations }`: its database's adapter (`sqlite()`, `postgres()`, `mysql()`) and the folder of its migrations. | none |
-| `files` | Where its files go: `localFiles()` or `s3Files()`. | none |
+| `storage` | Where its files are kept: `localFiles()` or `s3Files()`. | none |
 | `email` | What sends its emails: `smtpEmail()`. | none: sending an email throws |
 | `clock` | The clock it reads time from. | the system clock |
 | `worker` | The worker's settings: `concurrency`, `pollMs`, `leaseMs`, `backoffMs`, `maxBackoffMs`, `keepDoneMs`, `seenEveryMs`, `orphansCheckEveryMs`. | see [@newt-js/core](/reference/core/) |

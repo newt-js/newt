@@ -60,7 +60,7 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 base.router.authenticateWith(authenticate)
 ```
@@ -361,7 +361,7 @@ clearSessionCookie(request, 'session', { secure: true })
 
 ## Arrancar el servidor
 
-`runContexts` abre un servidor de Bun para los routers de todos los contextos, y el de sus páginas si su base tiene `pages` (un `HttpRouter` en el camino de app de su sitio, en lugar de una app), arranca sus workers y lo para todo limpiamente con `SIGINT` o `SIGTERM`:
+`runContexts` abre un servidor de Bun para los routers de todos los contextos, y el de sus páginas si su base tiene `pages` (un `HttpRouter` en el camino de app de su sitio, donde no tiene app), arranca sus workers y lo para todo limpiamente con `SIGINT` o `SIGTERM`:
 
 ```ts title="src/index.ts"
 return runContexts(contexts, {
@@ -381,7 +381,7 @@ Las opciones de `serve` que más vas a tocar:
 | `maxBodyBytes` | Límite del cuerpo por defecto del servidor. |
 | `securityHeaders` | Cabeceras que se añaden a toda respuesta. Por defecto `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` y `X-Frame-Options: DENY`. `false` las quita; un valor `null` quita una. |
 | `hsts` | `true` añade `Strict-Transport-Security` durante un año. |
-| `csp`, `proxy` | La Content-Security-Policy de las apps de los contextos, y los caminos que se reenvían a otro servidor. La app de un contexto se sirve en `/<contexto>`: mira [Servir una app](/es/guides/app/). |
+| `csp`, `proxy` | La Content-Security-Policy de las apps de los contextos, y los caminos que se reenvían a otro servidor. Las apps y los ficheros de un contexto se sirven en sus caminos bajo `/<contexto>`: mira [Servir una app](/es/guides/app/). |
 
 :::danger
 Pon en `trustProxy` solo el número de proxies que tienes de verdad. Con un número mayor, un cliente puede falsear su IP en `X-Forwarded-For` y saltarse los límites por IP.

@@ -29,11 +29,11 @@ const base = await ContextBase.open({
   place,
   site,
   database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
+  storage: localFiles(),
 })
 ```
 
-`files` is `localFiles()` from `@newt-js/core/files/local`, `s3Files()` from `@newt-js/core/files/s3` or `memoryFiles()` from `@newt-js/core/files/memory`, as the backend was made. `localFiles()` keeps the files in `<CONTEXT>_FILES`, or `data/files/<context>`, and serves them on the context's router at `/files/*`. Its links start with `PUBLIC_URL`, or the context's host when it has one, followed by the router's prefix. When the backend opens with `data: 'memory'`, each of them gives a fresh `MemoryStorage`.
+`storage` is `localFiles()` from `@newt-js/core/files/local`, `s3Files()` from `@newt-js/core/files/s3` or `memoryFiles()` from `@newt-js/core/files/memory`, as the backend was made. `localFiles()` keeps the files in `<CONTEXT>_FILES`, or `data/files/<context>`, and serves them on the context's router at `/files/*`. Its links start with `PUBLIC_URL`, or the context's host when it has one, followed by the router's prefix. When the backend opens with `data: 'memory'`, each of them gives a fresh `MemoryStorage`.
 
 `StorageOptions` has two optional fields:
 
