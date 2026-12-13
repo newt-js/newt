@@ -9,11 +9,9 @@ import { signal }              from '@preact/signals-core'
  */
 export class Store<STATE extends object> {
 
-  private readonly initial: STATE
   private readonly state: Signal<STATE>
 
-  constructor(initial: STATE) {
-    this.initial = initial
+  constructor(private readonly initial: STATE) {
     this.state = signal(initial)
   }
 
@@ -38,5 +36,4 @@ export class Store<STATE extends object> {
   reset(): void {
     this.state.value = this.initial
   }
-
 }
