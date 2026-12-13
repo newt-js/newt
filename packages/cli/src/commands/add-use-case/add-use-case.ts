@@ -25,12 +25,11 @@ export const ADD_USE_CASE = defineCommand({
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args
     if (name === undefined || rest.length > 0) throw new CommandError(USAGE)
-    const { folder, module } = await findModule(given, cwd, options.backend, USAGE)
+    const { folder, module, file } = await findModule(given, cwd, options.backend, USAGE)
     const useCase = useCaseNames(name)
     if (READS.includes(useCase.camel)) {
       throw new CommandError(`${useCase.camel} is one of the reads newt's lint shapes (${READS.join(', ')}): name a use case by what it does`)
     }
-    const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const contract = (await Bun.file(join(cwd, file('.contract.ts'))).text().catch(() => '')).replaceAll('\r\n', '\n')
     const input = useCaseInput(module, useCase)

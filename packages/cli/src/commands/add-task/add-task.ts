@@ -59,9 +59,8 @@ export const ADD_TASK = defineCommand({
     const [given, name, ...rest] = args
     if (name === undefined || options.cron === undefined || rest.length > 0) throw new CommandError(USAGE)
     const cron = cronOf(options.cron)
-    const { folder, module, context } = await findModule(given, cwd, options.backend, USAGE)
+    const { folder, module, context, file } = await findModule(given, cwd, options.backend, USAGE)
     const useCase = useCaseNames(name)
-    const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const existing = useCaseOf(code, `${module.type}_Module`, useCase.camel)
     if (!existing && classMembers(code, `${module.type}_Module`).includes(useCase.camel)) {

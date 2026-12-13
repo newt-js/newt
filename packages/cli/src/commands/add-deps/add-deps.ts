@@ -40,8 +40,7 @@ const USAGE = 'newt add deps takes the module and what it uses: another module o
 type Used = { key: string, type: string, from: string }
 
 /** The changes that give a module what it uses, through its <m>.deps.ts, and that let its code and its routes reach it. */
-function moduleChanges({ folder, module }: FoundModule, used: Used): FileChange[] {
-  const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
+function moduleChanges({ module, file }: FoundModule, used: Used): FileChange[] {
   const before = moduleLines(module, false)
   const after = moduleLines(module, true)
   const deps = [`import type { ${module.type}_Deps } from './${module.folder}.deps'`]
@@ -74,7 +73,7 @@ async function moduleOfItsContext(found: FoundModule, other: string, cwd: string
 
 /** That a key of a module's deps names one thing: a module of its context or another context, never both. */
 async function refuseClash(found: FoundModule, key: string, cwd: string): Promise<void> {
-  const text = await Bun.file(join(cwd, found.folder, `${found.module.folder}.deps.ts`)).text().catch(() => '')
+  const text = await Bun.file(join(cwd, found.file('.deps.ts'))).text().catch(() => '')
   if (new RegExp(`^\\s*${key}: \\w+_Context\\b`, 'm').test(text)) {
     throw new CommandError(`${found.module.folder} uses the context ${key} already, by that name: a module of its context cannot take it too`)
   }

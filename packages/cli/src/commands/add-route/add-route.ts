@@ -63,7 +63,7 @@ export const ADD_ROUTE = defineCommand({
     if (name === undefined || rest.length > 0) throw new CommandError(USAGE)
     const method = (options.method ?? 'post').toLowerCase()
     if (!METHODS.includes(method)) throw new CommandError(`'${options.method}' is not a method: ${METHODS.join(', ')}`)
-    const { backend, folder, module, context, modules } = await findModule(given, cwd, options.backend, USAGE)
+    const { backend, folder, module, context, modules, file } = await findModule(given, cwd, options.backend, USAGE)
     const useCase = useCaseNames(name)
     const full = options.path ?? `/${module.path}/:id/${useCase.folder}`
     if (!PATH.test(full)) throw new CommandError(`'${full}' is not a path: it starts with / and has letters, digits and / : _ - alone`)
@@ -79,13 +79,12 @@ export const ADD_ROUTE = defineCommand({
     // Under another module's thing, it hangs from that module's group, given by its deps.
     const parent = parentOf(full, module.folder, modules)
     if (parent && parent.rest === '') throw new CommandError(`'${full}' is ${parent.names.folder}'s own path: give the route a path under it, as ${full}/${module.path}`)
-    const deps = await Bun.file(join(cwd, folder, `${module.folder}.deps.ts`)).text().catch(() => '')
+    const deps = await Bun.file(join(cwd, file('.deps.ts'))).text().catch(() => '')
     if (parent && !new RegExp(`^\\s*${parent.names.module}\\s*:`, 'm').test(deps)) {
       throw new CommandError(`'${full}' is under ${parent.names.folder}, and ${module.folder} does not use it: let it with newt add deps ${given} ${parent.names.folder}, and newt hangs the route from its group`)
     }
     const on = parent ? `deps.${parent.names.module}.routes.one` : 'router'
     const path = parent ? parent.rest : full
-    const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const routes = await Bun.file(join(cwd, file('.routes.ts'))).text().catch(() => '')
     const found = useCaseOf(code, `${module.type}_Module`, useCase.camel)

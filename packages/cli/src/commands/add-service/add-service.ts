@@ -21,12 +21,12 @@ export const ADD_SERVICE = defineCommand({
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args
     if (name === undefined || rest.length > 0) throw new CommandError(USAGE)
-    const { folder, module } = await findModule(given, cwd, options.backend, USAGE)
+    const { folder, module, file } = await findModule(given, cwd, options.backend, USAGE)
     const service = pieceNames(name, 'a service')
     if (RESERVED_WORDS.has(service.camel) || TEMPLATE_VARIABLES.has(service.camel)) {
       throw new CommandError(`'${name}' cannot name a service: its function would take a name JavaScript or newt's code keeps; name it by what it does`)
     }
-    const contract = Bun.file(join(cwd, folder, `${module.folder}.contract.ts`))
+    const contract = Bun.file(join(cwd, file('.contract.ts')))
     const hasDTO = await contract.exists() && (await contract.text()).includes(`export type ${module.type}DTO `)
     return {
       changes: [{ action: 'create', path: join(folder, 'services', `${service.folder}.ts`), content: serviceTs(module, service, hasDTO) }],

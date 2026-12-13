@@ -49,7 +49,7 @@ function inputFields(contract: string, name: string): string[] {
 
 /** That the module's <m>.deps.ts gives it `key`. */
 async function isGiven(found: FoundModule, key: string, cwd: string): Promise<boolean> {
-  const deps = await Bun.file(join(cwd, found.folder, `${found.module.folder}.deps.ts`)).text().catch(() => '')
+  const deps = await Bun.file(join(cwd, found.file('.deps.ts'))).text().catch(() => '')
   return new RegExp(`^\\s*${key}\\s*:`, 'm').test(deps)
 }
 
@@ -112,12 +112,11 @@ export const ADD_WORKER = defineCommand({
     const [given, name, ...rest] = args
     if (name === undefined || options.on === undefined || rest.length > 0) throw new CommandError(USAGE)
     const found = await findModule(given, cwd, options.backend, USAGE)
-    const { folder, module } = found
+    const { folder, module, file } = found
     const useCase = useCaseNames(name)
     const on = options.on.split('/')
     if (on.length > 3) throw new CommandError(USAGE)
     const event = pieceNames(on.at(-1)!, 'an event')
-    const file = (suffix: string) => join(folder, `${module.folder}${suffix}`)
     const code = await Bun.file(join(cwd, file('.module.ts'))).text().catch(() => '')
     const useCaseFound = useCaseOf(code, `${module.type}_Module`, useCase.camel)
     if (!useCaseFound) {

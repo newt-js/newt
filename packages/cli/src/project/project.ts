@@ -171,7 +171,7 @@ export async function contextDatabase(backend: string, context: string): Promise
  * A module of the backend: the backend, the module's folder and its context's (from
  * `cwd`), its context's names and its own, and the modules of its context.
  */
-export type FoundModule = { backend: string, folder: string, contextFolder: string, context: ContextNames, module: ModuleNames, modules: string[] }
+export type FoundModule = { backend: string, folder: string, contextFolder: string, context: ContextNames, module: ModuleNames, modules: string[], file: (suffix: string) => string }
 
 /** A module of the backend, from `<context>/<module>`; one that is not there says how to add it. */
 export async function findModule(given: string | undefined, cwd: string, backendGiven: string | undefined, usage: string): Promise<FoundModule> {
@@ -198,6 +198,7 @@ export async function findModule(given: string | undefined, cwd: string, backend
     context: names.context,
     module: plural === undefined ? names.module : moduleNames(module, plural),
     modules: found.modules,
+    file: suffix => join(folder, `${module}${suffix}`),
   }
 }
 
