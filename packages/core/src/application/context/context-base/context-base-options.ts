@@ -12,7 +12,7 @@ import type { Database }           from '../../database/database'
 import type { RouteOptions }       from '../../http/router/route-options'
 import type { Site }               from '../../http/site/site'
 import { Platform }                from '../../platform/platform/platform'
-import type { WorkerOptionsGiven } from '../../runtime/worker/worker-options'
+import type { WorkerOptionsGiven } from '../../runtime/worker/worker/worker'
 
 export type ContextBaseOptions = {
   name: string

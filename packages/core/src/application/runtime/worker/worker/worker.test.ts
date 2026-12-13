@@ -24,8 +24,8 @@ import type { JobQueueRegistration } from '../../../database/outbox/job-queue-re
 import type { CapturedLines }        from '../../../platform/capture-lines/capture-lines'
 import { captureLines }              from '../../../platform/capture-lines/capture-lines'
 import { Platform }                  from '../../../platform/platform/platform'
-import type { WorkerOptions }        from '../worker-options'
 import { Worker }                    from './worker'
+import type { WorkerOptions }        from './worker'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 
@@ -547,6 +547,10 @@ describe('a job', () => {
     await queue.idle()
 
     expect(String(warned[0])).toContain('lost its lease')
+    expect(logLines().lines[0]).toMatchObject({
+      message: expect.stringMatching(/^\[Worker\] job .+ ended after its worker lost its lease: another may have run it too$/),
+      fields: { jobId: expect.any(String), queue: QUEUE },
+    })
   })
 
   test('a renew on its way when the handler ends aborts nothing, even if it says the claim is gone', async () => {
@@ -599,8 +603,10 @@ describe('stop', () => {
     const { outbox, queue } = await setup({ pollMs: 5 })
     const flows: string[] = []
     queue.onFlow(({ kind }) => void flows.push(kind))
+    let reason: unknown
     const unregister = queue.register(QUEUE, 'user.created', async (_event, signal) => {
       await new Promise(resolve => signal!.addEventListener('abort', resolve))
+      reason = signal!.reason
       signal!.throwIfAborted()
     }, 2)
     await outbox.add([{ ...pendingJob(), attempts: 1, lastError: 'smtp down' }])
@@ -611,6 +617,7 @@ describe('stop', () => {
     await queue.stop(30)
 
     expect(performance.now() - started).toBeLessThan(500)
+    expect(reason).toMatchObject({ name: 'AbortError', message: 'The worker stops, and waits no longer for this job' })
     expect(await outbox.job(QUEUE)).toMatchObject({ status: 'pending', attempts: 1, lockedBy: null, lastError: 'smtp down' })
     expect(msFromNow((await outbox.job(QUEUE)).runAfter)).toBeLessThanOrEqual(0)
     expect(flows).toEqual([])
@@ -1075,6 +1082,20 @@ describe('the worker', () => {
 
     expect(spans).toContain('job.claim')
     expect(spans).toContain('job.close')
+  })
+})
+
+describe('dead', () => {
+  test('gives a page of the dead jobs, each with the name of its event, unknown if it has none or is not JSON', async () => {
+    const { outbox, queue } = await setup()
+    const dead = (event: string): Job => ({ ...pendingJob(), status: 'dead', attempts: 5, lastError: 'smtp down', event, createdAt: 'c', updatedAt: 'd' })
+    const jobs = [dead(JSON.stringify(created())), dead('{}'), dead('not json')].sort((one, other) => one.id.localeCompare(other.id))
+    await outbox.add(jobs)
+
+    const page = await queue.dead(undefined, 10)
+
+    expect(page.items.map(job => job.event).sort()).toEqual(['unknown', 'unknown', 'user.created'])
+    expect(page.items[0]).toMatchObject({ queue: QUEUE, attempts: 5, lastError: 'smtp down', createdAt: 'c', diedAt: 'd' })
   })
 })
 
