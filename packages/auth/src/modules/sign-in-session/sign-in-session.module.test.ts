@@ -11,7 +11,6 @@ import { test }                      from 'bun:test'
 import { join }                      from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }              from '../../auth.context'
-import { authenticate }              from '../../authenticate'
 import { SignInAttemptExpired }      from '../sign-in-attempt'
 import { SignInNotCompleted }        from './errors/sign-in-not-completed'
 import type { SignInSession_Module } from './sign-in-session.module'
@@ -44,7 +43,7 @@ beforeEach(async () => {
   router = context.base.router
   composed = Auth_Context.initialize(context.base)
   signInSessions = composed['signInSession']
-  router.authenticateWith(authenticate(signInSessions))
+  router.authenticateWith(composed.authenticator())
   const admin = await composed['user'].createFirstAdmin(ADMIN)
   adminId = admin.id
   const firstPassword = { userId: admin.id, password: PASSWORD }
