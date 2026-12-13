@@ -23,7 +23,7 @@ newt add region <context>/<page>/…/<region> [options]
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--path <path>` | `/<region>` | Its GET, under its page's path, as in `/rows` |
+| `--path <path>` | `/<region>` | Its GET, under its page's path, as in `/rows`; `/` for the page's own |
 | `--backend <folder>` | the one you are in | The backend, in a monorepo with several |
 
 It also takes the [global flags](/reference/cli/overview/#global-flags).

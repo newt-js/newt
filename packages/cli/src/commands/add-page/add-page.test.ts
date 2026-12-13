@@ -197,6 +197,9 @@ describe('newt add page, region, action, dialog and form', () => {
     expect(routes).toContain('  page.get(\'/lines\', OrderLinesRegion)\n')
     expect(routes).toContain('  page.post(\'/place-order\', PlaceOrderAction)\n')
     expect(routes).toContain('  page.post(\'/note\', NoteOrderAction)\n')
+    // At its page's own path, with /.
+    expect((await run(ADD_ACTION, ['sales/order/edit-order', '--calls', 'order.note', '--path', '/'], backend)).code).toBe(0)
+    expect(await read(backend, 'order/order.page.routes.ts')).toContain('  page.post(\'\', EditOrderAction)\n')
     expect(routes).toContain('import { NoteOrderAction }  from \'./order-lines/note-order.action\'')
     expect(routes).toContain('import { PlaceOrderAction } from \'./place-order.action\'')
     // One that takes what no action sends as it is: it says so, and writes nothing.

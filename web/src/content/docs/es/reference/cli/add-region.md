@@ -23,7 +23,7 @@ newt add region <contexto>/<página>/…/<región> [opciones]
 
 | Opción | Por defecto | Significado |
 |---|---|---|
-| `--path <camino>` | `/<región>` | Su GET, bajo el camino de su página, como `/rows` |
+| `--path <camino>` | `/<región>` | Su GET, bajo el camino de su página, como `/rows`; `/` para el de la página |
 | `--backend <carpeta>` | en el que estás | El backend, en un monorepo con varios |
 
 También acepta los [flags globales](/es/reference/cli/overview/#flags-globales).

@@ -24,7 +24,7 @@ newt add action <contexto>/<página>/…/<acción> --calls <módulo>.<caso-de-us
 | Opción | Por defecto | Significado |
 |---|---|---|
 | `--calls <módulo>.<caso-de-uso>` | obligatoria | El caso de uso al que llama, como `order.create` |
-| `--path <camino>` | `/<acción>` | Su POST, bajo el camino de su página, como `/archive` |
+| `--path <camino>` | `/<acción>` | Su POST, bajo el camino de su página, como `/archive`; `/` para el de la página |
 | `--backend <carpeta>` | en el que estás | El backend, en un monorepo con varios |
 
 También acepta los [flags globales](/es/reference/cli/overview/#flags-globales).

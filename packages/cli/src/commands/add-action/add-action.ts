@@ -41,7 +41,7 @@ export const ADD_ACTION = defineCommand({
   args: '<context>/<page>/…/<action> --calls <module>.<useCase>',
   options: {
     calls: { type: 'string', value: 'module.useCase', description: 'The use case it calls, of a module of the context' },
-    path: { type: 'string', value: 'path', description: 'Its POST, under its page\'s path: /<action> by default' },
+    path: { type: 'string', value: 'path', description: 'Its POST, under its page\'s path, / for the page\'s own: /<action> by default' },
     backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
   },
   run: async ({ args, cwd, options }) => {
