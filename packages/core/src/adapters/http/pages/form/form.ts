@@ -100,6 +100,11 @@ export function fieldsOf(input: z.ZodType): string[] {
   return 'shape' in input && typeof input.shape === 'object' && input.shape !== null ? Object.keys(input.shape) : []
 }
 
+/** A value as a CSS string holds it, between double quotes: its `"` and `\` escaped, its line breaks too, as CSS escapes them. */
+export function cssString(value: string): string {
+  return value.replace(/["\\]/g, '\\$&').replace(/[\r\n\f]/g, char => `\\${char.charCodeAt(0).toString(16)} `)
+}
+
 /**
  * The events that paint a form's errors: each message in the alert of its field, and every other alert of the form
  * emptied, so an error fixed goes away. With no errors, every alert emptied.
@@ -108,6 +113,6 @@ export async function errorEvents(formId: string, fields: string[], errors: Map<
   const { escape } = await import('@newt-js/html')
   return [...new Set([...fields, ...errors.keys(), FORM_ERROR])].map(field => patchElements(
     `<span>${escape(errors.get(field) ?? '')}</span>`,
-    { selector: `#${formId} [data-error-for="${field}"]`, mode: 'inner' },
+    { selector: `#${formId} [data-error-for="${cssString(field)}"]`, mode: 'inner' },
   ))
 }

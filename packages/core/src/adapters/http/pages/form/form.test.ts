@@ -10,6 +10,7 @@ import { action }            from '../action/action'
 import { pagesAt }           from '../pages-at/pages-at'
 import { FieldError }        from './form'
 import { Form }              from './form'
+import { cssString }         from './form'
 import { errorEvents }       from './form'
 import { errorsOf }          from './form'
 import { fieldsOf }          from './form'
@@ -72,6 +73,14 @@ describe('Form', () => {
 })
 
 describe('the errors of a form', () => {
+  test('a field\'s name, whatever it holds, never ends its selector nor its line of the event', async () => {
+    const [painted] = await errorEvents('form-a', ['a"b]\nc\\d'], new Map())
+    const selector = painted!.split('\n').find(line => line.startsWith('data: selector '))!
+    expect(selector).toBe('data: selector #form-a [data-error-for="a\\"b]\\a c\\\\d"]')
+    expect(painted!.split('\n').filter(line => line.startsWith('data: '))).toHaveLength(3)
+    expect(cssString('plain-name')).toBe('plain-name')
+  })
+
   test('each issue of a ZodError is the error of its field, the first one only; one of no field, of the form', () => {
     const refused = Create.extend({ name: z.string().min(3).max(4) }).refine(() => false, 'Never').safeParse({ kind: 'robot', name: '' })
 
