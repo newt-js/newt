@@ -10,7 +10,8 @@ import type { TextEdit }      from '../text-edits'
 import { appliedEdits }       from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
-export type WirePagesChange = { action: 'wire-pages', path: string }
+/** Its context's file, and what registers its pages: `registerWsPages`, from `./pages/ws.pages`. */
+export type WirePagesChange = { action: 'wire-pages', path: string, register: string, from: string }
 
 /** Where a context's pages are, beside its file, as newt names it. */
 const PAGES_LINE = 'const PAGES_FOLDER = join(import.meta.dir, \'pages\')'
@@ -24,10 +25,14 @@ const PAGES_IMPORTS = [
 
 const sourceOf = (code: string) => ts.createSourceFile('context.ts', code, ts.ScriptTarget.Latest, true)
 
-/** The line that gives a context's base its pages, for the context `context` is kept by. */
-function pagesLine(context: string, authenticate: boolean): string {
+/** The lines that give a context's base its pages, registered, for the context `context` is kept by. */
+function pagesLines(context: string, authenticate: boolean, register: string): string[] {
   const given = context === 'context' ? 'context' : `context: ${context}`
-  return `${context}.base.pages = await pagesAt(PAGES_FOLDER, ${context}.base.site.app, { ui: basecoat, ${given}${authenticate ? ', authenticate' : ''} })`
+  return [
+    `const pages = await pagesAt(PAGES_FOLDER, ${context}.base.site.app, { ui: basecoat, ${given}${authenticate ? ', authenticate' : ''} })`,
+    `${register}(pages)`,
+    `${context}.base.pages = pages`,
+  ]
 }
 
 /** A top-level `const <name> = …` of a file. */
@@ -50,18 +55,23 @@ function openReturn(source: ts.SourceFile): { returned: ts.ReturnStatement & { e
 }
 
 /**
- * Gives a context's base its pages, in its open, once: before the `return <context>` that ends its `static open`, with
- * `const PAGES_FOLDER` after its `MIGRATIONS_FOLDER`, or above its class, and their imports. Nothing when it gives them already.
+ * Gives a context's base its pages, registered, in its open, once: before the `return <context>` that ends its `static
+ * open`, with `const PAGES_FOLDER` after its `MIGRATIONS_FOLDER`, or above its class, and their imports. Nothing when it
+ * gives them already, and registers them; when it gives them unregistered, it says what to write.
  */
-export async function wirePages({ path }: WirePagesChange, files: VirtualFiles): Promise<ChangeOutcome> {
+export async function wirePages({ path, register, from }: WirePagesChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path) ?? ''
   const screens = contextScreens(text)
-  if (screens.pages) return UP_TO_DATE
+  const imports = [...PAGES_IMPORTS, `import { ${register} } from '${from}'`]
+  if (screens.pages) {
+    return new RegExp(`\\b${register}\\(`).test(text) ? UP_TO_DATE
+      : notAsWritten(`${path} gives its base pages that ${register} does not register: import { ${register} } from '${from}', and call ${register}(<the router pagesAt gave>) before its base is given it`)
+  }
   const source = sourceOf(text)
   const found = openReturn(source)
   if (!found) {
-    const line = pagesLine('context', screens.authenticate)
-    return notAsWritten(`${path} has no static open that ends returning its context, so newt did not wire its pages: add ${PAGES_IMPORTS.join('; ')}; ${PAGES_LINE}; and in its open, before it returns the context, ${line}`)
+    const lines = pagesLines('context', screens.authenticate, register).join('; ')
+    return notAsWritten(`${path} has no static open that ends returning its context, so newt did not wire its pages: add ${imports.join('; ')}; ${PAGES_LINE}; and in its open, before it returns the context, ${lines}`)
   }
   const edits: TextEdit[] = []
   const pages = constIn(source, 'PAGES_FOLDER')
@@ -78,7 +88,7 @@ export async function wirePages({ path }: WirePagesChange, files: VirtualFiles):
   const { returned } = found
   const lineStart = text.lastIndexOf('\n', returned.getStart(source) - 1) + 1
   const indent = text.slice(lineStart, returned.getStart(source))
-  edits.push({ from: lineStart, text: `${indent}${pagesLine(returned.expression.text, screens.authenticate)}\n` })
-  await files.write(path, addedImports(appliedEdits(text, edits), PAGES_IMPORTS))
+  edits.push({ from: lineStart, text: pagesLines(returned.expression.text, screens.authenticate, register).map(line => `${indent}${line}\n`).join('') })
+  await files.write(path, addedImports(appliedEdits(text, edits), imports))
   return UPDATED
 }

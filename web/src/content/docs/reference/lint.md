@@ -619,11 +619,11 @@ Why: a component that looks its own way is the last resort, made with a person's
 
 ## A context's pages
 
-With `contexts`, these rules check the pages a context paints on the server, under `<context>/pages/` (`.ts` and `.tsx`), made with `newt add page`, `newt add region` and `newt add action`. A context's site's app path has its pages or an app, never both.
+With `contexts`, these rules check the pages a context paints on the server, under `<context>/pages/` (`.ts` and `.tsx`), made with `newt add page`, `newt add region`, `newt add action`, `newt add dialog` and `newt add form`. A context's site's app path has its pages or an app, never both.
 
 | Rule | What it wants |
 |---|---|
-| `newt/page-files` | Each file by its name: `page.tsx`, `layout.tsx`, `guard.ts`, `<name>.region.tsx` (one region), `<name>.action.ts` (one action), `<name>.dialog.tsx` (its `…Dialog`), `<name>.form.tsx` (its `…Form`) and a page's own `<name>.tsx`; in `components/`, `ui/<name>/<name>.tsx`, `blocks/<name>.tsx` and `layouts/<name>.tsx`. Each imports what is below it, never another page's files. Each `.tsx` starts with `/** @jsxImportSource @newt-js/html */`, so its JSX is HTML whatever the backend's other `.tsx` are (`--fix` writes it). |
+| `newt/page-files` | Each file by its name: `<context>.pages.ts` (its `register<Context>Pages`); a page a folder, its `<page>.page.tsx` (its `…Page`) and `<page>.page.routes.ts` (its `register<Page>Page`); each piece a folder named as it, its pieces inside: `<name>.region.tsx` (one `…Region`, named as its file), `<name>.dialog.tsx` (its `…Dialog`), `<name>.form.tsx` (its `…Form`) and `<name>.tsx`; `<name>.action.ts` (one `…Action`, named as its file) beside what sends it; in `components/`, `ui/<name>/<name>.tsx`, `blocks/<name>.tsx` and `layouts/<name>.tsx`. Each imports what is below it, what a folder above it holds and `components/`, never what is inside another branch. Each `.tsx` starts with `/** @jsxImportSource @newt-js/html */`, so its JSX is HTML whatever the backend's other `.tsx` are (`--fix` writes it). |
 | `newt/page-composition` | A page is composed of the kit's components and the context's own: no HTML nor style of its own. |
 | `newt/page-pieces` | A component reads no data, an action calls one use case, a page and a region change nothing. |
 | `newt/page-signals` | Signals are named from their schema, with `set()`, `signal()` and `field()`, never by hand. |

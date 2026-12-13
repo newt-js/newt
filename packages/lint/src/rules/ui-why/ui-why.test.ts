@@ -31,7 +31,7 @@ tester.run('ui-why', asRule(uiWhy), {
     { code: '// Why: Basecoat has no stepper.\nexport function Stepper() {}', filename: KIND_CARD },
     // Its tests, and what is not a component of components/ui/.
     { code: 'test("a", () => {})', filename: KIND_CARD.replace('.tsx', '.test.tsx') },
-    { code: 'export function Rows() {}', filename: '/repo/src/contexts/ws/pages/contacts/page.tsx' },
+    { code: 'export function Rows() {}', filename: '/repo/src/contexts/ws/pages/contacts/contacts.page.tsx' },
   ],
   invalid: [
     {

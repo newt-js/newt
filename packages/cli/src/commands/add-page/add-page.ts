@@ -3,14 +3,21 @@ import { join }             from 'node:path'
 import { default as ts }    from 'typescript'
 // --------------------------------------------------------
 import type { FileChange }  from '../../changes/apply-change/apply-change'
+import { pieceNames }       from '../../names/names'
 import { findPages }        from '../../project/project'
-import { layoutTsx }        from '../../templates/pieces/pages-tsx'
+import { contextPagesHead } from '../../templates/pieces/pages-tsx'
+import { contextPagesTs }   from '../../templates/pieces/pages-tsx'
+import { pageRoutesTs }     from '../../templates/pieces/pages-tsx'
 import { pageTsx }          from '../../templates/pieces/pages-tsx'
 import { templateVersions } from '../../templates/template-versions/template-versions'
 import { CommandError }     from '../command'
 import { defineCommand }    from '../command'
+import { pageRegistration } from './pages-group'
 
-const USAGE = 'newt add page takes the context and the page\'s path, as in newt add page ws/invoices or newt add page ws/invoices/[id]'
+const USAGE = 'newt add page takes the context and the page, as in newt add page ws/invoices, or newt add page ws/invoice --path /invoices/:invoiceId'
+
+/** A page's path: `/` and more, its params as `:name`, never ending in /. */
+const PATH = /^\/([a-z0-9-]+|:[a-z][A-Za-z0-9]*)?(\/([a-z0-9-]+|:[a-z][A-Za-z0-9]*))*$/
 
 /** What a backend's pages need of it, beside newt's: the kit, and the JSX they are written in. */
 const PAGES_PACKAGES = ['@newt-js/html', '@newt-js/ui-basecoat']
@@ -82,9 +89,10 @@ export function linkStep(context: string, site: string | undefined, path: string
 
 export const ADD_PAGE = defineCommand({
   name: 'add page',
-  summary: 'Adds a page to a context\'s pages, at the path its folders say, composed of the kit',
-  args: '<context>/<path>',
+  summary: 'Adds a page to a context\'s pages: its folder, its page and its routes, registered at its path, composed of the kit',
+  args: '<context>/<page>',
   options: {
+    path: { type: 'string', value: 'path', description: 'Its path under its pages\' prefix, its params as :name; /<page> by default' },
     title: { type: 'string', value: 'title', description: 'Its title, as its card says it; its folder\'s words by default' },
     backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
   },
@@ -92,24 +100,44 @@ export const ADD_PAGE = defineCommand({
     const [given, ...rest] = args
     if (rest.length > 0) throw new CommandError(USAGE)
     const found = await findPages(given, cwd, options.backend, USAGE)
-    const { pages, inside } = found
-    const last = inside.split('/').filter(each => each !== '' && !each.startsWith('[')).at(-1) ?? 'home'
-    const title = options.title ?? titleOf(last)
-    const path = `/${inside.replace(/\[(\w+)\]/g, ':$1')}`
+    const { pages, segments } = found
+    if (segments.length !== 1) throw new CommandError(USAGE)
+    const page = pieceNames(segments[0]!, 'a page')
+    const path = options.path ?? `/${page.folder}`
+    if (!PATH.test(path)) throw new CommandError(`'${path}' cannot be a page's path: / and lowercase words or :params, as /invoices/:invoiceId, never ending in /`)
+    const context = pieceNames(found.context, 'a context')
+    const register = `register${context.type}Pages`
     const backend = await backendForPages(cwd, found.backendFolder)
     const installs = backend.changes.some(change => change.path.endsWith('package.json'))
+    const routes = `./${page.folder}/${page.folder}.page.routes`
+    const contextCode = await Bun.file(join(cwd, found.contextFile)).text()
+    const registered = found.wired && new RegExp(`\\b${register}\\(`).test(contextCode)
+    const pagesCode = await Bun.file(join(cwd, found.pagesFile)).text().catch(() => '')
+    const registration = pageRegistration(pagesCode, register, `register${page.type}Page`, path, found.pagesFile)
     return {
       changes: [
         ...backend.changes,
-        ...found.hasLayout ? [] : [{ action: 'create' as const, path: join(pages, 'layout.tsx'), content: layoutTsx(titleOf(found.context)) }],
-        { action: 'create', path: join(pages, inside, 'page.tsx'), content: pageTsx(title) },
-        ...found.wired ? [] : [{ action: 'wire-pages' as const, path: found.contextFile }],
+        { action: 'create', path: join(pages, page.folder, `${page.folder}.page.tsx`), content: pageTsx(page, options.title ?? titleOf(page.words)) },
+        { action: 'create', path: join(pages, page.folder, `${page.folder}.page.routes.ts`), content: pageRoutesTs(page) },
+        { action: 'create', path: found.pagesFile, content: contextPagesTs(context) },
+        {
+          action: 'insert-lines',
+          path: found.pagesFile,
+          anchor: contextPagesHead(context),
+          position: 'end',
+          lines: [registration.line],
+          imports: [`import { register${page.type}Page } from '${routes}'`],
+        },
+        ...registered ? [] : [{ action: 'wire-pages' as const, path: found.contextFile, register, from: `./pages/${found.context}.pages` }],
       ],
-      warnings: backend.warnings,
+      warnings: [...backend.warnings, ...registration.warning === undefined ? [] : [registration.warning]],
       nextSteps: [
         ...installs ? ['bun install: the kit and the JSX its pages are written in'] : [],
         'compose it of the kit\'s components: @newt-js/ui-basecoat, never HTML nor styles of its own',
-        'what it shows that changes on its own, newt add region; what it changes, newt add action',
+        `what it shows that changes on its own, newt add region ${found.context}/${page.folder}/<region>; what it changes, newt add action ${found.context}/${page.folder}/<action> --calls <module>.<useCase>`,
+        registration.guardedBy === undefined
+          ? `who may see it, if not anyone: a guard, its group's middleware, in ${found.pagesFile}: router.group('${path === '/' ? '' : path}', { middleware: guard(…) })`
+          : `it is behind the guard of ${registration.guardedBy}, as the other pages, in ${found.pagesFile}`,
         linkStep(found.context, found.siteApp, path),
         ...found.wired || found.authenticates ? [] : [`give its pages who asks: pagesAt's authenticate, in ${found.contextFile}, as its API knows them`],
       ],

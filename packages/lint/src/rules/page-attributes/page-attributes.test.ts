@@ -2,7 +2,7 @@ import { asRule }         from '../../testing/testing'
 import { tester }         from '../../testing/testing'
 import { pageAttributes } from './page-attributes'
 
-const PAGE = '/repo/src/contexts/ws/pages/contacts/page.tsx'
+const PAGE = '/repo/src/contexts/ws/pages/contacts/contacts.page.tsx'
 const UI = '/repo/src/contexts/ws/pages/components/ui/kind-card/kind-card.tsx'
 
 tester.run('page-attributes', asRule(pageAttributes), {

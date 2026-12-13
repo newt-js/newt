@@ -1,3 +1,4 @@
+import { urlLiteral } from '../datastar/url'
 import type { Html }  from '../html/html'
 import { jsx }        from '../jsx-runtime'
 import type { Child } from '../render/child'
@@ -29,7 +30,7 @@ export function Head({ title, stylesheet, datastar, live, children }: HeadProps)
       stylesheet ? jsx('link', { rel: 'stylesheet', href: stylesheet }) : null,
       jsx('script', { type: 'module', src: datastar }),
       // Open while the page is hidden too: Datastar closes a hidden tab's stream, and what changed meanwhile never came.
-      live ? jsx('meta', { 'name': 'newt-live', 'data-init': `@get('${live}', { openWhenHidden: true })` }) : null,
+      live ? jsx('meta', { 'name': 'newt-live', 'data-init': `@get(${urlLiteral(live)}, { openWhenHidden: true })` }) : null,
       children,
     ],
   })

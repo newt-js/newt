@@ -4,18 +4,25 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { z }              from 'zod'
 // --------------------------------------------------------
+import { HttpRouter }     from '../../../../application/http/router/http-router'
 import { inPage }         from '../page-scope/page-scope'
 import type { PageProps } from '../page/page'
+import { pagesAt }        from '../pages-at/pages-at'
+import type { Region }    from './region'
 import { definitionOf }   from './region'
 import { item }           from './region'
 import { itemEvents }     from './region'
 import { more }           from './region'
 import { refresh }        from './region'
 import { region }         from './region'
-import { servedAt }       from './region'
 
-const page = (modules: Record<string, unknown> = {}): PageProps =>
-  ({ request: new Request('http://ws.test/contacts') as PageProps['request'], params: {}, actor: { userId: 'ana' }, stylesheet: null, datastar: '/d.js', live: null, modules })
+const page = (modules: Record<string, unknown> = {}, params: Record<string, string> = {}): PageProps =>
+  ({ request: new Request('http://ws.test/contacts') as PageProps['request'], params, actor: { userId: 'ana' }, stylesheet: null, datastar: '/d.js', live: null, modules })
+
+/** A region registered as a GET at this path of a pages' router at this prefix. */
+async function served(region: Region<any>, path: string, prefix = ''): Promise<void> {
+  (await pagesAt(import.meta.dir, prefix)).get(path, region)
+}
 
 describe('region', () => {
   test('paints its element with its name as id, from its signals as they start and the modules of its page', async () => {
@@ -23,34 +30,61 @@ describe('region', () => {
       signals: z.object({ search: z.string().default('') }),
       render: ({ search }, { modules, actor }) => new Html(`<tbody class="rows"><tr><td>${String(modules.who)} ${actor?.userId} [${search}]</td></tr></tbody>`),
     })
+    await served(Rows, '/contacts/rows')
 
     expect((await inPage(page({ who: 'contacts' }), () => Rows({}))).toString()).toBe('<tbody id="contact-rows" class="rows"><tr><td>contacts ana []</td></tr></tbody>')
     expect((await inPage(page({ who: 'contacts' }), () => Rows({ search: 'an' }))).toString()).toContain('[an]')
   })
 
   test('refuses a name that cannot be an id, an element with an id of its own, no element, and a page that is not there', async () => {
-    const painting = (html: string) => region('rows', { render: () => new Html(html) })
+    const painting = async (html: string) => {
+      const painted = region('rows', { render: () => new Html(html) })
+      await served(painted, '/rows')
+      return painted
+    }
 
     expect(() => region('Contact rows', { render: () => new Html('<p></p>') })).toThrow('in lower case with hyphens')
-    await expect(inPage(page(), () => painting('<p id="mine"></p>')({}))).rejects.toThrow('paints an element with an id of its own')
-    await expect(inPage(page(), () => painting('just text')({}))).rejects.toThrow('paints no element')
-    await expect(painting('<p></p>')({})).rejects.toThrow('painted outside a page')
+    const own = await painting('<p id="mine"></p>')
+    await expect(inPage(page(), () => own({}))).rejects.toThrow('paints an element with an id of its own')
+    const text = await painting('just text')
+    await expect(inPage(page(), () => text({}))).rejects.toThrow('paints no element')
+    await expect((await painting('<p></p>'))({})).rejects.toThrow('painted outside a page')
   })
 
-  test('refresh is the @get of its endpoint, once pagesAt serves it; before, it says why it has none', () => {
+  test('a region registered nowhere is not painted: a page that shows it could never paint it again', async () => {
     const Rows = region('rows', { render: () => new Html('<tbody></tbody>') })
 
-    expect(() => refresh(Rows)).toThrow('The region rows has no endpoint')
-    servedAt(definitionOf(Rows), '/auth/_newt/regions/rows')
-    expect(refresh(Rows)).toBe("@get('/auth/_newt/regions/rows?' + (document.getElementById('rows')?.dataset.pinned ?? ''))")
-    expect(refresh(Rows, { append: true })).toBe("@get('/auth/_newt/regions/rows?append' + (document.getElementById('rows')?.dataset.pinned ?? ''))")
+    await expect(inPage(page(), () => Rows({}))).rejects.toThrow('The region rows is painted, but registered nowhere')
+    expect(() => refresh(Rows)).toThrow('registered nowhere')
   })
 
-  test('refresh sends values of its signals for that request alone, in its query, escaped as a post does', () => {
-    const Rows = region('rows', { signals: z.object({ cursor: z.string().default('') }), render: () => new Html('<tbody></tbody>') })
-    servedAt(definitionOf(Rows), '/_newt/regions/rows')
+  test('it is registered as a GET of the pages\' router, once: by another method, on another router, or twice by name, it stops', async () => {
+    const Rows = region('rows', { render: () => new Html('<tbody></tbody>') })
+    const router = await pagesAt(import.meta.dir, '')
 
-    expect(refresh(Rows, { append: true, input: { cursor: "a'b" } })).toBe("@get('/_newt/regions/rows?append&input=%7B%22cursor%22%3A%22a%27b%22%7D' + (document.getElementById('rows')?.dataset.pinned ?? ''))")
+    expect(() => router.post('/rows', Rows)).toThrow('register it with get')
+    expect(() => new HttpRouter({ prefix: '' }).get('/rows', Rows)).toThrow('on a router pagesAt did not make')
+    router.get('/rows', Rows)
+    expect(() => router.get('/other', region('rows', { render: () => new Html('<p></p>') }))).toThrow('are both named rows')
+  })
+
+  test('refresh is the @get of where it is registered, its params those of the page it is painted in', async () => {
+    const Rows = region('rows', { render: () => new Html('<tbody></tbody>') })
+    const Sheet = region('sheet', { render: () => new Html('<div></div>') })
+    await served(Rows, '/contacts/rows', '/auth')
+    await served(Sheet, '/contacts/:contactId/sheet')
+
+    expect(refresh(Rows)).toBe("@get('/auth/contacts/rows?' + (document.getElementById('rows')?.dataset.pinned ?? ''))")
+    expect(refresh(Rows, { append: true })).toBe("@get('/auth/contacts/rows?append' + (document.getElementById('rows')?.dataset.pinned ?? ''))")
+    expect(inPage(page({}, { contactId: 'c-1' }), () => refresh(Sheet))).toContain("@get('/contacts/c-1/sheet?'")
+    expect(() => refresh(Sheet)).toThrow('no contactId was given')
+  })
+
+  test('refresh sends values of its signals for that request alone, in its query, escaped as a post does', async () => {
+    const Rows = region('rows', { signals: z.object({ cursor: z.string().default('') }), render: () => new Html('<tbody></tbody>') })
+    await served(Rows, '/rows')
+
+    expect(refresh(Rows, { append: true, input: { cursor: "a'b" } })).toBe("@get('/rows?append&input=%7B%22cursor%22%3A%22a%27b%22%7D' + (document.getElementById('rows')?.dataset.pinned ?? ''))")
   })
 
   test('a region keeps in the URL the signals it names, or all of them', () => {
@@ -84,12 +118,12 @@ describe('region', () => {
     expect(() => itemEvents('rows', 'a', rows('<tr data-item="a">A</tr><tr data-item="b">B</tr>'), false, patch)).toThrow('paints the items a, b')
   })
 
-  test('more marks the row that asks for the next page, by what that page is of', () => {
+  test('more marks the row that asks for the next page, by what that page is of', async () => {
     const Rows = region('rows', { signals: z.object({ cursor: z.string().default('') }), render: () => new Html('<tbody></tbody>') })
-    servedAt(definitionOf(Rows), '/_newt/regions/rows')
+    await served(Rows, '/rows')
     const asks = more(Rows, { cursor: 'c-1' })
     expect(asks['data-more']).toMatch(/^[a-z0-9]+$/)
-    expect(asks['data-on-intersect__once']).toBe(`@get('/_newt/regions/rows?append=${asks['data-more']}&input=%7B%22cursor%22%3A%22c-1%22%7D' + (document.getElementById('rows')?.dataset.pinned ?? ''))`)
+    expect(asks['data-on-intersect__once']).toBe(`@get('/rows?append=${asks['data-more']}&input=%7B%22cursor%22%3A%22c-1%22%7D' + (document.getElementById('rows')?.dataset.pinned ?? ''))`)
     expect(more(Rows, { cursor: 'c-2' })['data-more']).not.toBe(asks['data-more'])
   })
 })

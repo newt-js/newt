@@ -190,12 +190,12 @@ export async function findModule(given: string | undefined, cwd: string, backend
   }
 }
 
-/** A folder of pages: `invoices`, or a param of its path, `[id]`. */
-const SEGMENT = /^([a-z][a-z0-9]*(-[a-z0-9]+)*|\[[a-z][A-Za-z0-9]*\])$/
+/** A folder of pages: a page, or a piece of one, named in kebab-case, `contact-rows`. */
+const SEGMENT = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/
 
 /**
- * A folder of a context's pages: the context's folder and its `pages/` (from `cwd`), the folder inside it, its depth,
- * and the modules of the context.
+ * A context's pages: the context's folder and its `pages/` (from `cwd`), the folders given under it, the file that
+ * registers its pages, and what its context's file says of them.
  */
 export type FoundPages = {
   /** The backend's folder, from `cwd`. */
@@ -203,12 +203,11 @@ export type FoundPages = {
   context: string,
   contextFolder: string,
   pages: string,
-  inside: string,
-  depth: number,
+  /** The folders given under `pages/`: the page first, then the pieces it is made of. */
+  segments: string[],
   modules: string[],
-  hasPage: boolean,
-  /** Whether its `pages/` has the frame of every page, `layout.tsx`. */
-  hasLayout: boolean,
+  /** Its `<context>.pages.ts`, from `cwd`, which registers each page. */
+  pagesFile: string,
   /** Its context's file, from `cwd`. */
   contextFile: string,
   /** Whether its context gives its base its pages already: `pagesAt(…)`, or `base.pages` assigned. */
@@ -404,13 +403,13 @@ export function contextScreens(code: string): { atAppPath: boolean, filesAsStora
   return { atAppPath, filesAsStorage: storageGiven, pages, authenticate, siteApp }
 }
 
-/** A folder of a context's pages, from `<context>/<path>`: `ws/invoices/[id]`; `ws` alone, its first page. */
+/** A context's pages, and the folders given under them, from `<context>/<page>/<piece>…`: `ws/contacts/contact-rows`. */
 export async function findPages(given: string | undefined, cwd: string, backendGiven: string | undefined, usage: string): Promise<FoundPages> {
   const [context, ...segments] = given?.split('/').filter(each => each !== '') ?? []
   if (context === undefined) throw new CommandError(usage)
   const wrong = segments.find(each => !SEGMENT.test(each))
   if (wrong !== undefined) {
-    throw new CommandError(`'${wrong}' cannot be a folder of pages: lowercase words joined by -, as in invoices, or a param, as in [id]`)
+    throw new CommandError(`'${wrong}' cannot be a folder of pages: lowercase words joined by -, as in contact-rows`)
   }
   const backend = await findBackend(cwd, backendGiven)
   const found = (await backendContexts(backend)).find(each => each.name === context)
@@ -425,19 +424,14 @@ export async function findPages(given: string | undefined, cwd: string, backendG
     throw new CommandError(`${context} serves an app or files at its site's app path, or newt cannot read where: that path takes its pages or one of them, never both; give them a path of their own, as { path: '/spa', … }`)
   }
   const pages = join(contextFolder, 'pages')
-  const inside = segments.join('/')
-  const hasPage = await Bun.file(join(cwd, pages, inside, 'page.tsx')).exists()
-  const hasLayout = await Bun.file(join(cwd, pages, 'layout.tsx')).exists()
   return {
     backendFolder: relative(cwd, backend),
     context,
     contextFolder,
     pages,
-    inside,
-    depth: segments.length,
+    segments,
     modules: found.modules,
-    hasPage,
-    hasLayout,
+    pagesFile: join(pages, `${context}.pages.ts`),
     contextFile,
     wired: screens.pages,
     authenticates: screens.authenticate,
@@ -445,9 +439,15 @@ export async function findPages(given: string | undefined, cwd: string, backendG
   }
 }
 
-/** A region or an action is a page's: in a folder with no page.tsx, nothing would show it nor send it. */
-export function needsPage({ hasPage, inside }: FoundPages, given: string): void {
-  if (!hasPage) throw new CommandError(`${inside === '' ? 'The pages\' folder' : inside} has no page.tsx: add it first with newt add page ${given}`)
+/** The page a piece is of, the first folder given, and its routes' file, from `cwd`: a piece needs its page, and a name. */
+export async function pieceOfPage({ segments, pages }: FoundPages, cwd: string, given: string, usage: string): Promise<{ page: string, routesFile: string }> {
+  const [page] = segments
+  if (page === undefined || segments.length < 2) throw new CommandError(usage)
+  const routesFile = join(pages, page, `${page}.page.routes.ts`)
+  if (!await Bun.file(join(cwd, routesFile)).exists()) {
+    throw new CommandError(`${page} is no page: it has no ${page}.page.routes.ts; add it first with newt add page ${given.split('/').slice(0, 2).join('/')}`)
+  }
+  return { page, routesFile }
 }
 
 const kebab = (camel: string) => camel.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)

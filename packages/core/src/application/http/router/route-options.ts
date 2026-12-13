@@ -31,6 +31,15 @@ export type RouteOptions = {
 /** A route: a request's answer. */
 export type HttpRoute<Path extends string = string> = (request: HttpRequest<Path>) => Response | Promise<Response>
 
+/** What makes a route of what is registered, once it knows where: as a page, a region or an action does. */
+export const TO_ROUTE: unique symbol = Symbol('newt.toRoute')
+
+/** Where something is registered: its method, and its whole path, its router's prefix in it, `:params` as written. */
+export type RouteAt = { method: HttpMethod, path: string, router: object }
+
+/** What a router takes in place of a route: it makes its route once it is told where it is registered. */
+export type Routable = { readonly [TO_ROUTE]: (at: RouteAt) => HttpRoute }
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
 /** The answer of what a route threw. */
@@ -54,4 +63,6 @@ export type HttpRouterOptions = RouteOptions & {
   host?: string
   database?: Pick<Database, 'records'>
   clock?: Clock
+  /** A layer of its own around each of its routes, outside their groups' middleware: what pages run inside. */
+  around?: (route: HttpRoute) => HttpRoute
 }

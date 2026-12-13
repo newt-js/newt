@@ -8,6 +8,8 @@ import { moduleProject }  from '../../testing/testing'
 import { run }            from '../../testing/testing'
 import { ADD_ACTION }     from '../add-action/add-action'
 import { ADD_CONTEXT }    from '../add-context/add-context'
+import { ADD_DIALOG }     from '../add-dialog/add-dialog'
+import { ADD_FORM }       from '../add-form/add-form'
 import { ADD_REGION }     from '../add-region/add-region'
 import { ADD_PAGE }       from './add-page'
 
@@ -16,25 +18,25 @@ const PAGES = 'src/contexts/sales/pages'
 /** A backend whose context sales has pages, and a module order with a use case that takes an input of its contract. */
 async function withPages(): Promise<string> {
   const backend = await moduleProject()
-  await Bun.write(join(backend, PAGES, 'layout.tsx'), 'export default () => null\n')
   const module = join(backend, 'src/contexts/sales/modules/order')
   await Bun.write(join(module, 'order.contract.ts'), `${await Bun.file(join(module, 'order.contract.ts')).text()}\nexport const OrderPlaceInput = OrderCreateInput\nexport type OrderPlaceInput = z.input<typeof OrderPlaceInput>\n`)
   const code = await Bun.file(join(module, 'order.module.ts')).text()
-  await Bun.write(join(module, 'order.module.ts'), code.replace(/\n}\s*$/, '\n\n  async place(input: OrderPlaceInput): Promise<void> {}\n\n  async note(text: string): Promise<void> {}\n\n  async stats(filter: { a: string }, more: number): Promise<void> {}\n}\n'))
+  await Bun.write(join(module, 'order.module.ts'), `import type { OrderPlaceInput } from './order.contract'\n${code}`.replace(/\n}\s*$/, '\n\n  async place(input: OrderPlaceInput): Promise<void> {}\n\n  async note(text: string): Promise<void> {}\n\n  async stats(filter: { a: string }, more: number): Promise<void> {}\n}\n'))
   return backend
 }
 
 const read = (backend: string, file: string) => Bun.file(join(backend, PAGES, file)).text()
 
-describe('newt add page, region and action', () => {
-  test('a backend\'s first page makes it take pages: the kit, the JSX, its layout and its wiring; its lint, types and tests pass, and it serves it', async () => {
+describe('newt add page, region, action, dialog and form', () => {
+  test('a backend\'s first page makes it take pages: the kit, the JSX, its page, its routes, its context\'s pages and their wiring; its lint, types and tests pass, and it serves it', async () => {
     const backend = await moduleProject()
     const output = (await run(ADD_PAGE, ['sales/orders'], backend)).text
     expect(output).toStartWith([
       '  updated  package.json',
       '  updated  tsconfig.json',
-      '  created  src/contexts/sales/pages/layout.tsx',
-      '  created  src/contexts/sales/pages/orders/page.tsx',
+      '  created  src/contexts/sales/pages/orders/orders.page.tsx',
+      '  created  src/contexts/sales/pages/orders/orders.page.routes.ts',
+      '  created  src/contexts/sales/pages/sales.pages.ts',
       '  updated  src/contexts/sales/sales.context.ts',
       '',
       'Next steps:',
@@ -48,14 +50,35 @@ describe('newt add page, region and action', () => {
     expect(tsconfig.compilerOptions.jsx).toBe('react-jsx')
     expect(tsconfig.compilerOptions.jsxImportSource).toBeUndefined()
     expect(tsconfig.include).toEqual(['**/*.ts', '**/*.tsx'])
-    expect(await read(backend, 'layout.tsx')).toStartWith('/** @jsxImportSource @newt-js/html */\nimport { layout }   from \'@newt-js/core/http\'')
-    expect(await read(backend, 'layout.tsx')).toContain('<Document lang="en" title="Sales" stylesheet={stylesheet} datastar={datastar} live={live}>')
-    expect(await read(backend, 'orders/page.tsx')).toStartWith('/** @jsxImportSource @newt-js/html */\n')
+    const page = await read(backend, 'orders/orders.page.tsx')
+    expect(page).toStartWith('/** @jsxImportSource @newt-js/html */\nimport { page }     from \'@newt-js/core/http\'')
+    expect(page).toContain('export const OrdersPage = page(({ stylesheet, datastar, live }) => (\n  <Document lang="en" title="Orders" stylesheet={stylesheet} datastar={datastar} live={live}>')
+    expect(await read(backend, 'orders/orders.page.routes.ts')).toContain('export function registerOrdersPage<Path extends string>(page: HttpGroup<Path>): void {\n  page.get(\'\', OrdersPage)\n}')
+    expect(await read(backend, 'sales.pages.ts')).toContain('import { registerOrdersPage } from \'./orders/orders.page.routes\'')
+    expect(await read(backend, 'sales.pages.ts')).toContain('export function registerSalesPages(router: HttpRouter): void {\n  registerOrdersPage(router.group(\'/orders\'))\n}')
 
-    // The second, only its page: the rest takes pages already.
-    expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).toStartWith('  created  src/contexts/sales/pages/invoices/page.tsx\n\nNext steps:\n  compose it')
-    expect((await run(ADD_REGION, ['sales/orders', 'order-lines'], backend)).code).toBe(0)
-    expect(await read(backend, 'orders/order-lines.region.tsx')).toStartWith('/** @jsxImportSource @newt-js/html */\n')
+    // The second, its page, registered: the rest takes pages already.
+    expect((await run(ADD_PAGE, ['sales/invoice', '--path', '/invoices/:invoiceId'], backend)).text).toStartWith([
+      '  created  src/contexts/sales/pages/invoice/invoice.page.tsx',
+      '  created  src/contexts/sales/pages/invoice/invoice.page.routes.ts',
+      '  updated  src/contexts/sales/pages/sales.pages.ts',
+      '',
+      'Next steps:',
+      '  compose it',
+    ].join('\n'))
+    // Each one after the ones before.
+    expect(await read(backend, 'sales.pages.ts')).toContain('  registerOrdersPage(router.group(\'/orders\'))\n  registerInvoicePage(router.group(\'/invoices/:invoiceId\'))\n}')
+    // Again: there already, it changes nothing.
+    expect((await run(ADD_PAGE, ['sales/invoice', '--path', '/invoices/:invoiceId'], backend)).text).not.toContain('updated')
+    expect((await run(ADD_REGION, ['sales/orders/order-lines'], backend)).text).toStartWith('  created  src/contexts/sales/pages/orders/order-lines/order-lines.region.tsx\n  updated  src/contexts/sales/pages/orders/orders.page.routes.ts\n')
+    expect(await read(backend, 'orders/order-lines/order-lines.region.tsx')).toStartWith('/** @jsxImportSource @newt-js/html */\n')
+    expect(await read(backend, 'orders/orders.page.routes.ts')).toContain('import { OrderLinesRegion } from \'./order-lines/order-lines.region\'')
+    expect(await read(backend, 'orders/orders.page.routes.ts')).toContain('  page.get(\'\', OrdersPage)\n  page.get(\'/order-lines\', OrderLinesRegion)\n}')
+    expect((await run(ADD_DIALOG, ['sales/orders/create-order'], backend)).code).toBe(0)
+    expect(await read(backend, 'orders/create-order/create-order.dialog.tsx')).toContain('export const createOrderDialog = dialog(\'createOrderDialog\')\n\n/** The create order dialog. */\nexport function CreateOrderDialog() {')
+    expect((await run(ADD_ACTION, ['sales/orders/create-order/create-order', '--calls', 'order.create'], backend)).code).toBe(0)
+    expect((await run(ADD_FORM, ['sales/orders/create-order/order-fields', '--action', 'create-order'], backend)).code).toBe(0)
+    expect(await read(backend, 'orders/create-order/order-fields/order-fields.form.tsx')).toContain('import { CreateOrderAction } from \'../create-order.action\'')
 
     expect(await checkGenerated(backend)).toEqual([])
     // At a port of its own, which it says as it listens: no other can take it first.
@@ -75,7 +98,7 @@ describe('newt add page, region and action', () => {
       }
       const page = await (await fetch(new URL('sales/orders', url))).text()
       expect(page, said).toStartWith('<!DOCTYPE html><html lang="en"><head>')
-      expect(page).toContain('<title>Sales</title>')
+      expect(page).toContain('<title>Orders</title>')
       expect(page).toContain('<h2>Orders</h2>')
     } finally {
       server.kill()
@@ -93,7 +116,7 @@ describe('newt add page, region and action', () => {
     await Bun.write(join(backend, 'src/contexts/ws/app/app.tsx'), 'import { useState } from \'react\'\n\nexport function App() {\n  const [count] = useState(0)\n  return <main>{count}</main>\n}\n')
     const before = await Bun.file(tsconfig).text()
 
-    expect((await run(ADD_PAGE, ['sales/orders'], backend)).text).toStartWith('  updated  package.json\n  created  src/contexts/sales/pages/layout.tsx\n')
+    expect((await run(ADD_PAGE, ['sales/orders'], backend)).text).toStartWith('  updated  package.json\n  created  src/contexts/sales/pages/orders/orders.page.tsx\n')
     expect(await Bun.file(tsconfig).text()).toBe(before)
     expect(await checkGenerated(backend, { tests: false, lint: false })).toEqual([])
   }, 60_000)
@@ -108,15 +131,16 @@ describe('newt add page, region and action', () => {
     expect(await Bun.file(tsconfig).text()).toBe(JSON.stringify({ extends: './tsconfig.base.json' }, null, 2))
   })
 
-  test('the kit and the JSX at the spec the backend gives core; its layout titled with its context\'s words', async () => {
+  test('the kit and the JSX at the spec the backend gives core; its page titled with its folder\'s words, its pages named as its context', async () => {
     const backend = await moduleProject()
     expect((await run(ADD_CONTEXT, ['back-office'], backend)).code).toBe(0)
     const manifest = join(backend, 'package.json')
     const json = await Bun.file(manifest).json() as { dependencies: Record<string, string> }
     await Bun.write(manifest, JSON.stringify({ ...json, dependencies: { ...json.dependencies, '@newt-js/core': 'link:@newt-js/core' } }, null, 2))
-    expect((await run(ADD_PAGE, ['back-office/clients'], backend)).code).toBe(0)
+    expect((await run(ADD_PAGE, ['back-office/client-list'], backend)).code).toBe(0)
     expect((await Bun.file(manifest).json() as { dependencies: Record<string, string> }).dependencies).toMatchObject({ '@newt-js/html': 'link:@newt-js/html', '@newt-js/ui-basecoat': 'link:@newt-js/ui-basecoat' })
-    expect(await Bun.file(join(backend, 'src/contexts/back-office/pages/layout.tsx')).text()).toContain('title="Back office"')
+    expect(await Bun.file(join(backend, 'src/contexts/back-office/pages/client-list/client-list.page.tsx')).text()).toContain('title="Client list"')
+    expect(await Bun.file(join(backend, 'src/contexts/back-office/pages/back-office.pages.ts')).text()).toContain('export function registerBackOfficePages(router: HttpRouter): void {')
   })
 
   test('a spec of core it cannot say for the kit, newt\'s own; a folder named core, the kit\'s beside it', async () => {
@@ -148,52 +172,70 @@ describe('newt add page, region and action', () => {
     expect(report.warnings).toEqual(['tsconfig.json sets jsxImportSource to @newt-js/html, which every .tsx without a pragma of its own takes: take it out; pages say theirs, /** @jsxImportSource @newt-js/html */, and a React app takes React\'s'])
   })
 
-  test('a page at its folders\' path, composed of the kit, with its region and an action that calls one use case', async () => {
+  test('a page at its path, its params as :name, composed of the kit, with its region and actions that call one use case, each registered on its routes', async () => {
     const backend = await withPages()
 
-    expect((await run(ADD_PAGE, ['sales/orders/[id]'], backend)).code).toBe(0)
-    expect((await run(ADD_REGION, ['sales/orders/[id]', 'order-lines'], backend)).code).toBe(0)
-    expect((await run(ADD_ACTION, ['sales/orders/[id]', 'place-order', '--calls', 'order.place'], backend)).code).toBe(0)
-    expect((await run(ADD_ACTION, ['sales/orders/[id]', 'note-order', '--calls', 'order.note'], backend)).code).toBe(0)
+    expect((await run(ADD_PAGE, ['sales/order', '--path', '/orders/:orderId'], backend)).code).toBe(0)
+    expect((await run(ADD_REGION, ['sales/order/order-lines', '--path', '/lines'], backend)).code).toBe(0)
+    expect((await run(ADD_ACTION, ['sales/order/place-order', '--calls', 'order.place'], backend)).code).toBe(0)
+    expect((await run(ADD_ACTION, ['sales/order/order-lines/note-order', '--calls', 'order.note', '--path', '/note'], backend)).code).toBe(0)
 
-    const page = await read(backend, 'orders/[id]/page.tsx')
-    expect(page).toContain('import { Card } from \'@newt-js/ui-basecoat\'')
-    expect(page).toContain('<Card title="Orders">')
-    const region = await read(backend, 'orders/[id]/order-lines.region.tsx')
+    const page = await read(backend, 'order/order.page.tsx')
+    expect(page).toContain('import { Card }     from \'@newt-js/ui-basecoat\'')
+    expect(page).toContain('<Card title="Order">')
+    const region = await read(backend, 'order/order-lines/order-lines.region.tsx')
     expect(region).toContain('import { region } from \'@newt-js/core/http\'\nimport { Stack }  from \'@newt-js/ui-basecoat\'')
-    expect(region).toContain('export const OrderLines = region(\'order-lines\', {')
-    const placed = await read(backend, 'orders/[id]/place-order.action.ts')
-    expect(placed).toContain('import type { Order_Module } from \'../../../modules/order/order.module\'')
-    expect(placed).toContain('import { OrderPlaceInput }   from \'../../../modules/order/order.contract\'')
-    expect(placed).toContain('export const placeOrder = action(\n  OrderPlaceInput,\n  (input, { modules: { order } }: ActionProps<{ order: Order_Module }>) => order.place(input),\n)')
-    // A use case that takes one value: the action's schema is that value, by its name.
-    expect(await read(backend, 'orders/[id]/note-order.action.ts')).toContain('  z.object({ text: z.string() }),\n  ({ text }, { modules: { order } }: ActionProps<{ order: Order_Module }>) => order.note(text),')
+    expect(region).toContain('export const OrderLinesRegion = region(\'order-lines\', {')
+    const placed = await read(backend, 'order/place-order.action.ts')
+    expect(placed).toContain('import type { Order_Module } from \'../../modules/order/order.module\'')
+    expect(placed).toContain('import { OrderPlaceInput }   from \'../../modules/order/order.contract\'')
+    expect(placed).toContain('export const PlaceOrderAction = action(\'place-order\', {\n  input: OrderPlaceInput,\n  run: (input, { modules: { order } }: ActionProps<{ order: Order_Module }>) => order.place(input),\n})')
+    // A use case that takes one value: the action's schema is that value, by its name; beside what sends it.
+    const noted = await read(backend, 'order/order-lines/note-order.action.ts')
+    expect(noted).toContain('import type { Order_Module } from \'../../../modules/order/order.module\'')
+    expect(noted).toContain('  input: z.object({ text: z.string() }),\n  run: ({ text }, { modules: { order } }: ActionProps<{ order: Order_Module }>) => order.note(text),')
+    const routes = await read(backend, 'order/order.page.routes.ts')
+    expect(routes).toContain('  page.get(\'/lines\', OrderLinesRegion)\n')
+    expect(routes).toContain('  page.post(\'/place-order\', PlaceOrderAction)\n')
+    expect(routes).toContain('  page.post(\'/note\', NoteOrderAction)\n')
+    // At its page's own path, with /.
+    expect((await run(ADD_ACTION, ['sales/order/edit-order', '--calls', 'order.note', '--path', '/'], backend)).code).toBe(0)
+    expect(await read(backend, 'order/order.page.routes.ts')).toContain('  page.post(\'\', EditOrderAction)\n')
+    expect(routes).toContain('import { NoteOrderAction }  from \'./order-lines/note-order.action\'')
+    expect(routes).toContain('import { PlaceOrderAction } from \'./place-order.action\'')
     // One that takes what no action sends as it is: it says so, and writes nothing.
-    expect((await run(ADD_ACTION, ['sales/orders/[id]', 'stats', '--calls', 'order.stats'], backend)).text).toStartWith('Order_Module.stats takes 2 inputs, which an action cannot send as it is')
-    expect(await Bun.file(join(backend, PAGES, 'orders/[id]/stats.action.ts')).exists()).toBe(false)
-  })
+    expect((await run(ADD_ACTION, ['sales/order/stats', '--calls', 'order.stats'], backend)).text).toStartWith('Order_Module.stats takes 2 inputs, which an action cannot send as it is')
+    expect(await Bun.file(join(backend, PAGES, 'order/stats.action.ts')).exists()).toBe(false)
+    // Its types: its module's use cases, written here, are no module's as its lint wants them.
+    expect(await checkGenerated(backend, { tests: false, lint: false })).toEqual([])
+  }, 60_000)
 
-  test('its first page, at its context\'s root; and a page links to another by its path, with no file of paths', async () => {
+  test('a page at its context\'s root; and a page links to another by its path, with no file of paths', async () => {
     const backend = await withPages()
 
-    expect((await run(ADD_PAGE, ['sales'], backend)).code).toBe(0)
-    expect(await read(backend, 'page.tsx')).toContain('<Card title="Home">')
-    const added = await run(ADD_PAGE, ['sales/orders/[id]'], backend)
+    expect((await run(ADD_PAGE, ['sales/home', '--path', '/'], backend)).code).toBe(0)
+    expect(await read(backend, 'home/home.page.tsx')).toContain('<Card title="Home">')
+    expect(await read(backend, 'sales.pages.ts')).toContain('  registerHomePage(router.group(\'\'))\n')
+    const added = await run(ADD_PAGE, ['sales/order', '--path', '/orders/:id'], backend)
     expect(added.code).toBe(0)
     expect(added.text).toContain('link to it with its path as a string under its site\'s app path, which newt cannot read here (siteOf\'s is /sales unless SALES_HOST or SALES_APP say otherwise): `/orders/${id}`')
     expect(await Bun.file(join(backend, PAGES, 'pages.gen.ts')).exists()).toBe(false)
   })
 
-  test('says what is wrong: no pages, a folder that is not one, a module or a use case that is not there', async () => {
+  test('says what is wrong: no page, a folder or a path that is not one, a module, a use case or an action that is not there', async () => {
     const backend = await withPages()
-    expect((await run(ADD_REGION, ['sales/orders', 'order-lines'], backend)).text).toBe('orders has no page.tsx: add it first with newt add page sales/orders')
+    expect((await run(ADD_REGION, ['sales/orders/order-lines'], backend)).text).toBe('orders is no page: it has no orders.page.routes.ts; add it first with newt add page sales/orders')
     expect((await run(ADD_PAGE, ['sales/orders'], backend)).code).toBe(0)
     expect((await run(ADD_PAGE, ['shop/orders'], backend)).text).toBe('The backend has no context shop: add it with newt add context shop')
     expect((await run(ADD_PAGE, ['sales/Orders'], backend)).text).toStartWith('\'Orders\' cannot be a folder of pages')
-    expect((await run(ADD_REGION, ['sales/orders', 'OrderLines'], backend)).text).toStartWith('\'OrderLines\' cannot name a region')
-    expect((await run(ADD_ACTION, ['sales/orders', 'pay'], backend)).text).toStartWith('newt add action needs --calls <module>.<useCase>')
-    expect((await run(ADD_ACTION, ['sales/orders', 'pay', '--calls', 'invoice.pay'], backend)).text).toBe('The context has no module invoice: order')
-    expect((await run(ADD_ACTION, ['sales/orders', 'pay', '--calls', 'order.pay'], backend)).text).toBe('Order_Module has no use case pay: add it with newt add use-case')
+    expect((await run(ADD_PAGE, ['sales/orders/order'], backend)).text).toStartWith('newt add page takes the context and the page')
+    expect((await run(ADD_PAGE, ['sales/order', '--path', '/orders/'], backend)).text).toStartWith('\'/orders/\' cannot be a page\'s path')
+    expect((await run(ADD_REGION, ['sales/orders'], backend)).text).toStartWith('newt add region takes the context, the page and the region\'s folder')
+    expect((await run(ADD_REGION, ['sales/orders/order-lines', '--path', 'lines'], backend)).text).toStartWith('\'lines\' cannot be a route of a page\'s')
+    expect((await run(ADD_ACTION, ['sales/orders/pay'], backend)).text).toStartWith('newt add action needs --calls <module>.<useCase>')
+    expect((await run(ADD_ACTION, ['sales/orders/pay', '--calls', 'invoice.pay'], backend)).text).toBe('The context has no module invoice: order')
+    expect((await run(ADD_ACTION, ['sales/orders/pay', '--calls', 'order.pay'], backend)).text).toBe('Order_Module has no use case pay: add it with newt add use-case')
+    expect((await run(ADD_FORM, ['sales/orders/pay-form', '--action', 'pay'], backend)).text).toBe('orders/pay-form has no pay.action.ts in its folder nor in one above it: add it first with newt add action sales/orders/pay-form/pay --calls <module>.<useCase>')
   })
 
   test('its context\'s first page wires its pages into its open, once; a second page, or pages wired by hand, leave it as it is', async () => {
@@ -203,26 +245,53 @@ describe('newt add page, region and action', () => {
 
     expect((await run(ADD_PAGE, ['sales/orders'], backend)).text).toContain('updated  src/contexts/sales/sales.context.ts')
     const wired = await Bun.file(context).text()
-    expect(wired).toContain('import { pagesAt }        from \'@newt-js/core/http\'')
-    expect(wired).toContain('import { basecoat }       from \'@newt-js/ui-basecoat\'')
+    expect(wired).toContain('import { pagesAt }            from \'@newt-js/core/http\'')
+    expect(wired).toContain('import { basecoat }           from \'@newt-js/ui-basecoat\'')
     expect(wired).toContain('const MIGRATIONS_FOLDER = join(import.meta.dir, \'migrations\')\nconst PAGES_FOLDER = join(import.meta.dir, \'pages\')\n')
-    expect(wired).toContain('    const context = Sales_Context.initialize(base)\n    context.base.pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: basecoat, context, authenticate })\n    return context\n')
+    expect(wired).toContain('import { registerSalesPages } from \'./pages/sales.pages\'')
+    expect(wired).toContain('    const context = Sales_Context.initialize(base)\n    const pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: basecoat, context, authenticate })\n    registerSalesPages(pages)\n    context.base.pages = pages\n    return context\n')
 
     expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).not.toContain('sales.context.ts')
     expect(await Bun.file(context).text()).toBe(wired)
 
-    // Wired by hand, in its own words: newt sees pagesAt, and adds nothing.
-    const byHand = before.replace('    return context', '    base.pages = await pagesAt(join(import.meta.dir, \'pages\'), \'/sales\', { context })\n    return context')
+    // Wired by hand, in its own words: newt sees pagesAt and its registration, and adds nothing.
+    const byHand = before.replace('    return context', '    base.pages = await pagesAt(join(import.meta.dir, \'pages\'), \'/sales\', { context })\n    registerSalesPages(base.pages)\n    return context')
     await Bun.write(context, byHand)
     expect((await run(ADD_PAGE, ['sales/customers'], backend)).code).toBe(0)
     expect(await Bun.file(context).text()).toBe(byHand)
+  })
+
+  test('a page goes behind the guard every page is behind; where newt cannot tell which, on the router, and it says it is guarded by none', async () => {
+    const backend = await withPages()
+    expect((await run(ADD_PAGE, ['sales/orders'], backend)).code).toBe(0)
+    const file = join(backend, PAGES, 'sales.pages.ts')
+    const plain = await Bun.file(file).text()
+    const guarded = plain
+      .replace('export function registerSalesPages', 'const signedIn = guard(() => undefined)\n\nexport function registerSalesPages')
+      .replace('  registerOrdersPage(router.group(\'/orders\'))', '  const app = router.group(\'\', { middleware: signedIn })\n  registerOrdersPage(app.group(\'/orders\'))')
+    await Bun.write(file, guarded)
+
+    const inside = await run(ADD_PAGE, ['sales/invoices'], backend)
+    expect(inside.text).toContain('it is behind the guard of app, as the other pages')
+    expect(await Bun.file(file).text()).toContain('  registerOrdersPage(app.group(\'/orders\'))\n  registerInvoicesPage(app.group(\'/invoices\'))\n}')
+
+    // A group of its own path: the page under it, at its path under the group's.
+    await Bun.write(file, guarded.replace('router.group(\'\', { middleware: signedIn })', 'router.group(\'/admin\', { middleware: signedIn })').replace('app.group(\'/orders\')', 'app.group(\'/orders\')'))
+    expect((await run(ADD_PAGE, ['sales/users', '--path', '/admin/users'], backend)).code).toBe(0)
+    expect(await Bun.file(file).text()).toContain('  registerUsersPage(app.group(\'/users\'))\n')
+
+    // A page outside the guard already: newt cannot tell, and says so.
+    await Bun.write(file, guarded.replace('  registerOrdersPage(app.group', '  registerHomePage(router.group(\'\'))\n  registerOrdersPage(app.group'))
+    const outside = JSON.parse((await run(ADD_PAGE, ['sales/customers', '--json'], backend)).text) as { warnings: string[] }
+    expect(outside.warnings).toEqual(['src/contexts/sales/pages/sales.pages.ts registers its pages in a way newt cannot tell is behind a guard or not, so newt registered registerCustomersPage on router, guarded by none: anyone may open it. If not anyone may, move its line into the group of its guard, as app.group(\'/customers\') under const app = router.group(\'\', { middleware: signedIn })'])
+    expect(await Bun.file(file).text()).toContain('  registerCustomersPage(router.group(\'/customers\'))\n}')
   })
 
   test('a context with an app or files at its site\'s app path has no pages: add page, region and action refuse, and write nothing', async () => {
     const backend = await withPages()
     expect((await run(ADD_PAGE, ['sales/orders'], backend)).code).toBe(0)
     const context = join(backend, 'src/contexts/sales/sales.context.ts')
-    const plain = (await Bun.file(context).text()).replace(/\n {4}context\.base\.pages = .*/, '')
+    const plain = (await Bun.file(context).text()).replace(/\n {4}const pages = .*\n.*\n.*/, '')
     const refused = 'sales serves an app or files at its site\'s app path, or newt cannot read where: that path takes its pages or one of them, never both; give them a path of their own, as { path: \'/spa\', … }'
     // In the call, and in the options it is given; never its site's app path, nor an app at a path of its own.
     const withApp = plain.replace('      site,\n', '      site,\n      apps: [{ path: \'/\', app: join(import.meta.dir, \'../../../dist/sales\') }],\n')
@@ -231,9 +300,9 @@ describe('newt add page, region and action', () => {
     for (const code of [withApp, byOptions]) {
       await Bun.write(context, code)
       expect((await run(ADD_PAGE, ['sales/invoices'], backend)).text).toBe(refused)
-      expect((await run(ADD_REGION, ['sales/orders', 'order-lines'], backend)).text).toBe(refused)
-      expect((await run(ADD_ACTION, ['sales/orders', 'place-order', '--calls', 'order.place'], backend)).text).toBe(refused)
-      expect(await Bun.file(join(backend, PAGES, 'invoices/page.tsx')).exists()).toBe(false)
+      expect((await run(ADD_REGION, ['sales/orders/order-lines'], backend)).text).toBe(refused)
+      expect((await run(ADD_ACTION, ['sales/orders/place-order', '--calls', 'order.place'], backend)).text).toBe(refused)
+      expect(await Bun.file(join(backend, PAGES, 'invoices/invoices.page.tsx')).exists()).toBe(false)
       expect(await Bun.file(context).text()).toBe(code)
     }
     // A context written before: its storage given as files.

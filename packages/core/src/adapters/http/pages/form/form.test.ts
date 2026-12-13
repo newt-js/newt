@@ -1,19 +1,19 @@
-import { describe }           from 'bun:test'
-import { expect }             from 'bun:test'
-import { test }               from 'bun:test'
-import { z }                  from 'zod'
+import { describe }          from 'bun:test'
+import { expect }            from 'bun:test'
+import { test }              from 'bun:test'
+import { z }                 from 'zod'
 // --------------------------------------------------------
-import { ConflictError }      from '../../../../domain/errors/errors'
-import { UnauthorizedError }  from '../../../../domain/errors/errors'
-import { ValidationError }    from '../../../../domain/errors/errors'
-import { action }             from '../action/action'
-import { actionServedAt }     from '../action/action'
-import { definitionOfAction } from '../action/action'
-import { FieldError }         from './form'
-import { Form }               from './form'
-import { errorEvents }        from './form'
-import { errorsOf }           from './form'
-import { fieldsOf }           from './form'
+import { ConflictError }     from '../../../../domain/errors/errors'
+import { UnauthorizedError } from '../../../../domain/errors/errors'
+import { ValidationError }   from '../../../../domain/errors/errors'
+import { action }            from '../action/action'
+import { pagesAt }           from '../pages-at/pages-at'
+import { FieldError }        from './form'
+import { Form }              from './form'
+import { cssString }         from './form'
+import { errorEvents }       from './form'
+import { errorsOf }          from './form'
+import { fieldsOf }          from './form'
 
 const Create = z.object({ kind: z.enum(['person', 'organization']), name: z.string().trim().min(1) })
 
@@ -39,20 +39,27 @@ class SignInAgain extends UnauthorizedError {
 }
 
 describe('Form', () => {
-  test('a form posts to its action through Datastar, with an id from its path and an alert of its own at its end', async () => {
-    const create = action(Create, () => undefined)
-    actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
+  test('a form posts to its action through Datastar, with an id from its name and an alert of its own at its end', async () => {
+    const create = action('create-contact', { input: Create, run: () => undefined })
+    ;(await pagesAt(import.meta.dir, '')).post('/contacts', create)
     const done = encodeURIComponent('{"createContact":{}}')
 
     expect((await Form({ action: create, children: 'fields' })).toString()).toBe(
-      `<form id="form-contacts-create-contact-createContact" data-signals:create-contact="{}" data-on:submit__prevent="@post(&#39;/_newt/actions/contacts/create-contact/createContact?form&amp;done=${done}&#39;)">`
+      `<form id="form-create-contact" data-signals:create-contact="{}" data-on:submit__prevent="@post(&#39;/contacts?form&amp;done=${done}&#39;)">`
       + 'fields<p role="alert" data-error-for="_form"><span></span></p></form>',
     )
   })
 
+  test('the params of its action\'s path are those it is given', async () => {
+    const rename = action('rename-contact', { input: Create, run: () => undefined })
+    ;(await pagesAt(import.meta.dir, '')).post('/contacts/:contactId/rename', rename)
+
+    expect((await Form({ action: rename, params: { contactId: 'c-1' }, children: '' })).toString()).toContain('@post(&#39;/contacts/c-1/rename?form')
+  })
+
   test('its signals are its own, under its action\'s name; done, they go back to what they started with, and the page takes the rest', async () => {
-    const create = action(Create, () => undefined)
-    actionServedAt(definitionOfAction(create), '/_newt/actions/contacts/create-contact/createContact')
+    const create = action('create-contact', { input: Create, run: () => undefined })
+    ;(await pagesAt(import.meta.dir, '')).post('/contacts', create)
     const form = (await Form({ action: create, initial: { kind: 'person', name: '' }, done: { creating: false }, children: '' })).toString()
 
     expect(form).toContain('data-signals:create-contact="{&quot;kind&quot;:&quot;person&quot;,&quot;name&quot;:&quot;&quot;}"')
@@ -66,6 +73,14 @@ describe('Form', () => {
 })
 
 describe('the errors of a form', () => {
+  test('a field\'s name, whatever it holds, never ends its selector nor its line of the event', async () => {
+    const [painted] = await errorEvents('form-a', ['a"b]\nc\\d'], new Map())
+    const selector = painted!.split('\n').find(line => line.startsWith('data: selector '))!
+    expect(selector).toBe('data: selector #form-a [data-error-for="a\\"b]\\a c\\\\d"]')
+    expect(painted!.split('\n').filter(line => line.startsWith('data: '))).toHaveLength(3)
+    expect(cssString('plain-name')).toBe('plain-name')
+  })
+
   test('each issue of a ZodError is the error of its field, the first one only; one of no field, of the form', () => {
     const refused = Create.extend({ name: z.string().min(3).max(4) }).refine(() => false, 'Never').safeParse({ kind: 'robot', name: '' })
 

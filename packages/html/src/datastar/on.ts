@@ -47,7 +47,7 @@ export function on(event: string, expression: string, modifiers: OnModifiers = {
  *
  * ```tsx
  * <Row {...onIntersect(refresh(ContactRows, { append: true, input: { cursor } }))} />
- * // <tr data-on-intersect__once="@get('/_newt/regions/contact-rows?append&input=…')">
+ * // <tr data-on-intersect__once="@get('/contacts/rows?append&input=…')">
  * ```
  */
 export function onIntersect(expression: string, { once = true }: { once?: boolean } = {}): { [name: `data-on-intersect${string}`]: string } {

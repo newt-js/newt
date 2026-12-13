@@ -261,7 +261,7 @@ export function importsOf(check: (node: TSESTree.Node, specifier: string) => voi
 
 /**
  * Whether a file is one of a context's pages, as `pagesAt` reads them: anything under a `pages/` folder of a context,
- * `src/contexts/ws/pages/contacts/page.tsx`.
+ * `src/contexts/ws/pages/contacts/contacts.page.tsx`.
  */
 export function inPages(file: string): boolean {
   return /\/contexts\/[^/]+\/pages\//.test(slashed(file))

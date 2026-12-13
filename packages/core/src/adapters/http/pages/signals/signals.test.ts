@@ -1,28 +1,22 @@
-import { describe }           from 'bun:test'
-import { expect }             from 'bun:test'
-import { test }               from 'bun:test'
-import { z }                  from 'zod'
+import { describe }        from 'bun:test'
+import { expect }          from 'bun:test'
+import { test }            from 'bun:test'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { action }             from '../action/action'
-import { actionServedAt }     from '../action/action'
-import { definitionOfAction } from '../action/action'
-import { definitionOf }       from '../region/region'
-import { region }             from '../region/region'
-import { servedAt }           from '../region/region'
-import type { SignalPath }    from './signals'
-import { field }              from './signals'
-import { set }                from './signals'
-import { signal }             from './signals'
+import { action }          from '../action/action'
+import { region }          from '../region/region'
+import type { SignalPath } from './signals'
+import { field }           from './signals'
+import { set }             from './signals'
+import { signal }          from './signals'
 
-const createContact = action(z.object({ kind: z.enum(['person', 'organization']), name: z.string() }), () => undefined)
-actionServedAt(definitionOfAction(createContact), '/_newt/actions/contacts/create-contact/createContact')
+const createContact = action('create-contact', { input: z.object({ kind: z.enum(['person', 'organization']), name: z.string() }), run: () => undefined })
 const Rows = region('rows', {
   signals: z.object({ search: z.string().default(''), archived: z.boolean().default(false) }),
   render: () => {
     throw new Error('not painted')
   },
 })
-servedAt(definitionOf(Rows), '/_newt/regions/rows')
 
 describe('signals', () => {
   test('a region\'s signals are the page\'s; an action\'s, under its form\'s name', () => {

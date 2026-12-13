@@ -17,6 +17,8 @@ export const FORM_ERROR = '_form'
 export type FormProps<A extends AnyAction = AnyAction> = {
   /** The action it calls when sent, with its signals: those under its name, `$createContact.name`. */
   action: A
+  /** The values of its action's `:params`, over the page's own: `{ contactId }`. */
+  params?: Record<string, string>
   /**
    * What its fields start with, and go back to once its action is done: `{ kind: null, name: '' }`. Null is none yet:
    * Datastar has no such signal, until a field or a button sets it.
@@ -35,7 +37,7 @@ export type FormProps<A extends AnyAction = AnyAction> = {
  * action is painted where it belongs: each issue in the <FieldError> of its field, any other at the end of the form.
  * It has no look of its own: its fields are the page's.
  */
-export async function Form<A extends AnyAction>({ action, initial = {}, done = {}, children, ...attributes }: FormProps<A>): Promise<Html> {
+export async function Form<A extends AnyAction>({ action, params, initial = {}, done = {}, children, ...attributes }: FormProps<A>): Promise<Html> {
   const { jsx } = await import('@newt-js/html/jsx-runtime')
   const name = signalsNameOf(action)
   return jsx('form', {
@@ -43,7 +45,7 @@ export async function Form<A extends AnyAction>({ action, initial = {}, done = {
     'id': formIdOf(action),
     // After a colon in kebab-case, which Datastar turns back into its name: HTML would lower one in camelCase.
     [`data-signals:${kebabOf(name)}`]: JSON.stringify(initial),
-    'data-on:submit__prevent': post(action, { form: true, done: { [name]: initial, ...done } }),
+    'data-on:submit__prevent': post(action, { ...params ? { params } : {}, form: true, done: { [name]: initial, ...done } }),
     'children': [children, FieldError({ name: FORM_ERROR })],
   })
 }
@@ -98,6 +100,11 @@ export function fieldsOf(input: z.ZodType): string[] {
   return 'shape' in input && typeof input.shape === 'object' && input.shape !== null ? Object.keys(input.shape) : []
 }
 
+/** A value as a CSS string holds it, between double quotes: its `"` and `\` escaped, its line breaks too, as CSS escapes them. */
+export function cssString(value: string): string {
+  return value.replace(/["\\]/g, '\\$&').replace(/[\r\n\f]/g, char => `\\${char.charCodeAt(0).toString(16)} `)
+}
+
 /**
  * The events that paint a form's errors: each message in the alert of its field, and every other alert of the form
  * emptied, so an error fixed goes away. With no errors, every alert emptied.
@@ -106,6 +113,6 @@ export async function errorEvents(formId: string, fields: string[], errors: Map<
   const { escape } = await import('@newt-js/html')
   return [...new Set([...fields, ...errors.keys(), FORM_ERROR])].map(field => patchElements(
     `<span>${escape(errors.get(field) ?? '')}</span>`,
-    { selector: `#${formId} [data-error-for="${field}"]`, mode: 'inner' },
+    { selector: `#${formId} [data-error-for="${cssString(field)}"]`, mode: 'inner' },
   ))
 }

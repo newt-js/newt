@@ -21,7 +21,8 @@ export type RemoveUnchangedChange = { action: 'remove-unchanged', path: string, 
 
 export type CompleteEnvChange = { action: 'complete-env', path: string, variables: Record<string, string> }
 
-export type InsertLinesChange = { action: 'insert-lines', path: string, anchor: string, position: 'before' | 'after', lines: string[], imports: string[] }
+/** Lines put before or after an anchor; `end`, at the end of the block the anchor opens with its last `{`. */
+export type InsertLinesChange = { action: 'insert-lines', path: string, anchor: string, position: 'before' | 'after' | 'end', lines: string[], imports: string[] }
 
 export type ReplaceLineChange = { action: 'replace-line', path: string, line: string, with: string, imports: string[] }
 
@@ -127,10 +128,27 @@ export async function insertLines({ path, anchor, position, lines, imports }: In
   }
   const block = lines.join('\n')
   const end = text.indexOf('\n', tokens[found + anchored.length - 1]!.end)
-  const at = position === 'before' ? text.lastIndexOf('\n', tokens[found]!.start - 1) + 1 : end === -1 ? text.length : end
-  const inserted = held ? text : spliced(text, at, at, position === 'before' ? `${block}\n` : `\n${block}`)
+  const closing = position === 'end' ? closingOf(tokens, found + anchored.length - 1) : -1
+  if (position === 'end' && closing === -1) {
+    return notAsWritten(`${path} is not as newt wrote it, so newt did not change it: add ${[...imports, ...lines.map(line => line.trim())].join('; ')}`)
+  }
+  const at = position === 'before' ? text.lastIndexOf('\n', tokens[found]!.start - 1) + 1
+    : position === 'end' ? text.lastIndexOf('\n', tokens[closing]!.start - 1) + 1
+      : end === -1 ? text.length : end
+  const inserted = held ? text : spliced(text, at, at, position === 'after' ? `\n${block}` : `${block}\n`)
   await files.write(path, addedImports(inserted, imports))
   return UPDATED
+}
+
+/** The `}` that closes the `{` at `open`, by the tokens between them; -1 when there is none, or `open` is no `{`. */
+function closingOf(tokens: { text: string }[], open: number): number {
+  if (tokens[open]?.text !== '{') return -1
+  let depth = 0
+  for (let at = open; at < tokens.length; at++) {
+    if (tokens[at]!.text === '{') depth++
+    if (tokens[at]!.text === '}' && --depth === 0) return at
+  }
+  return -1
 }
 
 /** Replaces a piece of code of a file, compared whatever its format, adding its imports; where that piece is not, it changes nothing and says what to write. */

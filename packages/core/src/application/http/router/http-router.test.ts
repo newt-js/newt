@@ -74,6 +74,14 @@ describe('HttpRouter', () => {
     expect(await status(call(router, '/api/other'))).toBe(404)
   })
 
+  test('with no prefix, a route at \'\', as a group\'s at \'\', is the root', async () => {
+    const router = new HttpRouter({ prefix: '', public: true })
+    router.group('').group('').get('', own('GET'))
+
+    expect(await json(call(router, '/'))).toEqual({ method: 'GET' })
+    expect(() => router.get('/', own('GET'))).toThrow('Route GET / is registered twice')
+  })
+
   test('a method a path does not have is a 405 that lists those it has, OPTIONS too', async () => {
     const router = new HttpRouter({ public: true })
     router.get('/things', own('GET'))

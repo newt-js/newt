@@ -8,7 +8,7 @@ import { asRule }          from '../../testing/testing'
 import { tester }          from '../../testing/testing'
 import { pageComposition } from './page-composition'
 
-const PAGE = '/repo/src/contexts/ws/pages/contacts/page.tsx'
+const PAGE = '/repo/src/contexts/ws/pages/contacts/contacts.page.tsx'
 
 /** A page whose folder holds a stylesheet of its own. */
 const STYLED = join(mkdtempSync(join(tmpdir(), 'newt-composition-')), 'src/contexts/ws/pages/contacts')
@@ -37,6 +37,6 @@ tester.run('page-composition', asRule(pageComposition), {
     { code: '<Stack>{raw(\'<b>a</b>\')}</Stack>', filename: PAGE, errors: [{ messageId: 'rawHtml', data: { call: 'raw(…)' } }] },
     { code: 'import "./contacts.css"', filename: PAGE, errors: [{ messageId: 'stylesheet', data: { source: './contacts.css' } }] },
     { code: 'import "basecoat-css/all"', filename: PAGE, errors: [{ messageId: 'basecoat' }] },
-    { code: 'export const a = 1', filename: join(STYLED, 'page.tsx'), errors: [{ messageId: 'cssFile', data: { file: 'contacts.css' } }] },
+    { code: 'export const a = 1', filename: join(STYLED, 'contacts.page.tsx'), errors: [{ messageId: 'cssFile', data: { file: 'contacts.css' } }] },
   ],
 })

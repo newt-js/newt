@@ -1,19 +1,29 @@
 import type { Html }           from '@newt-js/html'
+import { urlLiteral }          from '@newt-js/html'
 import { z }                   from 'zod'
 // --------------------------------------------------------
+import { MalformedBody }       from '../../../../application/http/errors'
+import type { HttpRoute }      from '../../../../application/http/router/route-options'
+import type { RouteAt }        from '../../../../application/http/router/route-options'
+import { TO_ROUTE }            from '../../../../application/http/router/route-options'
 import type { PublishedEvent } from '../../../../domain/events/event/event-record'
 import { INPUT }               from '../action/action'
+import { inputOf }             from '../action/action'
 import { queryValueOf }        from '../action/action'
 import type { PatchMode }      from '../datastar-events/datastar-events'
 import { REPAINT }             from '../datastar-events/datastar-events'
+import { eventStream }         from '../datastar-events/datastar-events'
+import { patchElements }       from '../datastar-events/datastar-events'
 import { ITEM_KEY }            from '../live/live'
-import type { LivePage }       from '../live/live'
 import { currentPage }         from '../page-scope/page-scope'
 import type { PageModules }    from '../page/page'
 import type { PageProps }      from '../page/page'
+import { filled }              from '../pages-setup/pages-setup'
+import { setupAt }             from '../pages-setup/pages-setup'
+import { takeName }            from '../pages-setup/pages-setup'
 
-/** What a region's render is given beside its signals: the modules of its context, who asks, and the request. */
-export type RegionProps<Modules = PageModules> = Pick<PageProps<Modules>, 'modules' | 'actor' | 'request'> & {
+/** What a region's render is given beside its signals: the modules of its context, who asks, the request and its params. */
+export type RegionProps<Modules = PageModules> = Pick<PageProps<Modules>, 'modules' | 'actor' | 'request' | 'params'> & {
   /**
    * The key of the one item it is asked to paint alone, as an event said it: it paints that one, as it would paint it
    * among the rest, or none, if it is not one of those it shows. Undefined, painted whole.
@@ -72,8 +82,14 @@ export type RegionDefinition = {
 
 const DEFINITION: unique symbol = Symbol('newt.region')
 
-/** A region, as a component: `<ContactRows />` paints it in a page, with its signals as they start. */
-export type Region<S extends Signals = Signals> = ((props: Partial<z.input<S>>) => Promise<Html>) & { readonly [DEFINITION]: RegionDefinition }
+/**
+ * A region, as a component: `<ContactRows />` paints it in a page, with its signals as they start. Registered as a GET
+ * on the pages' router, `page.get('/rows', ContactRowsRegion)`, it is painted again there, on its own.
+ */
+export type Region<S extends Signals = Signals> = ((props: Partial<z.input<S>>) => Promise<Html>) & {
+  readonly [DEFINITION]: RegionDefinition
+  readonly [TO_ROUTE]: (at: RouteAt) => HttpRoute
+}
 
 /** Its name is its id and part of its path: lower case, with hyphens. */
 const NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
@@ -83,7 +99,8 @@ const OPENING = /^<([a-zA-Z][\w-]*)((?:\s[^>]*)?)>/
 
 /**
  * A region: a piece of a page with a name, painted again on its own, without painting the page. newt gives the element
- * it paints the name as its id, and an endpoint that paints it again: a page never writes either.
+ * it paints the name as its id. Registered with get on the pages' router, it is painted again at that path, behind the
+ * middleware of its group, and by the events it names in every page open that shows it: a page never writes either.
  */
 export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModules>(name: string, { signals, on = [], url = false, render }: RegionOptions<S, Modules>): Region<S> {
   const always: RepaintsOn = () => true
@@ -109,7 +126,74 @@ export function region<S extends Signals = z.ZodObject<{}>, Modules = PageModule
     // What its page gives it stays: painted again on its own, it asks for itself with it.
     return paintRegion(definition, { ...fromUrl(definition, page.request), ...values }, page, values)
   }
-  return Object.assign(component, { [DEFINITION]: definition })
+  const toRoute = (at: RouteAt): HttpRoute => {
+    if (at.method !== 'GET') {
+      throw new Error(`The region ${name} is painted again by a GET, but it is registered at ${at.method} ${at.path || '/'}: register it with get`)
+    }
+    const setup = setupAt(at, `The region ${name}`)
+    takeName(setup, name, `the region at ${at.path || '/'}`)
+    endpoints.set(definition, at.path)
+    // Painted again, in every page open that shows it, once its context publishes an event it names. Once per router
+    // it is registered on, as a context makes its pages once: a router made again for the same context, as a test may,
+    // subscribes again, and what the older one hears it repaints in its own pages open, none.
+    for (const [event, which] of definition.on) {
+      if (!setup.context) {
+        throw new Error(`The region ${name} is painted again on ${event}, but its pages were given no context: pagesAt(…, { context })`)
+      }
+      setup.context.base.bus.subscribe(event, published => setup.live.repaint(name, ({ path, props: { params, actor } }) => which(published, { path, params, actor })))
+    }
+    return request => answerRegion(definition, request)
+  }
+  return Object.assign(component, { [DEFINITION]: definition, [TO_ROUTE]: toRoute })
+}
+
+/**
+ * A region painted on its own, as Datastar asks for it: whole, for Datastar to put where its id is; one item alone;
+ * or what is inside it, added at the end of the one in the page.
+ */
+async function answerRegion(definition: RegionDefinition, request: Request): Promise<Response> {
+  const { name } = definition
+  const props = currentPage()!
+  const url = new URL(request.url)
+  // An item's key, and the token of the row that asks for more, name elements: as an id, or a 400.
+  const key = url.searchParams.get(KEY) ?? undefined
+  const more = url.searchParams.get(APPEND) || undefined
+  for (const each of [key, more]) {
+    if (each !== undefined && !ITEM_KEY.test(each)) {
+      throw new MalformedBody(new Error('An item\'s key holds only letters, digits, hyphens and underscores'))
+    }
+  }
+  // The page's signals, and over them, for this request alone, what its page gave it and what it knew as it painted it.
+  const sent = signalsOf(url)
+  const given = url.searchParams.has(INPUT) || url.searchParams.has(PIN)
+    ? { ...typeof sent === 'object' && sent !== null ? sent : {}, ...inputOf(url, PIN), ...inputOf(url) }
+    : sent
+  // Painted whole, what its page gave it stays, for the next time.
+  const whole = key === undefined && !url.searchParams.has(APPEND)
+  const painted = (await paintRegion(definition, given, { ...props, key }, whole ? inputOf(url, PIN) : {})).toString()
+  if (key !== undefined) {
+    return eventStream(...itemEvents(name, key, painted, url.searchParams.has(PRESENT), patchElements))
+  }
+  // The next page of a list that grows: in place of the row that asked for it, if it is still there.
+  if (more) {
+    return eventStream(patchElements(insideOf(painted, name), { selector: `#${name} > [${MORE}="${more}"]`, mode: 'replace' }))
+  }
+  return url.searchParams.has(APPEND)
+    ? eventStream(patchElements(insideOf(painted, name), { selector: `#${name}`, mode: 'append' }))
+    : eventStream(patchElements(painted))
+}
+
+/** The signals Datastar sends with a GET, as JSON in its `datastar` parameter: none, without it. */
+function signalsOf(url: URL): unknown {
+  const sent = url.searchParams.get('datastar')
+  if (sent === null) {
+    return {}
+  }
+  try {
+    return JSON.parse(sent)
+  } catch (error) {
+    throw new MalformedBody(error)
+  }
 }
 
 /** Whether a value a file exports is a region. */
@@ -128,13 +212,13 @@ export function definitionOf(region: Region): RegionDefinition {
  * it, `pinned`, as `<ContactSheet contactId={…} />` does, over the page's signals: kept on its element, as data-pinned.
  */
 export async function paintRegion(definition: RegionDefinition, given: unknown, props: RegionProps, pinned: Record<string, unknown> = {}): Promise<Html> {
-  const { modules, actor, request, key } = props
+  const { modules, actor, request, params, key } = props
   const { name, signals, on, url, render } = definition
   const parsed = signals.parse(given)
   if (url.length > 0) {
     keptInUrl(props, definition, parsed)
   }
-  const painted = (await render(parsed, { modules, actor, request, key })).toString().trimStart()
+  const painted = (await render(parsed, { modules, actor, request, params, key })).toString().trimStart()
   const opening = OPENING.exec(painted)
   if (!opening) {
     throw new Error(`The region ${name} paints no element: it paints one, as <tbody>…</tbody>, which is given its id`)
@@ -144,25 +228,38 @@ export async function paintRegion(definition: RegionDefinition, given: unknown, 
   }
   // Imported here: @newt-js/html is a dependency, loaded only as a backend with pages runs.
   const { Html } = await import('@newt-js/html')
-  const endpoint = endpoints.get(definition)
+  const endpoint = endpointOf(definition, params)
   // Its items, each by its key: the one an event names is asked for alone, and said whether the page has it. With no
   // other, all of it: empty, it says so as it does, and its last one taken away, it says it is empty.
   // What its page gave it, kept on its element: what it asks for itself with, live or refreshed.
   const pins = Object.keys(pinned).length > 0 ? ` ${PINNED}="&amp;${PIN}=${queryValueOf(pinned)}"` : ''
-  const one = `'&amp;${KEY}=' + evt.detail.key + (el.querySelector('[${ITEM}=&quot;' + evt.detail.key + '&quot;]') ? '&amp;${PRESENT}' : '')`
-  const other = `el.querySelector('[${ITEM}]:not([${ITEM}=&quot;' + evt.detail.key + '&quot;])')`
-  const listening = on.length > 0 && endpoint !== undefined
-    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get('${endpoint}?' + (el.dataset.pinned ?? '') + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
+  // Its key, whatever it holds, escaped as the URL's and as the selector's: no key ends either.
+  const one = `'&amp;${KEY}=' + encodeURIComponent(evt.detail.key) + (el.querySelector('[${ITEM}=&quot;' + CSS.escape(evt.detail.key) + '&quot;]') ? '&amp;${PRESENT}' : '')`
+  const other = `el.querySelector('[${ITEM}]:not([${ITEM}=&quot;' + CSS.escape(evt.detail.key) + '&quot;])')`
+  const listening = on.length > 0
+    ? ` data-on:${REPAINT}__window="evt.detail.region === '${name}' &amp;&amp; @get(${urlLiteral(`${endpoint}?`).replaceAll('&', '&amp;')} + (el.dataset.pinned ?? '') + (evt.detail.key &amp;&amp; ${other} ? ${one} : ''))"`
     : ''
   return new Html(`<${opening[1]} id="${name}"${pins}${listening}${opening[2]}>${painted.slice(opening[0].length)}`)
 }
 
-/** Where each region is painted again, as pagesAt serves it: under its pages' prefix. */
+/** Where each region is painted again, as it is registered: its whole path, `:params` in it. */
 const endpoints = new WeakMap<RegionDefinition, string>()
 
-/** That pagesAt paints this region again at this path. */
-export function servedAt(definition: RegionDefinition, path: string): void {
-  endpoints.set(definition, path)
+/**
+ * Where a region is painted again, its params those of the page it is painted in: one registered nowhere stops it,
+ * as a page that shows it could never paint it again.
+ */
+function endpointOf(definition: RegionDefinition, params: Record<string, string>): string {
+  const path = endpoints.get(definition)
+  if (path === undefined) {
+    throw new Error(`The region ${definition.name} is painted, but registered nowhere: register it on its page's routes, as page.get('/${definition.name}', …Region)`)
+  }
+  return filled(path, params, `The region ${definition.name}`)
+}
+
+/** Where a region is painted again from the page painted now: its path, its params filled. */
+export function endpointOfRegion(region: Region<any>): string {
+  return endpointOf(definitionOf(region), currentPage()?.params ?? {})
 }
 
 export type RefreshOptions<S extends Signals = Signals> = {
@@ -193,16 +290,12 @@ export const PINNED = 'data-pinned'
  */
 export function refresh<S extends Signals>(region: Region<S>, { append = false, input }: RefreshOptions<S> = {}): string {
   const { name } = definitionOf(region)
-  const path = endpoints.get(definitionOf(region))
-  if (path === undefined) {
-    throw new Error(`The region ${name} has no endpoint: it is painted again only when a *.region.tsx in the pages' folder exports it`)
-  }
-  return asking(name, path, [...append ? [APPEND] : [], ...input === undefined ? [] : [`${INPUT}=${queryValueOf(input)}`]])
+  return asking(name, endpointOfRegion(region), [...append ? [APPEND] : [], ...input === undefined ? [] : [`${INPUT}=${queryValueOf(input)}`]])
 }
 
 /** `@get` of a region's endpoint with this query, and what its page gave it, as its element keeps it. */
 function asking(name: string, path: string, query: string[]): string {
-  return `@get('${path}?${query.join('&')}' + (document.getElementById('${name}')?.dataset.pinned ?? ''))`
+  return `@get(${urlLiteral(`${path}?${query.join('&')}`)} + (document.getElementById('${name}')?.dataset.pinned ?? ''))`
 }
 
 /** The attribute that marks the row that asks for a region's next page: what that page, once it comes, takes the place of. */
@@ -217,10 +310,7 @@ export const MORE = 'data-more'
  */
 export function more<S extends Signals>(region: Region<S>, input: Partial<z.input<S>>): { [MORE]: string, 'data-on-intersect__once': string } {
   const { name } = definitionOf(region)
-  const path = endpoints.get(definitionOf(region))
-  if (path === undefined) {
-    throw new Error(`The region ${name} has no endpoint: it is painted again only when a *.region.tsx in the pages' folder exports it`)
-  }
+  const path = endpointOfRegion(region)
   const token = Bun.hash(JSON.stringify(input)).toString(36)
   return { [MORE]: token, 'data-on-intersect__once': asking(name, path, [`${APPEND}=${token}`, `${INPUT}=${queryValueOf(input)}`]) }
 }

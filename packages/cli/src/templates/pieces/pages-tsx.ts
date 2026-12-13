@@ -14,43 +14,60 @@ function up(depth: number): string {
   return '../'.repeat(depth + 1)
 }
 
-/** The frame of every page of a context: its whole document, with the kit's stylesheet, Datastar and the page's live stream. */
-export function layoutTsx(title: string): string {
-  return `${JSX_PRAGMA}
-${aligned([
-    'import { layout } from \'@newt-js/core/http\'',
-    'import { Document } from \'@newt-js/html\'',
-  ])}
-
-/** The frame of every page of ${title}: its document, its title in the browser's tab. */
-export default layout(({ children, stylesheet, datastar, live }) => (
-  <Document lang="en" title="${title}" stylesheet={stylesheet} datastar={datastar} live={live}>
-    {children}
-  </Document>
-))
-`
-}
-
-/** A page, composed of the kit: its card, to fill with the kit's components and its regions. */
-export function pageTsx(title: string): string {
+/** A page, composed of the kit: its whole document, its layout too, and its card, to fill with the kit's components and its regions. */
+export function pageTsx(page: PieceNames, title: string): string {
   return `${JSX_PRAGMA}
 ${aligned([
     'import { page } from \'@newt-js/core/http\'',
+    'import { Document } from \'@newt-js/html\'',
     'import { Card } from \'@newt-js/ui-basecoat\'',
     'import { Page } from \'@newt-js/ui-basecoat\'',
     'import { Text } from \'@newt-js/ui-basecoat\'',
   ])}
 
 /** ${title}: what this page shows, and what can be done in it. */
-export default page(() => (
-  <Page>
-    <Card title="${title}">
-      <Text tone="muted">${title}</Text>
-    </Card>
-  </Page>
+export const ${page.type}Page = page(({ stylesheet, datastar, live }) => (
+  <Document lang="en" title="${title}" stylesheet={stylesheet} datastar={datastar} live={live}>
+    <Page>
+      <Card title="${title}">
+        <Text tone="muted">${title}</Text>
+      </Card>
+    </Page>
+  </Document>
 ))
 `
 }
+
+/** A page's routes: the page, at its group's own path, and, as they are added, its regions' GETs and its actions' POSTs. */
+export function pageRoutesTs(page: PieceNames): string {
+  return `${aligned([
+    'import type { HttpGroup } from \'@newt-js/core/http\'',
+    '// --------------------------------------------------------',
+    `import { ${page.type}Page } from './${page.folder}.page'`,
+  ])}
+
+/** The ${page.words} page, and what it is made of: its regions, GETs, and its actions, POSTs, under its path. */
+export function register${page.type}Page<Path extends string>(page: HttpGroup<Path>): void {
+  page.get('', ${page.type}Page)
+}
+`
+}
+
+/** The head of a page's routes, after which newt registers what is added to it. */
+export const pageRoutesHead = (page: PieceNames) => `export function register${page.type}Page<Path extends string>(page: HttpGroup<Path>): void {`
+
+/** A context's pages: each one registered on the pages' router, at its path, as a group of its own. */
+export function contextPagesTs(context: PieceNames): string {
+  return `import type { HttpRouter } from '@newt-js/core/http'
+
+/** The pages of ${context.words}: each one a group of the pages' router, at its path, behind its middleware. */
+export function register${context.type}Pages(router: HttpRouter): void {
+}
+`
+}
+
+/** The head of a context's pages, after which newt registers each page added. */
+export const contextPagesHead = (context: PieceNames) => `export function register${context.type}Pages(router: HttpRouter): void {`
 
 /** A region: painted with its page, and again on its own, with its signals, as they change or as its events happen. */
 export function regionTsx(region: PieceNames): string {
@@ -63,7 +80,7 @@ ${aligned([
   ])}
 
 /** The ${region.words}: painted with its page, and again on its own as its signals change, or as its events happen. */
-export const ${region.type} = region('${region.folder}', {
+export const ${region.type}Region = region('${region.folder}', {
   on: [],
   signals: z.object({}),
   render: () => (
@@ -72,6 +89,56 @@ export const ${region.type} = region('${region.folder}', {
     </Stack>
   ),
 })
+`
+}
+
+/** A dialog: what opens it, by its signal, and what it shows, the kit's Dialog. */
+export function dialogTsx(dialog: PieceNames): string {
+  return `${JSX_PRAGMA}
+${aligned([
+    'import { Dialog } from \'@newt-js/ui-basecoat\'',
+    'import { Text } from \'@newt-js/ui-basecoat\'',
+    'import { dialog } from \'@newt-js/ui-basecoat\'',
+  ])}
+
+/** What opens the ${dialog.words} dialog, its own signal, never its action's: a button's on('click', ${dialog.camel}Dialog.open). */
+export const ${dialog.camel}Dialog = dialog('${dialog.camel}Dialog')
+
+/** The ${dialog.words} dialog. */
+export function ${dialog.type}Dialog() {
+  return (
+    <Dialog of={${dialog.camel}Dialog} title="${dialog.words[0]!.toUpperCase()}${dialog.words.slice(1)}" closeLabel="Close">
+      <Text tone="muted">${dialog.words}</Text>
+    </Dialog>
+  )
+}
+`
+}
+
+/** A form: what its action takes, bound by field, sent to it. `from` is where its action is, from the form's folder. */
+export function formTsx(form: PieceNames, action: PieceNames, from: string): string {
+  return `${JSX_PRAGMA}
+${aligned([
+    'import { Form } from \'@newt-js/core/http\'',
+    'import { Button } from \'@newt-js/ui-basecoat\'',
+    'import { Inline } from \'@newt-js/ui-basecoat\'',
+    'import { Stack } from \'@newt-js/ui-basecoat\'',
+    '// --------------------------------------------------------',
+    `import { ${action.type}Action } from '${from}'`,
+  ])}
+
+/** The ${form.words} form: what ${action.type}Action takes, each field bound with field(${action.type}Action, '…'), its errors by field. */
+export function ${form.type}Form() {
+  return (
+    <Form action={${action.type}Action} initial={{}}>
+      <Stack>
+        <Inline justify="end">
+          <Button type="submit">${action.words[0]!.toUpperCase()}${action.words.slice(1)}</Button>
+        </Inline>
+      </Stack>
+    </Form>
+  )
+}
 `
 }
 
@@ -84,7 +151,7 @@ export type ActionInput = { kind: 'schema', name: string, file: string } | { kin
 /** What an action calls: one use case of a module, with what it sends it. */
 export type ActionCall = { module: string, moduleType: string, moduleFile: string, useCase: string, input: ActionInput }
 
-/** An action: a form's or a button's, which calls one use case of its module. */
+/** An action: a form's or a button's, named as its file, which calls one use case of its module with what its schema parsed. */
 export function actionTs(action: PieceNames, depth: number, { module, moduleType, moduleFile, useCase, input }: ActionCall): string {
   const lines = [
     'import type { ActionProps } from \'@newt-js/core/http\'',
@@ -99,10 +166,10 @@ export function actionTs(action: PieceNames, depth: number, { module, moduleType
   const sent = input.kind === 'schema' ? 'input' : input.kind === 'value' ? input.name : ''
   return `${aligned(lines)}
 
-/** ${action.words[0]!.toUpperCase()}${action.words.slice(1)}: the ${module} module's ${useCase}, with what its form or its button sends. */
-export const ${action.camel} = action(
-  ${schema},
-  (${taken}, { modules: { ${module} } }: ActionProps<{ ${module}: ${moduleType} }>) => ${module}.${useCase}(${sent}),
-)
+/** ${action.words[0]!.toUpperCase()}${action.words.slice(1)}: the ${module} module's ${useCase}, with what its form or its button sends, and its path's params. */
+export const ${action.type}Action = action('${action.folder}', {
+  input: ${schema},
+  run: (${taken}, { modules: { ${module} } }: ActionProps<{ ${module}: ${moduleType} }>) => ${module}.${useCase}(${sent}),
+})
 `
 }

@@ -31,20 +31,21 @@ export class Notes_Context extends BoundedContext {
 async function wired(code: string): Promise<{ outcome: Awaited<ReturnType<typeof wirePages>>, text: string | null }> {
   const files = virtualFiles(emptyFolder())
   await files.write('c.ts', code)
-  const outcome = await wirePages({ action: 'wire-pages', path: 'c.ts' }, files)
+  const outcome = await wirePages({ action: 'wire-pages', path: 'c.ts', register: 'registerNotesPages', from: './pages/notes.pages' }, files)
   return { outcome, text: await files.read('c.ts') }
 }
 
 describe('wirePages', () => {
-  test('wires before the return that ends its static open, by what it keeps the context in; PAGES_FOLDER above the class\'s comment', async () => {
+  test('wires its pages, registered, before the return that ends its static open, by what it keeps the context in; PAGES_FOLDER above the class\'s comment', async () => {
     const { outcome, text } = await wired(BY_HAND)
     expect(outcome.status).toBe('updated')
     expect(text).toContain("import { basecoat } from '@newt-js/ui-basecoat'")
     expect(text).toContain("import { join } from 'node:path'")
     expect(text).toContain("import { pagesAt } from '@newt-js/core/http'")
+    expect(text).toContain("import { registerNotesPages } from './pages/notes.pages'")
     expect(text).toContain("const PAGES_FOLDER = join(import.meta.dir, 'pages')\n\n/** Notes: what people write down. */\nexport class Notes_Context")
     expect(text).toContain('  static helper(context: Notes_Context): Notes_Context {\n    return context\n  }')
-    expect(text).toContain('    ctx.base.pages = await pagesAt(PAGES_FOLDER, ctx.base.site.app, { ui: basecoat, context: ctx })\n    return ctx\n')
+    expect(text).toContain('    const pages = await pagesAt(PAGES_FOLDER, ctx.base.site.app, { ui: basecoat, context: ctx })\n    registerNotesPages(pages)\n    ctx.base.pages = pages\n    return ctx\n')
     // Run again: wired, it changes nothing.
     expect((await wired(text!)).outcome.status).toBe('skipped')
   })
@@ -60,7 +61,15 @@ describe('wirePages', () => {
   test('where its open does not end returning its context, it says all there is to write', async () => {
     const { outcome } = await wired(BY_HAND.replace('    return ctx\n', '    return Promise.resolve(ctx)\n'))
     expect(outcome.failed).toBe(true)
-    expect(outcome.warnings[0]).toBe("c.ts has no static open that ends returning its context, so newt did not wire its pages: add import { pagesAt } from '@newt-js/core/http'; import { basecoat } from '@newt-js/ui-basecoat'; import { join } from 'node:path'; const PAGES_FOLDER = join(import.meta.dir, 'pages'); and in its open, before it returns the context, context.base.pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: basecoat, context })")
+    expect(outcome.warnings[0]).toBe("c.ts has no static open that ends returning its context, so newt did not wire its pages: add import { pagesAt } from '@newt-js/core/http'; import { basecoat } from '@newt-js/ui-basecoat'; import { join } from 'node:path'; import { registerNotesPages } from './pages/notes.pages'; const PAGES_FOLDER = join(import.meta.dir, 'pages'); and in its open, before it returns the context, const pages = await pagesAt(PAGES_FOLDER, context.base.site.app, { ui: basecoat, context }); registerNotesPages(pages); context.base.pages = pages")
+  })
+
+  test('pages it gives already: registered, it changes nothing; unregistered, it says what to write', async () => {
+    const given = BY_HAND.replace('    return ctx\n', '    ctx.base.pages = await pagesAt(P, \'\', { context: ctx })\n    return ctx\n')
+    const unregistered = await wired(given)
+    expect(unregistered.outcome.failed).toBe(true)
+    expect(unregistered.outcome.warnings[0]).toBe("c.ts gives its base pages that registerNotesPages does not register: import { registerNotesPages } from './pages/notes.pages', and call registerNotesPages(<the router pagesAt gave>) before its base is given it")
+    expect((await wired(given.replace('    ctx.base.pages', '    registerNotesPages(router)\n    ctx.base.pages'))).outcome.status).toBe('skipped')
   })
 })
 
