@@ -24,10 +24,7 @@ export class Application extends Entity<typeof ApplicationFields> {
   }
 
   static create(props: Pick<z.output<typeof ApplicationFields>, 'slug' | 'name' | 'homeUrl'>): Application {
-    const application = new Application(
-      { ...props, registration: 'closed' },
-      true,
-    )
+    const application = new Application({ ...props, registration: 'closed' }, true)
     application.trackEvent(new Application_Created(application.toDTO()))
     return application
   }

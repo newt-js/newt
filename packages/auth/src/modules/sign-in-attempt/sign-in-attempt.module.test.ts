@@ -7,8 +7,8 @@ import { test }                      from 'bun:test'
 // --------------------------------------------------------
 import { Auth_Context }              from '../../auth.context'
 import { AUTH }                      from '../../testing'
-import { JSON_HEADERS }              from '../../testing'
 import { authTestContext }           from '../../testing'
+import { jsonRequest }               from '../../testing'
 import { SignInAttemptExpired }      from './errors/sign-in-attempt-expired'
 import { SignInAttemptLocked }       from './errors/sign-in-attempt-locked'
 import { UnexpectedSignInStep }      from './errors/unexpected-sign-in-step'
@@ -45,10 +45,7 @@ afterEach(() => context.close())
 
 function call(method: string, path: string, body?: unknown) {
   const url = `http://${AUTH_HOST}${router.prefix}${path}`
-  const init = body === undefined
-    ? { method }
-    : { method, headers: JSON_HEADERS, body: JSON.stringify(body) }
-  return router.answer(new Request(url, init))
+  return router.answer(jsonRequest(method, url, body))
 }
 
 function startAs(email: string) {
@@ -135,11 +132,7 @@ test('the host the request came to says the application: one in the body counts 
   const started = await call('POST', '/sign-in-attempts', { email: ADMIN.email, host: `${backOffice.slug}.auth.test` })
   const { id } = await started!.json() as { id: string }
   expect(await signInAttempts.get(id)).toMatchObject({ application: { slug: 'auth' } })
-  const nowhere = await router.answer(new Request('http://nowhere.auth.test/auth/api/sign-in-attempts', {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ email: ADMIN.email }),
-  }))
+  const nowhere = await router.answer(jsonRequest('POST', 'http://nowhere.auth.test/auth/api/sign-in-attempts', { email: ADMIN.email }))
   expect(nowhere?.status).toBe(404)
 })
 

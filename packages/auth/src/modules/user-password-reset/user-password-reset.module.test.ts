@@ -6,8 +6,8 @@ import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 // --------------------------------------------------------
 import { Auth_Context }         from '../../auth.context'
-import { JSON_HEADERS }         from '../../testing'
 import { authTestContext }      from '../../testing'
+import { jsonRequest }          from '../../testing'
 import type { ApplicationDTO }  from '../application'
 import { WrongCredentials }     from '../sign-in-attempt'
 import { InvalidUserEmailLink } from '../user-email-link'
@@ -51,7 +51,7 @@ async function evaWithPassword() {
 }
 
 function post(path: string, body: unknown, host = HOST) {
-  return router.answer(new Request(`http://${host}/auth/api${path}`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) }))
+  return router.answer(jsonRequest('POST', `http://${host}/auth/api${path}`, body))
 }
 
 async function ask(body: unknown = { email: EVA.email }, host = HOST) {

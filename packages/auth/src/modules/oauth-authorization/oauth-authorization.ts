@@ -60,13 +60,12 @@ export class OauthAuthorization
     codeVerifier: string,
     now: Date,
   }): boolean {
-    const challenge = challengeOf(codeVerifier)
     return this.data.usedAt === null
       && now < new Date(this.data.expiresAt)
       && this.data.clientId.value === clientId
       && this.data.redirectUri === redirectUri
       && CODE_VERIFIER.test(codeVerifier)
-      && challenge === this.data.codeChallenge
+      && challengeOf(codeVerifier) === this.data.codeChallenge
   }
 
   /** Exchanged: the code never works again. */

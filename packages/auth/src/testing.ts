@@ -7,7 +7,12 @@ import { join }             from 'node:path'
 /** auth's own application, which the first migration creates. */
 export const AUTH = '01a1f4f7-41e3-755d-adb7-298eb0bc0198'
 
-export const JSON_HEADERS = { 'content-type': 'application/json' }
+/** A request of a test, with its body as JSON when it has one. */
+export function jsonRequest(method: string, url: string, body?: unknown, headers: Record<string, string> = {}): Request {
+  return body === undefined
+    ? new Request(url, { method, headers })
+    : new Request(url, { method, headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) })
+}
 
 /**
  * A test context of auth: its database in memory, with every migration, and its cluster in memory too; its applications

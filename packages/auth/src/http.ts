@@ -6,8 +6,14 @@ export const SECURE_COOKIES = Bun.env.AUTH_COOKIE_SECURE !== 'false'
 /** The hosts of this machine, where http is enough. */
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
 
-/** A host of this machine: a subdomain of localhost is the loopback too (RFC 6761), as each app's host is in development. */
-export const isLoopback = (hostname: string) => LOOPBACK.has(hostname) || hostname.endsWith('.localhost')
+/**
+ * An address a browser may be sent to: with no user, and https but on the loopback, where http is enough. A subdomain of
+ * localhost is the loopback too (RFC 6761), as each app's host is in development.
+ */
+export function isBrowserAddress(url: URL | null): url is URL {
+  const isLoopback = url !== null && (LOOPBACK.has(url.hostname) || url.hostname.endsWith('.localhost'))
+  return url?.username === '' && url.password === '' && (url.protocol === 'https:' || (url.protocol === 'http:' && isLoopback))
+}
 
 /** The host a request came to, which says the application. */
 export function hostOf(request: Request): string {

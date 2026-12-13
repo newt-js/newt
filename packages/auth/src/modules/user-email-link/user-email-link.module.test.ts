@@ -9,6 +9,7 @@ import { test }                 from 'bun:test'
 // --------------------------------------------------------
 import { Auth_Context }         from '../../auth.context'
 import { authTestContext }      from '../../testing'
+import { jsonRequest }          from '../../testing'
 import { InvalidUserEmailLink } from './errors/invalid-user-email-link'
 import type { UserEmailLink }   from './user-email-link'
 
@@ -82,11 +83,7 @@ test('an email that fails to go is sent again, and only the link that went is ke
 })
 
 function resend(userId: string) {
-  return router.answer(new Request('http://backend.test/auth/api/user-email-links', {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ userId }),
-  }))
+  return router.answer(jsonRequest('POST', 'http://backend.test/auth/api/user-email-links', { userId }))
 }
 
 test('an admin sends a new access email once the link expired, and only the new link works', async () => {

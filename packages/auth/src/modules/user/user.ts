@@ -14,6 +14,8 @@ import type { UserDTO }        from './user.contract'
 import type { UserReferences } from './user.contract'
 import { UserFields }          from './user.fields'
 
+type NewUser = { application: ApplicationDTO, email: string | null, name: string }
+
 export class User extends Entity<typeof UserFields, typeof UserFields, UserReferences> {
 
   private constructor(input: EntityInput<Resolved<z.input<typeof UserFields>, UserReferences>>, isNew: boolean) {
@@ -25,12 +27,7 @@ export class User extends Entity<typeof UserFields, typeof UserFields, UserRefer
   }
 
   /** A user of the application, its email not verified yet. */
-  static create(props: {
-    application: ApplicationDTO,
-    email: string | null,
-    name: string,
-    id?: UserId,
-  }): User {
+  static create(props: NewUser & { id?: UserId }): User {
     const user = new User({ ...props, emailVerified: false, revokedAt: null }, true)
     // What it keeps, the application by its id: events carry ids.
     user.trackEvent(new User_Created(user.data))
@@ -38,11 +35,7 @@ export class User extends Entity<typeof UserFields, typeof UserFields, UserRefer
   }
 
   /** A user whose email is proved already, so it gets none: its password comes from the link it is sent to. */
-  static proved(props: {
-    application: ApplicationDTO,
-    email: string | null,
-    name: string,
-  }): User {
+  static proved(props: NewUser): User {
     const user = new User({ ...props, emailVerified: true, revokedAt: null }, true)
     user.trackEvent(new User_Created(user.data))
     return user
@@ -63,11 +56,7 @@ export class User extends Entity<typeof UserFields, typeof UserFields, UserRefer
   }
 
   /** A user an admin lets in, with no password: it sets one from the email it gets. */
-  static grantAccess(props: {
-    application: ApplicationDTO,
-    email: string | null,
-    name: string,
-  }): User {
+  static grantAccess(props: NewUser): User {
     const user = User.create(props)
     user.trackEvent(new User_AccessGranted(user.data))
     return user
@@ -99,12 +88,7 @@ export class User extends Entity<typeof UserFields, typeof UserFields, UserRefer
    * A user that signed up by itself, with no password: it sets one from the email it gets. It has the id its sign-up has:
    * a sign-up makes one user, however many times it is worked on.
    */
-  static signUp(props: {
-    application: ApplicationDTO,
-    email: string | null,
-    name: string,
-    id: UserId,
-  }): User {
+  static signUp(props: NewUser & { id: UserId }): User {
     const user = User.create(props)
     user.trackEvent(new User_SignedUp(user.data))
     return user
