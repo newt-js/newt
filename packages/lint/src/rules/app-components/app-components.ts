@@ -1,6 +1,7 @@
-import { TSESLint }   from '@typescript-eslint/utils'
+import { TSESLint }      from '@typescript-eslint/utils'
 // --------------------------------------------------------
-import { appPlaceOf } from '../../paths/paths'
+import { FOLDER_SCHEMA } from '../../paths/paths'
+import { appPlaceOf }    from '../../paths/paths'
 
 /** The line of a doc comment that says why a component is the app's own. */
 const WHY = /^\s*\*?\s*Why:\s*\S/m
@@ -18,7 +19,7 @@ export const appComponents: TSESLint.RuleModule<'why', [{ folder: string }]> = {
     messages: {
       why: "{{context}}'s components/ui/ is the last resort, made with a person's approval: say in this file's doc comment, on a line `Why: …`, why nothing of the project's components composes it, or compose those instead, in blocks/ or layouts/.",
     },
-    schema: [{ type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false }],
+    schema: FOLDER_SCHEMA,
   },
   create(context) {
     const [{ folder }] = context.options

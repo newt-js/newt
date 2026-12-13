@@ -1,16 +1,7 @@
 import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
-
-/** Every node under `node`, itself first, but the functions inside it: what they do runs some other time. */
-function* under(node: TSESTree.Node): Generator<TSESTree.Node> {
-  yield node
-  for (const [key, value] of Object.entries(node)) {
-    if (key === 'parent') continue
-    for (const child of Array.isArray(value) ? value : [value]) {
-      if (child && typeof child === 'object' && typeof (child as TSESTree.Node).type === 'string') yield* under(child as TSESTree.Node)
-    }
-  }
-}
+// --------------------------------------------------------
+import { nodes }    from '../../ast/ast'
 
 /** A call to `this.<name>(…)`. */
 const callsThis = (node: TSESTree.Node, name: string): node is TSESTree.CallExpression => node.type === 'CallExpression'
@@ -41,9 +32,9 @@ export const entityUpdated: TSESLint.RuleModule<'notTold'> = {
       'ClassDeclaration[superClass.name="Entity"] > ClassBody > MethodDefinition'(method: TSESTree.MethodDefinition) {
         const body = method.value.body
         if (!body || method.key.type !== 'Identifier') return
-        const nodes = [...under(body)]
-        if (!nodes.some(each => callsThis(each, 'change'))) return
-        if (!nodes.some(tracksUpdated)) context.report({ node: method.key, messageId: 'notTold', data: { method: method.key.name } })
+        const inside = [...nodes(body)]
+        if (!inside.some(each => callsThis(each, 'change'))) return
+        if (!inside.some(tracksUpdated)) context.report({ node: method.key, messageId: 'notTold', data: { method: method.key.name } })
       },
     }
   },

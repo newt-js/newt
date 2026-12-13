@@ -1,17 +1,33 @@
-import { TSESLint }      from '@typescript-eslint/utils'
-import { TSESTree }      from '@typescript-eslint/utils'
-import { readFileSync }  from 'node:fs'
-import { realpathSync }  from 'node:fs'
-import { statSync }      from 'node:fs'
-import { basename }      from 'node:path'
-import { dirname }       from 'node:path'
-import { isAbsolute }    from 'node:path'
-import { posix }         from 'node:path'
-import { resolve }       from 'node:path'
-import { default as ts } from 'typescript'
+import type { JSONSchema }                        from '@typescript-eslint/utils'
+import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
+import { TSESLint }                               from '@typescript-eslint/utils'
+import { TSESTree }                               from '@typescript-eslint/utils'
+import { readFileSync }                           from 'node:fs'
+import { realpathSync }                           from 'node:fs'
+import { statSync }                               from 'node:fs'
+import { basename }                               from 'node:path'
+import { dirname }                                from 'node:path'
+import { isAbsolute }                             from 'node:path'
+import { posix }                                  from 'node:path'
+import { resolve }                                from 'node:path'
+import { default as ts }                          from 'typescript'
 
 /** What a rule of newt is given: its options, the file and the source it reads. */
 export type Context = Readonly<TSESLint.RuleContext<string, readonly unknown[]>>
+
+/** What TypeScript says of the file, when typescript-eslint builds a program (the preset does): its checker, and its nodes for ESLint's. */
+export function typesOf(context: Context): { checker: ts.TypeChecker | undefined, map: ParserServicesWithTypeInformation['esTreeNodeToTSNodeMap'] | undefined } {
+  const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
+  return { checker: services?.program?.getTypeChecker(), map: services?.esTreeNodeToTSNodeMap }
+}
+
+/** The options of a rule that reads the folder of the contexts: that folder, as the preset gives it. */
+export const FOLDER_SCHEMA: JSONSchema.JSONSchema4[] = [{ type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false }]
+
+/** The paths a module's own routes start with, by English's rules: `/tasks` of `task`; one with another plural is let be. */
+export function pluralsOf(module: string): string[] {
+  return [`${module}s`, `${module}es`, module.replace(/y$/, 'ies')]
+}
 
 /** Where a file of a module is: its context's folder, its module, and its path inside the module. */
 export type Place = { context: string, module: string, inside: string }

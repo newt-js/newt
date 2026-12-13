@@ -1,6 +1,7 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import { TSESTree }                               from '@typescript-eslint/utils'
+import { TSESLint } from '@typescript-eslint/utils'
+import { TSESTree } from '@typescript-eslint/utils'
+// --------------------------------------------------------
+import { typesOf }  from '../../paths/paths'
 
 const NAME = 'transactions'
 
@@ -32,9 +33,7 @@ export const moduleTransactions: TSESLint.RuleModule<'own'> = {
     schema: [],
   },
   create(context) {
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    const { checker, map } = typesOf(context)
     const isTransactions = (node: TSESTree.Node) => {
       if (!checker || !map) return true
       const type = checker.getTypeAtLocation(map.get(node))

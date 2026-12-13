@@ -1,21 +1,13 @@
-import { TSESLint }   from '@typescript-eslint/utils'
-import { TSESTree }   from '@typescript-eslint/utils'
-import { posix }      from 'node:path'
+import { TSESLint }    from '@typescript-eslint/utils'
+import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
-import { importedAs } from '../../ast/ast'
-import { nodes }      from '../../ast/ast'
-import { textOf }     from '../../ast/ast'
-import { slashed }    from '../../paths/paths'
+import { importedAs }  from '../../ast/ast'
+import { isDecorator } from '../../ast/ast'
+import { nodes }       from '../../ast/ast'
+import { textOf }      from '../../ast/ast'
 
 /** What a module reads or writes through: another module, its repository, its base (the clock, the email…). */
 const OUTSIDE = new Set(['deps', 'repository', 'base'])
-
-/** `@Flow`, `@core.Flow` or the name `Flow` is imported under, called or not. */
-function isFlow(decorator: TSESTree.Decorator, flows: Set<string>): boolean {
-  const expression = decorator.expression.type === 'CallExpression' ? decorator.expression.callee : decorator.expression
-  if (expression.type === 'Identifier') return flows.has(expression.name)
-  return expression.type === 'MemberExpression' && !expression.computed && expression.property.type === 'Identifier' && expression.property.name === 'Flow'
-}
 
 /** A call of the flow's `step`: `step('count', () => …)`. */
 function isStep(node: TSESTree.Node, step: string): node is TSESTree.CallExpression {
@@ -57,12 +49,12 @@ export const flowSteps: TSESLint.RuleModule<'outside' | 'name' | 'repeated' | 'n
     schema: [],
   },
   create(context) {
-    if (!posix.basename(slashed(context.filename)).endsWith('.module.ts')) return {}
+    if (!context.filename.endsWith('.module.ts')) return {}
     const flows = importedAs(context.sourceCode.ast, 'Flow')
 
     return {
       MethodDefinition(method) {
-        if (!method.decorators.some(each => isFlow(each, flows)) || !method.value.body) return
+        if (!method.decorators.some(each => isDecorator(each, flows, 'Flow')) || !method.value.body) return
         const [first] = method.value.params
         const step = first?.type === 'Identifier' ? first.name : null
         if (!step) return

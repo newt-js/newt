@@ -1,8 +1,11 @@
-import { TSESLint }   from '@typescript-eslint/utils'
-import { TSESTree }   from '@typescript-eslint/utils'
+import { TSESLint }          from '@typescript-eslint/utils'
+import { TSESTree }          from '@typescript-eslint/utils'
 // --------------------------------------------------------
-import { nodes }      from '../../ast/ast'
-import { appPlaceOf } from '../../paths/paths'
+import type { FunctionNode } from '../../ast/ast'
+import { functionName }      from '../../ast/ast'
+import { nodes }             from '../../ast/ast'
+import { FOLDER_SCHEMA }     from '../../paths/paths'
+import { appPlaceOf }        from '../../paths/paths'
 
 /** How big a piece may grow before it is two: past these, it is split. */
 const LIMITS = {
@@ -37,13 +40,6 @@ const COMPONENT_NAME = /^[A-Z]/
 /** The lines that hold something: blank lines are not counted. */
 const linesOf = (text: string) => text.split('\n').filter(line => line.trim() !== '').length
 
-/** The name a function is known by: its own, or the variable it is assigned to. */
-function nameOf(node: TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression): string | null {
-  if (node.type !== 'ArrowFunctionExpression' && node.id) return node.id.name
-  const parent = node.parent
-  return parent.type === 'VariableDeclarator' && parent.id.type === 'Identifier' ? parent.id.name : null
-}
-
 /** How many JSX elements hold this one, itself included: fragments do not count. */
 function depthOf(node: TSESTree.JSXElement): number {
   let depth = 0
@@ -72,7 +68,7 @@ export const appSize: TSESLint.RuleModule<MessageId, [{ folder: string }]> = {
       serviceMethods: '{{name}} has {{count}} public methods, over {{limit}}: it is doing the work of two; split it by part of the feature.',
       serviceInjects: '{{name}} injects {{count}} services, over {{limit}}: it depends on too much; split it, or let an event tell it instead.',
     },
-    schema: [{ type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false }],
+    schema: FOLDER_SCHEMA,
   },
   create(context) {
     const [{ folder }] = context.options
@@ -85,13 +81,12 @@ export const appSize: TSESLint.RuleModule<MessageId, [{ folder: string }]> = {
     const report = (node: TSESTree.Node, messageId: MessageId, count: number, name = '') =>
       context.report({ node, messageId, data: { count, limit: LIMITS[LIMIT_OF[messageId]], name } })
 
-    type Fn = TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression
-    const components: { node: Fn, name: string, services: number, values: number }[] = []
-    const checkComponent = (node: Fn) => {
-      const name = nameOf(node)
+    const components: { node: FunctionNode, name: string, services: number, values: number }[] = []
+    const checkComponent = (node: FunctionNode) => {
+      const name = functionName(node)
       if (name && COMPONENT_NAME.test(name)) components.push({ node, name, services: 0, values: 0 })
     }
-    const leaveComponent = (node: Fn) => {
+    const leaveComponent = (node: FunctionNode) => {
       const last = components.at(-1)
       if (last?.node !== node) return
       components.pop()

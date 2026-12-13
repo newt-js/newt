@@ -1,13 +1,12 @@
-import { TSESLint }   from '@typescript-eslint/utils'
-import { existsSync } from 'node:fs'
-import { posix }      from 'node:path'
+import { TSESLint }      from '@typescript-eslint/utils'
+import { existsSync }    from 'node:fs'
+import { posix }         from 'node:path'
 // --------------------------------------------------------
-import { absolute }   from '../../paths/paths'
-import { real }       from '../../paths/paths'
-import { rootOf }     from '../../paths/paths'
-import { slashed }    from '../../paths/paths'
-
-export type ModulePlaceOptions = { folder: string }
+import { FOLDER_SCHEMA } from '../../paths/paths'
+import { absolute }      from '../../paths/paths'
+import { real }          from '../../paths/paths'
+import { rootOf }        from '../../paths/paths'
+import { slashed }       from '../../paths/paths'
 
 /**
  * A module lives in its context's `modules/`, `<context>/modules/<module>/`: a file in a
@@ -15,7 +14,7 @@ export type ModulePlaceOptions = { folder: string }
  * `<folder>.module.ts`, would be checked by no rule of a module's, and newt would not take
  * it as one.
  */
-export const modulePlace: TSESLint.RuleModule<'feature' | 'singular' | 'notModule', [ModulePlaceOptions]> = {
+export const modulePlace: TSESLint.RuleModule<'feature' | 'singular' | 'notModule', [{ folder: string }]> = {
   defaultOptions: [{ folder: 'src/contexts' }],
   meta: {
     type: 'problem',
@@ -25,12 +24,7 @@ export const modulePlace: TSESLint.RuleModule<'feature' | 'singular' | 'notModul
       singular: "'module/' is 'modules/': a module lives in {{context}}/modules/<module>/.",
       notModule: '{{context}}/modules/{{folder}}/ is no module, as it has no {{folder}}.module.ts: a context\'s modules/ holds a folder for each of its modules. Put this file in a module\'s folder.',
     },
-    schema: [{
-      type: 'object',
-      properties: { folder: { type: 'string' } },
-      required: ['folder'],
-      additionalProperties: false,
-    }],
+    schema: FOLDER_SCHEMA,
   },
   create(context) {
     const folder = real(absolute(context.options[0].folder, rootOf(context)))

@@ -66,18 +66,20 @@ export function importedAs(program: TSESTree.Program, exported: string): Set<str
   return names
 }
 
-/** `Module`, `core.Module`, or the name `Module` is imported under: the class a module extends. */
-export function extendsModule(node: TSESTree.ClassDeclaration | TSESTree.ClassExpression, modules: Set<string>): boolean {
-  const parent = node.superClass
-  if (parent?.type === 'Identifier') return modules.has(parent.name)
-  return parent?.type === 'MemberExpression' && !parent.computed && parent.property.type === 'Identifier' && parent.property.name === 'Module'
+/** `Module`, `core.Module`, or a name newt's `exported` is imported under (in `names`): one of newt's, as the code names it. */
+function namesNewt(node: TSESTree.Node | null, names: Set<string>, exported: string): boolean {
+  if (node?.type === 'Identifier') return names.has(node.name)
+  return node?.type === 'MemberExpression' && !node.computed && node.property.type === 'Identifier' && node.property.name === exported
 }
 
-/** `@UseCase`, `@core.UseCase` or the name `UseCase` is imported under, called or not. */
-export function isUseCase(decorator: TSESTree.Decorator, useCases: Set<string>): boolean {
-  const expression = decorator.expression.type === 'CallExpression' ? decorator.expression.callee : decorator.expression
-  if (expression.type === 'Identifier') return useCases.has(expression.name)
-  return expression.type === 'MemberExpression' && !expression.computed && expression.property.type === 'Identifier' && expression.property.name === 'UseCase'
+/** Whether a class extends newt's `exported` (`Module`, `Entity`), as `namesNewt` reads it. */
+export function extendsNewt(node: TSESTree.ClassDeclaration | TSESTree.ClassExpression, names: Set<string>, exported: string): boolean {
+  return namesNewt(node.superClass, names, exported)
+}
+
+/** Whether a decorator is newt's `exported` (`@UseCase`, `@Flow`), called or not, as `namesNewt` reads it. */
+export function isDecorator(decorator: TSESTree.Decorator, names: Set<string>, exported: string): boolean {
+  return namesNewt(decorator.expression.type === 'CallExpression' ? decorator.expression.callee : decorator.expression, names, exported)
 }
 
 /** Whether a member is private or protected, by its keyword or by `#`. */
@@ -91,4 +93,19 @@ export function parameterOf(parameter: TSESTree.Parameter): { name: string | nul
   const binding = inner.type === 'AssignmentPattern' ? inner.left : inner
   const type = 'typeAnnotation' in binding ? binding.typeAnnotation?.typeAnnotation : undefined
   return { name: binding.type === 'Identifier' ? binding.name : null, node: binding, type }
+}
+
+/** A function as the code writes it: declared, an expression, or an arrow. */
+export type FunctionNode = TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression
+
+/** The name a function is known by: its own, or the variable it is assigned to. */
+export function functionName(node: FunctionNode): string | null {
+  if (node.type !== 'ArrowFunctionExpression' && node.id) return node.id.name
+  return node.parent.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier' ? node.parent.id.name : null
+}
+
+/** The name of a key in an object, written as a name or as a literal. */
+export function keyOf(property: TSESTree.Property): string | null {
+  if (property.key.type === 'Identifier') return property.key.name
+  return property.key.type === 'Literal' ? String(property.key.value) : null
 }

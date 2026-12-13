@@ -2,6 +2,7 @@ import { TSESLint }    from '@typescript-eslint/utils'
 import { posix }       from 'node:path'
 // --------------------------------------------------------
 import { modulePlace } from '../../paths/paths'
+import { pascalCase }  from '../../paths/paths'
 import { rootOf }      from '../../paths/paths'
 
 /** The folders a module may have, and what each one holds. */
@@ -20,9 +21,6 @@ const KINDS = ['module', '', 'fields', 'contract', 'repository', 'routes', 'deps
 
 const KEBAB = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 
-/** `user-access` as `UserAccess`. */
-const pascal = (kebab: string) => kebab.split('-').map(word => word[0]!.toUpperCase() + word.slice(1)).join('')
-
 /**
  * The class a file of `workers/` or `tasks/` holds, after its name: `item.archive.on.workspace.archived.ts` holds
  * `Item_Archive_On_Workspace_Archived`, and `item.purge-archived.ts` holds `Item_PurgeArchived_Task`. Undefined when
@@ -33,10 +31,10 @@ function classOf(module: string, folder: string, file: string): string | undefin
   if (folder === 'workers') {
     const found = new RegExp(`^${module}\\.(${KEBAB})\\.on\\.((?:${KEBAB}\\.){1,2}${KEBAB})$`).exec(name)
     if (!found) return undefined
-    return [module, found[1]!, 'on', ...found[2]!.split('.')].map(pascal).join('_')
+    return [module, found[1]!, 'on', ...found[2]!.split('.')].map(pascalCase).join('_')
   }
   const found = new RegExp(`^${module}\\.(${KEBAB})$`).exec(name)
-  return found ? `${pascal(module)}_${pascal(found[1]!)}_Task` : undefined
+  return found ? `${pascalCase(module)}_${pascalCase(found[1]!)}_Task` : undefined
 }
 
 /**

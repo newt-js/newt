@@ -1,8 +1,6 @@
 import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
-import { posix }    from 'node:path'
 // --------------------------------------------------------
-import { slashed }  from '../../paths/paths'
 
 /** The methods of a list that call their callback once per item. */
 const PER_ITEM = new Set([
@@ -76,7 +74,7 @@ export const useCaseBatched: TSESLint.RuleModule<'perItem'> = {
     schema: [],
   },
   create(context) {
-    if (!posix.basename(slashed(context.filename)).endsWith('.module.ts')) return {}
+    if (!context.filename.endsWith('.module.ts')) return {}
     return {
       CallExpression(call) {
         if (!callsDeps(call)) return

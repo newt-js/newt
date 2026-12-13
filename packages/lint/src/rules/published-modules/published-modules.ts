@@ -2,6 +2,7 @@ import { TSESLint }        from '@typescript-eslint/utils'
 import { posix }           from 'node:path'
 import { default as ts }   from 'typescript'
 // --------------------------------------------------------
+import { FOLDER_SCHEMA }   from '../../paths/paths'
 import { ROOT }            from '../../paths/paths'
 import { absolute }        from '../../paths/paths'
 import { camelCase }       from '../../paths/paths'
@@ -42,12 +43,7 @@ export const publishedModules: TSESLint.RuleModule<'unpublished' | 'inside', [{ 
       unpublished: "'{{path}}' is of {{module}}, which {{context}} does not publish: another context reaches only the modules {{context}}.context.ts holds in a public field. If {{context}} offers it, publish it there (newt publish {{context}}/{{folder}}).",
       inside: "'{{path}}' is {{context}}'s own: from another context, import {{context}}.context.ts, and of a module it publishes, only its index.ts, by its folder.",
     },
-    schema: [{
-      type: 'object',
-      properties: { folder: { type: 'string' } },
-      required: ['folder'],
-      additionalProperties: false,
-    }],
+    schema: FOLDER_SCHEMA,
   },
   create(context) {
     const folder = absolute(context.options[0].folder, rootOf(context))

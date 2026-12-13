@@ -1,6 +1,7 @@
-import { TSESLint }   from '@typescript-eslint/utils'
+import { TSESLint }      from '@typescript-eslint/utils'
 // --------------------------------------------------------
-import { appPlaceOf } from '../../paths/paths'
+import { FOLDER_SCHEMA } from '../../paths/paths'
+import { appPlaceOf }    from '../../paths/paths'
 
 /** An element of the browser's own, as JSX writes it: lowercase (`div`, `h1`), not a component. */
 const INTRINSIC = /^[a-z]/
@@ -17,7 +18,7 @@ export const appHtml: TSESLint.RuleModule<'html', [{ folder: string }]> = {
     messages: {
       html: '<{{element}}> is the browser\'s own: compose the components the project chose instead (a box, a heading, a text), or, when nothing composes it and a person approves it, make one in components/ui/.',
     },
-    schema: [{ type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false }],
+    schema: FOLDER_SCHEMA,
   },
   create(context) {
     const [{ folder }] = context.options

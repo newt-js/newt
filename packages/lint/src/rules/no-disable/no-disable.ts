@@ -1,8 +1,6 @@
 import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
 
-export type NoDisableOptions = { rules?: string[] }
-
 type MessageId = 'block' | 'config' | 'unnamed' | 'reason'
 
 const MESSAGES: Record<MessageId, string> = {
@@ -38,7 +36,7 @@ function directiveOf(comment: TSESTree.Comment): Directive | null {
  * A comment that turns off every rule turns off this one too, and ESLint would drop what
  * it says: the preset's processor (`keepNoDisable`) tells it all the same.
  */
-export const noDisable: TSESLint.RuleModule<MessageId, [NoDisableOptions]> = {
+export const noDisable: TSESLint.RuleModule<MessageId, [{ rules?: string[] }]> = {
   defaultOptions: [{}],
   meta: {
     type: 'problem',

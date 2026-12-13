@@ -4,7 +4,7 @@ import { TSESTree } from '@typescript-eslint/utils'
 import { textOf }   from '../../ast/ast'
 
 /** The prefix of newt's tables. */
-export const PREFIX = 'newt_'
+const PREFIX = 'newt_'
 
 /** The calls that name a table by their first argument: a database's `records`. */
 const NAMING = new Set(['records'])

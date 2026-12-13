@@ -4,7 +4,7 @@ import { Linter } from 'eslint'
 type Handed = Linter.LintMessage & { suppressions?: unknown[] }
 
 /** The rule whose messages no comment may hide, as the preset names it. */
-export const NO_DISABLE = 'newt/no-disable'
+const NO_DISABLE = 'newt/no-disable'
 
 /**
  * The processor that keeps `newt/no-disable` from being turned off by the comments it
