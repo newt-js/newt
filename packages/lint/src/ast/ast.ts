@@ -99,6 +99,14 @@ export function parameterOf(parameter: TSESTree.Parameter): { name: string | nul
   return { name: binding.type === 'Identifier' ? binding.name : null, node: binding, type }
 }
 
+/** The name of the type a reference names (`Pick` for `Pick<…>`, `OrderDTO` for `m.OrderDTO`). */
+export function referenced(node: TSESTree.Node): string | undefined {
+  if (node.type !== 'TSTypeReference') return undefined
+  const name = node.typeName
+  if (name.type === 'Identifier') return name.name
+  return name.type === 'TSQualifiedName' ? name.right.name : undefined
+}
+
 /** A function as the code writes it: declared, an expression, or an arrow. */
 export type FunctionNode = TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression
 

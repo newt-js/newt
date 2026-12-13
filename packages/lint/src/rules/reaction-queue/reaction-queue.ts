@@ -8,6 +8,7 @@ import { default as ts }                          from 'typescript'
 import { isDotted }                               from '../../ast/ast'
 import { keyOf }                                  from '../../ast/ast'
 import { nodes }                                  from '../../ast/ast'
+import { referenced }                             from '../../ast/ast'
 import { textOf }                                 from '../../ast/ast'
 import { unwrap }                                 from '../../ast/ast'
 import { camelCase }                              from '../../paths/paths'
@@ -135,12 +136,6 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
       return null
     }
 
-    /** That a type annotation names the module's type, also qualified (`m.Order_Module`). */
-    const isType = (annotation: TSESTree.TypeNode) => {
-      const name = annotation.type === 'TSTypeReference' ? annotation.typeName : null
-      return (name?.type === 'Identifier' ? name.name : name?.type === 'TSQualifiedName' ? name.right.name : null) === type
-    }
-
     /** The type `this.<field>` is given in the class around `node`: a property's, or a constructor parameter's. */
     const fieldType = (node: TSESTree.Node, field: string) => {
       let around = node.parent
@@ -167,12 +162,12 @@ export const reactionQueue: TSESLint.RuleModule<'shape' | 'module' | 'useCase' |
       if (object.type === 'MemberExpression') {
         if (!isDotted(object)) return false
         const annotation = object.object.type === 'ThisExpression' ? fieldType(object, object.property.name) : undefined
-        return annotation ? isType(annotation) : names.has(object.property.name)
+        return annotation ? referenced(annotation) === type : names.has(object.property.name)
       }
       if (object.type !== 'Identifier') return false
       const defined = ASTUtils.findVariable(context.sourceCode.getScope(object), object.name)?.defs[0]?.name
       const annotation = defined && 'typeAnnotation' in defined ? defined.typeAnnotation?.typeAnnotation : undefined
-      return annotation ? isType(annotation) : names.has(object.name)
+      return annotation ? referenced(annotation) === type : names.has(object.name)
     }
 
     /** What the callback runs: its body when written there or a function declared in the file, else `null`, and nothing is guessed. */

@@ -2,17 +2,10 @@ import { TSESLint }    from '@typescript-eslint/utils'
 import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
 import { parameterOf } from '../../ast/ast'
+import { referenced }  from '../../ast/ast'
 import { modulePlace } from '../../paths/paths'
 import { pascalCase }  from '../../paths/paths'
 import { rootOf }      from '../../paths/paths'
-
-/** The name of the type a reference names (`Pick` for `Pick<…>`, `OrderDTO` for `m.OrderDTO`). */
-function referenced(node: TSESTree.Node): string | undefined {
-  if (node.type !== 'TSTypeReference') return undefined
-  const name = node.typeName
-  if (name.type === 'Identifier') return name.name
-  return name.type === 'TSQualifiedName' ? name.right.name : undefined
-}
 
 /** The names a type refers to, but not inside an object written in place: `{ customer: CustomerDTO }` names none. */
 function* names(node: TSESTree.Node): Generator<string> {

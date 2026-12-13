@@ -78,9 +78,7 @@ export const workerOneWrite: TSESLint.RuleModule<'afterWrite' | 'inLoop'> = {
     if (workerUseCases.size === 0) return {}
     return {
       ClassBody(body) {
-        const methods: Methods = new Map(body.body
-          .filter((each): each is TSESTree.MethodDefinition => each.type === 'MethodDefinition' && each.key.type === 'Identifier')
-          .map(each => [(each.key as TSESTree.Identifier).name, each]))
+        const methods: Methods = new Map(body.body.flatMap(each => each.type === 'MethodDefinition' && each.key.type === 'Identifier' ? [[each.key.name, each] as const] : []))
         const checked = new Set<TSESTree.Node>()
         /** Reports what comes after the first write of `statements`, and goes into the blocks and methods that write. */
         const check = (statements: TSESTree.Statement[], useCase: string): void => {
