@@ -1,8 +1,8 @@
 import type { GuardOptions }     from '../../../../domain/repository/transactions/transactions'
 import type { Transactions }     from '../../../../domain/repository/transactions/transactions'
-import { Lane }                  from '../transaction-scope/transaction-scope'
-import { TransactionScope }      from '../transaction-scope/transaction-scope'
-import type { TransactionSteps } from '../transaction-scope/transaction-scope'
+import { Lane }                  from '../../transaction-scope/transaction-scope'
+import { TransactionScope }      from '../../transaction-scope/transaction-scope'
+import type { TransactionSteps } from '../../transaction-scope/transaction-scope'
 
 /** What a transaction changed of each map of rows, by id (undefined, deleted): kept apart until it commits. */
 type Staged = Map<Map<string, unknown>, Map<string, unknown>>

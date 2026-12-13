@@ -5,7 +5,7 @@ import { mock }                  from 'bun:test'
 import { spyOn }                 from 'bun:test'
 import { test }                  from 'bun:test'
 // --------------------------------------------------------
-import { log }                   from '../../../../application/platform/log/log'
+import { log }                   from '../../../application/platform/log/log'
 import { Lane }                  from './transaction-scope'
 import { TransactionScope }      from './transaction-scope'
 import type { TransactionSteps } from './transaction-scope'

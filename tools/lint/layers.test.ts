@@ -38,6 +38,7 @@ tester.run('layers', layers, {
     { filename: `${core}/adapters/database/postgres/a/a.ts`, code: `import { b } from '../../memory/b/b'` },
     { filename: `${core}/adapters/files/s3/a/a.ts`, code: `import { b } from '../../memory/b/b'` },
     { filename: `${core}/adapters/files/local/a/a.test.ts`, code: `import { b } from '../../../cluster/memory/b/b'` },
+    { filename: `${core}/adapters/database/memory/a/a.ts`, code: `import { b } from '../../transaction-scope/b'` },
     { filename: '/repo/tools/x.ts', code: `import { b } from '../packages/core/src/application/b'` },
   ],
   invalid: [
@@ -52,6 +53,7 @@ tester.run('layers', layers, {
     { filename: `${core}/domain/a/a.ts`, code: `import { b } from '../../adapters/http/b'`, errors: [{ messageId: 'outward' }] },
     { filename: `${core}/adapters/http/a.ts`, code: `import { b } from '../files/b'`, errors: [{ messageId: 'outward' }] },
     { filename: `${core}/adapters/files/s3/a/a.ts`, code: `import { b } from '../../../database/memory/b/b'`, errors: [{ messageId: 'outward' }] },
+    { filename: `${core}/adapters/files/s3/a/a.ts`, code: `import { b } from '../../../database/transaction-scope/b'`, errors: [{ messageId: 'outward' }] },
     { filename: `${core}/domain/a/a.ts`, code: `export { b } from '../../testing/b'`, errors: [{ messageId: 'outward' }] },
   ],
 })

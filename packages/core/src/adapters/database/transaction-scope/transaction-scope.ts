@@ -1,8 +1,8 @@
 import { AsyncLocalStorage }   from 'node:async_hooks'
 // --------------------------------------------------------
-import { log }                 from '../../../../application/platform/log/log'
-import type { SaveInProgress } from '../../../../domain/repository/transactions/transactions'
-import { TransactionSpoiled }  from '../../../../domain/repository/transactions/transactions'
+import { log }                 from '../../../application/platform/log/log'
+import type { SaveInProgress } from '../../../domain/repository/transactions/transactions'
+import { TransactionSpoiled }  from '../../../domain/repository/transactions/transactions'
 
 /** How a database begins, commits, rolls back and ends one transaction. */
 export type TransactionSteps = {
