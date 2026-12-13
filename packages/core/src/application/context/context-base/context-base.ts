@@ -8,7 +8,7 @@ import { UseCaseRunner }               from '../../../domain/use-case/use-case-r
 import type { Database }               from '../../database/database'
 import { DatabaseFlows }               from '../../database/flows/database-flows/database-flows'
 import { DatabaseInbox }               from '../../database/inbox/database-inbox/database-inbox'
-import { HttpRouter }                  from '../../http/router/http-router/http-router'
+import { HttpRouter } from '../../http/router/http-router/http-router'
 import type { Site }                   from '../../http/site/site'
 import { log }                         from '../../platform/log/log'
 import { observedBy }                  from '../../platform/observed-by/observed-by'
