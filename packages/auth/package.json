@@ -9,6 +9,7 @@
   "files": [
     "src",
     "!**/*.test.ts",
+    "!src/testing.ts",
     "LICENSE"
   ],
   "exports": {

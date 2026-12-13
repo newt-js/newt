@@ -1,8 +1,5 @@
 import type { RowOf }                             from '@newt-js/core'
 import type { TestContext }                       from '@newt-js/core/application/testing'
-import { testContext }                            from '@newt-js/core/application/testing'
-import { MemoryCluster }                          from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }                         from '@newt-js/core/database/sqlite'
 import { HttpRouter }                             from '@newt-js/core/http'
 import { afterEach }                              from 'bun:test'
 import { beforeEach }                             from 'bun:test'
@@ -11,14 +8,13 @@ import { test }                                   from 'bun:test'
 import type { JSONWebKeySet }                     from 'jose'
 import { createLocalJWKSet }                      from 'jose'
 import { jwtVerify }                              from 'jose'
-import { join }                                   from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }                           from '../../auth.context'
+import { authTestContext }                        from '../../testing'
 import type { OauthAuthorization }                from './oauth-authorization'
 import type { OauthAuthorizationDiscoveryOutput } from './oauth-authorization.contract'
 import type { OauthAuthorizationExchangeOutput }  from './oauth-authorization.contract'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
 const BACKOFFICE = 'http://backoffice.auth.test'
 const ISSUER = `${BACKOFFICE}/auth/api`
 
@@ -30,8 +26,7 @@ let backofficeId: string
 beforeEach(async () => {
   Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
   Bun.env.AUTH_SIGNING_KEYS_SECRET = Buffer.alloc(32, 7).toString('base64url')
-  const database = await SqliteDatabase.open({ path: ':memory:', migrations: MIGRATIONS })
-  context = testContext({ name: 'auth', cluster: new MemoryCluster(), database })
+  context = await authTestContext()
   router = context.base.router
   router.authenticateWith(async () => null)
   composed = Auth_Context.initialize(context.base)
