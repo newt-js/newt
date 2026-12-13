@@ -8,13 +8,13 @@ import { HttpRouter }     from '../../../../application/http/router/http-router'
 import { inPage }         from '../page-scope/page-scope'
 import type { PageProps } from '../page/page'
 import { pagesAt }        from '../pages-at/pages-at'
+import type { Region }    from './region'
 import { definitionOf }   from './region'
 import { item }           from './region'
 import { itemEvents }     from './region'
 import { more }           from './region'
 import { refresh }        from './region'
 import { region }         from './region'
-import type { Region }    from './region'
 
 const page = (modules: Record<string, unknown> = {}, params: Record<string, string> = {}): PageProps =>
   ({ request: new Request('http://ws.test/contacts') as PageProps['request'], params, actor: { userId: 'ana' }, stylesheet: null, datastar: '/d.js', live: null, modules })

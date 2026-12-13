@@ -1,13 +1,13 @@
-import type { HttpRouter }   from '../../../../application/http/router/http-router'
-import type { AnyAction }    from '../action/action'
-import type { InputOf }      from '../action/action'
-import { post }              from '../action/action'
-import { signalsNameOf }     from '../action/action'
-import { inPage }            from '../page-scope/page-scope'
-import type { PageProps }    from '../page/page'
-import { LIVE }              from '../page/page'
-import type { Region }       from '../region/region'
-import { refresh }           from '../region/region'
+import type { HttpRouter } from '../../../../application/http/router/http-router'
+import type { AnyAction }  from '../action/action'
+import type { InputOf }    from '../action/action'
+import { post }            from '../action/action'
+import { signalsNameOf }   from '../action/action'
+import { inPage }          from '../page-scope/page-scope'
+import { LIVE }            from '../page/page'
+import type { PageProps }  from '../page/page'
+import type { Region }     from '../region/region'
+import { refresh }         from '../region/region'
 
 /** One of Datastar's events, as an answer sends it: its name, and each of its lines of data by their first word. */
 export type SentEvent = { event: string, data: Record<string, string> }

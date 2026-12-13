@@ -1,14 +1,14 @@
-import { describe }           from 'bun:test'
-import { expect }             from 'bun:test'
-import { test }               from 'bun:test'
-import { z }                  from 'zod'
+import { describe }        from 'bun:test'
+import { expect }          from 'bun:test'
+import { test }            from 'bun:test'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { action }             from '../action/action'
-import { region }             from '../region/region'
-import type { SignalPath }    from './signals'
-import { field }              from './signals'
-import { set }                from './signals'
-import { signal }             from './signals'
+import { action }          from '../action/action'
+import { region }          from '../region/region'
+import type { SignalPath } from './signals'
+import { field }           from './signals'
+import { set }             from './signals'
+import { signal }          from './signals'
 
 const createContact = action('create-contact', { input: z.object({ kind: z.enum(['person', 'organization']), name: z.string() }), run: () => undefined })
 const Rows = region('rows', {
