@@ -1,23 +1,34 @@
 import type { Clock }           from '../../clock/clock'
-import { clockScope }           from '../../clock/clock-scope/clock-scope'
-import { ConcurrencyConflict }  from '../../errors/concurrency-conflict/concurrency-conflict'
-import { DuplicateValue }       from '../../errors/duplicate-value/duplicate-value'
+import { clockScope }           from '../../clock/clock'
+import { ConcurrencyConflict }  from '../../errors/errors'
+import { DuplicateValue }       from '../../errors/errors'
 import type { Flows }           from '../../flow/flows'
 import { noObservability }      from '../../observability/no-observability/no-observability'
 import type { Observability }   from '../../observability/observability'
 import type { UseCaseAttempt }  from '../../observability/observability'
 import { ContextRegistry }      from '../../registry/context-registry/context-registry'
-import { AlreadyReceived }      from '../already-received/already-received'
+import { runtimeScope }         from '../../scope/runtime-scope/runtime-scope'
 import type { ConflictRetries } from '../conflict-retries/conflict-retries'
 import { conflictRetries }      from '../conflict-retries/conflict-retries'
-import type { GuardRule }       from '../guard-rule'
+import { AlreadyReceived }      from '../inbox'
 import type { Inbox }           from '../inbox'
-import type { ReactionRun }     from '../reaction-run'
-import { reactionScope }        from '../reaction-scope/reaction-scope'
-import { useCaseChainScope }    from '../use-case-chain-scope/use-case-chain-scope'
-import type { UseCaseOptions }  from '../use-case-options'
-import { workerScope }          from '../worker-scope/worker-scope'
-import type { WriteRule }       from '../write-rule'
+import type { ReactionRun }     from '../inbox'
+import { reactionScope }        from '../inbox'
+
+export type GuardRule = 'off' | 'warn' | 'error'
+
+export type WriteRule = 'off' | 'warn' | 'error'
+
+export type UseCaseOptions = {
+  retryOnConflict?: boolean
+}
+
+type UseCaseLink = { context: string, module: string, useCase: string }
+
+/** The use case the work runs in, and the one that started the chain it belongs to. */
+export const useCaseChainScope = runtimeScope<{ root: UseCaseLink, current: UseCaseLink, retry: { allowed: boolean } }>('use-case-chain')
+
+export const workerScope = runtimeScope<true>('worker')
 
 export type UseCaseRunnerOptions = {
   context?: string | undefined

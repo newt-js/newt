@@ -1,4 +1,4 @@
-import type { Json }     from '../../events/event/json'
+import type { Json }     from '../../events/event/event-record'
 import { carriedScopes } from '../define-scope'
 
 /** Runs in the scopes captured: one no longer defined is left out. */

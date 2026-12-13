@@ -4,9 +4,9 @@ import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
 // --------------------------------------------------------
-import type { StorageAdapter } from '../../adapter/storage-adapter'
 import { UploadTooLarge }      from '../../files/files/files'
 import { PrivateFiles }        from '../../files/private-files/private-files'
+import type { StorageAdapter } from '../../storage-adapter'
 
 export type StorageFixture<S extends StorageAdapter = StorageAdapter> = {
   open(): Promise<S>

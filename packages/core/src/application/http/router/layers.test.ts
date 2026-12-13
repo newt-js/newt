@@ -3,7 +3,7 @@ import { expect }             from 'bun:test'
 import { test }               from 'bun:test'
 // --------------------------------------------------------
 import { currentActor }       from '../../../domain/actor/current-actor/current-actor'
-import { systemClock }        from '../../../domain/clock/system-clock/system-clock'
+import { systemClock }        from '../../../domain/clock/clock'
 import { MemoryCluster }      from '../../cluster/memory-cluster/memory-cluster'
 import { RateLimits }         from '../../runtime/rate-limits/rate-limits/rate-limits'
 import type { Cors }          from '../cors'

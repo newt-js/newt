@@ -1,7 +1,7 @@
 import { createHash }         from 'node:crypto'
 // --------------------------------------------------------
 import type { Clock }         from '../../../../domain/clock/clock'
-import { TooManyRequests }    from '../../../../domain/errors/too-many-requests/too-many-requests'
+import { TooManyRequests }    from '../../../../domain/errors/errors'
 import type { Cluster }       from '../../../cluster/cluster'
 import type { RateLimitTake } from '../rate-limit-take'
 

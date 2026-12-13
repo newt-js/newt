@@ -1,8 +1,8 @@
 import type { Clock }       from '../../../../domain/clock/clock'
-import { DuplicateValue }   from '../../../../domain/errors/duplicate-value/duplicate-value'
-import type { Records }     from '../../../../domain/repository/records/records'
+import { DuplicateValue }   from '../../../../domain/errors/errors'
+import type { Records }     from '../../../../domain/repository/records'
 import type { Inbox }       from '../../../../domain/use-case/inbox'
-import type { ReactionRun } from '../../../../domain/use-case/reaction-run'
+import type { ReactionRun } from '../../../../domain/use-case/inbox'
 import type { Database }    from '../../database'
 
 /** That a reaction was received, in newt's own table: once per event and queue. */

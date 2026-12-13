@@ -1,7 +1,7 @@
 import { z }               from 'zod'
 // --------------------------------------------------------
-import type { KnownError } from '../../errors/known-error/known-error'
-import { ValidationError } from '../../errors/validation-error/validation-error'
+import type { KnownError } from '../../errors/errors'
+import { ValidationError } from '../../errors/errors'
 
 export type Primitive = string | number | boolean
 

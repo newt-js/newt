@@ -1,5 +1,5 @@
-import type { Records }      from '../../domain/repository/records/records'
-import type { StoredRow }    from '../../domain/repository/records/stored-row'
+import type { Records }      from '../../domain/repository/records'
+import type { StoredRow }    from '../../domain/repository/records'
 import type { Transactions } from '../../domain/repository/transactions/transactions'
 import type { Outbox }       from './outbox/outbox'
 

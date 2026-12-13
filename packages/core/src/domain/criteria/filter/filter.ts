@@ -1,6 +1,6 @@
 import { z }               from 'zod'
 // --------------------------------------------------------
-import { ValidationError } from '../../errors/validation-error/validation-error'
+import { ValidationError } from '../../errors/errors'
 import type { Operator }   from '../criteria/condition'
 import type { Criteria }   from '../criteria/criteria'
 

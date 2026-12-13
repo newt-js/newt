@@ -1,6 +1,6 @@
 import { z }               from 'zod'
 // --------------------------------------------------------
-import { ValidationError } from '../../errors/validation-error/validation-error'
+import { ValidationError } from '../../errors/errors'
 import { Text }            from '../text/text'
 
 const MAX_LENGTH = 100

@@ -1,10 +1,10 @@
 import { z }                  from 'zod'
 // --------------------------------------------------------
 import type { Clock }         from '../../../../domain/clock/clock'
-import type { EventBus }      from '../../../../domain/events/bus/event-bus'
 import { DomainEventEmitter } from '../../../../domain/events/domain-event-emitter/domain-event-emitter'
+import type { EventBus }      from '../../../../domain/events/event-bus'
 import type { EventRecord }   from '../../../../domain/events/event/event-record'
-import type { Records }       from '../../../../domain/repository/records/records'
+import type { Records }       from '../../../../domain/repository/records'
 import { UseCaseRunner }      from '../../../../domain/use-case/use-case-runner/use-case-runner'
 import type { Database }      from '../../../database/database'
 import { platformScope }      from '../../../platform/platform-scope/platform-scope'

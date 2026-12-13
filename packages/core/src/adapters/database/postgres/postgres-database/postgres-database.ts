@@ -1,6 +1,6 @@
 import { join }                          from 'node:path'
 // --------------------------------------------------------
-import { GuardTimeout }                  from '../../../../domain/repository/transactions/guard-timeout/guard-timeout'
+import { GuardTimeout }                  from '../../../../domain/repository/transactions/transactions'
 import { splitStatements }               from '../../sql/migrations/split-statements/split-statements'
 import { MIGRATION_TABLES }              from '../../sql/sql-dialect/sql-dialect'
 import type { SqlServerDialect }         from '../../sql/sql-dialect/sql-dialect'

@@ -1,7 +1,7 @@
 import { createTransport }   from 'nodemailer'
 // --------------------------------------------------------
-import type { EmailMessage } from '../../../../domain/email/email-message'
-import type { EmailSender }  from '../../../../domain/email/email-sender'
+import type { EmailMessage } from '../../../../domain/email/email'
+import type { EmailSender }  from '../../../../domain/email/email'
 
 export type SmtpEmailOptions = {
   /** `smtp://user:password@host:587`, or `smtps://` for TLS from the start. */

@@ -2,7 +2,7 @@ import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
 // --------------------------------------------------------
-import { ConcurrencyConflict } from '../../../../domain/errors/concurrency-conflict/concurrency-conflict'
+import { ConcurrencyConflict } from '../../../../domain/errors/errors'
 import { TransactionConflict } from './transaction-conflict'
 
 describe('TransactionConflict', () => {

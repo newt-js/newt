@@ -1,7 +1,7 @@
 import { createHash }      from 'node:crypto'
 import { z }               from 'zod'
 // --------------------------------------------------------
-import { ValidationError } from '../../errors/validation-error/validation-error'
+import { ValidationError } from '../../errors/errors'
 import { Text }            from '../text/text'
 
 export class InvalidSecretToken extends ValidationError {

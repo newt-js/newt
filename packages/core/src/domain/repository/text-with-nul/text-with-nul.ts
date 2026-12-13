@@ -1,4 +1,4 @@
-import { ValidationError } from '../../errors/validation-error/validation-error'
+import { ValidationError } from '../../errors/errors'
 
 export class TextWithNul extends ValidationError {
   readonly code = 'text_with_nul'

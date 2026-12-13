@@ -2,7 +2,7 @@ import { describe }        from 'bun:test'
 import { expect }          from 'bun:test'
 import { test }            from 'bun:test'
 // --------------------------------------------------------
-import { TooManyRequests } from '../../../../domain/errors/too-many-requests/too-many-requests'
+import { TooManyRequests } from '../../../../domain/errors/errors'
 import { MemoryCluster }   from '../../../cluster/memory-cluster/memory-cluster'
 import { TestClock }       from '../../../testing/test-clock/test-clock'
 import { RateLimit }       from './rate-limit'

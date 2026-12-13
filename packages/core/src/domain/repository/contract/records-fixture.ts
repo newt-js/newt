@@ -1,4 +1,4 @@
-import type { Records }      from '../records/records'
+import type { Records }      from '../records'
 import type { Transactions } from '../transactions/transactions'
 
 export type ContractRow = { id: string, version: number, name: string, size: number, tag: string | null }

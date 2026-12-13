@@ -3,7 +3,7 @@ import { expect }          from 'bun:test'
 import { test }            from 'bun:test'
 import { z }               from 'zod'
 // --------------------------------------------------------
-import { ValidationError } from '../../../errors/validation-error/validation-error'
+import { ValidationError } from '../../../errors/errors'
 import { matches }         from '../../matches/matches'
 import { InvalidFilter }   from '../filter'
 import { InvalidSort }     from '../filter'

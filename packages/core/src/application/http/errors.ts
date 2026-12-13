@@ -1,11 +1,11 @@
 import { ZodError }          from 'zod'
 // --------------------------------------------------------
-import { ForbiddenError }    from '../../domain/errors/forbidden-error/forbidden-error'
-import { KnownError }        from '../../domain/errors/known-error/known-error'
-import { NotFoundError }     from '../../domain/errors/not-found-error/not-found-error'
-import { TooManyRequests }   from '../../domain/errors/too-many-requests/too-many-requests'
-import { UnauthorizedError } from '../../domain/errors/unauthorized-error/unauthorized-error'
-import { ValidationError }   from '../../domain/errors/validation-error/validation-error'
+import { ForbiddenError }    from '../../domain/errors/errors'
+import { KnownError }        from '../../domain/errors/errors'
+import { NotFoundError }     from '../../domain/errors/errors'
+import { TooManyRequests }   from '../../domain/errors/errors'
+import { UnauthorizedError } from '../../domain/errors/errors'
+import { ValidationError }   from '../../domain/errors/errors'
 import { log }               from '../platform/log/log'
 
 export class MalformedBody extends ValidationError {

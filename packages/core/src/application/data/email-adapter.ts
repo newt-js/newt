@@ -1,4 +1,4 @@
-import type { EmailSender } from '../../domain/email/email-sender'
+import type { EmailSender } from '../../domain/email/email'
 import type { DataPlace }   from './data-place/data-place'
 
 /** How a context opens what sends its emails, `smtpEmail()`: given its name and where it keeps its data. */

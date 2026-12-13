@@ -1,4 +1,4 @@
-import { ConcurrencyConflict } from '../../../../domain/errors/concurrency-conflict/concurrency-conflict'
+import { ConcurrencyConflict } from '../../../../domain/errors/errors'
 
 export class TransactionConflict extends ConcurrencyConflict {
   readonly code = 'transaction_conflict'

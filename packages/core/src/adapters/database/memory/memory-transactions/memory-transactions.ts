@@ -1,4 +1,4 @@
-import type { GuardOptions }     from '../../../../domain/repository/transactions/guard-options'
+import type { GuardOptions }     from '../../../../domain/repository/transactions/transactions'
 import type { Transactions }     from '../../../../domain/repository/transactions/transactions'
 import { Lane }                  from '../transaction-scope/transaction-scope'
 import { TransactionScope }      from '../transaction-scope/transaction-scope'

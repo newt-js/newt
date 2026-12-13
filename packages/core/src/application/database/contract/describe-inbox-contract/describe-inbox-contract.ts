@@ -4,7 +4,7 @@ import { describe }             from 'bun:test'
 import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 // --------------------------------------------------------
-import type { ReactionRun }     from '../../../../domain/use-case/reaction-run'
+import type { ReactionRun }     from '../../../../domain/use-case/inbox'
 import { uuidV7 }               from '../../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import { TestClock }            from '../../../testing/test-clock/test-clock'
 import type { Database }        from '../../database'

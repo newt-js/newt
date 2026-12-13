@@ -1,5 +1,5 @@
-import type { EmailMessage } from '../../../domain/email/email-message'
-import type { EmailSender }  from '../../../domain/email/email-sender'
+import type { EmailMessage } from '../../../domain/email/email'
+import type { EmailSender }  from '../../../domain/email/email'
 import { log }               from '../../platform/log/log'
 
 /** Writes the emails to the log instead of sending them, links and all: only for development. */

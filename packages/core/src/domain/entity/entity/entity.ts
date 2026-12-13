@@ -2,22 +2,25 @@ import { isDeepStrictEqual }          from 'node:util'
 import { ZodError }                   from 'zod'
 import { z }                          from 'zod'
 // --------------------------------------------------------
-import { now as clockNow }            from '../../clock/now/now'
+import { now as clockNow }            from '../../clock/clock'
 import type { EventRecord }           from '../../events/event/event-record'
 import type { References }            from '../../module/resolve-reference/resolve-reference'
 import type { Resolved }              from '../../module/resolve-reference/resolve-reference'
 import type { Plain }                 from '../../value-objects/plain/plain'
 import { plain }                      from '../../value-objects/plain/plain'
 import { uuidV7 }                     from '../../value-objects/uuid/uuid-v7/uuid-v7'
-import type { EntityInput }           from '../entity-input'
-import type { EntitySchema }          from '../entity-schema'
-import { DeletedEntityNotChangeable } from '../errors/entity-error/entity-error'
-import { EntityAlreadyDeleted }       from '../errors/entity-error/entity-error'
-import { EventWithoutChange }         from '../errors/entity-error/entity-error'
-import { NewEntityNotDeletable }      from '../errors/entity-error/entity-error'
-import { SaveRolledBack }             from '../errors/entity-error/entity-error'
-import { UnknownEntityField }         from '../errors/entity-error/entity-error'
-import { InvalidEntity }              from '../errors/invalid-entity/invalid-entity'
+import type { ValueObject }           from '../../value-objects/value-object/value-object'
+import { DeletedEntityNotChangeable } from '../entity-error/entity-error'
+import { EntityAlreadyDeleted }       from '../entity-error/entity-error'
+import { EventWithoutChange }         from '../entity-error/entity-error'
+import { InvalidEntity }              from '../entity-error/entity-error'
+import { NewEntityNotDeletable }      from '../entity-error/entity-error'
+import { SaveRolledBack }             from '../entity-error/entity-error'
+import { UnknownEntityField }         from '../entity-error/entity-error'
+
+export type EntityInput<T> = Omit<T, 'id' | 'createdAt' | 'updatedAt'> & { id?: string | ValueObject<string>, createdAt?: string, updatedAt?: string, version?: number }
+
+export type EntitySchema = z.ZodObject<z.ZodRawShape & { id: z.ZodType<string | ValueObject<string>>, createdAt: z.ZodType<string>, updatedAt: z.ZodType<string> }>
 
 /** The key of what an entity opens to its repository alone: its stored fields, its events, and how a save went. */
 export const forRepository = Symbol('entity, for its repository')

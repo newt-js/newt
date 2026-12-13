@@ -1,2 +1,1 @@
-export * from './email-message'
-export * from './email-sender'
+export * from './email'

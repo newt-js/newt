@@ -4,7 +4,7 @@ import { test }            from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase }  from '../../../../adapters/database/memory/memory-database/memory-database'
 import type { Clock }      from '../../../../domain/clock/clock'
-import { TooManyRequests } from '../../../../domain/errors/too-many-requests/too-many-requests'
+import { TooManyRequests } from '../../../../domain/errors/errors'
 import { Module }          from '../../../../domain/module/module/module'
 import { UseCase }         from '../../../../domain/use-case/use-case/use-case'
 import { MemoryCluster }   from '../../../cluster/memory-cluster/memory-cluster'

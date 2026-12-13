@@ -1,4 +1,4 @@
-import type { Json }    from '../events/event/json'
+import type { Json }    from '../events/event/event-record'
 import { runtimeScope } from './runtime-scope/runtime-scope'
 import type { Scope }   from './scope'
 

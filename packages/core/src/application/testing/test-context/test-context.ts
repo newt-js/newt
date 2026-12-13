@@ -1,4 +1,4 @@
-import type { EmailMessage }       from '../../../domain/email/email-message'
+import type { EmailMessage }       from '../../../domain/email/email'
 import type { Cluster }            from '../../cluster/cluster'
 import { ContextBase }             from '../../context/context-base/context-base'
 import type { ContextBaseOptions } from '../../context/context-base/context-base'

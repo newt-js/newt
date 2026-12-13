@@ -1,6 +1,6 @@
 import type { z }         from 'zod'
 // --------------------------------------------------------
-import type { Json }      from '../../events/event/json'
+import type { Json }      from '../../events/event/event-record'
 import type { Primitive } from '../value-object/value-object'
 import { ValueObject }    from '../value-object/value-object'
 

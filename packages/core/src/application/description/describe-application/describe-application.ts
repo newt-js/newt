@@ -4,7 +4,7 @@ import { isEventEmitter }           from '../../../domain/events/is-event-emitte
 import { isModule }                 from '../../../domain/module/is-module/is-module'
 import { ContextRegistry }          from '../../../domain/registry/context-registry/context-registry'
 import type { RegisteredModule }    from '../../../domain/registry/registered-module'
-import type { UseCaseOptions }      from '../../../domain/use-case/use-case-options'
+import type { UseCaseOptions }      from '../../../domain/use-case/use-case-runner/use-case-runner'
 import { BoundedContext }           from '../../context/bounded-context/bounded-context'
 import { isBoundedContext }         from '../../context/bounded-context/bounded-context'
 import { ContextBase }              from '../../context/context-base/context-base'

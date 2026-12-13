@@ -2,7 +2,7 @@ import { describe }          from 'bun:test'
 import { expect }            from 'bun:test'
 import { test }              from 'bun:test'
 // --------------------------------------------------------
-import { UnauthorizedError } from '../../errors/unauthorized-error/unauthorized-error'
+import { UnauthorizedError } from '../../errors/errors'
 import { NoActor }           from './no-actor'
 
 describe('NoActor', () => {

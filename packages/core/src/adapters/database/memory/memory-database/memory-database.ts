@@ -1,6 +1,6 @@
 import type { Database }      from '../../../../application/database/database'
-import type { Records }       from '../../../../domain/repository/records/records'
-import type { StoredRow }     from '../../../../domain/repository/records/stored-row'
+import type { Records }       from '../../../../domain/repository/records'
+import type { StoredRow }     from '../../../../domain/repository/records'
 import { MemoryOutbox }       from '../memory-outbox/memory-outbox'
 import { MemoryRecords }      from '../memory-records/memory-records'
 import { MemoryTransactions } from '../memory-transactions/memory-transactions'

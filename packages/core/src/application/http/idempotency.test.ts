@@ -11,7 +11,7 @@ import { PostgresDatabase }         from '../../adapters/database/postgres/postg
 import { freshPostgres }            from '../../adapters/database/postgres/testing/fresh-postgres/fresh-postgres'
 import { SqliteDatabase }           from '../../adapters/database/sqlite/sqlite-database/sqlite-database'
 import type { Clock }               from '../../domain/clock/clock'
-import { NotFoundError }            from '../../domain/errors/not-found-error/not-found-error'
+import { NotFoundError }            from '../../domain/errors/errors'
 import type { Database }            from '../database/database'
 import { captureLines }             from '../platform/capture-lines/capture-lines'
 import { IdempotencyAnswerNotKept } from './idempotency'

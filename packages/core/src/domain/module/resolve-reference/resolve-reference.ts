@@ -1,5 +1,5 @@
 import { MAX_IN }            from '../../criteria/filter/define-filter/define-filter'
-import { ReferenceNotFound } from '../../errors/reference-not-found/reference-not-found'
+import { ReferenceNotFound } from '../../errors/errors'
 
 /**
  * What a `T` references, written as a plain type: under each `<name>Id` field it keeps, the DTO of the entity that

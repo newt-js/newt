@@ -1,7 +1,7 @@
 import { z }               from 'zod'
 // --------------------------------------------------------
-import type { Json }       from '../../events/event/json'
-import type { Row }        from '../../repository/records/row'
+import type { Json }       from '../../events/event/event-record'
+import type { Row }        from '../../repository/records'
 import type { AgentUsage } from '../agent/agent'
 
 /** How a turn goes: it waits its key's turn, works, and ends answered or failed. */

@@ -1,11 +1,11 @@
 import { z }                from 'zod'
 // --------------------------------------------------------
-import { now }              from '../../clock/now/now'
+import { now }              from '../../clock/clock'
 import type { Plain }       from '../../value-objects/plain/plain'
 import type { ValueBrand }  from '../../value-objects/plain/plain'
 import { plain }            from '../../value-objects/plain/plain'
 import type { EventRecord } from './event-record'
-import type { Json }        from './json'
+import type { Json }        from './event-record'
 
 type Nothing = null | undefined
 

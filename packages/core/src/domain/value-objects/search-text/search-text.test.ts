@@ -2,7 +2,7 @@ import { describe }          from 'bun:test'
 import { expect }            from 'bun:test'
 import { test }              from 'bun:test'
 // --------------------------------------------------------
-import { ValidationError }   from '../../errors/validation-error/validation-error'
+import { ValidationError }   from '../../errors/errors'
 import { InvalidSearchText } from './search-text'
 import { SearchText }        from './search-text'
 

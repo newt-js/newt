@@ -1,4 +1,8 @@
-import type { ObservedUseCase } from './observed-use-case'
+export type ObservedUseCase = {
+  name: string
+  module: string
+  context: string
+}
 
 export interface Observability {
   useCase<T>(call: ObservedUseCase, run: (attempt: UseCaseAttempt) => Promise<T>): Promise<T>

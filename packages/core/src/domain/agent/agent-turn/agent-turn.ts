@@ -1,9 +1,10 @@
-import type { EntityInput }     from '../../entity/entity-input'
 import { Entity }               from '../../entity/entity/entity'
-import type { Json }            from '../../events/event/json'
+import type { EntityInput }     from '../../entity/entity/entity'
+import { ConflictError }        from '../../errors/errors'
+import { NotFoundError }        from '../../errors/errors'
+import type { Json }            from '../../events/event/event-record'
 import type { AgentTurnEvents } from '../agent-turn-events/agent-turn-events'
 import type { AgentUsage }      from '../agent/agent'
-import { AgentTurnNotFailed }   from '../errors/agent-turn-not-failed/agent-turn-not-failed'
 import type { AgentTurnCall }   from './agent-turn.schema'
 import type { AgentTurnDTO }    from './agent-turn.schema'
 import type { AgentTurnFields } from './agent-turn.schema'
@@ -76,6 +77,37 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
   private told() {
     const { id, agent, key, state, failure, endedAt, createdAt, updatedAt } = this.data
     return { id, agent, key, state, failure, endedAt, createdAt, updatedAt }
+  }
+
+}
+
+/** Another of its key started meanwhile: it waits for it. */
+export class AgentTurnAlreadyWorking extends ConflictError {
+
+  readonly code = 'agentTurn.already_working'
+
+  constructor() {
+    super('Another turn of the same key is at work')
+  }
+
+}
+
+export class AgentTurnNotFailed extends ConflictError {
+
+  readonly code = 'agentTurn.not_failed'
+
+  constructor() {
+    super('Only a turn that has failed is taken again')
+  }
+
+}
+
+export class AgentTurnNotFound extends NotFoundError {
+
+  readonly code = 'agentTurn.not_found'
+
+  constructor() {
+    super('There is no such turn')
   }
 
 }

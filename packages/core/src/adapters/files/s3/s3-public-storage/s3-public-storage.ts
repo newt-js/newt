@@ -1,4 +1,4 @@
-import type { PublicStorageAdapter } from '../../../../domain/file-storage/adapter/public-storage-adapter'
+import type { PublicStorageAdapter } from '../../../../domain/file-storage/storage-adapter'
 import { S3Storage }                 from '../s3-storage/s3-storage'
 import type { S3StorageOptions }     from '../s3-storage/s3-storage'
 

@@ -1,13 +1,13 @@
 import { S3Client }                  from 'bun'
 // --------------------------------------------------------
-import type { DownloadUrlOptions }   from '../../../../domain/file-storage/adapter/download-url-options'
-import type { OpenFile }             from '../../../../domain/file-storage/adapter/open-file'
-import type { PutOptions }           from '../../../../domain/file-storage/adapter/put-options'
-import type { StorageAdapter }       from '../../../../domain/file-storage/adapter/storage-adapter'
-import type { StoredFile }           from '../../../../domain/file-storage/adapter/stored-file'
-import type { UploadAddress }        from '../../../../domain/file-storage/adapter/upload-address'
-import type { UploadAddressOptions } from '../../../../domain/file-storage/adapter/upload-address-options'
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
+import type { DownloadUrlOptions }   from '../../../../domain/file-storage/storage-adapter'
+import type { OpenFile }             from '../../../../domain/file-storage/storage-adapter'
+import type { PutOptions }           from '../../../../domain/file-storage/storage-adapter'
+import type { StorageAdapter }       from '../../../../domain/file-storage/storage-adapter'
+import type { StoredFile }           from '../../../../domain/file-storage/storage-adapter'
+import type { UploadAddress }        from '../../../../domain/file-storage/storage-adapter'
+import type { UploadAddressOptions } from '../../../../domain/file-storage/storage-adapter'
 import { withSignedLength }          from '../with-signed-length/with-signed-length'
 
 export type S3StorageOptions = {

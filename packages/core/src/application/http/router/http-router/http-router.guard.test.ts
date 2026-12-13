@@ -5,7 +5,7 @@ import { test }             from 'bun:test'
 import { MemoryDatabase }   from '../../../../adapters/database/memory/memory-database/memory-database'
 import { currentActor }     from '../../../../domain/actor/current-actor/current-actor'
 import { findCurrentActor } from '../../../../domain/actor/find-current-actor/find-current-actor'
-import { NotFoundError }    from '../../../../domain/errors/not-found-error/not-found-error'
+import { NotFoundError }    from '../../../../domain/errors/errors'
 import { HttpRouter }       from './http-router'
 
 class ThingNotFound extends NotFoundError {

@@ -1,5 +1,5 @@
+import type { HandlerQueue } from '../../events/event-bus'
 import type { EventMeta }    from '../../events/event/event-record'
-import type { HandlerQueue } from '../../events/subscription/subscription'
 
 export type Reaction<UseCase, TPayload, TSeen extends TPayload> =
   UseCase extends (...values: infer Args) => unknown

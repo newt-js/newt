@@ -1,12 +1,12 @@
-import type { DownloadUrlOptions }   from '../../../../domain/file-storage/adapter/download-url-options'
-import type { OpenFile }             from '../../../../domain/file-storage/adapter/open-file'
-import type { PutOptions }           from '../../../../domain/file-storage/adapter/put-options'
-import type { StorageAdapter }       from '../../../../domain/file-storage/adapter/storage-adapter'
-import type { StoredFile }           from '../../../../domain/file-storage/adapter/stored-file'
-import type { UploadAddress }        from '../../../../domain/file-storage/adapter/upload-address'
-import type { UploadAddressOptions } from '../../../../domain/file-storage/adapter/upload-address-options'
 import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
 import { mediaType }                 from '../../../../domain/file-storage/media-type/media-type'
+import type { DownloadUrlOptions }   from '../../../../domain/file-storage/storage-adapter'
+import type { OpenFile }             from '../../../../domain/file-storage/storage-adapter'
+import type { PutOptions }           from '../../../../domain/file-storage/storage-adapter'
+import type { StorageAdapter }       from '../../../../domain/file-storage/storage-adapter'
+import type { StoredFile }           from '../../../../domain/file-storage/storage-adapter'
+import type { UploadAddress }        from '../../../../domain/file-storage/storage-adapter'
+import type { UploadAddressOptions } from '../../../../domain/file-storage/storage-adapter'
 
 type Kept = { bytes: Uint8Array<ArrayBuffer>, contentType: string | null }
 

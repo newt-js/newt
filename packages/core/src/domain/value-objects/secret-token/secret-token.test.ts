@@ -2,7 +2,7 @@ import { describe }           from 'bun:test'
 import { expect }             from 'bun:test'
 import { test }               from 'bun:test'
 // --------------------------------------------------------
-import { ValidationError }    from '../../errors/validation-error/validation-error'
+import { ValidationError }    from '../../errors/errors'
 import { InvalidSecretToken } from './secret-token'
 import { SecretToken }        from './secret-token'
 

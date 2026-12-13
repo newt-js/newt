@@ -1,5 +1,5 @@
 import type { Clock }             from '../../../../domain/clock/clock'
-import { systemClock }            from '../../../../domain/clock/system-clock/system-clock'
+import { systemClock }            from '../../../../domain/clock/clock'
 import { requiredEnv }            from '../../../data/env/env'
 import type { Database }          from '../../../database/database'
 import { handle }                 from '../../body'

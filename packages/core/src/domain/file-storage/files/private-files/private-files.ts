@@ -1,4 +1,4 @@
-import type { DownloadUrlOptions } from '../../adapter/download-url-options'
+import type { DownloadUrlOptions } from '../../storage-adapter'
 import { Files }                   from '../files/files'
 
 export class PrivateFiles extends Files {

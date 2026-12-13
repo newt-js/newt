@@ -1,6 +1,6 @@
-import type { Json }          from '../../events/event/json'
+import type { Json }          from '../../events/event/event-record'
 import type { UseCaseRunner } from '../../use-case/use-case-runner/use-case-runner'
-import type { Step }          from '../step'
+import type { Step }          from '../flows'
 
 /** The name of a flow on the method that runs it, as `@Flow()` leaves it. */
 const FLOW_NAME = Symbol('newt.flow')

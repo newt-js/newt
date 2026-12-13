@@ -2,7 +2,7 @@ import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 import { z }             from 'zod'
 // --------------------------------------------------------
-import { ConflictError } from '../../errors/conflict-error/conflict-error'
+import { ConflictError } from '../../errors/errors'
 import { agentTool }     from '../agent-tool/agent-tool'
 import { usedTool }      from './used-tool'
 

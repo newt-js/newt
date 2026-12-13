@@ -1,5 +1,5 @@
-import { now }               from '../../../domain/clock/now/now'
-import { useCaseChainScope } from '../../../domain/use-case/use-case-chain-scope/use-case-chain-scope'
+import { now }               from '../../../domain/clock/clock'
+import { useCaseChainScope } from '../../../domain/use-case/use-case-runner/use-case-runner'
 import { platformScope }     from '../platform-scope/platform-scope'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
