@@ -1,6 +1,5 @@
 export * from './module/module'
 export * from './reaction/reaction'
-export * from './reaction/reaction-options'
 export * from './referenced/referenced'
 export * from './resolve-reference/resolve-reference'
 export * from './task/task'

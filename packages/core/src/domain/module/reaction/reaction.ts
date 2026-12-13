@@ -1,5 +1,5 @@
-import type { EventMeta }       from '../../events/event/event-meta'
-import type { ReactionOptions } from './reaction-options'
+import type { EventMeta }    from '../../events/event/event-meta'
+import type { HandlerQueue } from '../../events/subscription/subscription'
 
 export type Reaction<UseCase, TPayload, TSeen extends TPayload> =
   UseCase extends (...values: infer Args) => unknown
@@ -7,3 +7,9 @@ export type Reaction<UseCase, TPayload, TSeen extends TPayload> =
       ? [args?: (payload: TSeen, meta: EventMeta) => Args, options?: ReactionOptions<TPayload, TSeen>]
       : [args: (payload: TSeen, meta: EventMeta) => Args, options?: ReactionOptions<TPayload, TSeen>]
     : never
+
+export type ReactionOptions<TPayload, TSeen extends TPayload> = {
+  queue?: HandlerQueue
+  attempts?: number
+  when?: ((payload: TPayload) => payload is TSeen) | ((payload: TPayload) => boolean)
+}

@@ -5,7 +5,7 @@ import { DuplicateValue }       from '../../errors/duplicate-value/duplicate-val
 import type { Flows }           from '../../flow/flows'
 import { noObservability }      from '../../observability/no-observability/no-observability'
 import type { Observability }   from '../../observability/observability'
-import type { UseCaseAttempt }  from '../../observability/use-case-attempt'
+import type { UseCaseAttempt }  from '../../observability/observability'
 import { ContextRegistry }      from '../../registry/context-registry/context-registry'
 import { AlreadyReceived }      from '../already-received/already-received'
 import type { ConflictRetries } from '../conflict-retries/conflict-retries'

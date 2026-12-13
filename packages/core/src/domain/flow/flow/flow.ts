@@ -1,7 +1,14 @@
 import type { Json }          from '../../events/event/json'
 import type { UseCaseRunner } from '../../use-case/use-case-runner/use-case-runner'
-import { FLOW_NAME }          from '../flow-name/flow-name'
 import type { Step }          from '../step'
+
+/** The name of a flow on the method that runs it, as `@Flow()` leaves it. */
+const FLOW_NAME = Symbol('newt.flow')
+
+/** The name a method runs as a flow under, if it is one. */
+export function flowNameOf(method: object): string | undefined {
+  return (method as { [FLOW_NAME]?: string })[FLOW_NAME]
+}
 
 /**
  * A flow of its module: steps that run one after another, each once, started by a save that defers it
