@@ -220,7 +220,26 @@ describe('instances of one context', () => {
     await settle()
 
     expect(woken).toEqual(['here'])
-    expect(told).toEqual(['newt:jobs:shop'])
+    expect(told).toEqual(['newt:jobs:shop', 'newt:events:shop'])
+  })
+
+  test('wake their worker once they may have missed new jobs, as their cluster says', async () => {
+    const missed = new Map<string, () => void>()
+    const cluster = new class extends MemoryCluster {
+      override subscribe(channel: string, listener: (message: string) => void, lost?: () => void): () => void {
+        if (lost) {
+          missed.set(channel, lost)
+        }
+        return super.subscribe(channel, listener)
+      }
+    }()
+    const base = new ContextBase({ name: 'shop', database: new MemoryDatabase(), platform: new Platform({ cluster }) })
+    const woken: string[] = []
+    base.worker.wake = () => void woken.push('here')
+
+    missed.get('newt:jobs:shop')?.()
+
+    expect(woken).toEqual(['here'])
   })
 })
 

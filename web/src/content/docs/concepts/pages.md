@@ -76,6 +76,8 @@ flowchart TD
   action -->|one use case| module
   module -->|publishes events| bus
   bus -->|regions that listen| live
+  bus -->|to the other instances| cluster[Cluster]
+  cluster -->|regions on the other instances| live
   live -->|paint this region again| open
 ```
 
@@ -181,12 +183,13 @@ sequenceDiagram
 
 ### 4. An event repaints the pages open
 
-A use case publishes an event, from this page or any other, from a worker or from the API. For each region that listens to it, newt asks its `on` what each open page should paint again, and tells those pages through their live stream. Each page then asks for that region with its own signals: its own search, its own tab. So a task created here shows up in another person's list, if it fits what they are looking at, and only there.
+A use case publishes an event, from this page or any other, from a worker or from the API, on any instance that shares the cluster (Valkey, see [Running several instances](/guides/scaling/)). For each region that listens to it, newt asks its `on` what each open page should paint again, and tells those pages through their live stream. Each page then asks for that region with its own signals: its own search, its own tab. So a task created here shows up in another person's list, if it fits what they are looking at, and only there. If an instance may have missed events, because its connection to the cluster dropped, every page open on it repaints its live regions (those with `on`) whole, without asking `on`.
 
 ```mermaid
 sequenceDiagram
   participant M as Module
   participant E as Event bus
+  participant C as Cluster
   participant L as Live stream of a page
   participant B as Browser
   participant R as Region
@@ -197,6 +200,8 @@ sequenceDiagram
   B->>R: GET /tasks/rows?key=42, with its own signals
   R-->>B: the row of 42, or nothing
   B->>B: replace the row, take it away, or add it
+  E-)C: task.completed, to the other instances
+  Note right of C: each repaints the pages open on it
 ```
 
 ## Signals

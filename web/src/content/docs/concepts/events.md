@@ -287,6 +287,17 @@ tasks.events.completed.subscribe(
 
 No job is saved. If the handler throws, newt logs the error and does nothing more. Use it only for things you can afford to lose; for real work, use a worker.
 
+With `{ strategy: 'broadcast' }`, the handler runs on every instance of the context instead, at most once on each: at once on the one that published, through the [cluster](/guides/scaling/#the-cluster) on the others. It is how a change saved on one instance reaches what the others keep in memory:
+
+```ts
+tasks.events.completed.subscribe(
+  payload => cache.forget(payload.id),
+  { strategy: 'broadcast', missed: () => cache.clear() },
+)
+```
+
+It is not saved either: an instance disconnected from the cluster when the event is sent never runs it. `missed()`, if the subscription has one, is called when its instance may have missed events, as when it connects again or hears a message it cannot read. An event its instance could not send is lost for the others, and their `missed()` is not called: it is logged. With a `MemoryCluster`, the handler runs only on the instance where the event was published (see [the cluster](/guides/scaling/#the-cluster)).
+
 ## In tests
 
 The test context runs jobs in the background. `context.settle()` waits until every queued job is done:

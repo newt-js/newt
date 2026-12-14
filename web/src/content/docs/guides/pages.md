@@ -338,7 +338,7 @@ Other signals of an action are read and set the same way: `data-show={signal(Cre
 
 ## 9. Keep it live
 
-A region names the events it is painted again on, in `on`. A use case that publishes one, from this page, another one, a worker or the API, has every open page that shows the region paint it again, each with its own signals.
+A region names the events it is painted again on, in `on`. A use case that publishes one, from this page, another one, a worker or the API, has every open page that shows the region paint it again, each with its own signals: on every instance, if they share a cluster (Valkey).
 
 ### The whole region
 
@@ -417,7 +417,7 @@ newt does the rest:
 | no | the row | adds it, at the top unless `item(key, place)` says `'last'` or `{ before: key }` |
 | no | nothing | nothing: it is not one this page shows |
 
-If `on` throws, as `parse` does on an event without an `id`, or answers something that is not a key, newt paints the region again whole: it never misses a change.
+If `on` throws, as `parse` does on an event without an `id`, or answers something that is not a key, newt paints the region again whole: it never skips a change it hears. Every page open on an instance that may have missed events, as when its connection to the cluster drops, paints its live regions (those with `on`) again whole, without asking `on`.
 
 Each open page asks with its own signals. If one person searches "report" and another filters by `low`, a new task named "Weekly report" with high priority shows up for the first and not for the second, from the same `render`.
 

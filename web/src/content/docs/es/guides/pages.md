@@ -338,7 +338,7 @@ Las otras señales de una acción se leen y se ponen igual: `data-show={signal(C
 
 ## 9. Mantenlo en vivo
 
-Una región nombra en `on` los eventos con los que se vuelve a pintar. Un caso de uso que publica uno, desde esta página, otra, un worker o la API, hace que cada página abierta que muestra la región la vuelva a pintar, cada una con sus propias señales.
+Una región nombra en `on` los eventos con los que se vuelve a pintar. Un caso de uso que publica uno, desde esta página, otra, un worker o la API, hace que cada página abierta que muestra la región la vuelva a pintar, cada una con sus propias señales: en todas las instancias, si comparten un clúster (Valkey).
 
 ### La región entera
 
@@ -417,7 +417,7 @@ newt hace el resto:
 | no | la fila | la añade, arriba salvo que `item(key, place)` diga `'last'` o `{ before: key }` |
 | no | nada | nada: no es una que muestre esta página |
 
-Si `on` lanza un error, como hace `parse` con un evento sin `id`, o responde algo que no es una clave, newt vuelve a pintar la región entera: nunca se pierde un cambio.
+Si `on` lanza un error, como hace `parse` con un evento sin `id`, o responde algo que no es una clave, newt vuelve a pintar la región entera: nunca se salta un cambio que oye. Cada página abierta en una instancia que puede haberse perdido eventos, como cuando se le cae la conexión con el clúster, vuelve a pintar enteras sus regiones en vivo (las que tienen `on`), sin preguntar a `on`.
 
 Cada página abierta pide con sus propias señales. Si una persona busca "report" y otra filtra por `low`, una tarea nueva llamada "Weekly report" con prioridad alta aparece para la primera y no para la segunda, desde el mismo `render`.
 

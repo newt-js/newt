@@ -171,13 +171,15 @@ describe('describeApplication', () => {
 
   test('lists the subscriptions to its events, and forgets one unsubscribed', () => {
     const { shop, billing } = contexts()
+    shop.bus.subscribe('order.placed', () => {}, { strategy: 'broadcast' })
 
     expect(describeApplication([shop, billing]).contexts[0]!.subscriptions).toEqual([
       { event: 'shop/order.placed', strategy: 'handler', queue: 'invoice.open_on_order.placed', handler: 'invoice.open', attempts: 3, filtered: true },
       { event: 'shop/order.placed', strategy: 'fire-and-forget', queue: null, handler: null, attempts: null, filtered: null },
+      { event: 'shop/order.placed', strategy: 'broadcast', queue: null, handler: null, attempts: null, filtered: null },
     ])
     shop.bus.subscribe('order.placed', () => {})()
-    expect(describeApplication([shop]).contexts[0]!.subscriptions).toHaveLength(2)
+    expect(describeApplication([shop]).contexts[0]!.subscriptions).toHaveLength(3)
   })
 
   test('takes the place of a module built again in its context, and knows none that passed no deps of any', () => {

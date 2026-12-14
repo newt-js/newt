@@ -314,10 +314,10 @@ A dependency has a `name` and a `kind`:
 | Field | Meaning |
 |---|---|
 | `event` | The event's id |
-| `strategy` | `'handler'` (a use case run through a queue, as a worker or a task sets up) or `'fire-and-forget'` (a function called through `base.bus.subscribe`) |
+| `strategy` | `'handler'` (a use case run through a queue, as a worker or a task sets up), `'fire-and-forget'` (a function called through `base.bus.subscribe`) or `'broadcast'` (one called so on every instance) |
 | `queue` | The queue its jobs go to |
 | `handler` | The use case it runs |
 | `attempts` | Its own number of attempts, or `null` for the default |
 | `filtered` | Whether it only runs for some events |
 
-For a `'fire-and-forget'` subscription, `queue`, `handler`, `attempts` and `filtered` are `null`.
+For a `'fire-and-forget'` or `'broadcast'` subscription, `queue`, `handler`, `attempts` and `filtered` are `null`.

@@ -73,6 +73,56 @@ export function describeClusterContract(name: string, fixture: ClusterFixture): 
       expect(heard.sort()).toEqual(['one', 'two', 'two'])
     })
 
+    test('every listener hears the message as it was published, whatever it holds', async () => {
+      const channel = key('message')
+      const messages = [
+        JSON.stringify({ name: 'Ñandú 🐦 ünïcödé', lines: 'one\ntwo\r\nthree' }),
+        'a\nb\n\n',
+        'x'.repeat(100_000),
+      ]
+      const one: string[] = []
+      const two: string[] = []
+      cluster.subscribe(channel, message => void one.push(message))
+      cluster.subscribe(channel, message => void two.push(message))
+
+      for (const message of messages) {
+        await cluster.publish(channel, message)
+      }
+      const since = Date.now()
+      while ((one.length < messages.length || two.length < messages.length) && Date.now() - since < 3000) {
+        await Bun.sleep(10)
+      }
+
+      expect(one).toEqual(messages)
+      expect(two).toEqual(messages)
+    })
+
+    test('a message published with none, or empty, is heard as an empty string', async () => {
+      const channel = key('empty')
+      const heard: string[] = []
+      cluster.subscribe(channel, message => void heard.push(message))
+
+      await cluster.publish(channel)
+      await cluster.publish(channel, '')
+      await Bun.sleep(30)
+
+      expect(heard).toEqual(['', ''])
+    })
+
+    test('never says a listener may have missed messages while its connection holds', async () => {
+      const channel = key('missed')
+      const heard: string[] = []
+      const missed: string[] = []
+      cluster.subscribe(channel, message => void heard.push(message), () => void missed.push(channel))
+
+      await cluster.publish(channel, 'one')
+      await cluster.publish(channel, 'two')
+      await Bun.sleep(50)
+
+      expect(heard).toEqual(['one', 'two'])
+      expect(missed).toEqual([])
+    })
+
     test('a listener that throws is logged, and the others still hear', async () => {
       const channel = key('throws')
       const heard: string[] = []
