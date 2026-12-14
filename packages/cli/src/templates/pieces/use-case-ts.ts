@@ -1,17 +1,21 @@
-import type { ModuleNames } from '../../names/module-names/module-names'
-import type { PieceNames }  from '../../names/piece-names/piece-names'
-import { fittedCall }       from '../fitted-call/fitted-call'
+import type { ModuleNames } from '../../names/names'
+import type { PieceNames }  from '../../names/names'
+import { fittedCall }       from '../code/code'
 
-export function useCaseSchema({ type }: ModuleNames, useCase: PieceNames): string {
-  return `export const ${type}${useCase.type}Schema = ${type}Schema.pick({ id: true })
-export type ${type}${useCase.type}DTO = z.input<typeof ${type}${useCase.type}Schema>`
+/** The input of a use case, in the module's contract: its schema, with the fields it takes from the entity's, and its type under it. */
+export function useCaseInput({ type }: ModuleNames, useCase: PieceNames): string {
+  const input = `${type}${useCase.type}Input`
+  return `export const ${input} = z.object({
+  id: ${type}Fields.shape.id,
+})
+export type ${input} = z.input<typeof ${input}>`
 }
 
 /** A use case that reads its entity by id, saves it and tells it: where the entity changes, by a method of its own. */
 export function useCaseMember({ type, module }: ModuleNames, useCase: PieceNames): string {
   return `  @UseCase()
-  async ${useCase.camel}(input: ${type}${useCase.type}DTO): Promise<${type}DTO> {
-    const { id } = ${type}${useCase.type}Schema.parse(input)
+  async ${useCase.camel}(input: ${type}${useCase.type}Input): Promise<${type}DTO> {
+    const { id } = ${type}${useCase.type}Input.parse(input)
 ${fittedCall('    ', `const [${module}] = await this.repository.find`, ['{ id }', '{ limit: 1 }'])}
     if (!${module}) {
       throw new ${type}NotFound()

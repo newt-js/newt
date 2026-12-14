@@ -30,9 +30,16 @@ export const authenticate: Authenticator = async () => null
 ```
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const site = tasksSite()
-const router = new HttpRouter({ prefix: site.api, host: site.host })
-router.authenticateWith(authenticate)
+const site = siteOf('tasks')
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
+})
+base.router.authenticateWith(authenticate)
 ```
 
 An `Authenticator` takes the request and returns `{ userId }`, or `null` when nobody is signed in. As generated, it returns `null`, so every private route answers `401`. Read a session cookie or a bearer token there; [Authentication](/guides/authentication/) shows how.
@@ -62,10 +69,10 @@ import { UseCase }      from '@newt-js/core'
 import { currentActor } from '@newt-js/core'
 
 @UseCase()
-async create(input: TaskCreateDTO): Promise<TaskDTO> {
+async create(input: TaskCreateInput): Promise<TaskDTO> {
   const { userId } = currentActor()
   const task = Task.create({
-    ...TaskCreateSchema.parse(input),
+    ...TaskCreateInput.parse(input),
     createdBy: userId,
   })
   await this.repository.persist(task)
@@ -91,14 +98,12 @@ const task = await runAsActor({ userId: 'ana' }, () =>
 
 ### The actor in events and jobs
 
-When an event is emitted, newt records who emitted it: the `userId` of the current actor, or `null`. A subscription reads it from the second argument, `meta`:
+When an event is emitted, newt records who emitted it: the `userId` of the current actor, or `null`. A worker reads it from the third argument of its `run`, `meta`:
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-tasks.on(
-  tasks.events.completed,
-  'notifyAssignee',
-  (completed, meta) => [{ id: completed.id, completedBy: meta.actor }],
-)
+```ts title="src/contexts/tasks/modules/notification/workers/notification.notify-assignee.on.task.completed.ts"
+run(notifications: Notification_Module, completed: Task_Completed['data'], meta: { actor: string | null }) {
+  return notifications.notifyAssignee({ taskId: completed.id.value, completedBy: meta.actor })
+}
 ```
 
 A job runs later, in a [worker](/concepts/jobs-and-workers/), with **no actor**, even when the code that queued it had one. Inside a use case run by a subscription or a [scheduled task](/concepts/schedules/), `currentActor()` throws. Pass whatever you need from `meta.actor` or the event's payload.
@@ -114,11 +119,11 @@ flowchart TD
   C --> D[Use cases they call: same actor]
   C --> E[Event saved with the userId]
   E --> F[Job in a worker: no actor]
-  F --> G[Subscription reads meta.actor]
+  F --> G[Worker reads meta.actor]
 ```
 
 :::caution
-Calling `currentActor()` in a use case that a subscription runs is a common mistake: it always throws there. Read `meta.actor` in the subscription instead.
+Calling `currentActor()` in a use case that a subscription runs is a common mistake: it always throws there. Read `meta.actor` in the worker's `run` instead.
 :::
 
 ## Scope
@@ -170,7 +175,7 @@ deps.team.routes.one.get('/tasks', async request =>
 Who may enter the team is said once, with a guard in the context's `initialize`, after its modules. It runs before the middleware, and throws to refuse:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-router.guard('/teams/:teamId', async request => {
+base.router.guard('/teams/:teamId', async request => {
   await member.current(request.params.teamId)
 })
 ```
@@ -190,8 +195,7 @@ Scope every repository whose rows all belong to one account. A `teamId` filter i
 Every repository passes options as its third argument. The generated one has no scope:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-const records = base.database.records<TaskRow>('task')
-super(base, records, { scope: 'none' })
+super(base, 'task', { scope: 'none' })
 ```
 
 To scope it, name the field and how to read its current value:
@@ -199,11 +203,10 @@ To scope it, name the field and how to read its current value:
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
 import { team } from '../../scopes/team'
 
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    const records = base.database.records<TaskRow>('task')
-    super(base, records, {
+    super(base, 'task', {
       scope: {
         field: 'teamId',
         current: () => {
@@ -218,7 +221,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 }
 ```
 
-The field must be a field of the row, so the entity's schema has `teamId` and the table has a `team_id` column.
+The field must be a field of the row, so the entity's fields have `teamId` and the table has a `team_id` column.
 
 ### Repository options
 
@@ -251,8 +254,8 @@ Like the actor, a scope does not travel into a subscription's job. Its worker ru
 
 ```ts
 @UseCase()
-async notifyAssignee(input: TaskNotifyAssigneeDTO): Promise<void> {
-  const { id, teamId } = TaskNotifyAssigneeSchema.parse(input)
+async notifyAssignee(input: TaskNotifyAssigneeInput): Promise<void> {
+  const { id, teamId } = TaskNotifyAssigneeInput.parse(input)
   await team.run(teamId, async () => {
     const [task] = await this.repository.find({ id }, { limit: 1 })
     // ...

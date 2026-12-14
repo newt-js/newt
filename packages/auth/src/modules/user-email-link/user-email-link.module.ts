@@ -1,81 +1,100 @@
-import { Module }                            from '@newt-js/core'
-import { UseCase }                           from '@newt-js/core'
-import { eventsOf }                          from '@newt-js/core'
-import type { ContextBase }                  from '@newt-js/core/application'
-import type { HttpRouter }                   from '@newt-js/core/http'
+import { DomainEventEmitter }                                        from '@newt-js/core'
+import { Module }                                                    from '@newt-js/core'
+import { UseCase }                                                   from '@newt-js/core'
+import type { ContextBase }                                          from '@newt-js/core/application'
 // --------------------------------------------------------
-import type { UserDTO }                      from '../user'
-import { UserHasNoAccess }                   from '../user'
-import { AccessAlreadyRedeemed }             from './errors/access-already-redeemed'
-import { InvalidUserEmailLink }              from './errors/invalid-user-email-link'
-import { UserEmailLink_Created }             from './events/user-email-link-created'
-import { UserEmailLink_Updated }             from './events/user-email-link-updated'
-import type { LinkEmail }                    from './services/link-emails'
-import { accessEmail }                       from './services/link-emails'
-import { accountExistsEmail }                from './services/link-emails'
-import { resetEmail }                        from './services/link-emails'
-import { signUpEmail }                       from './services/link-emails'
-import { UserEmailLink }                     from './user-email-link'
-import type { UserEmailLink_Deps }           from './user-email-link.deps'
-import { UserEmailLink_Repository }          from './user-email-link.repository'
-import { registerUserEmailLinkRoutes }       from './user-email-link.routes'
-import type { UserEmailLinkDTO }             from './user-email-link.schema'
-import type { UserEmailLinkIssueDTO }        from './user-email-link.schema'
-import { UserEmailLinkIssueSchema }          from './user-email-link.schema'
-import type { UserEmailLinkIssuedDTO }       from './user-email-link.schema'
-import type { UserEmailLinkRedeemableDTO }   from './user-email-link.schema'
-import { UserEmailLinkRedeemableSchema }     from './user-email-link.schema'
-import type { UserEmailLinkResendAccessDTO } from './user-email-link.schema'
-import { UserEmailLinkResendAccessSchema }   from './user-email-link.schema'
-import { registerUserEmailLinkWorkers }      from './user-email-link.workers'
-import { UserEmailLinkId }                   from './value-objects/user-email-link-id'
-import { UserEmailLinkPurpose }              from './value-objects/user-email-link-purpose'
-import { UserId }                            from './value-objects/user-id'
+import { hashOf }                                                    from '../../tokens'
+import { randomToken }                                               from '../../tokens'
+import type { UserDTO }                                              from '../user'
+import { UserHasNoAccess }                                           from '../user'
+import { UserEmailLinkId }                                           from './attributes/user-email-link-id'
+import { UserEmailLinkPurpose }                                      from './attributes/user-email-link-purpose'
+import { UserId }                                                    from './attributes/user-id'
+import { AccessAlreadyRedeemed }                                     from './errors/access-already-redeemed'
+import { InvalidUserEmailLink }                                      from './errors/invalid-user-email-link'
+import { UserEmailLink_Created }                                     from './events/user-email-link-created'
+import { UserEmailLink_Updated }                                     from './events/user-email-link-updated'
+import { UserEmailLink }                                             from './user-email-link'
+import type { UserEmailLinkDTO }                                     from './user-email-link.contract'
+import { UserEmailLinkIssueInput }                                   from './user-email-link.contract'
+import type { UserEmailLinkIssueOutput }                             from './user-email-link.contract'
+import { UserEmailLinkRedeemableInput }                              from './user-email-link.contract'
+import { UserEmailLinkResendAccessInput }                            from './user-email-link.contract'
+import type { UserEmailLink_Deps }                                   from './user-email-link.deps'
+import { UserEmailLink_Repository }                                  from './user-email-link.repository'
+import { registerUserEmailLinkRoutes }                               from './user-email-link.routes'
+import { UserEmailLink_AnswerRepeatedSignUp_On_UserSignUp_Created }  from './workers/user-email-link.answer-repeated-sign-up.on.user-sign-up.created'
+import { UserEmailLink_SendAccessEmail_On_User_AccessGranted }       from './workers/user-email-link.send-access-email.on.user.access-granted'
+import { UserEmailLink_SendResetEmail_On_UserPasswordReset_Created } from './workers/user-email-link.send-reset-email.on.user-password-reset.created'
+import { UserEmailLink_SendSignUpEmail_On_User_SignedUp }            from './workers/user-email-link.send-sign-up-email.on.user.signed-up'
 
-type LinkToSend = { user: UserDTO, purpose: UserEmailLinkPurpose, email: LinkEmail, earlier?: UserEmailLink[] }
+/** An email with a link to set a password. Never what someone typed to sign up: an email goes to whoever they wrote. */
+type LinkEmail = { subject: string, text: (link: string) => string }
 
-/** A token too long to guess. */
-function newToken(): string {
-  return Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+const NOT_YOU = 'If it was not you, ignore this email.'
+
+function accessEmail(application: string): LinkEmail {
+  return {
+    subject: `You have access to ${application}`,
+    text: link => `Set your password to sign in to ${application}: ${link}`,
+  }
+}
+
+function signUpEmail(application: string): LinkEmail {
+  return {
+    subject: `Finish creating your account in ${application}`,
+    text: link => `Set your password to finish creating your account in ${application}: ${link}\n\n${NOT_YOU}`,
+  }
+}
+
+function resetEmail(application: string): LinkEmail {
+  return {
+    subject: `Choose a new password for ${application}`,
+    text: link => `Choose a new password to sign in to ${application}: ${link}\n\nThe link works for one hour. ${NOT_YOU}`,
+  }
+}
+
+function accountExistsEmail(application: string, signIn: string): { subject: string, text: string } {
+  return {
+    subject: `You already have an account in ${application}`,
+    text: `You asked to create an account in ${application}, and you already have one. Sign in: ${signIn}\n\n${NOT_YOU}`,
+  }
 }
 
 /** Links sent by email that work once and expire. */
 export class UserEmailLink_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    router: HttpRouter,
-    deps: UserEmailLink_Deps,
-  ): UserEmailLink_Module {
+  static initialize(base: ContextBase, deps: UserEmailLink_Deps): UserEmailLink_Module {
     const repository = new UserEmailLink_Repository(base, deps)
-    const module = new UserEmailLink_Module(base, repository, router, deps)
-    registerUserEmailLinkWorkers(module, deps)
-    return module
+    return new UserEmailLink_Module(base, repository, deps)
   }
 
-  readonly events
+  readonly sendAccessEmailOnUserAccessGranted = new UserEmailLink_SendAccessEmail_On_User_AccessGranted()
+  readonly sendSignUpEmailOnUserSignedUp = new UserEmailLink_SendSignUpEmail_On_User_SignedUp()
+  readonly answerRepeatedSignUpOnUserSignUpCreated = new UserEmailLink_AnswerRepeatedSignUp_On_UserSignUp_Created()
+  readonly sendResetEmailOnUserPasswordResetCreated = new UserEmailLink_SendResetEmail_On_UserPasswordReset_Created()
+
+  readonly events = {
+    updated: new DomainEventEmitter(this.bus, UserEmailLink_Updated),
+    created: new DomainEventEmitter(this.bus, UserEmailLink_Created),
+  }
+
   readonly routes
 
   private constructor(
     private readonly base: ContextBase,
     private readonly repository: UserEmailLink_Repository,
-    router: HttpRouter,
     private readonly deps: UserEmailLink_Deps,
   ) {
-    super('userEmailLink', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      updated: UserEmailLink_Updated,
-      created: UserEmailLink_Created,
-    })
-    this.routes = registerUserEmailLinkRoutes(router, this)
+    super('userEmailLink', base, deps)
+    this.routes = registerUserEmailLinkRoutes(base.router, this)
   }
 
   /** Tells someone given access, by email, with the link to set its password; one from before it was revoked is spent. Run when access is granted. */
   @UseCase()
   async sendAccessEmail(userId: string): Promise<void> {
     const user = await this.deps.user.get(userId)
-    const earlier = await this.linksOf(userId, UserEmailLinkPurpose.access)
-    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name), earlier })
+    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name) })
   }
 
   /** Writes to someone who signed up, with the link to set its password. Run when a sign-up makes a user. */
@@ -101,8 +120,7 @@ export class UserEmailLink_Module extends Module {
       await this.base.email.send({ to: email, from: { name: application.name }, ...accountExistsEmail(application.name, signIn) })
       return
     }
-    const earlier = await this.linksOf(user.id, UserEmailLinkPurpose.access)
-    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: signUpEmail(application.name), earlier })
+    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: signUpEmail(application.name) })
   }
 
   /**
@@ -116,8 +134,7 @@ export class UserEmailLink_Module extends Module {
     if (!user) {
       return
     }
-    const earlier = await this.linksOf(user.id, UserEmailLinkPurpose.reset)
-    await this.sendLink({ user, purpose: UserEmailLinkPurpose.reset, email: resetEmail(application.name), earlier })
+    await this.sendLink({ user, purpose: UserEmailLinkPurpose.reset, email: resetEmail(application.name) })
   }
 
   /**
@@ -125,17 +142,16 @@ export class UserEmailLink_Module extends Module {
    * Once the user proved its email with one, it has its password, and there is nothing to resend.
    */
   @UseCase()
-  async resendAccess(input: UserEmailLinkResendAccessDTO): Promise<void> {
-    const { userId } = UserEmailLinkResendAccessSchema.parse(input)
-    const user = await this.deps.user.get(userId)
+  async resendAccess(input: UserEmailLinkResendAccessInput): Promise<void> {
+    const { userId } = UserEmailLinkResendAccessInput.parse(input)
+    const user = await this.deps.user.get(userId.value)
     if (user.revokedAt !== null) {
       throw new UserHasNoAccess()
     }
     if (user.emailVerified) {
       throw new AccessAlreadyRedeemed()
     }
-    const earlier = await this.linksOf(userId, UserEmailLinkPurpose.access)
-    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name), earlier })
+    await this.sendLink({ user, purpose: UserEmailLinkPurpose.access, email: accessEmail(user.application.name) })
   }
 
   /**
@@ -143,37 +159,31 @@ export class UserEmailLink_Module extends Module {
    * asks for a name too, and goes on to `returnTo`. The links sent before stop working.
    */
   @UseCase()
-  async issue(input: UserEmailLinkIssueDTO): Promise<UserEmailLinkIssuedDTO> {
-    const { userId, returnTo } = UserEmailLinkIssueSchema.parse(input)
-    const user = await this.deps.user.get(userId)
-    const now = this.base.clock.now()
-    const earlier = await this.linksOf(userId, UserEmailLinkPurpose.access)
-    for (const each of earlier) {
-      each.use(now)
-    }
-    const token = newToken()
-    const link = UserEmailLink.create({ user, purpose: UserEmailLinkPurpose.access, tokenHash: this.hashOf(token), now })
-    await this.repository.persist([link, ...earlier])
+  async issue(input: UserEmailLinkIssueInput): Promise<UserEmailLinkIssueOutput> {
+    const { userId, returnTo } = UserEmailLinkIssueInput.parse(input)
+    const user = await this.deps.user.get(userId.value)
+    const { token, links } = await this.newLink(user, UserEmailLinkPurpose.access)
+    await this.repository.persist(links)
     const page = await this.deps.application.accessUrl(user.application.slug)
     // The token and the email go in the fragment, which browsers never send to a server.
     return { address: `${page}?${new URLSearchParams({ new: '1', return_to: returnTo })}#${new URLSearchParams({ token, email: user.email! })}` }
   }
 
-  private async linksOf(userId: string, purpose: UserEmailLinkPurpose): Promise<UserEmailLink[]> {
-    return this.repository.find({ userId: UserId.from(userId), purpose, usedAt: null })
+  /** A new link of a user, and its earlier ones for that purpose, spent: all to save. */
+  private async newLink(user: UserDTO, purpose: UserEmailLinkPurpose): Promise<{ token: string, links: UserEmailLink[] }> {
+    const now = this.base.clock.now()
+    const earlier = await this.repository.find({ userId: new UserId(user.id), purpose, usedAt: null })
+    earlier.forEach(each => each.use(now))
+    const token = randomToken()
+    return { token, links: [UserEmailLink.create({ user, purpose, tokenHash: hashOf(token), now }), ...earlier] }
   }
 
-  /** A new link, sent by email; `earlier` links of the user are spent with it. Whose access was taken away gets none. */
-  private async sendLink({ user, purpose, email, earlier = [] }: LinkToSend): Promise<void> {
+  /** A new link, sent by email; the earlier ones are spent with it. Whose access was taken away gets none. */
+  private async sendLink({ user, purpose, email }: { user: UserDTO, purpose: UserEmailLinkPurpose, email: LinkEmail }): Promise<void> {
     if (user.revokedAt !== null) {
       return
     }
-    const now = this.base.clock.now()
-    for (const each of earlier) {
-      each.use(now)
-    }
-    const token = newToken()
-    const link = UserEmailLink.create({ user, purpose, tokenHash: this.hashOf(token), now })
+    const { token, links } = await this.newLink(user, purpose)
     // The token goes in the fragment, which browsers never send to a server.
     const page = await this.deps.application.accessUrl(user.application.slug)
     // Sent before the link is saved: a worker's first save takes its event as received, so a send that failed
@@ -185,15 +195,15 @@ export class UserEmailLink_Module extends Module {
       subject: email.subject,
       text: email.text(`${page}#token=${token}`),
     })
-    await this.repository.persist([link, ...earlier])
+    await this.repository.persist(links)
   }
 
   /** The link of a token while it works: for one of those purposes, unused, in time, and of a user with access. Any other token, `InvalidUserEmailLink`. */
   @UseCase()
-  async redeemable(input: UserEmailLinkRedeemableDTO): Promise<UserEmailLinkDTO> {
-    const parsed = UserEmailLinkRedeemableSchema.safeParse(input)
+  async redeemable(input: UserEmailLinkRedeemableInput): Promise<UserEmailLinkDTO> {
+    const parsed = UserEmailLinkRedeemableInput.safeParse(input)
     const [link] = parsed.success
-      ? await this.repository.find({ tokenHash: this.hashOf(parsed.data.token), purpose: { in: parsed.data.purposes } }, { limit: 1 })
+      ? await this.repository.find({ tokenHash: hashOf(parsed.data.token), purpose: { in: parsed.data.purposes } }, { limit: 1 })
       : []
     const dto = link?.isUsable(this.base.clock.now()) ? link.toDTO() : undefined
     if (dto?.user.revokedAt !== null) {
@@ -205,16 +215,11 @@ export class UserEmailLink_Module extends Module {
   /** Spends a link once what it was for is done. */
   @UseCase()
   async markUsed(id: string): Promise<void> {
-    const [link] = await this.repository.find({ id: UserEmailLinkId.from(id) }, { limit: 1 })
+    const [link] = await this.repository.find({ id: new UserEmailLinkId(id) }, { limit: 1 })
     if (link) {
       link.use(this.base.clock.now())
       await this.repository.persist(link)
     }
-  }
-
-  /** A token too long to guess needs no slow hash: SHA-256, as the tokens of sessions. */
-  private hashOf(token: string): string {
-    return new Bun.CryptoHasher('sha256').update(token).digest('hex')
   }
 
 }

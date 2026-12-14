@@ -3,9 +3,9 @@ import { expect }                     from 'bun:test'
 import { test }                       from 'bun:test'
 import { z }                          from 'zod'
 // --------------------------------------------------------
-import { agentTool }                  from '../../../../domain/agent/agent-tool/agent-tool'
 import type { AgentConversation }     from '../../../../domain/agent/agent/agent'
-import { ConflictError }              from '../../../../domain/errors/conflict-error/conflict-error'
+import { agentTool }                  from '../../../../domain/agent/agent/agent'
+import { ConflictError }              from '../../../../domain/errors/errors'
 import { AnthropicAgent }             from './anthropic-agent'
 import type { AnthropicAgentOptions } from './anthropic-agent'
 

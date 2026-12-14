@@ -1,15 +1,14 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import { TSESTree }                               from '@typescript-eslint/utils'
-import { posix }                                  from 'node:path'
-import { default as ts }                          from 'typescript'
+import { TSESLint }      from '@typescript-eslint/utils'
+import { TSESTree }      from '@typescript-eslint/utils'
+import { default as ts } from 'typescript'
 // --------------------------------------------------------
-import { extendsModule }                          from '../../ast/ast'
-import { importedAs }                             from '../../ast/ast'
-import { isUseCase }                              from '../../ast/ast'
-import { nodes }                                  from '../../ast/ast'
-import { parameterOf }                            from '../../ast/ast'
-import { slashed }                                from '../../paths/paths'
+import { extendsNewt }   from '../../ast/ast'
+import { importedAs }    from '../../ast/ast'
+import { isDecorator }   from '../../ast/ast'
+import { isDotted }      from '../../ast/ast'
+import { nodes }         from '../../ast/ast'
+import { parameterOf }   from '../../ast/ast'
+import { typesOf }       from '../../paths/paths'
 
 /** Whether a type says nothing: `unknown` or `any`, alone or in a union (`unknown | undefined`). */
 function saysNothing(type: TSESTree.TypeNode): boolean {
@@ -35,7 +34,7 @@ function parsesWith(object: string, method: string, schema: string): boolean {
 
 /**
  * The schema a DTO is the input of, by what TypeScript says of its alias:
- * `type BoardCreateDTO = z.input<typeof BoardCreateSchema>` gives `BoardCreateSchema`.
+ * `type BoardCreateInput = z.input<typeof BoardCreateInput>` gives `BoardCreateInput`.
  * `undefined` for any other type: an entity's DTO (`z.infer`), a page request, an id.
  */
 function inputSchemaOf(checker: ts.TypeChecker, reference: ts.Node): string | undefined {
@@ -55,37 +54,35 @@ function inputSchemaOf(checker: ts.TypeChecker, reference: ts.Node): string | un
 /**
  * A use case's inputs say what a caller sends, and are checked all the same: no parameter
  * of a `@UseCase` is typed `unknown` or `any`, nor with an object written in place, which
- * belongs in the module's schema as a DTO. A single attribute, as an id, is a plain
+ * belongs in the module's contract as an input. A single attribute, as an id, is a plain
  * `string` or `number`. With the program typescript-eslint builds, a parameter typed
- * with an input DTO (`z.input<typeof XSchema>`) is parsed with that schema in the use
+ * with an input (`z.input<typeof XInput>`) is parsed with that schema in the use
  * case, or in a private method of the module it hands it to.
  */
 export const useCaseParams: TSESLint.RuleModule<'nothing' | 'inline' | 'unparsed'> = {
   defaultOptions: [],
   meta: {
     type: 'problem',
-    docs: { description: "A use case's parameters are attributes or DTOs of its schema, and its input DTOs are parsed with that schema." },
+    docs: { description: "A use case's parameters are attributes or types of its contract, and its inputs are parsed with their schema." },
     messages: {
-      nothing: "'{{name}}' of the use case '{{useCase}}' is typed as nothing: type it with a DTO of the module's schema (`z.input<typeof …Schema>`), and parse it with that schema.",
-      inline: "'{{name}}' of the use case '{{useCase}}' is an object written in place: name it in the module's schema as a DTO (`z.input<typeof …Schema>`), and parse it with that schema.",
+      nothing: "'{{name}}' of the use case '{{useCase}}' is typed as nothing: type it with an input of the module's contract (`z.input<typeof …Input>`), and parse it with that schema.",
+      inline: "'{{name}}' of the use case '{{useCase}}' is an object written in place: name it in the module's contract as an input (`z.input<typeof …Input>`), and parse it with that schema.",
       unparsed: "'{{name}}' of the use case '{{useCase}}' is a {{type}}, the input of {{schema}}, but nothing parses it: its type checks nothing at run time. Call `{{schema}}.parse({{name}})` first.",
     },
     schema: [],
   },
   create(context) {
-    if (!posix.basename(slashed(context.filename)).endsWith('.module.ts')) return {}
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    if (!context.filename.endsWith('.module.ts')) return {}
+    const { checker, map } = typesOf(context)
     const text = (node: TSESTree.Node) => context.sourceCode.getText(node)
 
     /** Whether `body` parses `name` with `schema`, or hands it to a private method of `methods` that does. */
     const parses = (body: TSESTree.Node, name: string, schema: string, methods: Map<string, TSESTree.MethodDefinition>, seen: Set<string>): boolean => {
       for (const node of nodes(body)) {
-        if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression' || node.callee.computed) continue
+        if (node.type !== 'CallExpression' || !isDotted(node.callee)) continue
         const { object, property } = node.callee
         const hands = node.arguments.findIndex(argument => argument.type === 'Identifier' && argument.name === name)
-        if (hands < 0 || property.type !== 'Identifier') continue
+        if (hands < 0) continue
         if (parsesWith(text(object), property.name, schema)) return true
         const method = object.type === 'ThisExpression' ? methods.get(property.name) : undefined
         if (!method || seen.has(property.name)) continue
@@ -97,14 +94,12 @@ export const useCaseParams: TSESLint.RuleModule<'nothing' | 'inline' | 'unparsed
     }
 
     const check = (node: TSESTree.ClassDeclaration | TSESTree.ClassExpression) => {
-      if (!extendsModule(node, importedAs(context.sourceCode.ast, 'Module'))) return
+      if (!extendsNewt(node, importedAs(context.sourceCode.ast, 'Module'), 'Module')) return
       const useCases = importedAs(context.sourceCode.ast, 'UseCase')
-      const privates = new Map<string, TSESTree.MethodDefinition>()
+      const privates = new Map(node.body.body.flatMap(member =>
+        member.type === 'MethodDefinition' && member.key.type === 'Identifier' && member.accessibility === 'private' ? [[member.key.name, member] as const] : []))
       for (const member of node.body.body) {
-        if (member.type === 'MethodDefinition' && member.key.type === 'Identifier' && member.accessibility === 'private') privates.set(member.key.name, member)
-      }
-      for (const member of node.body.body) {
-        if (member.type !== 'MethodDefinition' || !member.decorators.some(decorator => isUseCase(decorator, useCases))) continue
+        if (member.type !== 'MethodDefinition' || !member.decorators.some(decorator => isDecorator(decorator, useCases, 'UseCase'))) continue
         const useCase = member.key.type === 'Identifier' ? member.key.name : '[computed]'
         for (const parameter of member.value.params) {
           const { name, node: at, type } = parameterOf(parameter)

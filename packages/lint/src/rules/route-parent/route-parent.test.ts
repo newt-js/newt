@@ -1,14 +1,12 @@
-import { mkdirSync }    from 'node:fs'
-import { mkdtempSync }  from 'node:fs'
-import { realpathSync } from 'node:fs'
-import { tmpdir }       from 'node:os'
-import { join }         from 'node:path'
+import { mkdirSync }   from 'node:fs'
+import { join }        from 'node:path'
 // --------------------------------------------------------
-import { asRule }       from '../../testing/testing'
-import { tester }       from '../../testing/testing'
-import { routeParent }  from './route-parent'
+import { asRule }      from '../../testing/testing'
+import { emptyFolder } from '../../testing/testing'
+import { tester }      from '../../testing/testing'
+import { routeParent } from './route-parent'
 
-const CONTEXT = join(realpathSync(mkdtempSync(join(tmpdir(), 'newt-route-parent-'))), 'src/contexts/notes')
+const CONTEXT = join(emptyFolder(), 'src/contexts/notes')
 
 for (const module of ['folder', 'note', 'note-version', 'category', 'box']) {
   mkdirSync(join(CONTEXT, 'modules', module), { recursive: true })

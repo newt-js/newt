@@ -1,10 +1,12 @@
-import type { ModuleNames } from '../../../names/module-names/module-names'
-import { fittedCall }       from '../../fitted-call/fitted-call'
+import type { ModuleNames } from '../../../names/names'
 
 export function eventCreatedTs({ folder, name, type }: ModuleNames): string {
-  return `import { defineEvent } from '@newt-js/core'
-import { ${type}Schema } from '../${folder}.schema'
+  return `import { DomainEvent } from '@newt-js/core'
+import { ${type}Fields } from '../${folder}.fields'
 
-${fittedCall('', `export const ${type}_Created = defineEvent`, [`'${name}.created'`, `${type}Schema`])}
+export class ${type}_Created extends DomainEvent<typeof ${type}Fields> {
+  static readonly eventName = '${name}.created'
+  static readonly schema = ${type}Fields
+}
 `
 }

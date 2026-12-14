@@ -3,19 +3,16 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { runCommand }       from '../../run/run-command/run-command'
-import { checkGenerated }   from '../../testing/check-generated/check-generated'
-import { generate }         from '../../testing/generate/generate'
-import { linkDependencies } from '../../testing/link-dependencies/link-dependencies'
+import { checkGenerated }   from '../../testing/testing'
+import { generate }         from '../../testing/testing'
+import { linkDependencies } from '../../testing/testing'
+import { run }              from '../../testing/testing'
 import { ADD_CONTEXT }      from '../add-context/add-context'
 import { ADD_DEPS }         from '../add-deps/add-deps'
 import { ADD_ROUTE }        from '../add-route/add-route'
 import { ADD_USE_CASE }     from '../add-use-case/add-use-case'
-import type { Command }     from '../command'
 import { INIT }             from '../init/init'
 import { ADD_MODULE }       from './add-module'
-
-const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
 
 async function backendWithContext(db = 'sqlite'): Promise<string> {
   const backend = join(await generate(INIT, ['shop', '--db', db]), 'shop')
@@ -34,12 +31,12 @@ describe('newt add module', () => {
     expect(await Bun.file(join(backend, 'src/contexts/sales/migrations/.gitkeep')).exists()).toBe(false)
     expect(await read(join(backend, 'src/contexts/sales/migrations/00001_order_up.sql'))).toStartWith('CREATE TABLE "order" (')
     const context = await read(join(backend, 'src/contexts/sales/sales.context.ts'))
-    expect(context).toContain("    const order = Order_Module.initialize(base, router)\n    return new Sales_Context(base, { order })\n  }\n\n  private readonly order: Order_Module\n\n  private constructor(\n    base: ContextBase,\n    modules: {\n      order: Order_Module,\n    },\n  ) {\n    super('sales', base, modules)\n    this.order = modules.order\n  }")
-    expect(context).toContain("import { Order_Module }      from './modules/order/order.module'")
+    expect(context).toContain("    const order = Order_Module.initialize(base)\n    return new Sales_Context(base, { order })\n  }\n\n  private readonly order: Order_Module\n\n  private constructor(\n    base: ContextBase,\n    modules: {\n      order: Order_Module,\n    },\n  ) {\n    super('sales', base, modules)\n    this.order = modules.order\n  }")
+    expect(context).toContain("import { Order_Module }   from './modules/order/order.module'")
     expect(await Bun.file(join(backend, 'src/contexts/sales/modules/index.ts')).exists()).toBe(false)
     // What it offers the others, name by name: the type of its module, its DTOs and its errors.
     const index = await read(join(backend, 'src/contexts/sales/modules/order/index.ts'))
-    for (const offered of ['export type { Order_Module }', 'export type { OrderDTO }', 'export type { OrderCreateDTO }', 'export { OrderNotFound }']) {
+    for (const offered of ['export type { Order_Module }', 'export type { OrderDTO }', 'export type { OrderCreateInput }', 'export { OrderNotFound }']) {
       expect(index).toContain(offered)
     }
     expect(await checkGenerated(backend)).toEqual([])
@@ -57,7 +54,7 @@ describe('newt add module', () => {
     await run(ADD_MODULE, ['sales/price-change'], backend)
     expect(await Bun.file(join(backend, 'src/contexts/sales/migrations/00002_price_change_up.sql')).exists()).toBe(true)
     const modules = await read(join(backend, 'src/contexts/sales/sales.context.ts'))
-    expect(modules).toContain("    const order = Order_Module.initialize(base, router)\n    const priceChange = PriceChange_Module.initialize(base, router)\n    return new Sales_Context(base, { order, priceChange })")
+    expect(modules).toContain("    const order = Order_Module.initialize(base)\n    const priceChange = PriceChange_Module.initialize(base)\n    return new Sales_Context(base, { order, priceChange })")
     expect(modules).toContain('    this.order = modules.order\n    this.priceChange = modules.priceChange\n  }')
     expect(modules).toContain("import { PriceChange_Module } from './modules/price-change/price-change.module'")
     expect(await read(join(backend, 'src/contexts/sales/modules/price-change/price-change.routes.ts'))).toContain("router.post('/price-changes'")
@@ -123,7 +120,7 @@ describe('newt add module', () => {
     expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.routes.ts'))).toContain('export function registerCactusRoutes(\n  router: HttpRouter,\n  cacti: Cactus_Module,\n) {')
     expect((await run(ADD_USE_CASE, ['sales/cactus', 'water'], backend)).code).toBe(0)
     expect((await run(ADD_ROUTE, ['sales/cactus', 'water'], backend)).code).toBe(0)
-    expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.routes.ts'))).toContain("router.post('/cacti/:id/water', async request => {\n    const id = CactusId.from(request.params.id)\n    return Response.json(await cacti.water({ id }))\n  })")
+    expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.routes.ts'))).toContain("router.post('/cacti/:id/water', async request => {\n    return Response.json(await cacti.water({ id: request.params.id }))\n  })")
     expect(await checkGenerated(backend)).toEqual([])
   }, 60_000)
 

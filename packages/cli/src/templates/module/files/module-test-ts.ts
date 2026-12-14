@@ -1,7 +1,7 @@
-import type { ContextNames } from '../../../names/context-names/context-names'
-import type { ModuleNames }  from '../../../names/module-names/module-names'
-import { fitting }           from '../../fitted-call/fitted-call'
-import type { DatabaseKind } from '../../stores/store-databases'
+import type { ContextNames } from '../../../names/names'
+import type { ModuleNames }  from '../../../names/names'
+import { fitting }           from '../../code/code'
+import type { DatabaseKind } from '../../stores/stores'
 
 /** On sqlite, the context's own migrations on a database in memory; on a server, src/test-database.ts's, real when TEST_DATABASE_URL is set. */
 function databaseOf(database: DatabaseKind): { imports: string, migrations: boolean, open: string, drop: boolean } {
@@ -27,7 +27,7 @@ export function moduleTestTs(names: ModuleNames, context: ContextNames, database
 ${opened.imports}
 import { testContext, type TestContext } from '@newt-js/core/application/testing'
 import { MemoryCluster } from '@newt-js/core/cluster/memory'
-import { HttpRouter } from '@newt-js/core/http'
+import type { HttpRouter } from '@newt-js/core/http'
 import { ${context.type}_Context } from '../../${context.folder}.context'
 import type { ${type}_Module } from './${folder}.module'
 ${opened.migrations ? "\nconst MIGRATIONS = join(import.meta.dir, '../../migrations')" : ''}
@@ -43,10 +43,10 @@ beforeEach(async () => {
   ${opened.drop ? `const { database, drop } = ${opened.open}\n  dropDatabase = drop` : `const database = ${opened.open}`}
   const cluster = new MemoryCluster()
   context = testContext({ name: '${context.folder}', cluster, database })
-  router = new HttpRouter({ prefix: '/${context.folder}/api', database })
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  composed = ${context.type}_Context.initialize(context.base, router)
+  composed = ${context.type}_Context.initialize(context.base)
   ${plural} = composed['${names.module}']
 })
 
@@ -85,6 +85,8 @@ ${fitting(`  const page = await ${plural}.paginate({ name: 'Second' }, { size: 1
   expect(page).toMatchObject({ items: [{ id: second.id }], total: 1 })
   const all = await ${plural}.paginate({}, { size: 10 })
   expect(all.total).toBe(3)
+  expect(await ${plural}.count({ name: 'First' })).toBe(2)
+  expect(await ${plural}.count({})).toBe(3)
 })
 
 test('refuses a name it cannot keep', async () => {

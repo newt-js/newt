@@ -1,18 +1,14 @@
-import { Repository }                   from '@newt-js/core'
-import type { ResolvedRow }             from '@newt-js/core'
-import type { ContextBase }             from '@newt-js/core/application'
+import { Repository }                  from '@newt-js/core'
+import type { ResolvedRow }            from '@newt-js/core'
+import type { ContextBase }            from '@newt-js/core/application'
 // --------------------------------------------------------
-import { ApplicationClient }            from './application-client'
-import type { ApplicationClient_Deps }  from './application-client.deps'
-import type { ApplicationClientFields } from './application-client.schema'
+import { ApplicationClient }           from './application-client'
+import type { ApplicationClient_Deps } from './application-client.deps'
 
-export type ApplicationClientRow = ApplicationClientFields & { version: number, deletedAt?: string | null }
-
-export class ApplicationClient_Repository extends Repository<ApplicationClient, ApplicationClientRow> {
+export class ApplicationClient_Repository extends Repository<ApplicationClient> {
 
   constructor(base: ContextBase, { application }: ApplicationClient_Deps) {
-    const records = base.database.records<ApplicationClientRow>('application_client')
-    super(base, records, {
+    super(base, 'application_client', {
       scope: 'none',
       // A deleted client is kept for the authorizations that name it: nothing finds it.
       softDelete: true,
@@ -22,7 +18,7 @@ export class ApplicationClient_Repository extends Repository<ApplicationClient, 
     })
   }
 
-  protected toEntity(row: ResolvedRow<ApplicationClientRow, ApplicationClient>): ApplicationClient {
+  protected toEntity(row: ResolvedRow<ApplicationClient>): ApplicationClient {
     return ApplicationClient.fromDTO(row)
   }
 

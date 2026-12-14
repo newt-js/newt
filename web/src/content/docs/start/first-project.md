@@ -84,7 +84,6 @@ bunx newt add context tasks
 
 ```txt
   created  src/contexts/tasks/tasks.context.ts
-  created  src/contexts/tasks/tasks.site.ts
   created  src/contexts/tasks/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env
@@ -113,8 +112,9 @@ bunx newt add module tasks/task
 ```
 
 ```txt
-  created  src/contexts/tasks/modules/task/value-objects/task-id.ts
-  created  src/contexts/tasks/modules/task/task.schema.ts
+  created  src/contexts/tasks/modules/task/attributes/task-id.ts
+  created  src/contexts/tasks/modules/task/task.fields.ts
+  created  src/contexts/tasks/modules/task/task.contract.ts
   created  src/contexts/tasks/modules/task/events/task-created.ts
   created  src/contexts/tasks/modules/task/errors/task-not-found.ts
   created  src/contexts/tasks/modules/task/task.ts
@@ -134,7 +134,7 @@ Next steps:
   other contexts reach it only once tasks publishes it: newt publish tasks/task
 ```
 
-The module comes with four use cases (`create`, `get`, `find`, `paginate`), a table, and three routes:
+The module comes with five use cases (`create`, `get`, `find`, `paginate`, `count`), a table, and three routes:
 
 ```ts title="src/contexts/tasks/modules/task/task.routes.ts"
 export function registerTaskRoutes(

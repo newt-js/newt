@@ -61,6 +61,14 @@ describe('matches', () => {
     expect(matches({ ...row, price: null }, { price: { ieq: null } })).toBe(false)
   })
 
+  test('icontains finds the text inside, ignoring the case of A to Z, only on text', () => {
+    expect(matches({ ...row, name: 'Bodegas Peñaroja' }, { name: { icontains: 'GAS PE' } })).toBe(true)
+    expect(matches(row, { name: { icontains: '' } })).toBe(true)
+    expect(matches({ ...row, name: 'Ñandú' }, { name: { icontains: 'ñ' } })).toBe(false)
+    expect(matches({ ...row, name: 'a_b' }, { name: { icontains: '%' } })).toBe(false)
+    expect(matches(row, { price: { icontains: 5 } } as never)).toBe(false)
+  })
+
   test('what is left undefined is no condition', () => {
     expect(matches(row, { name: undefined, price: { gt: undefined, lt: 1000 } })).toBe(true)
     expect(matches(row, { price: {} })).toBe(true)

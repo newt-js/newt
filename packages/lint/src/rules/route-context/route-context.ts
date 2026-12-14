@@ -1,15 +1,17 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import type { TSESTree }                          from '@typescript-eslint/utils'
-import { default as ts }                          from 'typescript'
+import { TSESLint }      from '@typescript-eslint/utils'
+import type { TSESTree } from '@typescript-eslint/utils'
+import { default as ts } from 'typescript'
 // --------------------------------------------------------
-import { textOf }                                 from '../../ast/ast'
-import { ROOT }                                   from '../../paths/paths'
-import { absolute }                               from '../../paths/paths'
-import { contextOf }                              from '../../paths/paths'
-import { modulePlace }                            from '../../paths/paths'
-import { real }                                   from '../../paths/paths'
-import { rootOf }                                 from '../../paths/paths'
+import { isDotted }      from '../../ast/ast'
+import { textOf }        from '../../ast/ast'
+import { ROOT }          from '../../paths/paths'
+import { absolute }      from '../../paths/paths'
+import { contextOf }     from '../../paths/paths'
+import { modulePlace }   from '../../paths/paths'
+import { pluralsOf }     from '../../paths/paths'
+import { real }          from '../../paths/paths'
+import { rootOf }        from '../../paths/paths'
+import { typesOf }       from '../../paths/paths'
 
 /** What registers a route on a router or a group. */
 const METHODS = new Set(['get', 'post', 'put', 'patch', 'delete'])
@@ -18,10 +20,6 @@ const METHODS = new Set(['get', 'post', 'put', 'patch', 'delete'])
 const ROUTERS = new Set(['HttpRouter', 'HttpGroup'])
 
 /** Without types, a router is `router`, or a parameter given the type HttpRouter. */
-function isRouterByName(node: TSESTree.Node, routers: Set<string>): boolean {
-  return node.type === 'Identifier' && routers.has(node.name)
-}
-
 function isRouterParameter(node: TSESTree.Parameter): node is TSESTree.Identifier {
   if (node.type !== 'Identifier') return false
   const annotation = node.typeAnnotation?.typeAnnotation
@@ -80,20 +78,13 @@ function prefixOf(checker: ts.TypeChecker, node: ts.Expression, seen = new Set<t
   return initializer ? prefixOf(checker, initializer, seen) : ''
 }
 
-/** The paths a module's own routes start with, by English's rules: `/tasks` of `task`, in a context `tasks`. */
-function pathsOf(module: string): string[] {
-  return [`${module}s`, `${module}es`, module.replace(/y$/, 'ies')]
-}
-
-export type RouteContextOptions = [{ folder?: string }]
-
 /**
  * A context's routes do not repeat its name, unless it is its module's plural: its router already serves them under
  * `/shop/api`, so `/shop/orders` would answer at `/shop/api/shop/orders`. Every route a
  * context's files register, on a router or on a group, whose prefix is followed; a path
  * is read through its consts and templates, and one that cannot be read is let be.
  */
-export const routeContext: TSESLint.RuleModule<'context', RouteContextOptions> = {
+export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]> = {
   defaultOptions: [{}],
   meta: {
     type: 'problem',
@@ -107,18 +98,15 @@ export const routeContext: TSESLint.RuleModule<'context', RouteContextOptions> =
     if (context.filename.endsWith('.test.ts')) return {}
     const folder = context.options[0]?.folder
     const root = rootOf(context)
-    const found = folder === undefined ? modulePlace(context.filename, root)?.context : contextOf(context.physicalFilename, real(absolute(folder, root)))
-    if (!found || found === '.' || found === ROOT) return {}
-    const own = found
+    const own = folder === undefined ? modulePlace(context.filename, root)?.context : contextOf(context.physicalFilename, real(absolute(folder, root)))
+    if (!own || own === '.' || own === ROOT) return {}
     // A module named as its context's singular starts its paths with its plural: `/tasks` answers at /tasks/api/tasks.
     const module = modulePlace(context.filename, root)?.module
-    const ofModule = module !== undefined && pathsOf(module).includes(own)
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    if (module !== undefined && pluralsOf(module).includes(own)) return {}
+    const { checker, map } = typesOf(context)
     const routers = new Set(['router'])
     const isRouter = (node: TSESTree.Expression) => {
-      if (!checker || !map) return isRouterByName(node, routers)
+      if (!checker || !map) return node.type === 'Identifier' && routers.has(node.name)
       const type = checker.getTypeAtLocation(map.get(node))
       return ROUTERS.has((type.aliasSymbol ?? type.getSymbol())?.getName() ?? '')
     }
@@ -134,15 +122,13 @@ export const routeContext: TSESLint.RuleModule<'context', RouteContextOptions> =
       },
       CallExpression(node: TSESTree.CallExpression) {
         const { callee } = node
-        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.type !== 'Identifier') return
+        if (!isDotted(callee)) return
         // Without types, a group's prefix is checked in the stead of its routes, which it cannot follow.
         if (!METHODS.has(callee.property.name) && (checker || callee.property.name !== 'group')) return
         if (!node.arguments[0] || !isRouter(callee.object)) return
         const path = pathOf(node, callee.object)
-        const repeatsContext = path === `/${own}` || path?.startsWith(`/${own}/`)
-        if (!path || !repeatsContext || ofModule) return
-        const without = path.slice(own.length + 1) || '/'
-        context.report({ node: node.arguments[0], messageId: 'context', data: { path, context: own, without } })
+        if (path !== `/${own}` && !path?.startsWith(`/${own}/`)) return
+        context.report({ node: node.arguments[0], messageId: 'context', data: { path, context: own, without: path.slice(own.length + 1) || '/' } })
       },
     }
   },

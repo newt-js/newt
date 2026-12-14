@@ -1,23 +1,21 @@
-import { findCurrentActor }    from '../../../domain/actor/find-current-actor/find-current-actor'
+import { findCurrentActor }    from '../../../domain/actor/actor'
 import type { Clock }          from '../../../domain/clock/clock'
-import { clockScope }          from '../../../domain/clock/clock-scope/clock-scope'
-import type { EventBus }       from '../../../domain/events/bus/event-bus'
-import type { EventHandler }   from '../../../domain/events/bus/event-handler'
-import type { DomainEvent }    from '../../../domain/events/event/domain-event'
-import type { Json }           from '../../../domain/events/event/json'
-import type { PublishedEvent } from '../../../domain/events/event/published-event'
-import type { Subscription }   from '../../../domain/events/subscription/subscription'
+import { clockScope }          from '../../../domain/clock/clock'
+import type { EventBus }       from '../../../domain/events/event-bus'
+import type { EventHandler }   from '../../../domain/events/event-bus'
+import type { Subscription }   from '../../../domain/events/event-bus'
+import type { EventRecord }    from '../../../domain/events/event/event-record'
+import type { Json }           from '../../../domain/events/event/event-record'
+import type { PublishedEvent } from '../../../domain/events/event/event-record'
 import { ContextRegistry }     from '../../../domain/registry/context-registry/context-registry'
-import { EventId }             from '../../../domain/value-objects/event-id/event-id'
 import { uuidV7 }              from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import type { Database }       from '../../database/database'
-import { detached }            from '../../platform/detached/detached'
 import { log }                 from '../../platform/log/log'
+import { detached }            from '../../platform/platform-scope/platform-scope'
 import { platformScope }       from '../../platform/platform-scope/platform-scope'
 import { Platform }            from '../../platform/platform/platform'
-import { eventNameMatches }    from '../../runtime/event-name-matches/event-name-matches'
-import { Worker }              from '../../runtime/worker/worker/worker'
-import { jobsChannel }         from '../jobs-channel/jobs-channel'
+import { Worker }              from '../../runtime/worker/worker'
+import { eventNameMatches }    from '../../runtime/worker/worker'
 
 export type ContextBusParts = {
   name: string
@@ -28,6 +26,11 @@ export type ContextBusParts = {
   clock: Clock
 }
 
+/** The channel of a context's cluster where its instances tell each other of new jobs. */
+export function jobsChannel(context: string): string {
+  return `newt:jobs:${context}`
+}
+
 type InMemory = { pattern: string, handler: EventHandler, when?: ((payload: Json) => boolean) | undefined }
 
 export class ContextBus implements EventBus {
@@ -36,10 +39,10 @@ export class ContextBus implements EventBus {
 
   constructor(private readonly parts: ContextBusParts) {}
 
-  async publish(event: DomainEvent): Promise<void> {
+  async publish(event: EventRecord): Promise<void> {
     const { database, worker } = this.parts
     const told: PublishedEvent = {
-      id: (event.id ?? uuidV7()) as EventId,
+      id: event.id ?? uuidV7(),
       name: event.name,
       payload: event.payload,
       occurredAt: event.occurredAt,
@@ -49,13 +52,11 @@ export class ContextBus implements EventBus {
     database.afterCommit(() => {
       this.runInMemory(told)
       worker.wake()
-      if (queues.length === 0) {
-        return
+      if (queues.length > 0) {
+        this.parts.platform.cluster.publish(jobsChannel(this.parts.name)).catch((error: unknown) => {
+          log.error('[EventBus] could not tell the instances of new jobs', { error })
+        })
       }
-      const { platform, name } = this.parts
-      platform.cluster.publish(jobsChannel(name)).catch((error: unknown) => {
-        log.error('[EventBus] could not tell the instances of new jobs', { error })
-      })
     })
   }
 

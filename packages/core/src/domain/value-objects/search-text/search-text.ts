@@ -1,16 +1,26 @@
-import { z }                 from 'zod'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { defineValueObject } from '../define-value-object'
-import { InvalidSearchText } from './invalid-search-text/invalid-search-text'
+import { ValidationError } from '../../errors/errors'
+import { Text }            from '../text/text'
 
 const MAX_LENGTH = 100
 
-export function searchTextFactory() {
-  return defineValueObject(
-    z.string().trim().max(MAX_LENGTH).brand<'SearchText'>(),
-    () => new InvalidSearchText(MAX_LENGTH),
-  )
+export class InvalidSearchText extends ValidationError<{ max: number }> {
+  readonly code = 'invalid_search_text'
+  constructor(max: number) {
+    super(`A search takes at most ${max} characters`, { max })
+  }
 }
 
-export type SearchText = string & z.$brand<'SearchText'>
-export const SearchText = searchTextFactory()
+/** What someone types in a search box: trimmed, at most 100 characters, and empty too. */
+export class SearchText extends Text {
+
+  declare private readonly isSearchText: true
+
+  static override readonly rules: z.ZodType<string, string> = z.string().trim().max(MAX_LENGTH)
+
+  static override invalid(): InvalidSearchText {
+    return new InvalidSearchText(MAX_LENGTH)
+  }
+
+}

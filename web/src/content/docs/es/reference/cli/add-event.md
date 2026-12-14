@@ -49,19 +49,24 @@ Next steps:
 ```
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
-import { defineEvent } from '@newt-js/core'
+import { DomainEvent } from '@newt-js/core'
 // --------------------------------------------------------
-import { TaskSchema }  from '../task.schema'
+import { TaskFields }  from '../task.fields'
 
-export const Task_Completed = defineEvent('task.completed', TaskSchema)
+export class Task_Completed extends DomainEvent<typeof TaskFields> {
+
+  static readonly eventName = 'task.completed'
+  static readonly schema = TaskFields
+
+}
 ```
 
-El evento lleva la entidad entera, como dice `TaskSchema`. Si el módulo no tiene `TaskSchema` en `<module>.schema.ts`, el schema del evento es `z.object({ id: z.string() })`.
+El evento lleva la entidad entera, como dice `TaskFields`. Si el módulo no tiene `TaskFields` en `<module>.fields.ts`, el schema del evento es `z.object({ id: z.string() })`.
 
 ## Siguientes pasos
 
 - Emítelo desde un método de la entidad, con los datos de la entidad: `this.trackEvent(new Task_Completed(this.data))`. El `create` del módulo hace lo mismo con `created`: `task.trackEvent(new Task_Created(task.data))`.
-- newt lo añade a `eventsOf` en `<module>.module.ts`, como `completed: Task_Completed`, para que otros módulos se suscriban.
+- newt lo añade al campo `events` de `<module>.module.ts`, como `completed: new DomainEventEmitter(this.bus, Task_Completed)`, para que otros módulos se suscriban.
 
 ## Errores
 

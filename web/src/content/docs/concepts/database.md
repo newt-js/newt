@@ -21,17 +21,19 @@ flowchart TD
   CD --> CT["your tables + newt_ tables"]
 ```
 
-Each context opens its database in its `open`, with `openData` and the adapter of the database the backend was made with. With SQLite, the default:
+Each context opens its database in its `open`, with `ContextBase.open` and the adapter of the database the backend was made with. With SQLite, the default:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
 // inside Tasks_Context.open()
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
   place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 
@@ -210,11 +212,10 @@ You do not call these from a module. Repositories, the event bus and the workers
 
 ### Records
 
-`records(table)` returns the rows of one table: `find`, `count`, `countBy`, `insert`, `update`, `delete` and `deleteMany`. A [repository](/concepts/repositories/) turns them into entities:
+`records(table)` returns the rows of one table: `find`, `count`, `countBy`, `insert`, `update`, `delete` and `deleteMany`. A [repository](/concepts/repositories/) names its table, and turns its rows into entities:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-const records = base.database.records<TaskRow>('task')
-super(base, records, { scope: 'none' })
+super(base, 'task', { scope: 'none' })
 ```
 
 `update` and `delete` check the row's `version`. If someone saved it in the meantime, they throw `StaleVersion`. A unique constraint that fails throws `DuplicateValue`, with the fields involved. Both are [conflict errors](/concepts/errors/): by default newt runs the use case again (up to 3 times, once for a duplicate) and then answers `409`.

@@ -1,8 +1,12 @@
 import { createTransport }   from 'nodemailer'
 // --------------------------------------------------------
-import type { EmailMessage } from '../../../../domain/email/email-message'
-import type { EmailSender }  from '../../../../domain/email/email-sender'
-import { parsedFrom }        from '../parsed-from/parsed-from'
+import type { EmailAdapter } from '../../../../application/data/data'
+import { envNameOf }         from '../../../../application/data/data'
+import { requiredEnv }       from '../../../../application/data/data'
+import { ConsoleEmail }      from '../../../../application/email/email'
+import { MemoryEmail }       from '../../../../application/email/email'
+import type { EmailMessage } from '../../../../domain/email/email'
+import type { EmailSender }  from '../../../../domain/email/email'
 
 export type SmtpEmailOptions = {
   /** `smtp://user:password@host:587`, or `smtps://` for TLS from the start. */
@@ -11,6 +15,18 @@ export type SmtpEmailOptions = {
   from: string
   /** How long the server has for each answer. */
   timeoutMs?: number | undefined
+}
+
+const NAMED = /^(.*)<([^<>\s]+@[^<>\s]+)>$/
+const ADDRESS = /^[^<>\s]+@[^<>\s]+$/
+
+/** `Shop <hello@shop.com>`, or the address alone, as its name and its address; null when it is neither. */
+function parsedFrom(text: string): { name: string, address: string } | null {
+  const trimmed = text.trim()
+  if (ADDRESS.test(trimmed)) return { name: '', address: trimmed }
+  const [, name, address] = NAMED.exec(trimmed) ?? []
+  if (name === undefined || address === undefined) return null
+  return { name: name.trim().replace(/^"(.*)"$/, '$1'), address }
 }
 
 const TIMEOUT_MS = 10_000
@@ -62,4 +78,21 @@ export class SmtpEmailSender implements EmailSender {
     })
   }
 
+}
+
+/**
+ * A context's emails sent through the server of SMTP_URL, from <CONTEXT>_EMAIL_FROM or EMAIL_FROM; in memory for its
+ * tests, and to the console in development while SMTP_URL is empty.
+ */
+export function smtpEmail(): EmailAdapter {
+  return {
+    open: async (context, { place }) => {
+      if (place === 'memory') return new MemoryEmail()
+      if (!Bun.env.SMTP_URL && Bun.env.NODE_ENV === 'development') return new ConsoleEmail()
+      return new SmtpEmailSender({
+        url: requiredEnv('SMTP_URL'),
+        from: Bun.env[`${envNameOf(context)}_EMAIL_FROM`] || requiredEnv('EMAIL_FROM'),
+      })
+    },
+  }
 }

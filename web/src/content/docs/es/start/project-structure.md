@@ -41,7 +41,6 @@ newthub/
         ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
-            ├── tasks.site.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
@@ -53,21 +52,25 @@ newthub/
                 └── task/
                     ├── index.ts
                     ├── task.ts
-                    ├── task.schema.ts
+                    ├── task.fields.ts
+                    ├── task.contract.ts
                     ├── task.repository.ts
                     ├── task.module.ts
                     ├── task.module.test.ts
                     ├── task.routes.ts
                     ├── task.deps.ts
-                    ├── task.workers.ts
                     ├── events/
                     │   ├── task-created.ts
                     │   └── task-completed.ts
+                    ├── workers/
+                    │   └── task.add-first-task.on.project.created.ts
+                    ├── tasks/
+                    │   └── task.remind-overdue.ts
                     ├── errors/
                     │   ├── task-not-found.ts
                     │   ├── already-done.ts
                     │   └── invalid-priority.ts
-                    ├── value-objects/
+                    ├── attributes/
                     │   ├── task-id.ts
                     │   ├── priority.ts
                     │   └── priority.test.ts
@@ -83,7 +86,6 @@ Cada fichero abre el siguiente, desde `index.ts` hasta los módulos:
 flowchart TD
   index[index.ts] --> contexts[contexts.ts]
   contexts --> ctx[tasks.context.ts]
-  ctx --> site[tasks.site.ts]
   ctx --> auth[auth.ts]
   ctx --> task[task.module.ts]
   task --> routes[task.routes.ts]
@@ -92,7 +94,7 @@ flowchart TD
 
 - `index.ts` tiene `startBackend`: abre todos los contextos con `openContexts` y los sirve con `runContexts`. Ejecutado como programa, lo arranca en `PORT`.
 - `contexts/contexts.ts` abre cada contexto, una línea por contexto.
-- `tasks.context.ts` lee dónde responde (`tasks.site.ts`), crea el router con `authenticate` (`auth.ts`), abre la base de datos y los ficheros en `open`, y crea los módulos en `initialize`, dando a cada uno los que usa. Un módulo registra sus rutas y sus workers al crearse.
+- `tasks.context.ts` dice dónde responde (`siteOf('tasks')`), abre la base de datos, los ficheros y el router en `open` con `ContextBase.open`, le da al router `authenticate` (`auth.ts`), crea los módulos en `initialize`, dando a cada uno los que usa, y devuelve el contexto. Un módulo registra sus rutas y sus workers al crearse.
 
 ## Ficheros de la raíz
 
@@ -151,14 +153,13 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 
 | Ruta | Para qué sirve |
 |---|---|
-| `<contexto>.context.ts` | abre el contexto: base de datos, router y ficheros en `open`, módulos en `initialize` |
-| `<contexto>.site.ts` | dónde responde el contexto: su app, su API, su host |
+| `<contexto>.context.ts` | abre el contexto: dónde responde, base de datos, router y ficheros en `open`, módulos en `initialize` |
 | `migrations/` | ficheros SQL que crean y cambian las tablas |
 | `modules/` | una carpeta por módulo |
 | `scopes/` | los [scopes](/es/concepts/actor-and-scope/#scope) del contexto, como el espacio de trabajo actual; ningún comando la escribe |
 
 - Las migraciones van por parejas: `<número>_<tabla>_up.sql` hace el cambio y `<número>_<tabla>_down.sql` lo deshace. El backend ejecuta las pendientes al abrir la base de datos. Consulta [base de datos y migraciones](/es/concepts/database/).
-- Las rutas del contexto viven bajo `/<contexto>/api/`, y su app, si [le das una](/es/guides/app/), en `/<contexto>`.
+- Las rutas del contexto viven bajo `/<contexto>/api/`, y su app, si [le das una](/es/guides/app/), o sus páginas, si su base tiene `pages` (un `HttpRouter`), en `/<contexto>`: una cosa o la otra ahí, y otras apps o ficheros en caminos propios bajo él.
 
 ## Un módulo: `modules/<módulo>/`
 
@@ -167,12 +168,13 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 | Fichero | Para qué sirve |
 |---|---|
 | `<módulo>.ts` | la entidad: una tarea y sus reglas |
-| `<módulo>.schema.ts` | la forma de una tarea, lo que recibe cada caso de uso, los filtros |
+| `<módulo>.fields.ts` | qué es una tarea: sus campos y sus reglas, que comprueban la entidad y sus eventos |
+| `<módulo>.contract.ts` | lo que cruza el módulo: su DTO, lo que recibe cada caso de uso, el filtro y el orden |
 | `<módulo>.repository.ts` | guarda y carga tareas |
 | `<módulo>.module.ts` | la clase del módulo: sus casos de uso |
 | `<módulo>.routes.ts` | las rutas HTTP, cada una llama a un caso de uso |
 | `<módulo>.module.test.ts` | los tests del módulo |
-| `index.ts` | lo que otros módulos pueden importar de él: el tipo de su módulo, sus DTOs, sus errores |
+| `index.ts` | lo que otros módulos pueden importar de él: el tipo de su módulo, los tipos de su contrato, sus errores |
 
 Consulta [entidades](/es/concepts/entities/), [schemas y DTOs](/es/concepts/schemas-and-dtos/), [repositorios](/es/concepts/repositories/), [casos de uso](/es/concepts/use-cases/) y [HTTP y rutas](/es/concepts/http/).
 
@@ -181,7 +183,8 @@ Consulta [entidades](/es/concepts/entities/), [schemas y DTOs](/es/concepts/sche
 | Fichero | Lo añade | Para qué sirve |
 |---|---|---|
 | `<módulo>.deps.ts` | `newt add deps` | los otros módulos que usa este |
-| `<módulo>.workers.ts` | `newt add subscription`, `newt add schedule` | lo que se ejecuta con un evento o un cron |
+| `workers/<módulo>.<caso-de-uso>.on.<módulo>.<evento>.ts` | `newt add worker` | un caso de uso que se ejecuta con un evento de otro módulo |
+| `tasks/<módulo>.<caso-de-uso>.ts` | `newt add task` | un caso de uso que se ejecuta según un cron |
 
 Consulta [servicios y dependencias](/es/concepts/services-and-deps/), [eventos y suscripciones](/es/concepts/events/) y [tareas programadas](/es/concepts/schedules/).
 
@@ -191,8 +194,10 @@ Consulta [servicios y dependencias](/es/concepts/services-and-deps/), [eventos y
 |---|---|
 | `events/` | un fichero por evento, como `task.completed` |
 | `errors/` | un fichero por error que lanza el módulo |
-| `value-objects/` | valores con reglas, como un id o una prioridad |
+| `attributes/` | valores con reglas, como un id o una prioridad |
 | `services/` | lógica que comparten varios casos de uso |
+| `workers/` | un fichero por worker, como `task.add-first-task.on.project.created.ts` |
+| `tasks/` | un fichero por tarea programada, como `task.remind-overdue.ts` |
 
 - Todo módulo empieza con un value object para su id (`task-id.ts`), un evento `created` y un error `not-found`.
 - Un value object viene con su test y su propio error, como `priority.test.ts` e `invalid-priority.ts`.

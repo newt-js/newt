@@ -1,13 +1,14 @@
 import { join }              from 'node:path'
 // --------------------------------------------------------
-import { pieceNames }        from '../../names/piece-names/piece-names'
-import { findModule }        from '../../project/find-module/find-module'
+import { pieceNames }        from '../../names/names'
+import { findModule }        from '../../project/project'
 import { foreignIdTs }       from '../../templates/pieces/value-object-ts'
 import { invalidValueTs }    from '../../templates/pieces/value-object-ts'
 import { valueObjectTestTs } from '../../templates/pieces/value-object-ts'
 import { valueObjectTs }     from '../../templates/pieces/value-object-ts'
+import { BACKEND_OPTION }    from '../command'
+import { CommandError }      from '../command'
 import { defineCommand }     from '../command'
-import { CommandError }      from '../command-error/command-error'
 
 const USAGE = 'newt add value-object takes the module and the value object, as in newt add value-object sales/order sku'
 
@@ -16,7 +17,7 @@ export const ADD_VALUE_OBJECT = defineCommand({
   summary: 'Adds a value object to a module, with the error it throws and its test',
   args: '<context>/<module> <value-object>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [given, name, ...rest] = args
@@ -28,15 +29,14 @@ export const ADD_VALUE_OBJECT = defineCommand({
     }
     const owner = modules.find(other => other !== module.folder && `${other}-id` === value.folder)
     if (owner) {
-      const path = join(folder, 'value-objects', `${value.folder}.ts`)
       return {
-        changes: [{ action: 'create' as const, path, content: foreignIdTs(value) }],
-        nextSteps: [`keep it in the module's schema, ${value.type}.schema, and give it as it is to the use cases of ${owner}`],
+        changes: [{ action: 'create' as const, path: join(folder, 'attributes', `${value.folder}.ts`), content: foreignIdTs(value) }],
+        nextSteps: [`keep it in the module's fields, ${value.type}.schema(), and give its value, .value, to the use cases of ${owner}`],
       }
     }
     const changes = [
-      { action: 'create' as const, path: join(folder, 'value-objects', `${value.folder}.ts`), content: valueObjectTs(value) },
-      { action: 'create' as const, path: join(folder, 'value-objects', `${value.folder}.test.ts`), content: valueObjectTestTs(value) },
+      { action: 'create' as const, path: join(folder, 'attributes', `${value.folder}.ts`), content: valueObjectTs(value) },
+      { action: 'create' as const, path: join(folder, 'attributes', `${value.folder}.test.ts`), content: valueObjectTestTs(value) },
       { action: 'create' as const, path: join(folder, 'errors', `invalid-${value.folder}.ts`), content: invalidValueTs(module, value) },
     ]
     const there = await Promise.all(changes.map(change => Bun.file(join(cwd, change.path)).exists()))
@@ -47,8 +47,8 @@ export const ADD_VALUE_OBJECT = defineCommand({
     return {
       changes,
       nextSteps: [
-        `give its rules to the schema it has: z.string().trim().min(1).max(100) in ${value.folder}.ts`,
-        `use it in the module's schema, ${value.type}.schema, and where a value comes in, ${value.type}.from(text)`,
+        `give it its rules, z.string().trim().min(1).max(100) in ${value.folder}.ts, and its logic, as methods`,
+        `use it in the module's fields, ${value.type}.schema(), and where a value comes in, new ${value.type}(text)`,
       ],
     }
   },

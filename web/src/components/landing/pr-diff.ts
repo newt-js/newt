@@ -57,7 +57,7 @@ diff --git a/backend/contexts/boards/modules/card/card.module.ts b/backend/conte
  import { Card_Moved } from './events/card-moved'
 -import { CardNotFound } from './errors/card-not-found'
 +import { Card_DueDateSet } from './events/card-due-date-set'
-+import { ReminderChannel } from '../../../notifications/modules/notification/value-objects/reminder-channel'
++import { ReminderChannel } from '../../../notifications/modules/notification/attributes/reminder-channel'
 +import { CardNotFound } from './errors/card-not-found'
 +import { addDays, startOfDay } from 'date-fns'
 @@ -197 +200 @@ export class Card_Module extends Module {
@@ -97,7 +97,15 @@ diff --git a/backend/contexts/boards/modules/card/card.deps.ts b/backend/context
 +  notifications: Notifications_Context
  }
 diff --git a/backend/contexts/notifications/modules/notification/notification.module.ts b/backend/contexts/notifications/modules/notification/notification.module.ts
-@@ -44 +44 @@ export class Notification_Module extends Module {
+@@ -20 +20 @@ export class Notification_Module extends Module {
+     const module = new Notification_Module(base, repo, deps)
++
++    setInterval(() => {
++      module.sendDue(new Date()).catch(() => {})
++    }, 60_000)
+     return module
+   }
+@@ -44 +48 @@ export class Notification_Module extends Module {
      return notification.toDTO()
    }
 +
@@ -138,7 +146,7 @@ diff --git a/backend/contexts/notifications/modules/notification/notification.re
 +  async delete(notification: Notification): Promise<void> {
 +    await this.store.sql('DELETE FROM notification WHERE id = $1', [notification.id])
 +  }
-diff --git a/backend/contexts/notifications/modules/notification/value-objects/reminder-channel.ts b/backend/contexts/notifications/modules/notification/value-objects/reminder-channel.ts
+diff --git a/backend/contexts/notifications/modules/notification/attributes/reminder-channel.ts b/backend/contexts/notifications/modules/notification/attributes/reminder-channel.ts
 @@ -0 +1 @@
 +export class ReminderChannel {
 +  private constructor(readonly value: 'email' | 'push' | 'none') {}
@@ -153,13 +161,10 @@ diff --git a/backend/contexts/notifications/modules/digest/digest.module.ts b/ba
 +import { Module, UseCase } from '${PACKAGE}/core'
 +import type { BoardsDatabase } from '../../../boards/boards-database'
 +
-+/** Every Monday: the cards due this week, to each assignee. */
++/** The cards due this week, to each assignee. */
 +export class Digest_Module extends Module {
-+  readonly weekly
-+
 +  constructor(base: NotificationsBase, private readonly boards: Kysely<BoardsDatabase>) {
 +    super('digest', base.invocations, {})
-+    this.weekly = base.schedules.define('digest.weekly', '0 8 * * 1')
 +  }
 +
 +  @UseCase()
@@ -173,15 +178,19 @@ diff --git a/backend/contexts/notifications/modules/digest/digest.module.ts b/ba
 +    }
 +  }
 +}
-diff --git a/backend/contexts/notifications/modules/notification/notification.workers.ts b/backend/contexts/notifications/modules/notification/notification.workers.ts
-@@ -12 +12 @@ export function registerNotificationWorkers(notifications: Notification_Module, deps: Notification_Deps): void {
-     queue: 'notification.send.on.notification.created',
-   })
+diff --git a/backend/contexts/notifications/modules/digest/tasks/digest.send-weekly.ts b/backend/contexts/notifications/modules/digest/tasks/digest.send-weekly.ts
+@@ -0 +1 @@
++import { Task } from '${PACKAGE}/core'
++import type { Digest_Module } from '../digest.module'
 +
-+  setInterval(() => {
-+    notifications.sendDue(new Date()).catch(() => {})
-+  }, 60_000)
- }
++/** Every Monday at 8:00. */
++export class Digest_SendWeekly_Task extends Task<Digest_Module> {
++  readonly cron = '0 8 * * 1'
++
++  run(digests: Digest_Module) {
++    return digests.sendWeekly()
++  }
++}
 diff --git a/backend/contexts/boards/modules/card/card.test.ts b/backend/contexts/boards/modules/card/card.test.ts
 @@ -402 +402 @@ describe('cards', () => {
    })
@@ -274,14 +283,13 @@ export const prFiles = [
   'backend/contexts/boards/initialize-modules.ts',
   'backend/contexts/boards/mcp/tools/card-tools.ts',
   'backend/contexts/boards/search/card-index.ts',
-  'backend/contexts/boards/modules/activity/activity.workers.ts',
+  'backend/contexts/boards/modules/activity/workers/activity.record.on.card.due-date-set.ts',
   'backend/contexts/boards/modules/activity/activity.module.ts',
   'backend/contexts/notifications/notifications.context.ts',
   'backend/contexts/notifications/initialize-modules.ts',
   'backend/contexts/notifications/modules/notification/notification.ts',
   'backend/contexts/notifications/modules/notification/notification.schema.ts',
   'backend/contexts/notifications/modules/notification/notification.test.ts',
-  'backend/contexts/notifications/modules/digest/digest.workers.ts',
   'backend/contexts/notifications/modules/digest/weekly-email.tsx',
   'backend/contexts/notifications/migrations/0007_notification_payload.sql',
   'backend/shared/mailer/mailer.ts',

@@ -20,24 +20,20 @@ Most files are private: task attachments, documents. Public storage fits files m
 
 ## How a context gets its storage
 
-The context opens its storage in its `open`, with `openData`, and passes it to `ContextBase` as `storage`. This is what `newt init` generates for local files:
+The context opens its storage in its `open`, with `ContextBase.open`, which keeps it as the base's `storage`. This is what `newt init` generates for local files:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
-  place,
-})
-const base = new ContextBase({
+const base = await ContextBase.open({
   name: 'tasks',
   platform,
-  database,
-  storage,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 
-`files` is `localFiles()` from `@newt-js/core/files/local`, `s3Files()` from `@newt-js/core/files/s3` or `memoryFiles()` from `@newt-js/core/files/memory`, as the backend was made. `localFiles()` keeps the files in `<CONTEXT>_FILES`, or `data/files/<context>`, and serves them on the context's router at `/files/*`. Its links start with `PUBLIC_URL`, or the context's host when it has one, followed by the router's prefix. When the backend opens with `data: 'memory'`, each of them gives a fresh `MemoryStorage`.
+`storage` is `localFiles()` from `@newt-js/core/files/local`, `s3Files()` from `@newt-js/core/files/s3` or `memoryFiles()` from `@newt-js/core/files/memory`, as the backend was made. `localFiles()` keeps the files in `<CONTEXT>_FILES`, or `data/files/<context>`, and serves them on the context's router at `/files/*`. Its links start with `PUBLIC_URL`, or the context's host when it has one, followed by the router's prefix. When the backend opens with `data: 'memory'`, each of them gives a fresh `MemoryStorage`.
 
 `StorageOptions` has two optional fields:
 
@@ -62,10 +58,9 @@ export class Task_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: Task_Repository,
-    router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
-    super('task', base.useCaseRunner, deps)
+    super('task', base, deps)
     this.attachments = base.storage.private.in('task')
     // ...
   }
@@ -139,9 +134,9 @@ sequenceDiagram
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
 async attachmentUploadStart(
-  input: TaskAttachmentUploadStartDTO,
+  input: TaskAttachmentUploadStartInput,
 ): Promise<UploadAddress> {
-  const { id, size } = TaskAttachmentUploadStartSchema.parse(input)
+  const { id, size } = TaskAttachmentUploadStartInput.parse(input)
   return this.attachments.uploadUrl(`${id}/report.pdf`, {
     expiresIn: 600,
     contentType: 'application/pdf',
@@ -209,9 +204,9 @@ A private file is read through a signed link that expires:
 ```ts
 @UseCase()
 async attachmentDownloadUrl(
-  input: TaskAttachmentDownloadUrlDTO,
+  input: TaskAttachmentDownloadUrlInput,
 ): Promise<string> {
-  const { id } = TaskAttachmentDownloadUrlSchema.parse(input)
+  const { id } = TaskAttachmentDownloadUrlInput.parse(input)
   return this.attachments.signedUrl(`${id}/report.pdf`, {
     expiresIn: 300,
     contentType: 'application/pdf',

@@ -1,18 +1,36 @@
-import { TSESLint }     from '@typescript-eslint/utils'
-import { TSESTree }     from '@typescript-eslint/utils'
-import { realpathSync } from 'node:fs'
-import { statSync }     from 'node:fs'
-import { basename }     from 'node:path'
-import { dirname }      from 'node:path'
-import { isAbsolute }   from 'node:path'
-import { posix }        from 'node:path'
-import { resolve }      from 'node:path'
+import type { JSONSchema }                        from '@typescript-eslint/utils'
+import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
+import { TSESLint }                               from '@typescript-eslint/utils'
+import { TSESTree }                               from '@typescript-eslint/utils'
+import { readFileSync }                           from 'node:fs'
+import { realpathSync }                           from 'node:fs'
+import { statSync }                               from 'node:fs'
+import { basename }                               from 'node:path'
+import { dirname }                                from 'node:path'
+import { isAbsolute }                             from 'node:path'
+import { posix }                                  from 'node:path'
+import { resolve }                                from 'node:path'
+import { default as ts }                          from 'typescript'
 
 /** What a rule of newt is given: its options, the file and the source it reads. */
 export type Context = Readonly<TSESLint.RuleContext<string, readonly unknown[]>>
 
+/** What TypeScript says of the file, when typescript-eslint builds a program (the preset does): its checker, and its nodes for ESLint's. */
+export function typesOf(context: Context): { checker: ts.TypeChecker | undefined, map: ParserServicesWithTypeInformation['esTreeNodeToTSNodeMap'] | undefined } {
+  const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
+  return { checker: services?.program?.getTypeChecker(), map: services?.esTreeNodeToTSNodeMap }
+}
+
+/** The options of a rule that reads the folder of the contexts: that folder, as the preset gives it. */
+export const FOLDER_SCHEMA: JSONSchema.JSONSchema4[] = [{ type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false }]
+
+/** The paths a module's own routes start with, by English's rules: `/tasks` of `task`; one with another plural is let be. */
+export function pluralsOf(module: string): string[] {
+  return [`${module}s`, `${module}es`, module.replace(/y$/, 'ies')]
+}
+
 /** Where a file of a module is: its context's folder, its module, and its path inside the module. */
-export type Place = { context: string, module: string, inside: string }
+type Place = { context: string, module: string, inside: string }
 
 /** That two places are in one module: of one context and one name. */
 export function sameModule(one: Place, other: Place): boolean {
@@ -139,20 +157,40 @@ export function moduleOfContext(file: string, contexts: string): Place | null {
   return { context, module, inside: rest.join('/') }
 }
 
-/** Where a file is in its context's app: the context, and its path inside `app/` (`features/clients/clients.tsx`). */
-export type AppPlace = { context: string, inside: string }
-
 /**
- * Where a file is in its context's app, when contexts are the folders of `folder` as the rule's options write it.
+ * Where a file is in its context's app: the context, and its path inside `app/` (`features/clients/clients.tsx`),
+ * when contexts are the folders of `folder` as the rule's options write it.
  * `null` for a file in no app.
  */
-export function appPlaceOf(context: Context, folder: string): AppPlace | null {
+export function appPlaceOf(context: Context, folder: string): { context: string, inside: string } | null {
   const contexts = real(absolute(folder, rootOf(context)))
   const own = contextOf(context.physicalFilename, contexts)
   if (!own || own === ROOT) return null
   const app = `${contexts}/${own}/app/`
   const file = real(slashed(context.physicalFilename))
   return file.startsWith(app) ? { context: own, inside: file.slice(app.length) } : null
+}
+
+/**
+ * A reader of files that reads each one again only when it changes: `read` gets its text
+ * (`''` for a file that is not there) and its path.
+ */
+export function keptBy<T>(read: (text: string, file: string) => T): (file: string) => T {
+  const kept = new Map<string, { stamp: number, value: T }>()
+  return file => {
+    const stats = statSync(file, { throwIfNoEntry: false })
+    const stamp = stats?.isFile() ? stats.mtimeMs : 0
+    const known = kept.get(file)
+    if (known?.stamp === stamp) return known.value
+    const value = read(stamp ? readFileSync(file, 'utf8') : '', file)
+    kept.set(file, { stamp, value })
+    return value
+  }
+}
+
+/** The files a file's text imports by a relative path, as the paths they point at. */
+export function relativeImports(text: string, file: string): string[] {
+  return ts.preProcessFile(text, true, true).importedFiles.map(each => each.fileName).filter(specifier => specifier.startsWith('.')).map(specifier => target(file, specifier))
 }
 
 /** The file a relative import points at. */
@@ -219,4 +257,17 @@ export function importsOf(check: (node: TSESTree.Node, specifier: string) => voi
     TSExternalModuleReference: node => named(node.expression),
     "CallExpression[callee.type='Identifier'][callee.name='require']": (node: TSESTree.CallExpression) => named(node.arguments[0]),
   }
+}
+
+/**
+ * Whether a file is one of a context's pages, as `pagesAt` reads them: anything under a `pages/` folder of a context,
+ * `src/contexts/ws/pages/contacts/contacts.page.tsx`.
+ */
+export function inPages(file: string): boolean {
+  return /\/contexts\/[^/]+\/pages\//.test(slashed(file))
+}
+
+/** Whether a file is one of a context's own components, with its styles: in `pages/components/ui/<name>/`. */
+export function inUi(file: string): boolean {
+  return /\/contexts\/[^/]+\/pages\/components\/ui\/[^/]+\//.test(file)
 }

@@ -1,26 +1,20 @@
-import { afterAll }                from 'bun:test'
 import { describe }                from 'bun:test'
 import { expect }                  from 'bun:test'
 import { test }                    from 'bun:test'
 import { mkdtempSync }             from 'node:fs'
 import { readdirSync }             from 'node:fs'
-import { rmSync }                  from 'node:fs'
 import { writeFileSync }           from 'node:fs'
 import { tmpdir }                  from 'node:os'
 import { join }                    from 'node:path'
 // --------------------------------------------------------
 import { describeStorageContract } from '../../../../domain/file-storage/contract/describe-storage-contract/describe-storage-contract'
+import { PublicFiles }             from '../../../../domain/file-storage/files/files'
+import { LocalPublicStorage }      from './local-storage'
 import { LocalStorage }            from './local-storage'
 
 const SECRET = 'a secret that is long enough for it'
 
-const folders: string[] = []
-const newFolder = () => {
-  const folder = mkdtempSync(join(tmpdir(), 'newt-local-storage-'))
-  folders.push(folder)
-  return folder
-}
-afterAll(() => folders.forEach(folder => rmSync(folder, { recursive: true, force: true })))
+const newFolder = () => mkdtempSync(join(tmpdir(), 'newt-local-storage-'))
 
 const answering = (handler: LocalStorage['handler']) => (address: string, init?: RequestInit) => handler(new Request(address, init))
 const open = (clock?: { now(): Date }, folder = newFolder()) =>
@@ -145,5 +139,46 @@ describe('LocalStorage, on its own', () => {
     expect(response.headers.get('content-security-policy')).toContain('sandbox')
     expect(response.headers.get('content-disposition')).toBe('attachment')
     expect(response.headers.get('cache-control')).toBe('no-store')
+
+    const refused = await storage.handler(new Request('http://app.test/api/files/a'))
+    expect(refused.status).toBe(403)
+    expect(await refused.text()).toBe('')
+    expect(Object.fromEntries(refused.headers)).toEqual({ 'x-content-type-options': 'nosniff', 'content-security-policy': "sandbox; default-src 'none'" })
+  })
+})
+
+describe('LocalPublicStorage', () => {
+  const openPublic = () => LocalPublicStorage.open({ folder: newFolder(), baseUrl: 'http://app.test/api/files', secret: SECRET })
+
+  test('a file is read at its one address, kept a while by caches', async () => {
+    const files = new PublicFiles(await openPublic(), 'boards').in('avatar')
+    await files.put('a', new Uint8Array([0x89, 0x50, 0x4E, 0x47]), { contentType: 'image/png' })
+
+    expect(files.url('a')).toBe('http://app.test/api/files/boards/avatar/a')
+    const storage = (files as unknown as { adapter: LocalPublicStorage }).adapter
+    const response = await storage.handler(new Request(files.url('a')))
+
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toBe('image/png')
+    expect(response.headers.get('content-disposition')).toBe('inline')
+    expect(response.headers.get('cache-control')).toContain('public')
+  })
+
+  test('a page or an SVG someone uploaded is only ever downloaded', async () => {
+    const storage = await openPublic()
+    await storage.put('page', '<script>alert(1)</script>', { contentType: 'text/html' })
+    await storage.put('drawing', '<svg onload="alert(1)"/>', { contentType: 'image/svg+xml' })
+
+    for (const key of ['page', 'drawing']) {
+      expect((await storage.handler(new Request(storage.url(key)))).headers.get('content-disposition')).toBe('attachment')
+    }
+  })
+
+  test('uploading still takes a signature', async () => {
+    const storage = await openPublic()
+
+    const response = await storage.handler(new Request(storage.url('a'), { method: 'PUT', body: 'x', headers: { 'content-type': 'text/plain' } }))
+
+    expect(response.status).toBe(403)
   })
 })

@@ -9,59 +9,55 @@ A scheduled task runs a use case at fixed times, written as a cron expression. U
 
 ## A scheduled task
 
-You define it in the module's constructor with `base.schedules.define(name, cron)`, and subscribe a use case to it:
+You write it as a class of the module's `tasks/` folder, one file each, named after the use case it runs: its cron, and a `run` that calls that use case.
+
+```ts title="src/contexts/tasks/modules/task/tasks/task.remind-overdue.ts"
+import { Task }              from '@newt-js/core'
+// --------------------------------------------------------
+import type { Task_Module }  from '../task.module'
+
+export class Task_RemindOverdue_Task extends Task<Task_Module> {
+
+  readonly cron = '0 9 * * *'
+
+  run(tasks: Task_Module) {
+    return tasks.remindOverdue()
+  }
+
+}
+```
+
+The use case is an ordinary one of the module:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
-readonly remindOverdueSchedule
-
-private constructor(
-  base: ContextBase,
-  private readonly repository: Task_Repository,
-  router: HttpRouter,
-  private readonly deps: Task_Deps,
-) {
-  super('task', base.useCaseRunner, deps)
-  this.routes = registerTaskRoutes(router, this, deps)
-  this.remindOverdueSchedule = base.schedules.define(
-    'task.remindOverdue',
-    '0 9 * * *',
-  )
-}
-
 @UseCase()
 async remindOverdue(): Promise<void> {
 }
 ```
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-export function registerTaskWorkers(
-  tasks: Task_Module,
-): void {
-  tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
-}
+The module holds the task in a field, named after its use case plus `Task`; its context runs it when it opens, with its `base.schedules`:
+
+```ts title="src/contexts/tasks/modules/task/task.module.ts"
+export class Task_Module extends Module {
+
+  readonly remindOverdueTask = new Task_RemindOverdue_Task()
+
+  readonly events
+  // ...
 ```
 
-`define` returns an event source, like one of the module's [events](/concepts/events/). When the time comes, the schedule emits an event named after it, and `on` runs the use case from a job, as any subscription.
+When the time comes, the schedule emits an event named after it, and the task's use case runs from a job, as any subscription.
 
 ### Names
 
-- A schedule is named `<module>.<name>`, in camelCase: `task.remindOverdue`.
-- Each name is defined once per context. Defining it twice throws.
-- The subscription's queue is `task.remindOverdue_on_task.remindOverdue`.
+- The class is named after its file: `task.remind-overdue.ts` holds `Task_RemindOverdue_Task` (lint `module-files`).
+- Its schedule is named `<module>.<useCase>`: `task.remindOverdue`.
+- Each name is defined once per context. Adding the same task twice throws.
+- Its queue is `task.remindOverdue_on_task.remindOverdue`.
 
 ### What the use case gets
 
-The event's payload is `{ dueAt }`: the time the run was due, as an ISO date. A use case with no input ignores it. To pass it on, map it:
-
-```ts
-tasks.on(tasks.remindOverdueSchedule, 'remindOverdue', tick => [
-  { until: tick.dueAt },
-])
-```
-
-:::tip
-Use `dueAt`, not the current time, to decide what to process. If the run is late or retried, it still covers the same period.
-:::
+Nothing: `run(module)` calls the use case with no input, since a schedule gives none.
 
 The use case runs with no [actor](/concepts/actor-and-scope/) and in no scope. To read the rows of every account from a scoped repository, pass `{ everyScope: true }`.
 
@@ -162,10 +158,10 @@ The first `tick()` records the starting point; the second, a year later, finds a
 
 ## With the CLI
 
-`newt add schedule` writes the schedule, the use case and its subscription:
+`newt add task` writes the use case and the task that runs it:
 
 ```sh
-newt add schedule tasks/task remind-overdue --cron "0 9 * * *"
+newt add task tasks/task remind-overdue --cron "0 9 * * *"
 ```
 
-It adds `remindOverdueSchedule` and an empty `remindOverdue` use case to the module, the line in `task.workers.ts`, and a test. The use case may not take an input, since a schedule gives none. See [newt add schedule](/reference/cli/add-schedule/).
+It adds an empty `remindOverdue` use case to the module, creates `tasks/task.remind-overdue.ts`, adds the field `remindOverdueTask = new Task_RemindOverdue_Task()` to the module, and writes a test. The use case may not take an input, since a schedule gives none. See [newt add task](/reference/cli/add-task/).

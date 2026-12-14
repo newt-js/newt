@@ -58,22 +58,23 @@ Si pasas `uses`, lista todos los contextos, también los que no usan ninguno (`[
 | Ficheros | Reglas |
 |---|---|
 | Todos los ficheros revisados | `imports-and-exports`, `use-case-public-methods`, `use-case-params`, `use-case-reads`, `use-case-resolved`, `use-case-batched`, `worker-one-write`, `entity-updated`, `flow-steps`, `route-body-unchecked`, `route-public-rate-limit`, `framework-tables`, `repository-public-methods`, `no-disable` y las reglas de otros plugins |
-| Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `schema-imports`, `use-case-files`, `module-transactions` |
+| Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `contract-imports`, `use-case-files`, `module-transactions` |
 | Ficheros en la carpeta de contextos (con `contexts`) | `context-imports`, `published-modules`, `module-place`, `route-context`; `module-imports` para los ficheros fuera de los módulos |
 | La app de un contexto (`<context>/app/**/*.{ts,tsx}`, con `contexts`) | `app-files`, `app-imports`, `app-styles`, `app-html`, `app-signal-reads`, `app-size`, `app-components`, `imports-and-exports`, `no-disable` |
+| Las páginas de un contexto (`<context>/pages/**/*.{ts,tsx}`, con `contexts`) | `page-files`, `page-composition`, `page-pieces`, `page-signals`, `page-attributes`, `ui-why` y las reglas de todo fichero revisado |
 
 Sin `contexts`, `route-context` se sigue aplicando a los ficheros de los módulos.
 
 ## Qué puede importar qué
 
-Esto es lo que permiten las reglas de imports (`context-imports`, `published-modules`, `module-imports`, `schema-imports`), con los contextos `tasks` y `chat` como ejemplo:
+Esto es lo que permiten las reglas de imports (`context-imports`, `published-modules`, `module-imports`, `contract-imports`), con los contextos `tasks` y `chat` como ejemplo:
 
 ```mermaid
 flowchart TD
   chat["contexto chat"] -->|"solo si chat.context.ts importa tasks: tasks.context.ts y el index.ts de los módulos que publica"| tasks["contexto tasks"]
   task["módulo task"] -->|"cualquier fichero"| own["ficheros propios de task"]
   task -->|"solo su index.ts, por su carpeta: '../project'"| project["módulo project"]
-  schema["task.schema.ts"] -->|"solo"| deps["zod, @newt-js/core, value-objects/, import type de la carpeta de otro módulo"]
+  contract["task.fields.ts, task.contract.ts"] -->|"solo"| deps["zod, @newt-js/core, attributes/, sus propios campos, import type de la carpeta de otro módulo"]
 ```
 
 Cada regla se describe en las secciones siguientes.
@@ -84,13 +85,17 @@ Cada regla se describe en las secciones siguientes.
 
 Un módulo solo tiene sus propios ficheros, con su nombre.
 
-Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.schema.ts`, `task.repository.ts`, `task.routes.ts`, `task.workers.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `value-objects/`, `services/` y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo.
+Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.fields.ts`, `task.contract.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `attributes/`, `services/`, `workers/` (lo que ejecuta con eventos de otros módulos: `task.<use-case>.on.<module>.<event>.ts`, o `task.<use-case>.on.<context>.<module>.<event>.ts` para un evento de otro contexto), `tasks/` (lo que ejecuta a sus horas: `task.<use-case>.ts`) y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo. La clase que exporta el fichero de un worker o de una tarea programada se llama como él.
 
 ```txt
-modules/task/helpers.ts                 mal: no es un fichero de módulo
-modules/task/utils/dates.ts             mal: no es una carpeta de módulo
-modules/task/events/completed.ts        mal: llámalo task-completed.ts
-modules/task/services/due-dates.ts      bien
+modules/task/helpers.ts                                  mal: no es un fichero de módulo
+modules/task/utils/dates.ts                              mal: no es una carpeta de módulo
+modules/task/events/completed.ts                         mal: llámalo task-completed.ts
+modules/task/task.workers.ts                             mal: un fichero por worker, en workers/
+modules/task/workers/add-first-task.ts                   mal: llámalo task.add-first-task.on.project.created.ts
+modules/task/workers/task.add-first-task.on.project.created.ts   bien: contiene Task_AddFirstTask_On_Project_Created
+modules/task/tasks/task.remind-overdue.ts                bien: contiene Task_RemindOverdue_Task
+modules/task/services/due-dates.ts                       bien
 ```
 
 Por qué: quien abre un módulo sabe dónde está cada cosa.
@@ -101,12 +106,12 @@ Un módulo guarda una sola entidad: solo su `<módulo>.ts` declara una clase que
 
 ```ts
 // modules/task/task.ts
-export class Task extends Entity<typeof TaskSchema> {
+export class Task extends Entity<typeof TaskFields> {
 
   /* ... */
 
 }
-export class Comment extends Entity<typeof CommentSchema> {
+export class Comment extends Entity<typeof CommentFields> {
 
   /* ... */
 
@@ -121,51 +126,51 @@ Por qué: cada módulo protege una cosa; otra entidad es otro módulo, al que se
 
 Un módulo llega a otro módulo de su contexto solo a través de su API:
 
-- sus casos de uso, a través de la dependencia que conecta [`newt add deps`](/es/reference/cli/add-deps/) (`this.deps.project.get(...)`), y sus eventos a través de esa misma dependencia (`tasks.on(project.events.created, ...)`);
-- lo que ofrece su `index.ts`, importado de la carpeta del módulo (`'../project'`): el tipo de su módulo, sus DTOs y eventos como tipos, y sus errores tal cual, para distinguir un error conocido con `instanceof` (`newt/module-index` dice qué puede tener).
+- sus casos de uso, a través de la dependencia que conecta [`newt add deps`](/es/reference/cli/add-deps/) (`this.deps.project.get(...)`), y sus eventos a través de esa misma dependencia (el `event(deps)` de un worker devuelve `deps.project.events.created`);
+- lo que ofrece su `index.ts`, importado de la carpeta del módulo (`'../project'`): el tipo de su módulo, los tipos de su contrato y de sus eventos, y sus errores tal cual, para distinguir un error conocido con `instanceof` (`newt/module-index` dice qué puede tener).
 
-Todo lo demás es del propio módulo: sus schemas, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios.
+Todo lo demás es del propio módulo: sus campos, su contrato, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios.
 
 ```ts
 // modules/task/task.module.ts
 import { Project_Repository } from '../project/project.repository' // mal
-import type { ProjectDTO }    from '../project/project.schema'     // mal: por su index.ts
+import type { ProjectDTO }    from '../project/project.contract'   // mal: por su index.ts
 import type { ProjectDTO }    from '../project'                    // bien
 import type { Project_Module } from '../project'                   // bien
 import { ProjectNotFound }    from '../project'                    // bien
 ```
 
-El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object propio: `value-objects/project-id.ts`, hecho con `uuidFactory('ProjectId')`. `uuidFactory` marca el id con su nombre, así que su tipo es el mismo que el `ProjectId` de `project`, y un `ProjectDTO['id']` encaja en él.
+El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object propio: `attributes/project-id.ts`, con `class ProjectId extends Uuid`. No es la clase de `project`, así que el módulo le pasa a `project` su valor: `projectId.value`.
 
 Los módulos de un contexto nunca se usan en ciclo: en un `<módulo>.deps.ts`, se señala el import de un módulo que ya usa a este, directamente o a través de otros.
 
 Un fichero que no es de ningún módulo (como el `<contexto>.context.ts` del contexto) puede importar lo que compone, pero de un módulo solo reexporta lo que ofrece su `index.ts`, por su carpeta.
 
-Por qué: a través de la entidad, el repositorio o el schema de otro módulo, un módulo leería, escribiría, construiría o validaría sus datos por detrás de sus casos de uso, y un cambio dentro de ese módulo lo rompería.
+Por qué: a través de la entidad, el repositorio, los campos o el contrato de otro módulo, un módulo leería, escribiría, construiría o validaría sus datos por detrás de sus casos de uso, y un cambio dentro de ese módulo lo rompería.
 
 ### newt/module-index
 
-El `index.ts` de un módulo es lo que ofrece a los demás, y solo reexporta, nombre a nombre: los tipos de su `<módulo>.module.ts`, de su `<módulo>.schema.ts` y de sus `events/` (`export type { … }`), y sus `errors/` (`export { … }`), los únicos valores. Nunca `export *`, nunca código propio, y nunca un schema ni un filtro: se rechazan los nombres que acaban en `Schema` o `Filter`.
+El `index.ts` de un módulo es lo que ofrece a los demás, y solo reexporta, nombre a nombre: los tipos de su `<módulo>.module.ts`, de su `<módulo>.contract.ts` (su DTO, entradas, salidas, filtro y orden) y de sus `events/` (`export type { … }`), y sus `errors/` (`export { … }`), los únicos valores. Nunca `export *`, nunca código propio, y nunca sus campos: un nombre que acaba en `Fields` es lo que su entidad es por dentro, y se rechaza.
 
 ```ts
 // modules/note/index.ts
-export * from './note.schema'                        // mal: nombra cada cosa
-export { NoteSchema }         from './note.schema'   // mal: un schema, y no como tipo
+export * from './note.contract'                              // mal: nombra cada cosa
+export type { NoteFields }    from './note.fields'           // mal: los campos de la entidad
 export { NoteNotFound }       from './errors/note-not-found' // bien
 export type { Note_Module }   from './note.module'           // bien
-export type { NoteDTO }       from './note.schema'           // bien
+export type { NoteDTO }       from './note.contract'         // bien
 ```
 
 Por qué: un nombre sale solo cuando está escrito aquí, y con los tipos no va código del servidor.
 
 ### newt/module-names
 
-Un módulo se llama como su carpeta, en camelCase: el nombre que pasa a `super`, y el principio de los nombres de sus eventos, tareas programadas y límites de peticiones (`defineEvent`, `schedules.define`, `rateLimits.define`). Los ficheros de test no se miran.
+Un módulo se llama como su carpeta, en camelCase: el nombre que pasa a `super`, y el principio de los nombres de sus eventos, tareas programadas y límites de peticiones (`static readonly eventName`, `schedules.define`, `rateLimits.define`). Los ficheros de test no se miran.
 
 ```ts
 // modules/workspace-member/workspace-member.module.ts
-super('members', base.useCaseRunner, deps)                        // mal
-super('workspaceMember', base.useCaseRunner, deps)                // bien
+super('members', base, deps)                        // mal
+super('workspaceMember', base, deps)                // bien
 base.rateLimits.define('invites', { limit: 20, windowMs: 60_000 })          // mal
 base.rateLimits.define('workspaceMember.invites', { limit: 20, windowMs: 60_000 }) // bien
 ```
@@ -206,29 +211,30 @@ A otro contexto solo se llega por lo que ofrece: su clase, en `<nombre>.context.
 
 ```ts
 // src/contexts/chat/modules/message/message.module.ts
-import type { TaskDTO } from '../../../tasks/modules/task/task.schema' // mal: es de tasks
-import type { TaskDTO } from '../../../tasks/modules/task'             // bien, si tasks publica task
-import type { Tasks_Context } from '../../../tasks/tasks.context'      // bien
+import type { TaskDTO } from '../../../tasks/modules/task/task.contract' // mal: es de tasks
+import type { TaskDTO } from '../../../tasks/modules/task'               // bien, si tasks publica task
+import type { Tasks_Context } from '../../../tasks/tasks.context'        // bien
 ```
 
 Por qué: un contexto decide qué pueden usar de él los demás, y deja libre de cambiar el resto.
 
-### newt/schema-imports
+### newt/contract-imports
 
-El `<módulo>.schema.ts` de un módulo importa solo `zod`, `@newt-js/core` (su raíz, no la entrada de un adaptador), los `value-objects/` del propio módulo y los tipos de los DTOs de otros módulos (`import type` de la carpeta del módulo, su `index.ts`).
+El `<módulo>.fields.ts` y el `<módulo>.contract.ts` de un módulo importan solo `zod`, `@newt-js/core` (su raíz, no la entrada de un adaptador), los value objects del propio módulo (`attributes/`), el contrato además sus propios campos, y los tipos de los DTOs de otros módulos (`import type` de la carpeta del módulo, su `index.ts`).
 
 ```ts
-// modules/task/task.schema.ts
+// modules/task/task.contract.ts
 import { Task }            from './task'                      // mal
 import { ProjectDTO }      from '../project'                  // mal: solo tipos
 import type { ProjectDTO } from '../project'                  // bien
-import { Priority }        from './value-objects/priority'    // bien
-import { ProjectId }       from './value-objects/project-id'  // bien: propio de task
+import { Priority }        from './attributes/priority'    // bien
+import { ProjectId }       from './attributes/project-id'  // bien: propio de task
+import { TaskFields }      from './task.fields'            // bien: sus propios campos
 ```
 
 Qué se puede importar de otro módulo lo dice `newt/module-imports`, así que un fichero suyo que no sea su `index.ts` se señala allí.
 
-Por qué: el schema es el contrato del módulo; dice qué son los datos, no cómo funciona el módulo.
+Por qué: los campos dicen qué es la entidad, y el contrato lo que cruza el módulo; ninguno dice cómo funciona el módulo.
 
 ## Casos de uso
 
@@ -237,9 +243,9 @@ Por qué: el schema es el contrato del módulo; dice qué son los datos, no cóm
 En un `*.module.ts`, cada método público de una clase que extiende `Module` lleva `@UseCase()`. También se rechaza una función pública en un campo o en un parámetro público del constructor.
 
 ```ts
-async archive(input: TaskArchiveDTO) { /* ... */ } // mal
+async archive(input: TaskArchiveInput) { /* ... */ } // mal
 @UseCase()
-async archive(input: TaskArchiveDTO) { /* ... */ } // bien
+async archive(input: TaskArchiveInput) { /* ... */ } // bien
 private toRow(task: Task) { /* ... */ }            // bien: privado
 ```
 
@@ -247,17 +253,17 @@ Por qué: `@UseCase` es lo que ejecuta un método como caso de uso (regla de esc
 
 ### newt/use-case-params
 
-Los parámetros de un caso de uso son atributos (un value object, o un único atributo como un id en un `string` o `number` sin más) o DTOs del schema del módulo, y cada DTO de entrada se valida con su schema.
+Los parámetros de un caso de uso son atributos (un value object, o un único atributo como un id en un `string` o `number` sin más) o tipos del contrato del módulo, y cada parámetro con tipo de entrada se valida con ese schema.
 
-Se rechazan: un parámetro sin tipo, `unknown` o `any`, un tipo objeto escrito en el sitio y un DTO de entrada (`z.input<typeof XSchema>`) que nada valida con `XSchema.parse` (en el caso de uso o en un método privado al que se lo pasa).
+Se rechazan: un parámetro sin tipo, `unknown` o `any`, un tipo objeto escrito en el sitio y un parámetro con tipo de entrada (`z.input<typeof XInput>`) que nada valida con `XInput.parse` (en el caso de uso o en un método privado al que se lo pasa).
 
 ```ts
 @UseCase()
 async completeTask(input: { id: string }) { /* ... */ } // mal: objeto escrito en el sitio
 
 @UseCase()
-async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
-  const { id } = TaskCompleteTaskSchema.parse(input) // bien
+async completeTask(input: TaskCompleteTaskInput): Promise<TaskDTO> {
+  const { id } = TaskCompleteTaskInput.parse(input) // bien
   // ...
 }
 ```
@@ -266,18 +272,18 @@ Por qué: un tipo no comprueba nada en ejecución; el schema sí.
 
 ### newt/use-case-reads
 
-En un `*.module.ts`, `find` y `paginate` leen por criterios y `get` por id, nunca por texto; `search` recibe exactamente `(text, page)`.
+En un `*.module.ts`, `find`, `paginate` y `count` leen por criterios y `get` por id, nunca por texto; `count` recibe exactamente `(criteria)`, y `search` exactamente `(text, page)`.
 
 ```ts
 async find(text: SearchText) { /* ... */ }                      // mal
 async search(text: SearchText, page: PageRequest) { /* ... */ } // bien
 ```
 
-Por qué: todos los módulos leen de las mismas cuatro formas: `find(criteria, sort?)`, `get(id)`, `paginate(criteria, page, sort?)`, `search(text, page)`.
+Por qué: todos los módulos leen de las mismas cinco formas: `find(criteria, sort?)`, `get(id)`, `paginate(criteria, page, sort?)`, `count(criteria)`, `search(text, page)`.
 
 ### newt/use-case-resolved
 
-Lo que devuelve un caso de uso no tiene ningún id que guarde de otra entidad: en lugar de `projectId` (un id hecho con `uuidFactory`), la entidad que nombra, `project`. Mira dentro de listas, páginas y las entidades resueltas en ellas. Un id del mismo tipo que su entidad (el `parentId` de una tarea) y un `string` a secas (un id de otro sistema) no son referencias. Necesita el programa que construye typescript-eslint.
+Lo que devuelve un caso de uso no tiene ningún id que guarde de otra entidad: en lugar de `projectId` (un id que es un value object, con su valor marcado con su clase), la entidad que nombra, `project`. Mira dentro de listas, páginas y las entidades resueltas en ellas. Un id del mismo tipo que su entidad (el `parentId` de una tarea) y un `string` a secas (un id de otro sistema) no son referencias. Necesita el programa que construye typescript-eslint.
 
 ```ts
 @UseCase()
@@ -314,7 +320,7 @@ Lo que un módulo hace con sus ficheros lo hacen casos de uso con nombre fijo: `
 
 ```ts
 @UseCase()
-async attach(input: DocumentAttachDTO) {
+async attach(input: DocumentAttachInput) {
   await this.files.uploadUrl(/* ... */) // mal: llámalo desde uploadStart
 }
 ```
@@ -323,10 +329,10 @@ Por qué: todos los módulos se leen igual, y una subida nunca se confirma sin v
 
 ### newt/worker-one-write
 
-Un caso de uso que ejecuta un worker (`<módulo>.on(<evento>, '<caso de uso>', …)` en su `<módulo>.workers.ts`) escribe una vez, y al final: en su `*.module.ts`, tras la sentencia que escribe (un `persist`, o un método de la clase que lo llama) no va nada salvo un `return` de lo que ya hay, y ninguna escritura va dentro de un bucle.
+Un caso de uso que ejecuta un worker o una tarea programada (leído de los nombres de los ficheros del módulo en `workers/` y `tasks/`: `link.send-email.on.user.created.ts` ejecuta `sendEmail`) escribe una vez, y al final: en su `*.module.ts`, tras la sentencia que escribe (un `persist`, o un método de la clase que lo llama) no va nada salvo un `return` de lo que ya hay, y ninguna escritura va dentro de un bucle.
 
 ```ts
-// modules/link/link.workers.ts: links.on(deps.user.events.created, 'sendEmail', created => [created.id])
+// modules/link/workers/link.send-email.on.user.created.ts ejecuta sendEmail
 
 @UseCase()
 async sendEmail(id: string): Promise<void> {
@@ -351,14 +357,13 @@ Por qué: la primera escritura da por recibido el evento del worker, así que lo
 
 ### newt/entity-method-params
 
-En el `<módulo>.ts` de un módulo, ningún método no privado de la entidad recibe un DTO (un tipo cuyo nombre acaba en `DTO`) ni un tipo objeto escrito en el sitio. Recibe `<Entidad><Método>Props`, declarado a su lado. El constructor y `fromDTO` son la excepción.
+En el `<módulo>.ts` de un módulo, ningún método no privado de la entidad recibe un tipo del contrato (un nombre que acaba en `DTO` o `Input`) ni un tipo `…Props`. Recibe el objeto que necesita, escrito en el sitio; un campo suyo puede ser un DTO. Con dos campos o más, cada uno va en su línea (`--fix` los pone así). El constructor y `fromDTO` son la excepción.
 
 ```ts
-static create(input: TaskCreateDTO): Task { /* ... */ }        // mal
-static create(input: { name: string }): Task { /* ... */ }      // mal
+static create(input: TaskCreateInput): Task { /* ... */ }        // mal
+static create(props: TaskCreateProps): Task { /* ... */ }      // mal
 
-export type TaskCreateProps = { name: string }
-static create(props: TaskCreateProps): Task { /* ... */ }      // bien
+static create(props: { name: string }): Task { /* ... */ }  // bien
 ```
 
 Por qué: la entidad habla con sus propias palabras, así un cambio en el contrato de la API no la cambia.
@@ -368,11 +373,11 @@ Por qué: la entidad habla con sus propias palabras, así un cambio en el contra
 Un método de una entidad que llama a `this.change(…)` también registra su evento `<Entidad>_Updated`, `this.trackEvent(new <Entidad>_Updated(…))`, además de cualquier evento que nombre lo que cambió.
 
 ```ts
-rename(props: NoteRenameProps): void {
+rename(props: { name: string }): void {
   this.change({ name: props.name }) // mal: no registra Note_Updated
 }
 
-rename(props: NoteRenameProps): void {
+rename(props: { name: string }): void {
   this.change({ name: props.name })
   this.trackEvent(new Note_Updated(this.data)) // bien
 }
@@ -387,10 +392,10 @@ Por qué: quien quiere saber de cada cambio de una entidad escucha un solo event
 Una clase que extiende `Repository` (o `BaseRepository`) no declara métodos públicos ni sobrescribe ninguno: `persist`, `find`, `count`, `paginate` y `purge` es todo lo que tiene. Solo dice cómo se leen y escriben las filas, en los protegidos `toEntity`, `toRow` y `toChanges`.
 
 ```ts
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   async findOverdue() { /* ... */ }                           // mal
-  protected toEntity(row: ResolvedRow<TaskRow, Task>): Task { // bien
+  protected toEntity(row: ResolvedRow<Task>): Task { // bien
     return Task.fromDTO(row)
   }
 
@@ -435,7 +440,7 @@ En un `*.routes.ts`, el cuerpo de la petición nunca recibe un tipo antes de que
 ```ts
 router.post('/tasks', async request =>
   Response.json(
-    await tasks.create((await request.json()) as TaskCreateDTO),
+    await tasks.create((await request.json()) as TaskCreateInput),
   ),
 ) // mal
 
@@ -466,26 +471,23 @@ Por qué: cualquiera la puede llamar sin sesión, y cada llamada escribe: sin l�
 La cola de una suscripción es `<módulo>.<casoDeUso>_on_<módulo>.<evento>`. En los ficheros de un módulo, empieza por ese módulo, su callback llama a ese caso de uso del módulo y acaba con el evento al que se suscribe. `Module.on` se llama sobre el módulo en cuyos ficheros está.
 
 ```ts
-// modules/notification/notification.workers.ts
+// modules/notification/notification.module.ts
 deps.task.events.completed.subscribe(
-  c => notifications.notifyAssignee({ id: c.id }),
+  c => notifications.notifyAssignee({ taskId: c.id }),
   { strategy: 'handler', queue: 'project.notify_on_task.completed' },
 ) // mal
 
-notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
-  { id: completed.id },
-]) // bien
+readonly notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed() // bien
 ```
 
-Por qué: el nombre de la cola dice quién reacciona a qué, y no puede mentir. `Module.on` lo pone por ti.
+Por qué: el nombre de la cola dice quién reacciona a qué, y no puede mentir. La cola de un worker se nombra por ti, a partir de su clase.
 
 ### newt/reaction-own-events
 
-Un módulo nunca reacciona a sus propios eventos, ni con `on` ni con el `subscribe` de un handler que llama a uno de sus casos de uso. Sus tareas programadas no son eventos suyos: `this.on(this.nightly, 'purge')` está bien.
+Un módulo nunca reacciona a sus propios eventos: ni con un worker sobre uno de ellos, ni con `on`, ni con el `subscribe` de un handler que llama a uno de sus casos de uso. Sus tareas programadas no son eventos suyos: `tasks/task.purge.ts` está bien.
 
-```ts
-// modules/task/task.workers.ts
-tasks.on(tasks.events.completed, 'countDone', completed => [completed.id]) // mal
+```txt
+modules/task/workers/task.count-done.on.task.completed.ts      mal
 ```
 
 ```ts
@@ -530,12 +532,13 @@ Por qué: `persist` ejecuta la transacción, comprueba la regla de escritura y p
 
 ### newt/framework-tables
 
-Ningún código nombra una tabla que empiece por `newt_`, ni en `records('…')` ni en SQL (tras `FROM`, `INTO`, `UPDATE`, `JOIN`, `TABLE` u `ON`).
+Ningún código nombra una tabla que empiece por `newt_`, ni en `records('…')`, ni como tabla de un repositorio, ni en SQL (tras `FROM`, `INTO`, `UPDATE`, `JOIN`, `TABLE` u `ON`).
 
 ```ts
 base.database.records('newt_job')            // mal
+super(base, 'newt_job', { scope: 'none' })  // mal
 db.query('SELECT * FROM newt_job')           // mal
-base.database.records<TaskRow>('task')       // bien
+super(base, 'task', { scope: 'none' })      // bien
 ```
 
 Por qué: las tablas `newt_…` son de newt (jobs, ejecuciones de tareas programadas, claves de idempotencia, migraciones aplicadas) y pueden cambiar en cualquier versión.
@@ -613,6 +616,19 @@ export function SessionsMap() { … }
 ```
 
 Por qué: un componente con aspecto propio es el último recurso, hecho con la aprobación de una persona, y el motivo queda donde lo lee la siguiente persona. `blocks/` y `layouts/` solo componen, y no lo necesitan.
+
+## Las páginas de un contexto
+
+Con `contexts`, estas reglas revisan las páginas que un contexto pinta en el servidor, bajo `<context>/pages/` (`.ts` y `.tsx`), hechas con `newt add page`, `newt add region`, `newt add action`, `newt add dialog` y `newt add form`. El camino de app del sitio de un contexto tiene sus páginas o una app, nunca las dos cosas.
+
+| Regla | Qué pide |
+|---|---|
+| `newt/page-files` | Cada fichero por su nombre: `<context>.pages.ts` (su `register<Context>Pages`); una página es una carpeta, con su `<página>.page.tsx` (su `…Page`) y `<página>.page.routes.ts` (su `register<Page>Page`); cada pieza, una carpeta con su nombre y sus piezas dentro: `<nombre>.region.tsx` (una `…Region`, con el nombre de su fichero), `<nombre>.dialog.tsx` (su `…Dialog`), `<nombre>.form.tsx` (su `…Form`) y `<nombre>.tsx`; `<nombre>.action.ts` (una `…Action`, con el nombre de su fichero) junto a lo que la envía; en `components/`, `ui/<nombre>/<nombre>.tsx`, `blocks/<nombre>.tsx` y `layouts/<nombre>.tsx`. Cada uno importa lo que tiene debajo, lo que tiene una carpeta por encima y `components/`, nunca lo de dentro de otra rama. Cada `.tsx` empieza con `/** @jsxImportSource @newt-js/html */`, así que su JSX es HTML sean como sean los demás `.tsx` del backend (`--fix` lo escribe). |
+| `newt/page-composition` | Una página se compone de los componentes del kit y de los del propio contexto: sin HTML ni estilos propios. |
+| `newt/page-pieces` | Un componente no lee datos, una acción llama a un caso de uso, una página y una región no cambian nada. |
+| `newt/page-signals` | Las señales se nombran desde su esquema, con `set()`, `signal()` y `field()`, nunca a mano. |
+| `newt/page-attributes` | HTML y Datastar, no React: los atributos de HTML, `on()` para los eventos, claves en kebab-case. |
+| `newt/ui-why` | Un componente de `components/ui/<nombre>/` dice en una línea `Why: …` por qué no basta el kit, y su `.css` solo lee las variables `--ui-*` del kit. |
 
 ## Estilo
 

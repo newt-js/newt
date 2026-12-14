@@ -18,8 +18,8 @@ import { Flow } from '@newt-js/core'
 import type { Step } from '@newt-js/core'
 
 @UseCase()
-async complete(input: TaskCompleteDTO): Promise<TaskDTO> {
-  const { id } = TaskCompleteSchema.parse(input)
+async complete(input: TaskCompleteInput): Promise<TaskDTO> {
+  const { id } = TaskCompleteInput.parse(input)
   const task = await this.taskOf(id)
   task.complete(this.base.clock.now())
   const { projectId } = task.toDTO()
@@ -105,11 +105,11 @@ Un paso guarda lo que guarda en su transacción, junto con su resultado. Lo que 
 | Un módulo… | Lo escribe como |
 |---|---|
 | lee otro módulo | una llamada a su caso de uso, `this.deps.project.get(id)` |
-| reacciona a lo que hizo otro módulo | una suscripción en su propio `*.workers.ts`, `tasks.on(deps.project.events.archived, 'archiveAll', …)` |
+| reacciona a lo que hizo otro módulo | un worker en su propio `workers/`, `task.archive-all.on.project.archived.ts` |
 | cambia otro módulo, o a sí mismo, por su propio guardado | un flujo que aplaza en ese guardado |
 | cuenta a los demás lo que ha pasado | un evento, para que se suscriban |
 
-Un módulo nunca se suscribe a sus propios eventos: la regla del lint `reaction-own-events` lo rechaza, y `newt add subscription` también.
+Un módulo nunca se suscribe a sus propios eventos: la regla del lint `reaction-own-events` lo rechaza, y `newt add worker` también.
 
 ## Flujos de un módulo de agente
 
@@ -136,4 +136,4 @@ expect(await projects.get(projectId)).toMatchObject({ done: 1 })
 
 ## Con el CLI
 
-Todavía ningún comando escribe un flujo: escribe a mano el método `@Flow()` y su `defer`. `newt add subscription` rechaza los eventos del propio módulo, y dice que aplaces un flujo en su lugar. Consulta [newt add subscription](/es/reference/cli/add-subscription/).
+Todavía ningún comando escribe un flujo: escribe a mano el método `@Flow()` y su `defer`. `newt add worker` rechaza los eventos del propio módulo, y dice que aplaces un flujo en su lugar. Consulta [newt add worker](/es/reference/cli/add-worker/).

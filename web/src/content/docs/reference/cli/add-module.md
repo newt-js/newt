@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-`newt add module` adds one kind of thing to a context, such as `task` in `tasks`. It writes a working module: an entity, its schema, a repository, use cases to create, get, find and list a page, routes, a table and a test. The module starts unpublished: only the modules of its own context can use it.
+`newt add module` adds one kind of thing to a context, such as `task` in `tasks`. It writes a working module: an entity, its fields and its contract, a repository, use cases to create, get, find, list a page and count, routes, a table and a test. The module starts unpublished: only the modules of its own context can use it.
 
 ## Usage
 
@@ -51,8 +51,9 @@ newt add module tasks/task
 ```
 
 ```text
-  created  src/contexts/tasks/modules/task/value-objects/task-id.ts
-  created  src/contexts/tasks/modules/task/task.schema.ts
+  created  src/contexts/tasks/modules/task/attributes/task-id.ts
+  created  src/contexts/tasks/modules/task/task.fields.ts
+  created  src/contexts/tasks/modules/task/task.contract.ts
   created  src/contexts/tasks/modules/task/events/task-created.ts
   created  src/contexts/tasks/modules/task/errors/task-not-found.ts
   created  src/contexts/tasks/modules/task/task.ts
@@ -76,7 +77,7 @@ Next steps:
 - `<context>.context.ts` gets the line that starts the module in `initialize`, and keeps it in a private field.
 - The first module of a context removes `migrations/.gitkeep`.
 - `index.ts` is what other modules may import of it: its module's type, its DTOs and its errors.
-- The use cases are `create`, `get`, `find` and `paginate`, and the event `created` is in `eventsOf`.
+- The use cases are `create`, `get`, `find`, `paginate` and `count`, and the event `created` is in the module's `events`: `created: new DomainEventEmitter(this.bus, Task_Created)`.
 - The routes are `POST /<plural>`, `GET /<plural>` and `GET /<plural>/:id`, under `/<context>/api`. `register<Module>Routes` returns `{ one: router.group('/<plural>/:<module>Id') }`: the group the routes of modules that live under one of its entities hang from (see [`newt add route`](/reference/cli/add-route/#under-another-modules-path)).
 - Running the command again for the same module skips every file.
 

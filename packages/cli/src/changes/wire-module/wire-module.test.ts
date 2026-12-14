@@ -1,11 +1,10 @@
 import { describe }    from 'bun:test'
 import { expect }      from 'bun:test'
 import { test }        from 'bun:test'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir }      from 'node:os'
 import { join }        from 'node:path'
 // --------------------------------------------------------
-import { diskFiles }   from '../../testing/disk-files/disk-files'
+import { diskFiles }   from '../../testing/testing'
+import { emptyFolder } from '../../testing/testing'
 import { wireModule }  from './wire-module'
 
 const CHANGE = {
@@ -14,12 +13,12 @@ const CHANGE = {
   className: 'Shop_Context',
   name: 'box',
   type: 'Box_Module',
-  declaration: '    const box = Box_Module.initialize(base, router)',
+  declaration: '    const box = Box_Module.initialize(base)',
   imports: ["import { Box_Module } from './box'"],
 }
 
 const EMPTY = `export class Shop_Context extends BoundedContext {
-  static initialize(base, router): Shop_Context {
+  static initialize(base): Shop_Context {
     return new Shop_Context(base, {})
   }
 
@@ -33,8 +32,8 @@ const EMPTY = `export class Shop_Context extends BoundedContext {
 `
 
 const WITH_ORDER = `export class Shop_Context extends BoundedContext {
-  static initialize(base, router): Shop_Context {
-    const order = Order_Module.initialize(base, router)
+  static initialize(base): Shop_Context {
+    const order = Order_Module.initialize(base)
     return new Shop_Context(base, { order })
   }
 
@@ -53,7 +52,7 @@ const WITH_ORDER = `export class Shop_Context extends BoundedContext {
 `
 
 async function edited(content: string): Promise<{ text: string, status: string, warnings: string[] }> {
-  const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-wire-'))
+  const cwd = emptyFolder()
   await Bun.write(join(cwd, 'm.ts'), content)
   const { status, warnings } = await wireModule(CHANGE, diskFiles(cwd))
   return { text: await Bun.file(join(cwd, 'm.ts')).text(), status, warnings }
@@ -64,8 +63,8 @@ describe('wireModule', () => {
     expect((await edited(EMPTY)).text).toBe(`import { Box_Module } from './box'
 
 export class Shop_Context extends BoundedContext {
-  static initialize(base, router): Shop_Context {
-    const box = Box_Module.initialize(base, router)
+  static initialize(base): Shop_Context {
+    const box = Box_Module.initialize(base)
     return new Shop_Context(base, { box })
   }
 
@@ -86,7 +85,7 @@ export class Shop_Context extends BoundedContext {
 
   test('after the modules it has', async () => {
     const { text } = await edited(WITH_ORDER)
-    expect(text).toContain('    const order = Order_Module.initialize(base, router)\n    const box = Box_Module.initialize(base, router)\n    return new Shop_Context(base, { order, box })')
+    expect(text).toContain('    const order = Order_Module.initialize(base)\n    const box = Box_Module.initialize(base)\n    return new Shop_Context(base, { order, box })')
     expect(text).toContain('  private readonly order: Order_Module\n  private readonly box: Box_Module\n\n  private constructor(')
     expect(text).toContain('    modules: {\n      order: Order_Module,\n      box: Box_Module,\n    },\n  ) {')
     expect(text).toContain('    this.order = modules.order\n    this.box = modules.box\n  }')
@@ -95,7 +94,7 @@ export class Shop_Context extends BoundedContext {
   test('a module already wired, initialized with its deps, is left as it is', async () => {
     const text = `import { Box_Module } from './box'
 
-${WITH_ORDER.replaceAll('order', 'box').replaceAll('Order', 'Box').replace('Box_Module.initialize(base, router)', 'Box_Module.initialize(base, router, { order })')}`
+${WITH_ORDER.replaceAll('order', 'box').replaceAll('Order', 'Box').replace('Box_Module.initialize(base)', 'Box_Module.initialize(base, { order })')}`
     expect(await edited(text)).toEqual({ text, status: 'skipped', warnings: [] })
   })
 

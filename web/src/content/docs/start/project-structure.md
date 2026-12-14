@@ -41,7 +41,6 @@ newthub/
         ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
-            ├── tasks.site.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
@@ -53,21 +52,25 @@ newthub/
                 └── task/
                     ├── index.ts
                     ├── task.ts
-                    ├── task.schema.ts
+                    ├── task.fields.ts
+                    ├── task.contract.ts
                     ├── task.repository.ts
                     ├── task.module.ts
                     ├── task.module.test.ts
                     ├── task.routes.ts
                     ├── task.deps.ts
-                    ├── task.workers.ts
                     ├── events/
                     │   ├── task-created.ts
                     │   └── task-completed.ts
+                    ├── workers/
+                    │   └── task.add-first-task.on.project.created.ts
+                    ├── tasks/
+                    │   └── task.remind-overdue.ts
                     ├── errors/
                     │   ├── task-not-found.ts
                     │   ├── already-done.ts
                     │   └── invalid-priority.ts
-                    ├── value-objects/
+                    ├── attributes/
                     │   ├── task-id.ts
                     │   ├── priority.ts
                     │   └── priority.test.ts
@@ -83,7 +86,6 @@ Each file opens the next one, from `index.ts` down to the modules:
 flowchart TD
   index[index.ts] --> contexts[contexts.ts]
   contexts --> ctx[tasks.context.ts]
-  ctx --> site[tasks.site.ts]
   ctx --> auth[auth.ts]
   ctx --> task[task.module.ts]
   task --> routes[task.routes.ts]
@@ -92,7 +94,7 @@ flowchart TD
 
 - `index.ts` has `startBackend`: it opens every context with `openContexts` and serves them with `runContexts`. Run as a program, it starts it on `PORT`.
 - `contexts/contexts.ts` opens each context, one line per context.
-- `tasks.context.ts` reads where it answers (`tasks.site.ts`), creates the router with `authenticate` (`auth.ts`), opens the database and the files in `open`, and creates the modules in `initialize`, handing each the ones it uses. A module registers its routes and its workers when it is created.
+- `tasks.context.ts` says where it answers (`siteOf('tasks')`), opens the database, the files and the router in `open` with `ContextBase.open`, gives the router `authenticate` (`auth.ts`), creates the modules in `initialize`, handing each the ones it uses, and returns the context. A module registers its routes and its workers when it is created.
 
 ## Root files
 
@@ -151,14 +153,13 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 
 | Path | What it is for |
 |---|---|
-| `<context>.context.ts` | opens the context: database, router, storage in `open`, modules in `initialize` |
-| `<context>.site.ts` | where the context answers: its app, its API, its host |
+| `<context>.context.ts` | opens the context: where it answers, database, router, storage in `open`, modules in `initialize` |
 | `migrations/` | SQL files that create and change the tables |
 | `modules/` | one folder per module |
 | `scopes/` | the context's [scopes](/concepts/actor-and-scope/#scope), such as the current workspace; no command writes it |
 
 - Migrations come in pairs: `<number>_<table>_up.sql` makes the change, `<number>_<table>_down.sql` undoes it. The backend runs the pending ones when it opens the database. See [database and migrations](/concepts/database/).
-- The context's routes live under `/<context>/api/`, and its app, if you [give it one](/guides/app/), at `/<context>`.
+- The context's routes live under `/<context>/api/`, and its app, if you [give it one](/guides/app/), or its pages, if its base has `pages` (an `HttpRouter`), at `/<context>`: one or the other there, and other apps or files at paths of their own under it.
 
 ## A module: `modules/<module>/`
 
@@ -167,12 +168,13 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 | File | What it is for |
 |---|---|
 | `<module>.ts` | the entity: one task and its rules |
-| `<module>.schema.ts` | the shape of a task, what each use case takes, the filters |
+| `<module>.fields.ts` | what a task is: its fields and their rules, which the entity and its events check |
+| `<module>.contract.ts` | what crosses the module: its DTO, what each use case takes, the filter and the sort |
 | `<module>.repository.ts` | saves and loads tasks |
 | `<module>.module.ts` | the module class: its use cases |
 | `<module>.routes.ts` | the HTTP routes, each calling one use case |
 | `<module>.module.test.ts` | the module's tests |
-| `index.ts` | what other modules may import of it: its module's type, its DTOs, its errors |
+| `index.ts` | what other modules may import of it: its module's type, the types of its contract, its errors |
 
 See [entities](/concepts/entities/), [schemas and DTOs](/concepts/schemas-and-dtos/), [repositories](/concepts/repositories/), [use cases](/concepts/use-cases/) and [HTTP and routes](/concepts/http/).
 
@@ -181,7 +183,8 @@ See [entities](/concepts/entities/), [schemas and DTOs](/concepts/schemas-and-dt
 | File | Added by | What it is for |
 |---|---|---|
 | `<module>.deps.ts` | `newt add deps` | the other modules this one uses |
-| `<module>.workers.ts` | `newt add subscription`, `newt add schedule` | what runs on an event or a cron |
+| `workers/<module>.<use-case>.on.<module>.<event>.ts` | `newt add worker` | a use case run on an event of another module |
+| `tasks/<module>.<use-case>.ts` | `newt add task` | a use case run on a cron |
 
 See [services and dependencies](/concepts/services-and-deps/), [events and subscriptions](/concepts/events/) and [scheduled tasks](/concepts/schedules/).
 
@@ -191,8 +194,10 @@ See [services and dependencies](/concepts/services-and-deps/), [events and subsc
 |---|---|
 | `events/` | one file per event, such as `task.completed` |
 | `errors/` | one file per error the module throws |
-| `value-objects/` | values with rules, such as an id or a priority |
+| `attributes/` | values with rules, such as an id or a priority |
 | `services/` | logic several use cases share |
+| `workers/` | one file per worker, such as `task.add-first-task.on.project.created.ts` |
+| `tasks/` | one file per scheduled task, such as `task.remind-overdue.ts` |
 
 - Every module starts with an id value object (`task-id.ts`), a `created` event and a `not-found` error.
 - A value object comes with its test and its own error, such as `priority.test.ts` and `invalid-priority.ts`.

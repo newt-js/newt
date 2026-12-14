@@ -1,19 +1,15 @@
 import type { TestContext } from '@newt-js/core/application/testing'
-import { testContext }      from '@newt-js/core/application/testing'
-import { MemoryCluster }    from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }   from '@newt-js/core/database/sqlite'
 import { HttpRouter }       from '@newt-js/core/http'
 import { afterEach }        from 'bun:test'
 import { beforeEach }       from 'bun:test'
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
-import { join }             from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }     from '../auth.context'
+import { authTestContext }  from '../testing'
 import type { OidcClient }  from './oidc-client'
 import { oidcClient }       from './oidc-client'
 
-const MIGRATIONS = join(import.meta.dir, '../migrations')
 const ISSUER = 'http://backoffice.auth.test/auth/api'
 const CALLBACK = 'http://localhost:4000/sign-in-sessions/callback'
 const SIGNED_OUT = 'http://localhost:4000/'
@@ -44,13 +40,10 @@ function clientOf(settings: Partial<Parameters<typeof oidcClient>[0]> = {}): Oid
 }
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  Bun.env.AUTH_SIGNING_KEYS_SECRET = Buffer.alloc(32, 7).toString('base64url')
-  const database = await SqliteDatabase.open({ path: ':memory:', migrations: MIGRATIONS })
-  context = testContext({ name: 'auth', cluster: new MemoryCluster(), database })
-  router = new HttpRouter({ prefix: '/auth/api', database })
+  context = await authTestContext()
+  router = context.base.router
   router.authenticateWith(async () => null)
-  composed = Auth_Context.initialize(context.base, router)
+  composed = Auth_Context.initialize(context.base)
   await composed['oauthSigningKey'].ensureActiveKey()
   backofficeId = (await composed['application'].create({ name: 'Backoffice', homeUrl: 'https://backoffice.test/' })).id
   const { client: made, secret } = await composed['applicationClient'].register({

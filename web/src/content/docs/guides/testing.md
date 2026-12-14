@@ -16,7 +16,7 @@ newt tests are plain `bun test` files that run your real modules on a database i
 | `<value-object>.test.ts` | One value object's rules |
 | `src/test-database.ts` | Not a test: the database the module tests open, on Postgres or MySQL only |
 
-`newt add module`, `newt add use-case`, `newt add route`, `newt add schedule` and `newt add subscription` each add tests to the module's test file. They are a starting point: edit them as your use cases grow.
+`newt add module`, `newt add use-case`, `newt add route`, `newt add task` and `newt add worker` each add tests to the module's test file. They are a starting point: edit them as your use cases grow.
 
 ## Run the tests
 
@@ -53,7 +53,7 @@ import type { TestContext } from '@newt-js/core/application/testing'
 import { testContext }      from '@newt-js/core/application/testing'
 import { MemoryCluster }    from '@newt-js/core/cluster/memory'
 import { SqliteDatabase }   from '@newt-js/core/database/sqlite'
-import { HttpRouter }       from '@newt-js/core/http'
+import type { HttpRouter }  from '@newt-js/core/http'
 import { afterEach }        from 'bun:test'
 import { beforeEach }       from 'bun:test'
 import { expect }           from 'bun:test'
@@ -79,10 +79,10 @@ beforeEach(async () => {
   })
   const cluster = new MemoryCluster()
   context = testContext({ name: 'tasks', cluster, database })
-  router = new HttpRouter({ prefix: '/tasks/api', database })
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  composed = Tasks_Context.initialize(context.base, router)
+  composed = Tasks_Context.initialize(context.base)
   tasks = composed['task']
 })
 
@@ -102,7 +102,7 @@ This is what `beforeEach` builds for every test:
 flowchart TD
   migrations[migrations/] --> db[(SQLite in memory)]
   db --> ctx[testContext]
-  db --> router[HttpRouter]
+  ctx -->|context.base.router| router[HttpRouter]
   signedIn[test authenticator] --> router
   ctx -->|context.base| modules[Tasks_Context.initialize]
   router --> modules
@@ -114,8 +114,8 @@ flowchart TD
 Step by step:
 
 1. `SqliteDatabase.open({ path: ':memory:', migrations })` opens a new, empty SQLite database for each test and runs the context's own migrations on it. Your SQL is tested too.
-2. `testContext(...)` builds the context around that database, with a [test clock](#move-the-clock) and a worker that runs jobs only when you ask.
-3. `new HttpRouter({ prefix: '/tasks/api', database })` and `Tasks_Context.initialize(context.base, router)` build the context's modules and register their routes, as the real backend does. `composed['task']` reaches the module the context keeps in a private field.
+2. `testContext(...)` builds the context around that database, with a [test clock](#move-the-clock), a worker that runs jobs only when you ask, and its router at `/tasks/api`.
+3. `Tasks_Context.initialize(context.base)` builds the context's modules and registers their routes, as the real backend does. `composed['task']` reaches the module the context keeps in a private field.
 4. `context.close()` closes the database after each test.
 
 :::note

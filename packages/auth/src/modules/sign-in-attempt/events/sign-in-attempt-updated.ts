@@ -1,9 +1,11 @@
-import { defineEvent }         from '@newt-js/core'
+import { DomainEvent }         from '@newt-js/core'
 // --------------------------------------------------------
-import { SignInAttemptSchema } from '../sign-in-attempt.schema'
+import { SignInAttemptFields } from '../sign-in-attempt.fields'
 
 /** Any change of it, whatever it was: who wants to know of every change listens to this one. */
-export const SignInAttempt_Updated = defineEvent(
-  'signInAttempt.updated',
-  SignInAttemptSchema,
-)
+export class SignInAttempt_Updated extends DomainEvent<typeof SignInAttemptFields> {
+
+  static readonly eventName = 'signInAttempt.updated'
+  static readonly schema = SignInAttemptFields
+
+}

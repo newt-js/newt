@@ -3,18 +3,15 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../../run/run-command/run-command'
-import { checkGenerated } from '../../testing/check-generated/check-generated'
-import { generate }       from '../../testing/generate/generate'
-import { moduleProject }  from '../../testing/module-project/module-project'
+import { checkGenerated } from '../../testing/testing'
+import { generate }       from '../../testing/testing'
+import { moduleProject }  from '../../testing/testing'
+import { run }            from '../../testing/testing'
 import { ADD_CONTEXT }    from '../add-context/add-context'
 import { ADD_DEPS }       from '../add-deps/add-deps'
 import { ADD_MODULE }     from '../add-module/add-module'
-import type { Command }   from '../command'
 import { INIT }           from '../init/init'
 import { ADD_AUTH }       from './add-auth'
-
-const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
 
 const read = (backend: string, path: string) => Bun.file(join(backend, path)).text()
 
@@ -28,9 +25,8 @@ describe('newt add auth', () => {
 
     const context = await read(backend, 'src/contexts/auth/auth.context.ts')
     expect(context).toContain("import { Auth_Context as Newt_Auth_Context } from '@newt-js/auth'")
-    expect(context).toContain('export type Auth_Context = Newt_Auth_Context')
-    expect(context).toContain('    return Newt_Auth_Context.open(platform, place, authSite())')
-    expect(await read(backend, 'src/contexts/auth/auth.site.ts')).toContain("return siteOf('auth', { host: new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname, subdomains: true, api: '/auth/api' })")
+    expect(context).toContain('export class Auth_Context extends Newt_Auth_Context {')
+    expect(context).toContain("    const site = {\n      host: new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname,\n      subdomains: true,\n      app: '',\n      api: '/auth/api',\n    }\n    return super.open(platform, place, site)")
     expect(await read(backend, 'src/contexts/contexts.ts')).toMatch(/import \{ Auth_Context \} +from '\.\/auth\/auth\.context'/)
     expect(await read(backend, 'src/contexts/contexts.ts')).toContain('  const auth = await Auth_Context.open(platform, place)\n  return [auth]')
     const { dependencies } = JSON.parse(await read(backend, 'package.json')) as { dependencies: Record<string, string> }
@@ -47,7 +43,7 @@ describe('newt add auth', () => {
     expect((await run(ADD_DEPS, ['sales/order', 'auth'], backend)).code).toBe(0)
 
     expect(await read(backend, 'src/contexts/sales/modules/order/order.deps.ts')).toContain("import type { Auth_Context } from '../../../auth/auth.context'")
-    expect(await read(backend, 'src/contexts/contexts.ts')).toContain('  const auth = await Auth_Context.open(platform, place)\n  const sales = await Sales_Context.open(platform, place, {\n    auth: auth.context,\n  })')
+    expect(await read(backend, 'src/contexts/contexts.ts')).toContain('  const auth = await Auth_Context.open(platform, place)\n  const sales = await Sales_Context.open(platform, place, {\n    auth,\n  })')
     expect(await checkGenerated(backend)).toEqual([])
   }, 60_000)
 
@@ -57,9 +53,9 @@ describe('newt add auth', () => {
     const added = await run(ADD_AUTH, [], backend)
     await run(ADD_CONTEXT, ['billing'], backend)
 
-    expect(added.text).toContain("sales answers at no host, and auth takes the host of PUBLIC_URL, whose requests are then its contexts' alone: give sales that host in sales.site.ts")
-    const site = await read(backend, 'src/contexts/billing/billing.site.ts')
-    expect(site).toContain("  return siteOf('billing', { host, app: '/billing', api: '/billing/api' })")
+    expect(added.text).toContain("sales answers at no host, and auth takes the host of PUBLIC_URL, whose requests are then its contexts' alone: give sales that host in the open of sales.context.ts")
+    const context = await read(backend, 'src/contexts/billing/billing.context.ts')
+    expect(context).toContain("    const site = {\n      host: new URL(Bun.env.PUBLIC_URL || 'http://localhost:3000').hostname,\n      app: '/billing',\n      api: '/billing/api',\n    }")
     await run(ADD_MODULE, ['billing/invoice'], backend)
     expect(await checkGenerated(backend)).toEqual([])
   }, 60_000)
@@ -70,7 +66,7 @@ describe('newt add auth', () => {
 
     await run(ADD_CONTEXT, ['billing'], backend)
 
-    expect(await read(backend, 'src/contexts/billing/billing.site.ts')).toContain("  return siteOf('billing')")
+    expect(await read(backend, 'src/contexts/billing/billing.context.ts')).toContain("    const site = siteOf('billing')")
   })
 
   test('run again, it changes nothing', async () => {

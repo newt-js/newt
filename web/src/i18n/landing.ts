@@ -96,7 +96,7 @@ const en = {
       { id: 'event', name: 'Event', label: 'card.deleted', text: 'It leaves through the outbox, written with the change: it is never lost.' },
       { id: 'worker', name: 'Worker', label: 'on card.deleted', text: 'Another module listens. Each reaction is a job, retried until it succeeds.' },
       { id: 'reaction', name: 'Use case', label: 'removeOfCard()', text: 'The worker only calls a use case of its own module: the card’s files go with it.' },
-      { id: 'scheduler', name: 'Scheduler', label: 'attachment.hourly', text: 'Once an hour, the module sweeps uploads left halfway, through the same kind of worker.' },
+      { id: 'scheduler', name: 'Scheduler', label: 'attachment.sweepPending', text: 'Once an hour, the module sweeps uploads left halfway, through the same kind of worker.' },
     ],
   },
   review: {
@@ -244,7 +244,7 @@ const es: LandingCopy = {
       { id: 'event', name: 'Evento', label: 'card.deleted', text: 'Sale por el outbox, escrito junto al cambio: nunca se pierde.' },
       { id: 'worker', name: 'Worker', label: 'on card.deleted', text: 'Otro módulo escucha. Cada reacción es un trabajo que se reintenta hasta que sale bien.' },
       { id: 'reaction', name: 'Caso de uso', label: 'removeOfCard()', text: 'El worker solo llama a un caso de uso de su propio módulo: los ficheros de la tarjeta se van con ella.' },
-      { id: 'scheduler', name: 'Scheduler', label: 'attachment.hourly', text: 'Cada hora, el módulo barre las subidas que quedaron a medias, con el mismo tipo de worker.' },
+      { id: 'scheduler', name: 'Scheduler', label: 'attachment.sweepPending', text: 'Cada hora, el módulo barre las subidas que quedaron a medias, con el mismo tipo de worker.' },
     ],
   },
   review: {

@@ -1,21 +1,14 @@
 import { Repository }       from '@newt-js/core'
 import type { ResolvedRow } from '@newt-js/core'
 import type { ContextBase } from '@newt-js/core/application'
-import type { z }           from 'zod'
 // --------------------------------------------------------
 import { User }             from './user'
 import type { User_Deps }   from './user.deps'
-import type { UserSchema }  from './user.schema'
 
-type UserFields = z.infer<typeof UserSchema>
-
-export type UserRow = UserFields & { version: number }
-
-export class User_Repository extends Repository<User, UserRow> {
+export class User_Repository extends Repository<User> {
 
   constructor(base: ContextBase, { application }: User_Deps) {
-    const records = base.database.records<UserRow>('user')
-    super(base, records, {
+    super(base, 'user', {
       scope: 'none',
       references: {
         applicationId: ids => application.find({
@@ -27,7 +20,7 @@ export class User_Repository extends Repository<User, UserRow> {
     })
   }
 
-  protected toEntity(row: ResolvedRow<UserRow, User>): User {
+  protected toEntity(row: ResolvedRow<User>): User {
     return User.fromDTO(row)
   }
 

@@ -15,8 +15,8 @@ Routes, workers, scheduled tasks and tests all call use cases. newt runs every c
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
-async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
-  const { id } = TaskCompleteTaskSchema.parse(input)
+async completeTask(input: TaskCompleteTaskInput): Promise<TaskDTO> {
+  const { id } = TaskCompleteTaskInput.parse(input)
   const [task] = await this.repository.find({ id }, { limit: 1 })
   if (!task) {
     throw new TaskNotFound()
@@ -27,7 +27,7 @@ async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
 }
 ```
 
-It reads one task by its id. One that acts by another field (every task of a project) picks that field in its schema, reads them with `find`, and saves them with one `persist([…])`.
+It reads one task by its id. One that acts by another field (every task of a project) takes that field in its input, reads them with `find`, and saves them with one `persist([…])`.
 
 :::caution
 Until you add the change, the generated use case saves nothing and emits no event. Saving an entity that did not change writes nothing.
@@ -99,7 +99,7 @@ Who runs the use case, the *actor*, comes from the request or the event that sta
 
 ```ts
 @UseCase({ retryOnConflict: false })
-async notifyAssignee(input: TaskNotifyAssigneeDTO): Promise<TaskDTO> {
+async notifyAssignee(input: TaskNotifyAssigneeInput): Promise<TaskDTO> {
   // ...
 }
 ```
@@ -141,19 +141,20 @@ When the retries run out, the conflict reaches the caller: HTTP answers it with 
 
 ## The generated use cases
 
-`newt add module` writes four use cases. Every module reads the same way:
+`newt add module` writes five use cases. Every module reads the same way:
 
 | Use case | Takes | Returns | When nothing matches |
 |---|---|---|---|
-| `create(input)` | a `TaskCreateDTO` | the new `TaskDTO` | |
+| `create(input)` | a `TaskCreateInput` | the new `TaskDTO` | |
 | `get(id)` | a `string`, the id | one `TaskDTO` | throws `TaskNotFound` |
-| `find(criteria, sort?)` | a `TaskFilterDTO`, a `TaskSortDTO` | `TaskDTO[]` | `[]` |
-| `paginate(criteria, page)` | a `TaskFilterDTO`, a `PageRequest` | `Page<TaskDTO>`, newest first | a page with no items |
+| `find(criteria, sort?)` | a `TaskFilter`, a `TaskSort` | `TaskDTO[]` | `[]` |
+| `paginate(criteria, page)` | a `TaskFilter`, a `PageRequest` | `Page<TaskDTO>`, newest first | a page with no items |
+| `count(criteria)` | a `TaskFilter` | how many, a `number` | `0` |
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
-async create(input: TaskCreateDTO): Promise<TaskDTO> {
-  const props = TaskCreateSchema.parse(input)
+async create(input: TaskCreateInput): Promise<TaskDTO> {
+  const props = TaskCreateInput.parse(input)
   const task = Task.create(props)
   await this.repository.persist(task)
   return task.toDTO()
@@ -162,7 +163,7 @@ async create(input: TaskCreateDTO): Promise<TaskDTO> {
 @UseCase()
 async get(id: string): Promise<TaskDTO> {
   const [task] = await this.repository.find(
-    { id: TaskId.from(id) },
+    { id: new TaskId(id) },
     { limit: 1 },
   )
   if (!task) {
@@ -173,8 +174,8 @@ async get(id: string): Promise<TaskDTO> {
 
 @UseCase()
 async find(
-  criteria: TaskFilterDTO,
-  sort?: TaskSortDTO,
+  criteria: TaskFilter,
+  sort?: TaskSort,
 ): Promise<TaskDTO[]> {
   const found = await this.repository.find(
     TaskFilter.toCriteria(criteria),
@@ -185,7 +186,7 @@ async find(
 
 @UseCase()
 async paginate(
-  criteria: TaskFilterDTO,
+  criteria: TaskFilter,
   page: PageRequest,
 ): Promise<Page<TaskDTO>> {
   const found = await this.repository.paginate(
@@ -195,16 +196,21 @@ async paginate(
   )
   return mapPage(found, each => each.toDTO())
 }
+
+@UseCase()
+async count(criteria: TaskFilter): Promise<number> {
+  return this.repository.count(TaskFilter.toCriteria(criteria))
+}
 ```
 
-A search by text has its own shape: `search(text, page)`, where `text` is a `SearchText` and `page` a `PageRequest`. `get` reads one by its id; to read one by any other field, use `find`. The lint rule `use-case-reads` keeps `find`, `get` and `paginate` free of text, and `search` to exactly those two parameters.
+A search by text has its own shape: `search(text, page)`, where `text` is a `SearchText` and `page` a `PageRequest`. `get` reads one by its id; to read one by any other field, use `find`. To count by a field (how many of each kind), call `count` once a value. The lint rule `use-case-reads` keeps `find`, `get`, `paginate` and `count` free of text, `count` to exactly `(criteria)`, and `search` to exactly those two parameters.
 
 ## Rules the lint holds
 
 - **Every public method of a module is a use case** (`use-case-public-methods`). A method only the module calls is `private`.
 - **Another module is called once for a batch, never once per item** (`use-case-batched`).
 - **Outputs show entities, never the ids they keep** (`use-case-resolved`). See [References to other modules](#references-to-other-modules).
-- **Inputs say what they are** (`use-case-params`). A parameter is a DTO of the module's schema, or one attribute (an id) as a plain `string` or `number`; never `unknown`, `any` or an object written in place. An input DTO (`z.input<typeof XSchema>`) is parsed with `XSchema` in the use case, or in a private method it hands it to.
+- **Inputs say what they are** (`use-case-params`). A parameter is a type of the module's contract, or one attribute (an id) as a plain `string` or `number`; never `unknown`, `any` or an object written in place. A parameter typed with an input (`z.input<typeof XInput>`) is parsed with `XInput` in the use case, or in a private method it hands it to.
 
 ## Calling one use case from another
 
@@ -250,8 +256,8 @@ Reads come whole from the repository. A write gives the entity what its input na
 
 ```ts title="order.module.ts"
 @UseCase()
-async create(input: OrderCreateDTO): Promise<OrderDTO> {
-  const { customerId, lines } = OrderCreateSchema.parse(input)
+async create(input: OrderCreateInput): Promise<OrderDTO> {
+  const { customerId, lines } = OrderCreateInput.parse(input)
   const customers = await this.deps.customer.find({ id: customerId })
   const products = await this.deps.product.find({ field: 'id', op: 'in', value: lines.map(line => line.productId) })
 
@@ -264,8 +270,8 @@ async create(input: OrderCreateDTO): Promise<OrderDTO> {
 }
 
 @UseCase()
-async changeCustomer(input: OrderChangeCustomerDTO): Promise<OrderDTO> {
-  const { id, customerId } = OrderChangeCustomerSchema.parse(input)
+async changeCustomer(input: OrderChangeCustomerInput): Promise<OrderDTO> {
+  const { id, customerId } = OrderChangeCustomerInput.parse(input)
   const [order] = await this.repository.find({ id }, { limit: 1 })   // whole, as every read
   if (!order) {
     throw new OrderNotFound()
@@ -289,9 +295,11 @@ The lint rule `use-case-resolved` refuses a use case that returns an id it keeps
 newt add use-case tasks/task complete-task
 ```
 
-It adds the method to `task.module.ts`, its input schema to `task.schema.ts`, its DTO to `index.ts` and a test. It refuses the names `find`, `get`, `paginate` and `search`. To call it over HTTP, add a route with `newt add route`. See [`newt add use-case`](/reference/cli/add-use-case/) and [`newt add route`](/reference/cli/add-route/).
+It adds the method to `task.module.ts`, its input to `task.contract.ts`, the input's type to `index.ts` and a test. It refuses the names `count`, `find`, `get`, `paginate` and `search`. To call it over HTTP, add a route with `newt add route`. See [`newt add use-case`](/reference/cli/add-use-case/) and [`newt add route`](/reference/cli/add-route/).
 
-```ts title="src/contexts/tasks/modules/task/task.schema.ts"
-export const TaskCompleteTaskSchema = TaskSchema.pick({ id: true })
-export type TaskCompleteTaskDTO = z.input<typeof TaskCompleteTaskSchema>
+```ts title="src/contexts/tasks/modules/task/task.contract.ts"
+export const TaskCompleteTaskInput = z.object({
+  id: TaskFields.shape.id,
+})
+export type TaskCompleteTaskInput = z.input<typeof TaskCompleteTaskInput>
 ```

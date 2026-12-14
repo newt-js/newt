@@ -16,24 +16,23 @@ Keeping every change in one class means a task can never be saved in a state its
 ```ts title="src/contexts/tasks/modules/task/task.ts"
 import { Entity }           from '@newt-js/core'
 import type { EntityInput } from '@newt-js/core'
+import type { z }           from 'zod'
 // --------------------------------------------------------
 import { Task_Created }     from './events/task-created'
-import type { TaskDTO }     from './task.schema'
-import { TaskSchema }       from './task.schema'
+import type { TaskDTO }     from './task.contract'
+import { TaskFields }       from './task.fields'
 
-export type TaskCreateProps = { name: string }
+export class Task extends Entity<typeof TaskFields> {
 
-export class Task extends Entity<typeof TaskSchema> {
-
-  private constructor(input: EntityInput<TaskDTO>, isNew: boolean) {
-    super(TaskSchema, input, isNew)
+  private constructor(input: EntityInput<z.input<typeof TaskFields>>, isNew: boolean) {
+    super(TaskFields, input, isNew)
   }
 
   static fromDTO(dto: TaskDTO & { version: number }): Task {
     return new Task(dto, false)
   }
 
-  static create(props: TaskCreateProps): Task {
+  static create(props: { name: string }): Task {
     const task = new Task(props, true)
     task.trackEvent(new Task_Created(task.data))
     return task
@@ -74,7 +73,7 @@ Both go through the protected constructor of `Entity`:
 super(schema, input, isNew, publicSchema?)
 ```
 
-`input` is an `EntityInput<TaskDTO>`: the DTO's fields, with `id`, `createdAt` and `updatedAt` optional, plus an optional `version`.
+`input` is an `EntityInput<z.input<typeof TaskFields>>`: the schema's fields, each value object as an object or its value, with `id`, `createdAt` and `updatedAt` optional, plus an optional `version`.
 
 When it builds the entity, the constructor:
 
@@ -104,7 +103,7 @@ When it builds the entity, the constructor:
 
 ## Changing it
 
-You change an entity through methods you write on it. Each one calls the protected `change(partial)`. Say you add `doneAt: z.string().nullable()` to `TaskSchema` (and its column, in a migration):
+You change an entity through methods you write on it. Each one calls the protected `change(partial)`. Say you add `doneAt: z.string().nullable()` to `TaskFields` (and its column, in a migration):
 
 ```ts title="src/contexts/tasks/modules/task/task.ts"
 complete(): void {
@@ -125,16 +124,34 @@ Put the rule in the entity, not in the use case. `complete()` refuses a task alr
 
 `change` holds these rules:
 
-- `id` is ignored.
+- `id` is ignored, and so is a field given `undefined`: it stays as it is.
 - `createdAt` and `updatedAt` throw `UnknownEntityField`: newt keeps them.
 - A field the schema does not have throws `UnknownEntityField`.
 - The whole entity is parsed again. If it no longer passes, it throws `InvalidEntity` and nothing changes.
 - `updatedAt` moves to now only when a value really changed.
 - A deleted entity throws `DeletedEntityNotChangeable`.
+- It returns the fields that changed. A field given what it already is is not one of them.
+
+A method that tells one event per change reads what `change` returns:
+
+```ts title="src/contexts/tasks/modules/task/task.ts"
+update({ title, done }: {
+  title?: string | undefined,
+  done?: boolean | undefined,
+}): void {
+  const changed = this.change({ title, doneAt: done === undefined ? undefined : done ? now().toISOString() : null })
+  if (changed.includes('title')) {
+    this.trackEvent(new Task_Renamed(this.data))
+  }
+  if (changed.length) {
+    this.trackEvent(new Task_Updated(this.data))
+  }
+}
+```
 
 To delete it, a method calls the protected `markAsDeleted()`. The repository deletes the row on the next save, or only stamps its `deletedAt` when the repository uses `softDelete` (see [Repositories](/concepts/repositories/)). An entity never saved throws `NewEntityNotDeletable`, and one already deleted throws `EntityAlreadyDeleted`.
 
-A method of an entity takes its own words. The lint rule `entity-method-params` refuses a parameter typed with a DTO or an object written in place: declare `export type TaskRenameProps = { … }` next to the entity and take that. The constructor and `fromDTO` are the exceptions.
+A method of an entity takes its own words, written in place: `rename({ name }: { name: string })`. The lint rule `entity-method-params` refuses a parameter typed with a DTO or with a `…Props` type, and puts an object of two fields or more one field per line. The constructor and `fromDTO` are the exceptions.
 
 ## Telling what happened
 
@@ -159,15 +176,15 @@ A method of an entity takes its own words. The lint rule `entity-method-params` 
 By default `toDTO()` returns every field. To hide some, give the constructor a second schema with fewer fields:
 
 ```ts
-const TaskPublicSchema = TaskSchema.omit({ internalNote: true })
+const TaskPublicSchema = TaskFields.omit({ internalNote: true })
 
 export class Task extends Entity<
-  typeof TaskSchema,
+  typeof TaskFields,
   typeof TaskPublicSchema
 > {
 
-  private constructor(input: EntityInput<TaskDTO>, isNew: boolean) {
-    super(TaskSchema, input, isNew, TaskPublicSchema)
+  private constructor(input: EntityInput<z.input<typeof TaskFields>>, isNew: boolean) {
+    super(TaskFields, input, isNew, TaskPublicSchema)
   }
 
 }
@@ -177,19 +194,17 @@ Every field of the public schema must be in the main one, or the constructor thr
 
 ## References to other modules
 
-An order keeps the id of its customer, `customerId`, and each of its lines the id of its product, `productId`. Declare them as the order's references, next to its schema, each with the DTO of the entity it names:
+An order keeps the id of its customer, `customerId`, and each of its lines the id of its product, `productId`. Declare them as the order's references, next to its fields, each with the DTO of the entity it names; its contract resolves them in its DTO:
 
-```ts title="order.schema.ts"
-import type { Resolved }    from '@newt-js/core'
-// --------------------------------------------------------
+```ts title="order.fields.ts"
 import type { CustomerDTO } from '../customer'
 import type { ProductDTO }  from '../product'
 
-export const OrderSchema = z.object({
-  id: OrderId.schema,
-  customerId: CustomerId.schema,
+export const OrderFields = z.object({
+  id: OrderId.schema(),
+  customerId: CustomerId.schema(),
   lines: z.array(z.object({
-    productId: ProductId.schema,
+    productId: ProductId.schema(),
     quantity: z.number().int().positive(),
   })).min(1).max(200),
   createdAt: z.string(),
@@ -200,9 +215,14 @@ export type OrderReferences = {
   customerId: CustomerDTO,
   lines: { productId: ProductDTO },
 }
+```
+
+```ts title="order.contract.ts"
+import type { DTO, Resolved } from '@newt-js/core'
+import { OrderFields, type OrderReferences } from './order.fields'
 
 /** { id, customer, lines: { product, quantity }[], createdAt, updatedAt } */
-export type OrderDTO = Resolved<z.infer<typeof OrderSchema>, OrderReferences>
+export type OrderDTO = Resolved<DTO<typeof OrderFields>, OrderReferences>
 ```
 
 A reference is a field named `<name>Id`, and the entity shows it as `<name>`. An id of its own kind (a task's `parentId`) is no reference: leave it out.
@@ -210,31 +230,28 @@ A reference is a field named `<name>Id`, and the entity shows it as `<name>`. An
 The entity takes its references as its third type:
 
 ```ts title="order.ts"
-export type OrderCreateProps = {
-  customer: CustomerDTO,
-  lines: { product: ProductDTO, quantity: number }[],
-}
-export type OrderChangeCustomerProps = { customer: CustomerDTO }
-
 export class Order extends Entity<
-  typeof OrderSchema,
-  typeof OrderSchema,
+  typeof OrderFields,
+  typeof OrderFields,
   OrderReferences
 > {
 
   private constructor(input: EntityInput<OrderDTO>, isNew: boolean) {
-    super(OrderSchema, input, isNew)
+    super(OrderFields, input, isNew)
   }
 
   static fromDTO(dto: OrderDTO & { version: number }): Order {
     return new Order(dto, false)
   }
 
-  static create(props: OrderCreateProps): Order {
+  static create(props: {
+    customer: CustomerDTO,
+    lines: { product: ProductDTO, quantity: number }[],
+  }): Order {
     return new Order(props, true)
   }
 
-  changeCustomer({ customer }: OrderChangeCustomerProps): void {
+  changeCustomer({ customer }: { customer: CustomerDTO }): void {
     this.change({ customer })
     this.trackEvent(new Order_Updated(this.data))
   }
@@ -299,7 +316,7 @@ These errors mean the code did something an entity does not allow. They extend `
 
 ## With the CLI
 
-There is no command for an entity alone: `newt add module` writes the entity with its module, schema, repository and table.
+There is no command for an entity alone: `newt add module` writes the entity with its module, fields, contract, repository and table.
 
 ```sh
 newt add module tasks/task

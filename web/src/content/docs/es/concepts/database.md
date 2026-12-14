@@ -21,17 +21,19 @@ flowchart TD
   CD --> CT["tus tablas + tablas newt_"]
 ```
 
-Cada contexto abre su base de datos en su `open`, con `openData` y el adaptador de la base de datos con la que se creó el backend. Con SQLite, la opción por defecto:
+Cada contexto abre su base de datos en su `open`, con `ContextBase.open` y el adaptador de la base de datos con la que se creó el backend. Con SQLite, la opción por defecto:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
 
 // dentro de Tasks_Context.open()
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
   place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 
@@ -210,11 +212,10 @@ No los llamas desde un módulo. Los usan los repositorios, el bus de eventos y l
 
 ### Records
 
-`records(table)` devuelve las filas de una tabla: `find`, `count`, `countBy`, `insert`, `update`, `delete` y `deleteMany`. Un [repositorio](/es/concepts/repositories/) las convierte en entidades:
+`records(table)` devuelve las filas de una tabla: `find`, `count`, `countBy`, `insert`, `update`, `delete` y `deleteMany`. Un [repositorio](/es/concepts/repositories/) nombra su tabla, y convierte sus filas en entidades:
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-const records = base.database.records<TaskRow>('task')
-super(base, records, { scope: 'none' })
+super(base, 'task', { scope: 'none' })
 ```
 
 `update` y `delete` comprueban la `version` de la fila. Si alguien la ha guardado entretanto, lanzan `StaleVersion`. Una restricción unique que falla lanza `DuplicateValue`, con los campos afectados. Los dos son [errores de conflicto](/es/concepts/errors/): por defecto newt vuelve a ejecutar el caso de uso (hasta 3 veces, una para un duplicado) y después responde `409`.

@@ -14,7 +14,7 @@ sidebar:
 | `@newt-js/core` | The domain: entities, value objects, use cases, repositories, filters, pages, events, errors, actor, scope, clock, files, emails, modules, flows, agents, observability. |
 | `@newt-js/core/application` | What runs the domain: contexts, where they keep their data, database and outbox interfaces, platform, logs, worker, schedules, rate limits, agent modules, the description of an app. |
 | `@newt-js/core/application/testing` | Test helpers. See [Testing API](/reference/testing/). |
-| `@newt-js/core/http` | The router, the server, and how a context opens its data and runs. See [HTTP API](/reference/http/). |
+| `@newt-js/core/http` | The router, the server, and how contexts run. See [HTTP API](/reference/http/). |
 | `@newt-js/core/database/sqlite` · `/postgres` · `/mysql` · `/memory` | Databases. See [Adapters](#adapters). |
 | `@newt-js/core/files/local` · `/s3` · `/memory` | File storage. |
 | `@newt-js/core/email/smtp` · `/memory` | Sending [emails](/concepts/email/). |
@@ -32,10 +32,10 @@ See [Entities](/concepts/entities/).
 The base class of an entity: data checked by a zod schema, with an id, a version and the events it tracks.
 
 ```ts title="src/contexts/tasks/modules/task/task.ts"
-export class Task extends Entity<typeof TaskSchema> {
+export class Task extends Entity<typeof TaskFields> {
 
-  private constructor(input: EntityInput<TaskDTO>, isNew: boolean) {
-    super(TaskSchema, input, isNew)
+  private constructor(input: EntityInput<z.input<typeof TaskFields>>, isNew: boolean) {
+    super(TaskFields, input, isNew)
   }
 
 }
@@ -50,7 +50,7 @@ export class Task extends Entity<typeof TaskSchema> {
 | `isDeleted` | getter | `true` after `markAsDeleted()`. |
 | `hasPendingChanges` | getter | New, marked as deleted, or changed since read. |
 | `data` | protected getter | The current fields. |
-| `change(partial)` | protected | Sets fields and parses them again. Bumps `updatedAt` when something changed. |
+| `change(partial)` | protected | Sets the fields given, `undefined` ones left as they are, and parses them again. Bumps `updatedAt` when something changed. Returns the fields that changed. |
 | `markAsDeleted()` | protected | Marks it for deletion at the next save. |
 | `trackEvent(event)` | protected | Keeps an event to publish when it is saved. A second event with the same name replaces the first. |
 | `getChanges()` | method | The changed fields, or `null`. |
@@ -89,44 +89,65 @@ Programming mistakes, not answers to a client. All extend `EntityError extends E
 
 See [Value objects](/concepts/value-objects/).
 
-### `defineValueObject(schema, invalid, extra?)`
+### `ValueObject<T>`
+
+A value of the domain, to extend. Its class says what it holds, `rules`, and holds the logic of it, as methods. A subclass is all its parent is, and narrows its rules or adds its own.
 
 ```ts
-defineValueObject<Schema extends z.ZodType, Extra extends object = {}>(
-  schema: Schema,
-  invalid: (input: z.input<Schema>) => KnownError,
-  extra?: Extra,
-): {
-  schema: Schema
-  from(input): z.output<Schema>
-  tryFrom(input: unknown): z.output<Schema> | undefined
-} & Extra
+abstract class ValueObject<T extends Primitive> {           // Primitive: string | number | boolean
+  static readonly rules: z.ZodType<Primitive, Primitive>
+  static invalid(value: unknown): KnownError                // InvalidValue (invalid_value) by default
+  static schema(): z.ZodType<InstanceType<this>, …>         // the object in an entity, the value as JSON
+  constructor(value: T)                                     // checks it with rules, or throws invalid(value)
+  readonly value: T
+  equals(other: ValueObject<Primitive> | null | undefined): boolean
+  toJSON(): T
+  toString(): string
+}
 ```
 
-`from` throws what `invalid` returns; `tryFrom` returns `undefined` instead. `extra` adds your own members.
+`new X(value)` throws what `invalid` returns. `equals` is true for the same value of the same class; never compare with `===`. `declare private readonly isX: true` makes a class a type of its own.
 
-```ts title="src/contexts/tasks/modules/task/value-objects/priority.ts"
-export const Priority = defineValueObject(
-  z.string().trim().min(1).max(100).brand<'Priority'>(),
-  text => new InvalidPriority(text),
-)
-export type Priority = z.output<typeof Priority.schema>
+```ts title="src/contexts/tasks/modules/task/attributes/priority.ts"
+export class Priority extends Text {
+
+  declare private readonly isPriority: true
+
+  static override readonly rules = z.string().trim().min(1).max(100)
+
+  static override invalid(value: unknown): InvalidPriority {
+    return new InvalidPriority(String(value))
+  }
+
+  isUrgent(): boolean {
+    return this.value.startsWith('A')
+  }
+
+}
 ```
 
 ### Built-in value objects
 
-Each is a value (`from`, `tryFrom`, `schema`) and a branded string type of the same name.
+Each is a class: use it as it is, or extend it (`class TaskId extends Uuid`, `class DueDate extends Day`, `class Slug extends Key` with its own `rules`). What makes one makes it of the class it is called on: `TaskId.generate()` is a `TaskId`.
 
-| Export | Accepts | Extra members | Error (`code`) |
-|---|---|---|---|
-| `Uuid`, `uuidFactory(name)` | A UUID v7. | `generate()` | `InvalidUuid` (`invalid_uuid`) |
-| `EventId` | A UUID v7, branded `EventId`. | `generate()` | `InvalidUuid` |
-| `Key`, `keyFactory(name, pattern?)` | 1–200 of `A-Z a-z 0-9 . _ : -` (or your `pattern`). | — | `InvalidKey` (`invalid_key`) |
-| `Email`, `emailFactory()` | An email, trimmed and lower-cased, up to 254 characters. | — | `InvalidEmail` (`invalid_email`) |
-| `SearchText`, `searchTextFactory()` | Text, trimmed, up to 100 characters. | — | `InvalidSearchText` (`invalid_search_text`) |
-| `SecretToken`, `secretTokenFactory()` | 43 base64url characters (32 random bytes). | `generate()`, `hash(token)` (SHA-256, hex) | `InvalidSecretToken` (`invalid_secret_token`) |
+| Export | Extends | Accepts | Its own members | Error (`code`) |
+|---|---|---|---|---|
+| `Text` | `ValueObject` | Any string (a subclass narrows it). | `length`, `isEmpty()` | `InvalidValue` (`invalid_value`) |
+| `Uuid` | `Text` | A UUID v7. | `static generate()` | `InvalidUuid` (`invalid_uuid`) |
+| `Key` | `Text` | 1–200 of `A-Z a-z 0-9 . _ : -` (or a subclass's `rules`). | — | `InvalidKey` (`invalid_key`) |
+| `Email` | `Text` | An email, trimmed and lower-cased, up to 254 characters. | `domain` | `InvalidEmail` (`invalid_email`) |
+| `SearchText` | `Text` | Text, trimmed, up to 100 characters, empty too. | — | `InvalidSearchText` (`invalid_search_text`) |
+| `SecretToken` | `Text` | 43 base64url characters. | `static generate()` (32 random bytes), `hash()` (SHA-256, hex) | `InvalidSecretToken` (`invalid_secret_token`) |
+| `Day` | `ValueObject` | An ISO date, `2026-12-31`. | `static today()` (UTC), `isBefore(day)`, `isAfter(day)`, `addDays(days)`, `toDate()` | `InvalidValue` (`invalid_value`) |
+| `Instant` | `ValueObject` | An ISO 8601 date and time, `2026-12-31T23:59:59.000Z`. | `static now()`, `isBefore(instant)`, `isAfter(instant)`, `toDate()` | `InvalidValue` (`invalid_value`) |
 
-The `*Factory` functions build a new one with its own brand, e.g. `uuidFactory('TaskId')`.
+### `plain(value)`, `Plain<T>`, `DTO<Schema>`
+
+| Export | What it is |
+|---|---|
+| `plain(value)` | The value as JSON: each value object in it, at any depth, its `value`. |
+| `Plain<T>` | The type `plain` returns: each value object, its value, branded with its class, so an `OrderId`'s is no `UserId`'s. |
+| `DTO<Schema>` | `Plain<z.output<Schema>>`: what a schema's objects are as JSON, in a row, a DTO or an event. `DTO<typeof TaskFields>`. |
 
 ## Use cases
 
@@ -138,7 +159,7 @@ A method decorator. It runs the method through the module's `UseCaseRunner`: nam
 
 ```ts
 @UseCase()
-async create(input: TaskCreateDTO): Promise<TaskDTO> { … }
+async create(input: TaskCreateInput): Promise<TaskDTO> { … }
 ```
 
 | Option (`UseCaseOptions`) | Default | Meaning |
@@ -176,18 +197,18 @@ Members: `run(name, fn, options?)`, `receive()`, `checkWriteRule()`, `checkOneMo
 
 See [Repositories, filters and pages](/concepts/repositories/).
 
-### `Repository<E, Row, D = RepositoryDeps>`
+### `Repository<E, Row = RowOf<E>, D = RepositoryDeps>`
 
 Reads and saves one kind of entity in one table.
 
 ```ts title="src/contexts/tasks/modules/task/task.repository.ts"
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    super(base, base.database.records<TaskRow>('task'), { scope: 'none' })
+    super(base, 'task', { scope: 'none' })
   }
 
-  protected toEntity(row: ResolvedRow<TaskRow, Task>): Task {
+  protected toEntity(row: ResolvedRow<Task>): Task {
     return Task.fromDTO(row)
   }
 
@@ -197,7 +218,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 | Member | Signature | What it does |
 |---|---|---|
 | `constructor` | `(deps: D, records: Records<Row>, options: RepositoryOptions<Row, ReferencesOf<E>>)` | |
-| `toEntity` | `protected abstract (row: ResolvedRow<Row, E>) => E` | Builds the entity from a row, with the entities its entity references in place of their ids. |
+| `toEntity` | `protected abstract (row: ResolvedRow<E, Row>) => E` | Builds the entity from a row, with the entities its entity references in place of their ids. |
 | `toRow` | `protected (entity: E) => NewRow<Row>` | The row to insert. Override to store other columns. |
 | `toChanges` | `protected (entity: E) => Partial<NewRow<Row>>` | The columns to update. |
 | `find` | `(criteria?, options?: ReadOptions<Row>) => Promise<E[]>` | Entities that match. |
@@ -213,7 +234,7 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 | `softDelete` | `false` | A delete sets `deletedAt` instead of removing the row; reads skip those rows. |
 | `references` | required when its entity has references | `Loads<References>`: how each entity its entity references loads. Every read resolves them, once per reference for all its rows. See [References to other modules](/concepts/repositories/#references-to-other-modules). |
 
-`ReadOptions<Row>` is `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` reads past the scope. `ResolvedRow<Row, E>` is the row `toEntity` takes, with the entities its entity references in place of their ids; `ReferencesOf<E>` is what an entity references.
+`ReadOptions<Row>` is `{ orderBy?: { field, direction?: 'asc' \| 'desc' }[], limit?: number, everyScope?: boolean }`. `everyScope: true` reads past the scope. `RowOf<E>` is the row an entity is kept in, read from its schema: its fields as JSON and its `version`. `ResolvedRow<E>` is the row `toEntity` takes, with the entities its entity references in place of their ids; `ReferencesOf<E>` is what an entity references.
 
 `SaveHooks` is `{ before?, after?, guard?, defer? }`. `guard` names the keys to lock while saving (on Postgres and MySQL). `after` needs a `guard`. `defer` takes the [flows](/concepts/flows/) of the module to run once the save commits, kept in its transaction: `this.flow(this.countDone, input, { key })`.
 
@@ -255,9 +276,9 @@ See [Repositories, filters and pages](/concepts/repositories/).
 
 Declares which fields a client may filter by, with which operators, and what it may sort by.
 
-```ts title="src/contexts/tasks/modules/task/task.schema.ts"
+```ts title="src/contexts/tasks/modules/task/task.contract.ts"
 export const TaskFilter = defineFilter({
-  id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
+  id: { field: 'id', value: TaskId.schema(), ops: ['eq', 'in'] },
   name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
 }, { sort: ['name', 'createdAt'] })
 ```
@@ -328,37 +349,39 @@ See [Repositories, filters and pages](/concepts/repositories/).
 
 See [Events and subscriptions](/concepts/events/).
 
-### `defineEvent(name, schema)`
+### `DomainEvent<Schema>`
 
-A class of event. Its payload is parsed by `schema`, which must give back what it takes (no transforms or defaults; brands only on strings and numbers).
+The base of a class of event, to extend. The class says its name, `static readonly eventName`, and the schema of its payload, `static readonly schema`, which parses what it is made with and must give back what it takes (no transforms or defaults; brands only on strings and numbers).
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
-export const Task_Completed = defineEvent(
-  'task.completed',
-  TaskSchema.pick({ id: true }),
-)
+const TaskCompletedSchema = z.object({ id: TaskFields.shape.id })
+
+export class Task_Completed extends DomainEvent<typeof TaskCompletedSchema> {
+
+  static readonly eventName = 'task.completed'
+  static readonly schema = TaskCompletedSchema
+
+}
 ```
 
 An instance has `name`, `payload` and `occurredAt` (from the clock).
 
 :::caution
-A payload is stored and parsed again when a job runs. A schema with `.transform()` or `.default()` would change it on the way, so `defineEvent` does not type-check with one.
+A payload is stored and parsed again when a job runs. A schema with `.transform()` or `.default()` would change it on the way, so `new DomainEventEmitter(bus, EventClass)` does not type-check with one, nor with a non-JSON payload, nor with a class whose `schema` is not the one it extends `DomainEvent` with.
 :::
 
-The class has `eventName`. A payload that fails the schema throws `InvalidEvent`.
+A payload that fails the schema throws `InvalidEvent`.
 
-### `eventsOf(bus, classes)`
+### `DomainEventEmitter<C>`
 
-Turns event classes into emitters a module offers.
+An event class bound to the bus of the context that publishes it. A module offers one per event, in its `events` field. `C` is the event class: `DomainEventEmitter<typeof Task_Completed>`.
 
 ```ts
-this.events = eventsOf(base.bus, {
-  created: Task_Created,
-  completed: Task_Completed,
-})
+readonly events = {
+  created: new DomainEventEmitter(this.bus, Task_Created),
+  completed: new DomainEventEmitter(this.bus, Task_Completed),
+}
 ```
-
-### `DomainEventEmitter<TPayload>`
 
 | Member | What it does |
 |---|---|
@@ -381,17 +404,16 @@ this.events = eventsOf(base.bus, {
 
 | Export | Signature |
 |---|---|
-| `DomainEvent<T>` | `{ id?, name, payload: T, occurredAt: string, actor?: string \| null }` |
-| `PublishedEvent<T>` | `DomainEvent<T> & { id: EventId, actor: string \| null }` |
-| `DomainEventClass<T>` | `{ eventName: string, new(payload: T): DomainEvent<T> }` |
-| `EventMeta` | `{ id: EventId, name, occurredAt, actor: string \| null, signal?: AbortSignal }` |
+| `EventRecord<T>` | `{ id?, name, payload: T, occurredAt: string, actor?: string \| null }` |
+| `PublishedEvent<T>` | `EventRecord<T> & { id: string, actor: string \| null }` |
+| `DomainEventClass<T>` | `{ eventName: string, new(payload: T): EventRecord<T> }` |
+| `EventMeta` | `{ id: string, name, occurredAt, actor: string \| null, signal?: AbortSignal }` |
 | `Json` | Any JSON value. |
 | `EventBus` | `EventPublisher & { subscribe(pattern, handler, subscription?) }`. A pattern is a name or `prefix.*`. |
 | `EventPublisher` | `{ publish(event) }` |
 | `EventHandler` | `(event: PublishedEvent, signal?: AbortSignal) => void \| Promise<void>` |
 | `EventSource<T>` | Anything with `subscribe`, like an emitter. |
 | `HandlerQueue` | `` `${string}.${string}_on_${string}` ``: a handler's queue. |
-| `EmittersOf<Classes>` | What `eventsOf` returns. |
 | `InvalidEvent` | Error: a payload does not pass its schema. |
 
 ## Errors
@@ -538,30 +560,75 @@ See [Contexts and modules](/concepts/contexts-and-modules/).
 
 ### `Module`
 
-The base class of a module: a name, its use cases and its subscriptions.
+The base class of a module: a name, its use cases, its workers and its tasks.
 
 | Member | What it does |
 |---|---|
-| `constructor(name, useCaseRunner, deps?)` | Registers the module in its context. `name` is camelCase and does not start with `newt`. `deps` are the other modules it uses. |
+| `constructor(name, base, deps?)` | Registers the module in its context. `name` is camelCase and does not start with `newt`. `base` is the context's base (`ModuleBase`: `{ useCaseRunner, bus }`). `deps` are the other modules it uses. |
 | `name` | The module's name. |
 | `useCaseRunner` | The runner its `@UseCase` methods use. |
-| `on(event, useCase, args?, options?)` | Runs `useCase` as a job when `event` happens: an event of another module, or a schedule of its own, never one of its own events. `args(payload, meta)` returns the use case's arguments; it can be left out when the use case takes none. |
+| `bus` | `protected`. The bus of its context: `new DomainEventEmitter(this.bus, Task_Created)`. |
+| `addWorker(worker, deps)` | Runs the worker's use case as a job when its event happens: an event of another module, never one of its own. Its context calls it when it opens, for each `Worker` the module holds in a field, with the deps the module was given. Returns a function that unsubscribes. |
+| `addTask(task, schedules)` | Runs the task's use case as a job at its cron, with the context's `base.schedules`. Its context calls it when it opens, for each `Task` the module holds in a field. Returns a function that unsubscribes. |
 | `flow(method, input, { key? })` | `protected`. A `FlowCall` of one of its `@Flow()` methods, for a save to `defer`. The key has no dots or spaces. |
 
-```ts title="src/contexts/tasks/modules/notification/notification.workers.ts"
-notifications.on(deps.task.events.completed, 'notifyAssignee', completed => [
-  { id: completed.id },
-])
-notifications.on(notifications.digestSchedule, 'sendDigest')
+Your module does not call them: it holds each worker and task in a field, which its context finds.
+
+```ts title="src/contexts/tasks/modules/notification/notification.module.ts"
+export class Notification_Module extends Module {
+
+  readonly notifyAssigneeOnTaskCompleted = new Notification_NotifyAssignee_On_Task_Completed()
+  readonly sendDigestTask = new Notification_SendDigest_Task()
+
+  readonly events
+  // ...
 ```
 
-| Option (`ReactionOptions`) | Default | Meaning |
+### `Worker<M, D>`
+
+What a module runs on an event of another: one use case of its own. A class of the module's `workers/`, named after its file: `notification.notify-assignee.on.task.completed.ts` holds `Notification_NotifyAssignee_On_Task_Completed`. Its queue is named after it, `notification.notifyAssignee_on_task.completed`.
+
+| Member | Default | Meaning |
 |---|---|---|
-| `queue` | `<module>.<useCase>_on_<event>` | The job queue's name. One given by hand still starts with `<module>.`. |
+| `event(deps)` | — | The event it runs on, from a module in `deps`. |
+| `run(module, payload, meta)` | — | Calls one use case of `module` with what the event carries. |
 | `attempts` | `5` | Tries before the job is dead. |
 | `when(payload)` | — | Only events it returns `true` for. |
 
-`Reaction` is the type of `on`'s `args` and `options`.
+```ts title="src/contexts/tasks/modules/notification/workers/notification.notify-assignee.on.task.completed.ts"
+export class Notification_NotifyAssignee_On_Task_Completed extends Worker<Notification_Module, Notification_Deps> {
+
+  event(deps: Notification_Deps) {
+    return deps.task.events.completed
+  }
+
+  run(notifications: Notification_Module, completed: Task_Completed['data']) {
+    return notifications.notifyAssignee({ taskId: completed.id.value })
+  }
+
+}
+```
+
+### `Task<M>`
+
+What a module runs at its times: one use case of its own, with no input. A class of the module's `tasks/`, named after its file: `notification.send-digest.ts` holds `Notification_SendDigest_Task`. Its schedule is named `notification.sendDigest`.
+
+| Member | Meaning |
+|---|---|
+| `cron` | When it runs, a cron of five fields. |
+| `run(module)` | Calls one use case of `module`. |
+
+```ts title="src/contexts/tasks/modules/notification/tasks/notification.send-digest.ts"
+export class Notification_SendDigest_Task extends Task<Notification_Module> {
+
+  readonly cron = '0 8 * * 1'
+
+  run(notifications: Notification_Module) {
+    return notifications.sendDigest()
+  }
+
+}
+```
 
 ### Flows
 
@@ -660,8 +727,45 @@ What every module of a context shares.
 | `conflictRetries` | `{ times: 3, duplicates: 1, backoffMs: 10 }` | |
 | `storage` | — | `StorageOptions`. |
 | `email` | — | `EmailSender`: what sends its [emails](/concepts/email/). Without one, sending throws. |
+| `site` | `{ app: '/<name>', api: '/<name>/api' }`, at any host | `Site`: where it answers. Its router is at `site.api`, at `site.host`. See [Sites](/reference/http/#sites). |
+| `apps` | `[]` | `ContextApp[]`: its apps, built elsewhere, each `{ path, app }`: `app` is the folder it was built into, or the address of its dev server; `path` is where under its site's app path, `/` for that path itself. Its pages are told where it is. See [Serving an app](/guides/app/). |
+| `files` | `[]` | `ContextFiles[]`: its folders served as they are, each `{ path, folder }` under its site's app path; a path with no file is a 404. See [Files as they are](/guides/app/#files-as-they-are). |
+| `routes` | — | `RouteOptions`: the options of all its routes (`cors`, `public`…). See [route options](/reference/http/#route-options). |
 
-Members: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `close()`.
+Members: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `site`, `apps`, `files`, `router`, `pages`, `close()`.
+
+`router` is its `HttpRouter`: the base makes it at its site's API path and host, with its `routes` options, its database (which keeps the answers of idempotent routes) and its clock. Its modules register their routes on it, and its context gives it its guards.
+
+#### `ContextBase.open`
+
+`static async open(options: ContextBaseOpenOptions): Promise<ContextBase>` opens a context's data where `place` says, its database (running its migrations), its files and, if asked, what sends its emails, and makes its base with them. Its router serves the files when they are kept on disk. If its files or email cannot open, it closes the database it opened and throws. A context's `open` calls it:
+
+```ts title="src/contexts/work/work.context.ts"
+const site = siteOf('work')
+const base = await ContextBase.open({
+  name: 'work',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
+  email: smtpEmail(), // only if it sends emails
+})
+base.router.authenticateWith(authenticate)
+const context = Work_Context.initialize(base)
+return context
+```
+
+`ContextBaseOpenOptions` is every `ContextBaseOptions` but `database`, `storage` and `email` (so `clock`, `worker`, `writeRule`, `guardRule`, `conflictRetries`, `site`, `apps`, `files` and `routes` too), plus:
+
+| Option | Type | Meaning |
+|---|---|---|
+| `database` | `{ adapter: DatabaseAdapter, migrations: string }` | Its engine (`sqlite()`, `postgres()`…) and the folder of its migrations. |
+| `storage` | `FilesAdapter` | Where its files are kept (`localFiles()`, `s3Files()`…). |
+| `email` | `EmailAdapter \| undefined` | What sends its emails (`smtpEmail()`), if it sends any. |
+| `place` | `DataPlace` | `'configured'`, where `.env` says, or `'memory'`, lost on stop, as tests want. |
+
+Tests make theirs with `new ContextBase`, through [`testContext`](/reference/testing/).
 
 ### `BoundedContext<B = ContextBase>`
 
@@ -684,7 +788,7 @@ The context's `EventBus`. `publish(event)` puts a job in the outbox for each han
 
 ## Where a context keeps its data
 
-From `@newt-js/core/application`. A context's `open` hands its adapters to `openData` (from `@newt-js/core/http`), which opens them.
+From `@newt-js/core/application`. A context's `open` hands its adapters to [`ContextBase.open`](#contextbaseopen), which opens them.
 
 | Export | Signature | Meaning |
 |---|---|---|
@@ -694,11 +798,13 @@ From `@newt-js/core/application`. A context's `open` hands its adapters to `open
 | `EmailAdapter` | `{ open(context, { place }) }` | How it opens what sends its emails: `smtpEmail()`, `memoryEmail()`. |
 
 ```ts title="src/contexts/work/work.context.ts"
-const { database, storage } = await openData('work', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
+const base = await ContextBase.open({
+  name: 'work',
+  platform,
   place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 
@@ -772,15 +878,12 @@ See [Scheduled tasks](/concepts/schedules/). `base.schedules` is the context's `
 
 | Member | Signature | What it does |
 |---|---|---|
-| `define` | `(name, cron) => DomainEventEmitter<ScheduleTick>` | A schedule named `<module>.<name>`. Returns an event you subscribe to with `Module.on`. |
+| `define` | `(name, cron) => DomainEventEmitter<ScheduleTick>` | A schedule named `<module>.<name>`. The context's `Module.addTask` calls it, for each task a module holds. |
 | `start()`, `stop()` | | `BoundedContext` calls them. |
 | `tick()` | `=> Promise<void>` | Looks once for what is due. |
 
 ```ts
-this.remindOverdueSchedule = base.schedules.define(
-  'task.remindOverdue',
-  '0 9 * * *',
-)
+readonly remindOverdueTask = new Task_RemindOverdue_Task() // defines task.remindOverdue when the context opens
 ```
 
 A cron has five fields: minute, hour, day of month, month, day of week (0–7, both 0 and 7 are Sunday). `ScheduleTick` is `{ dueAt: string }`.
@@ -854,7 +957,7 @@ Each adapter has its own entry point, so an app only loads what it uses.
 
 ### Databases
 
-| Import from | Adapter (for `openData`) | Class | Open with |
+| Import from | Adapter (for `ContextBase.open`) | Class | Open with |
 |---|---|---|---|
 | `@newt-js/core/database/sqlite` | `sqlite()`: the file in `<CONTEXT>_DATABASE`, else `data/databases/<context>/<context>.sqlite` | `SqliteDatabase` | `await SqliteDatabase.open({ path, migrations?, waitTimeoutMs? })` |
 | `@newt-js/core/database/postgres` | `postgres()`: the server in `<CONTEXT>_DATABASE_URL` | `PostgresDatabase` | `await PostgresDatabase.open({ url, migrations?, connections?, waitTimeoutMs? })` |
@@ -877,7 +980,7 @@ The memory entry point also exports `MemoryOutbox`, `MemoryRecords`, `MemoryTran
 
 ### Files
 
-| Import from | Adapter (for `openData`) | Classes | Open with |
+| Import from | Adapter (for `ContextBase.open`) | Classes | Open with |
 |---|---|---|---|
 | `@newt-js/core/files/local` | `localFiles()`: the folder in `<CONTEXT>_FILES`, else `data/files/<context>`, signed with `FILES_SECRET` | `LocalStorage`, `LocalPublicStorage` | `await LocalStorage.open({ folder, baseUrl, secret, clock? })` |
 | `@newt-js/core/files/s3` | `s3Files()`: the bucket in `<CONTEXT>_S3_BUCKET`, with `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION` (default `us-east-1`) and `S3_ENDPOINT` | `S3Storage`, `S3PublicStorage` | `await S3Storage.open({ bucket, accessKeyId, secretAccessKey, sessionToken?, region?, endpoint?, virtualHostedStyle? })` |

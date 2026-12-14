@@ -1,6 +1,6 @@
 ---
 title: newt add use-case
-description: Añade un caso de uso a un módulo, con su schema y su test.
+description: Añade un caso de uso a un módulo, con su entrada y su test.
 sidebar:
   order: 5
 ---
@@ -31,9 +31,9 @@ También acepta los [flags globales](/es/reference/cli/overview/#flags-globales)
 ## Reglas del nombre
 
 - Letras minúsculas y dígitos, palabras unidas por `-`, empezando por una letra: `complete-task` se convierte en el método `completeTask`.
-- No `find`, `get`, `paginate` ni `search`: el lint de newt da forma a esas lecturas.
+- No `count`, `find`, `get`, `paginate` ni `search`: el lint de newt da forma a esas lecturas.
 - No `name`, `useCaseRunner`, `on`, `deps` ni `events`, que tiene todo módulo, ni una palabra que JavaScript se reserva.
-- No un nombre que el módulo ya tenga como miembro, o cuyo schema (`TaskCompleteTaskSchema`, `TaskCompleteTaskDTO`) ya esté en `<módulo>.schema.ts`.
+- No un nombre que el módulo ya tenga como miembro, o cuya entrada (`TaskCompleteTaskInput`) ya esté en `<módulo>.contract.ts`.
 
 ## Qué escribe
 
@@ -42,28 +42,30 @@ newt add use-case tasks/task complete-task
 ```
 
 ```text
-  updated  src/contexts/tasks/modules/task/task.schema.ts
+  updated  src/contexts/tasks/modules/task/task.contract.ts
   updated  src/contexts/tasks/modules/task/task.module.ts
   updated  src/contexts/tasks/modules/task/task.module.test.ts
   updated  src/contexts/tasks/modules/task/index.ts
 
 Next steps:
   change the task by a method of its entity, in task.ts, and call it before persist in completeTask
-  it reads one task by its id: when it acts by another field (every task of a parent), pick that field in TaskCompleteTaskSchema, read them with find, persist them together, and fix its test
+  it reads one task by its id: when it acts by another field (every task of a parent), take that field in TaskCompleteTaskInput, read them with find, persist them together, and fix its test
   bun test src/contexts/tasks/modules/task
 ```
 
 El schema y el método que añade:
 
-```ts title="src/contexts/tasks/modules/task/task.schema.ts"
-export const TaskCompleteTaskSchema = TaskSchema.pick({ id: true })
-export type TaskCompleteTaskDTO = z.input<typeof TaskCompleteTaskSchema>
+```ts title="src/contexts/tasks/modules/task/task.contract.ts"
+export const TaskCompleteTaskInput = z.object({
+  id: TaskFields.shape.id,
+})
+export type TaskCompleteTaskInput = z.input<typeof TaskCompleteTaskInput>
 ```
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
   @UseCase()
-  async completeTask(input: TaskCompleteTaskDTO): Promise<TaskDTO> {
-    const { id } = TaskCompleteTaskSchema.parse(input)
+  async completeTask(input: TaskCompleteTaskInput): Promise<TaskDTO> {
+    const { id } = TaskCompleteTaskInput.parse(input)
     const [task] = await this.repository.find({ id }, { limit: 1 })
     if (!task) {
       throw new TaskNotFound()
@@ -73,20 +75,20 @@ export type TaskCompleteTaskDTO = z.input<typeof TaskCompleteTaskSchema>
   }
 ```
 
-`index.ts` exporta su DTO, `TaskCompleteTaskDTO`, para los módulos que lo llaman. El test comprueba que el caso de uso lee la tarea por su id y la devuelve. Ejecutar el comando otra vez para el mismo caso de uso no cambia nada.
+`index.ts` exporta el tipo de su entrada, `TaskCompleteTaskInput`, para los módulos que lo llaman. El test comprueba que el caso de uso lee la tarea por su id y la devuelve. Ejecutar el comando otra vez para el mismo caso de uso no cambia nada.
 
 ## Siguientes pasos
 
 - Cambia la entidad con un método propio, en `<módulo>.ts`, y llámalo antes de `persist`.
-- Lee una entidad por su id. Cuando actúa por otro campo, como todas las tareas de un proyecto, elige ese campo en su schema (`TaskSchema.pick({ projectId: true })`), léelas con `find`, persístelas juntas y arregla su test.
+- Lee una entidad por su id. Cuando actúa por otro campo, como todas las tareas de un proyecto, toma ese campo en su entrada (`projectId: TaskFields.shape.projectId`), léelas con `find`, persístelas juntas y arregla su test.
 - `bun test src/contexts/<contexto>/modules/<módulo>`
 
 ## Errores
 
 - **Faltan argumentos**: `newt add use-case takes the module and the use case, as in newt add use-case sales/order mark-paid`.
 - **Un contexto o módulo que no existe**: se rechaza, con el comando que lo añade.
-- **El nombre de una lectura** (`find`, `get`, `paginate`, `search`): se rechaza; nombra el caso de uso por lo que hace.
-- **Un nombre que el módulo ya usa**: `Task_Module has completeTask already: name the use case by what else it does`, o su schema o su DTO ya están en `<módulo>.schema.ts`.
+- **El nombre de una lectura** (`count`, `find`, `get`, `paginate`, `search`): se rechaza; nombra el caso de uso por lo que hace.
+- **Un nombre que el módulo ya usa**: `Task_Module has completeTask already: name the use case by what else it does`, o su entrada ya está en `<módulo>.contract.ts`.
 - **Un nombre que todo módulo o JavaScript se reserva**: `'<name>' cannot name a use case: … is a name every module or JavaScript keeps`.
 
 Mira [Casos de uso](/es/concepts/use-cases/).

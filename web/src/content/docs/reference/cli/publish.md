@@ -49,7 +49,7 @@ The context keeps each module in a field, `private` until it is published. Runni
 ## Next steps
 
 - Let a module of another context use it: [`newt add deps`](/reference/cli/add-deps/) `<context>/<module> auth`, then call `this.deps.auth.user`.
-- Run a use case on one of its events: [`newt add subscription`](/reference/cli/add-subscription/) `<context>/<module> <use-case> --on auth/user/created`.
+- Run a use case on one of its events: [`newt add worker`](/reference/cli/add-worker/) `<context>/<module> <use-case> --on auth/user/created`.
 
 ## Errors
 

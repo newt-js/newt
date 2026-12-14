@@ -3,19 +3,16 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../../run/run-command/run-command'
-import { checkGenerated } from '../../testing/check-generated/check-generated'
-import { ORDER_MODULE }   from '../../testing/module-project/module-project'
-import { moduleProject }  from '../../testing/module-project/module-project'
+import { ORDER_MODULE }   from '../../testing/testing'
+import { checkGenerated } from '../../testing/testing'
+import { moduleProject }  from '../../testing/testing'
+import { run }            from '../../testing/testing'
 import { ADD_CONTEXT }    from '../add-context/add-context'
 import { ADD_DEPS }       from '../add-deps/add-deps'
 import { ADD_MODULE }     from '../add-module/add-module'
-import { ADD_SCHEDULE }   from '../add-schedule/add-schedule'
+import { ADD_TASK }       from '../add-task/add-task'
 import { ADD_USE_CASE }   from '../add-use-case/add-use-case'
-import type { Command }   from '../command'
 import { ADD_ROUTE }      from './add-route'
-
-const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
 
 const read = (backend: string, file: string) => Bun.file(join(backend, ORDER_MODULE, file)).text()
 
@@ -24,7 +21,7 @@ describe('newt add route', () => {
     const backend = await moduleProject()
     await run(ADD_USE_CASE, ['sales/order', 'mark-paid'], backend)
     expect((await run(ADD_ROUTE, ['sales/order', 'mark-paid'], backend)).code).toBe(0)
-    expect(await read(backend, 'order.routes.ts')).toContain("  router.post('/orders/:id/mark-paid', async request => {\n    const id = OrderId.from(request.params.id)\n    return Response.json(await orders.markPaid({ id }))\n  })")
+    expect(await read(backend, 'order.routes.ts')).toContain("  router.post('/orders/:id/mark-paid', async request => {\n    return Response.json(await orders.markPaid({ id: request.params.id }))\n  })")
     expect(await read(backend, 'order.module.test.ts')).toContain("test('POST /orders/:id/mark-paid calls markPaid'")
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
@@ -38,7 +35,7 @@ describe('newt add route', () => {
     expect((await run(ADD_ROUTE, ['sales/order', 'mark-paid', '--path', '/customers/:customerId'], backend)).text).toBe("'/customers/:customerId' is customer's own path: give the route a path under it, as /customers/:customerId/orders")
     await run(ADD_DEPS, ['sales/order', 'customer'], backend)
     const result = await run(ADD_ROUTE, ['sales/order', 'mark-paid', ...path], backend)
-    expect(await read(backend, 'order.routes.ts')).toContain("  deps.customer.routes.one.post('/orders/:id/mark-paid', async request => {\n    const id = OrderId.from(request.params.id)\n")
+    expect(await read(backend, 'order.routes.ts')).toContain("  deps.customer.routes.one.post('/orders/:id/mark-paid', async request => {\n    return Response.json(await orders.markPaid({ id: request.params.id }))\n")
     expect(result.text).toContain('POST /customers/:customerId/orders/:id/mark-paid is under customer, so newt wrote no test for it')
     expect(result.text).not.toContain(':customerId of')
     await run(ADD_ROUTE, ['sales/order', 'mark-paid'], backend)
@@ -72,13 +69,13 @@ describe('newt add route', () => {
     const written = await Bun.file(routes).text()
     await Bun.write(routes, written.replace('await orders.markPaid({', 'await orders.find({'))
     expect((await checkGenerated(backend, { lint: false })).join('')).toContain('POST /orders/:id/mark-paid calls markPaid')
-    await Bun.write(routes, written.replace("orders.markPaid({ id }))\n  })", "orders.markPaid({ id }))\n  }, { public: true })"))
+    await Bun.write(routes, written.replace("orders.markPaid({ id: request.params.id }))\n  })", "orders.markPaid({ id: request.params.id }))\n  }, { public: true })"))
     expect((await checkGenerated(backend, { lint: false })).join('')).toContain('POST /orders/:id/mark-paid refuses who has not signed in')
   }, 30_000)
 
   test('a use case that takes nothing and tells nothing answers 204', async () => {
     const backend = await moduleProject()
-    await run(ADD_SCHEDULE, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
+    await run(ADD_TASK, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
     await run(ADD_ROUTE, ['sales/order', 'purge', '--method', 'delete', '--path', '/orders/expired'], backend)
     expect(await read(backend, 'order.routes.ts')).toContain("  router.delete('/orders/expired', async () => {\n    await orders.purge()\n    return new Response(null, { status: 204 })\n  })")
     expect(await checkGenerated(backend)).toEqual([])
@@ -127,8 +124,8 @@ describe('newt add route', () => {
 
   test('a second route that answers 204 is written whole', async () => {
     const backend = await moduleProject()
-    await run(ADD_SCHEDULE, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
-    await run(ADD_SCHEDULE, ['sales/order', 'reindex', '--cron', '0 4 * * *'], backend)
+    await run(ADD_TASK, ['sales/order', 'purge', '--cron', '0 3 * * *'], backend)
+    await run(ADD_TASK, ['sales/order', 'reindex', '--cron', '0 4 * * *'], backend)
     await run(ADD_ROUTE, ['sales/order', 'purge', '--method', 'delete', '--path', '/orders/purge'], backend)
     await run(ADD_ROUTE, ['sales/order', 'reindex', '--path', '/orders/reindex'], backend)
     expect(await read(backend, 'order.routes.ts')).toContain("  router.post('/orders/reindex', async () => {\n    await orders.reindex()\n    return new Response(null, { status: 204 })\n  })")

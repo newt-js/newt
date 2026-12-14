@@ -19,15 +19,13 @@ import { bodyOf }           from '@newt-js/core/http'
 import { pageRequestFrom }  from '@newt-js/core/http'
 // --------------------------------------------------------
 import type { Task_Module } from './task.module'
-import { TaskId }           from './value-objects/task-id'
 
 export function registerTaskRoutes(
   router: HttpRouter,
   tasks: Task_Module,
 ) {
   router.post('/tasks/:id/complete-task', async request => {
-    const id = TaskId.from(request.params.id)
-    return Response.json(await tasks.completeTask({ id }))
+    return Response.json(await tasks.completeTask({ id: request.params.id }))
   })
   router.post('/tasks', async request => {
     const body = await bodyOf(request)
@@ -52,17 +50,24 @@ The function returns the module's groups: `one`, at `/tasks/:taskId`, is where t
 
 ## The router
 
-Each context has one `HttpRouter`. The context creates it and hands it to every module:
+Each context has one `HttpRouter`, `base.router`. Its `ContextBase` makes it at the `site` the context gives it, and every module registers its routes on it:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const site = tasksSite()
-const router = new HttpRouter({ prefix: site.api, host: site.host })
-router.authenticateWith(authenticate)
+const site = siteOf('tasks')
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
+})
+base.router.authenticateWith(authenticate)
 ```
 
-- **Prefix.** A context's router puts `/<context>/api` before every path: the route `/tasks` answers at `/tasks/api/tasks`. Since each context has its own prefix, two contexts never take the same path. A route never repeats its context's name, unless it is its module's plural, as `/tasks` of `task` (the [`route-context`](/reference/lint/#newtroute-context) rule checks it). Without a `prefix`, `HttpRouter` uses `/api`. A context's router takes its prefix from its site, `siteOf('<context>').api`, `/<context>/api` unless `.env` moves it, and `runContexts` refuses one that is elsewhere: see [Where a context answers](/guides/deploy/#where-a-context-answers).
-- **Database.** The router keeps the answers of [idempotency keys](#idempotency-keys) in the context's database: `openData` hands it over when it opens it.
-- **Defaults.** Any [route option](#route-options) given to the router applies to all its routes.
+- **Prefix.** A context's router puts `/<context>/api` before every path: the route `/tasks` answers at `/tasks/api/tasks`. Since each context has its own prefix, two contexts never take the same path. A route never repeats its context's name, unless it is its module's plural, as `/tasks` of `task` (the [`route-context`](/reference/lint/#newtroute-context) rule checks it). A context's router takes its prefix from its site, `siteOf('<context>').api`, `/<context>/api` unless `.env` moves it; without a site, `/<context>/api` too: see [Where a context answers](/guides/deploy/#where-a-context-answers).
+- **Database.** The router keeps the answers of [idempotency keys](#idempotency-keys) in the context's database: the context's `ContextBase` gives its router its database when it makes it.
+- **Defaults.** Any [route option](#route-options) given to the context's base as `routes` applies to all its routes.
 
 Methods: `get`, `post`, `put`, `patch`, `delete`. Registering the same method and path twice throws.
 
@@ -175,9 +180,9 @@ reports.get('/overdue', async () => Response.json(await tasks.find({})))
 A guard says who may go on at a path and under it. Give it to the router in the context's `initialize`, after its modules:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const project = Project_Module.initialize(base, router)
-const projectMember = ProjectMember_Module.initialize(base, router, { project })
-router.guard('/projects/:projectId', async request => {
+const project = Project_Module.initialize(base)
+const projectMember = ProjectMember_Module.initialize(base, { project })
+base.router.guard('/projects/:projectId', async request => {
   await projectMember.current(request.params.projectId)
 })
 ```
@@ -254,13 +259,12 @@ A `GET` route must not change anything. Use `POST`, `PUT`, `PATCH` or `DELETE` f
 
 ## CORS
 
-To let pages on other origins call your API, give the router or the route a `cors` option:
+To let pages on other origins call your API, give the context's routes (`routes`) or the route a `cors` option:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({
-  prefix: site.api,
-  host: site.host,
-  cors: { origin: ['https://newthub.app'] },
+const base = await ContextBase.open({
+  // ...
+  routes: { cors: { origin: ['https://newthub.app'] } },
 })
 ```
 
@@ -308,7 +312,7 @@ A limit is named `<module>.<name>` and takes `limit` (requests) and `windowMs` (
 A public route that writes (`POST`, `PUT`, `PATCH`, `DELETE`) must have a rate limit: the lint rule `route-public-rate-limit` refuses it without one. The module hands its routes function the context's `base.rateLimits`, and the limit counts by IP:
 
 ```ts
-// task.module.ts: this.routes = registerTaskRoutes(router, this, base.rateLimits)
+// task.module.ts: this.routes = registerTaskRoutes(base.router, this, base.rateLimits)
 const tries = rateLimits.define('task.shares', { limit: 20, windowMs: 60_000 })
 router.post('/shared-tasks', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } })
 ```
@@ -339,7 +343,7 @@ router.post(
 - Errors and `5xx` answers are not kept: a retry runs again.
 - Answers over 1 MiB and event streams are not kept: a retry answers `409`, code `idempotency_answer_not_kept`.
 
-Rules: `POST` only, private routes only (keys are kept per signed-in user, so newt throws if the route is public), and the router needs the context's database, which `openData` gives it. A request without the header runs as usual.
+Rules: `POST` only, private routes only (keys are kept per signed-in user, so newt throws if the route is public), and the router needs the context's database, which its `ContextBase` gives it. A request without the header runs as usual.
 
 ## Sessions
 
@@ -357,7 +361,7 @@ clearSessionCookie(request, 'session', { secure: true })
 
 ## Running the server
 
-`runContexts` opens one Bun server for every context's router, starts their workers, and stops it all cleanly on `SIGINT` or `SIGTERM`:
+`runContexts` opens one Bun server for every context's router, and its pages' if its base has `pages` (an `HttpRouter` at its site's app path, where it has no app), starts their workers, and stops it all cleanly on `SIGINT` or `SIGTERM`:
 
 ```ts title="src/index.ts"
 return runContexts(contexts, {
@@ -371,13 +375,13 @@ The `serve` options you are most likely to touch:
 | Option | What it does |
 |---|---|
 | `port` | The port. Required. |
-| `health` | On unless `false`: answers `GET /health-check` for the whole backend, and `GET /<context>/health-check` for each context that serves routes, with `{ "status": "ok" }`. It needs no sign-in. While stopping it answers `503` with `{ "status": "stopping" }`. |
+| `health` | On unless `false`: answers `GET /health-check` for the whole backend, and `GET /<context>/health-check` for each context, with `{ "status": "ok" }`. It needs no sign-in. While stopping it answers `503` with `{ "status": "stopping" }`. |
 | `drainMs` | On stop, keep serving this long first, so a load balancer sees the `503` and moves away. |
 | `trustProxy` | How many proxies stand in front. With it, the client IP and host come from `X-Forwarded-For` and `X-Forwarded-Host`. Set it behind a proxy, or IP rate limits and the origin check see the proxy. |
 | `maxBodyBytes` | Default body limit for the server. |
 | `securityHeaders` | Headers added to every answer. By default `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`. `false` drops them; a `null` value drops one. |
 | `hsts` | `true` adds `Strict-Transport-Security` for a year. |
-| `csp`, `proxy` | The Content-Security-Policy of the contexts' apps, and paths forwarded to another server. A context's app is served at `/<context>`: see [Serving an app](/guides/app/). |
+| `csp`, `proxy` | The Content-Security-Policy of the contexts' apps, and paths forwarded to another server. A context's apps and files are served at their paths under `/<context>`: see [Serving an app](/guides/app/). |
 
 :::danger
 Set `trustProxy` only to the number of proxies you really have. With a higher number, a client can fake its IP in `X-Forwarded-For` and slip past IP rate limits.

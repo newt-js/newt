@@ -3,12 +3,12 @@ import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 // --------------------------------------------------------
 import { Module }        from '../../module/module/module'
-import { defineScope }   from '../../scope/define-scope'
+import { defineScope }   from '../../scope/scope'
 import { UseCaseRunner } from '../../use-case/use-case-runner/use-case-runner'
-import type { FlowCall } from '../flow-call'
-import type { FlowRun }  from '../flow-run'
+import type { FlowCall } from '../flows'
+import type { FlowRun }  from '../flows'
 import type { Flows }    from '../flows'
-import type { Step }     from '../step'
+import type { Step }     from '../flows'
 import { Flow }          from './flow'
 
 const shop = defineScope<string>('flow-shop')
@@ -33,7 +33,7 @@ class Invoice extends Module {
   readonly totals: number[] = []
 
   constructor(flows?: Flows) {
-    super('invoice', new UseCaseRunner({ context: 'shop', flows }))
+    super('invoice', { useCaseRunner: new UseCaseRunner({ context: 'shop', flows }), bus: { publish: () => {}, subscribe: () => () => {} } })
   }
 
   @Flow()

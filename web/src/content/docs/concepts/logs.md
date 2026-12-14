@@ -212,7 +212,7 @@ You can also set it later with `platform.useObservability(timing)`. Without one,
 
 `describeApplication` reads your contexts and returns their structure as plain data: modules, use cases, events, scheduled tasks, dependencies and subscriptions. It reads the code as it runs, so it is never out of date.
 
-Use it in tests to check how things are wired, or to feed a tool that draws or checks your app. The test `newt add schedule` generates uses it:
+Use it in tests to check how things are wired, or to feed a tool that draws or checks your app. The test `newt add task` generates uses it:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 test('remindOverdue runs at 0 9 * * *', async () => {
@@ -314,7 +314,7 @@ A dependency has a `name` and a `kind`:
 | Field | Meaning |
 |---|---|
 | `event` | The event's id |
-| `strategy` | `'handler'` (a use case run through a queue, as `module.on` sets up) or `'fire-and-forget'` (a function called through `base.bus.subscribe`) |
+| `strategy` | `'handler'` (a use case run through a queue, as a worker or a task sets up) or `'fire-and-forget'` (a function called through `base.bus.subscribe`) |
 | `queue` | The queue its jobs go to |
 | `handler` | The use case it runs |
 | `attempts` | Its own number of attempts, or `null` for the default |

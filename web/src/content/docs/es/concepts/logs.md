@@ -212,7 +212,7 @@ También puedes ponerlo después con `platform.useObservability(timing)`. Si no 
 
 `describeApplication` lee tus contextos y devuelve su estructura como datos: módulos, casos de uso, eventos, tareas programadas, dependencias y suscripciones. Lee el código tal como se ejecuta, así que nunca está desactualizado.
 
-Úsalo en tests para comprobar cómo está todo conectado, o para alimentar una herramienta que dibuje o revise tu aplicación. El test que genera `newt add schedule` lo usa:
+Úsalo en tests para comprobar cómo está todo conectado, o para alimentar una herramienta que dibuje o revise tu aplicación. El test que genera `newt add task` lo usa:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 test('remindOverdue runs at 0 9 * * *', async () => {
@@ -314,7 +314,7 @@ Una dependencia tiene un `name` y un `kind`:
 | Campo | Significado |
 |---|---|
 | `event` | El id del evento |
-| `strategy` | `'handler'` (un caso de uso ejecutado a través de una cola, como lo prepara `module.on`) o `'fire-and-forget'` (una función llamada a través de `base.bus.subscribe`) |
+| `strategy` | `'handler'` (un caso de uso ejecutado a través de una cola, como lo prepara un worker o una tarea programada) o `'fire-and-forget'` (una función llamada a través de `base.bus.subscribe`) |
 | `queue` | La cola a la que van sus jobs |
 | `handler` | El caso de uso que ejecuta |
 | `attempts` | Su propio número de intentos, o `null` para el valor por defecto |

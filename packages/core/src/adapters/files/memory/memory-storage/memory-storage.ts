@@ -1,16 +1,21 @@
-import type { DownloadUrlOptions }   from '../../../../domain/file-storage/adapter/download-url-options'
-import type { OpenFile }             from '../../../../domain/file-storage/adapter/open-file'
-import type { PutOptions }           from '../../../../domain/file-storage/adapter/put-options'
-import type { StorageAdapter }       from '../../../../domain/file-storage/adapter/storage-adapter'
-import type { StoredFile }           from '../../../../domain/file-storage/adapter/stored-file'
-import type { UploadAddress }        from '../../../../domain/file-storage/adapter/upload-address'
-import type { UploadAddressOptions } from '../../../../domain/file-storage/adapter/upload-address-options'
-import { contentDisposition }        from '../../../../domain/file-storage/content-disposition/content-disposition'
-import { mediaType }                 from '../../../../domain/file-storage/media-type/media-type'
-import { toBytes }                   from '../to-bytes/to-bytes'
+import type { FilesAdapter }         from '../../../../application/data/data'
+import { contentDisposition }        from '../../../../domain/file-storage/content-type/content-type'
+import { mediaType }                 from '../../../../domain/file-storage/content-type/content-type'
+import type { DownloadUrlOptions }   from '../../../../domain/file-storage/storage-adapter'
+import type { OpenFile }             from '../../../../domain/file-storage/storage-adapter'
+import type { PublicStorageAdapter } from '../../../../domain/file-storage/storage-adapter'
+import type { PutOptions }           from '../../../../domain/file-storage/storage-adapter'
+import type { StorageAdapter }       from '../../../../domain/file-storage/storage-adapter'
+import type { StoredFile }           from '../../../../domain/file-storage/storage-adapter'
+import type { UploadAddress }        from '../../../../domain/file-storage/storage-adapter'
+import type { UploadAddressOptions } from '../../../../domain/file-storage/storage-adapter'
 
 type Kept = { bytes: Uint8Array<ArrayBuffer>, contentType: string | null }
 
+const toBytes = async (body: Blob | Uint8Array<ArrayBuffer> | string): Promise<Uint8Array<ArrayBuffer>> =>
+  typeof body === 'string' ? new TextEncoder().encode(body) : body instanceof Uint8Array ? body : new Uint8Array(await body.arrayBuffer())
+
+/** Files in memory, lost on stop; send() answers its own addresses, as a browser would reach them. */
 export class MemoryStorage implements StorageAdapter {
   protected readonly kept = new Map<string, Kept>()
 
@@ -21,11 +26,8 @@ export class MemoryStorage implements StorageAdapter {
   }
 
   async open(key: string): Promise<OpenFile | null> {
-    const kept = this.kept.get(key)
-    if (!kept) {
-      return null
-    }
-    return { size: kept.bytes.byteLength, contentType: kept.contentType, stream: new Blob([kept.bytes]).stream() }
+    const stored = await this.stat(key)
+    return stored && { ...stored, stream: new Blob([this.kept.get(key)!.bytes]).stream() }
   }
 
   async head(key: string, bytes: number): Promise<Uint8Array | null> {
@@ -70,4 +72,15 @@ export class MemoryStorage implements StorageAdapter {
     }
     return new Response(kept.bytes, { headers: { 'content-type': url.searchParams.get('type')!, 'content-disposition': url.searchParams.get('disposition')! } })
   }
+}
+
+export class MemoryPublicStorage extends MemoryStorage implements PublicStorageAdapter {
+  url(key: string): string {
+    return `memory://public/${key}`
+  }
+}
+
+/** A context's files in memory, configured or not: lost on stop. */
+export function memoryFiles(): FilesAdapter {
+  return { open: async () => ({ private: new MemoryStorage() }) }
 }

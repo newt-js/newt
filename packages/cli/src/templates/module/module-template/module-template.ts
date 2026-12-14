@@ -1,22 +1,23 @@
 import { join }              from 'node:path'
 // --------------------------------------------------------
-import type { FileChange }   from '../../../commands/command'
-import type { ContextNames } from '../../../names/context-names/context-names'
-import type { ModuleNames }  from '../../../names/module-names/module-names'
-import { CONTEXTS_FOLDER }   from '../../../project/backend-contexts/backend-contexts'
-import { fittedCall }        from '../../fitted-call/fitted-call'
-import { fitting }           from '../../fitted-call/fitted-call'
-import type { DatabaseKind } from '../../stores/store-databases'
+import type { FileChange }   from '../../../changes/apply-change/apply-change'
+import type { ContextNames } from '../../../names/names'
+import type { ModuleNames }  from '../../../names/names'
+import { CONTEXTS_FOLDER }   from '../../../project/project'
+import { fittedCall }        from '../../code/code'
+import { fitting }           from '../../code/code'
+import type { DatabaseKind } from '../../stores/stores'
+import { contractTs }        from '../files/contract-ts'
 import { entityTs }          from '../files/entity-ts'
 import { errorNotFoundTs }   from '../files/error-not-found-ts'
 import { eventCreatedTs }    from '../files/event-created-ts'
+import { fieldsTs }          from '../files/fields-ts'
 import { idTs }              from '../files/id-ts'
 import { indexTs }           from '../files/index-ts'
 import { moduleTestTs }      from '../files/module-test-ts'
 import { moduleTs }          from '../files/module-ts'
 import { repositoryTs }      from '../files/repository-ts'
 import { routesTs }          from '../files/routes-ts'
-import { schemaTs }          from '../files/schema-ts'
 import { moduleMigration }   from '../migrations'
 
 export type ModuleTemplateOptions = { backend: string, context: ContextNames, names: ModuleNames, database: DatabaseKind, migration: string }
@@ -24,9 +25,9 @@ export type ModuleTemplateOptions = { backend: string, context: ContextNames, na
 /** The line of <ctx>.context.ts that initializes a module. */
 function initializedLine({ module, type }: ModuleNames): string {
   return fitting(
-    `    const ${module} = ${type}_Module.initialize(base, router)`,
-    `    const ${module} =\n      ${type}_Module.initialize(base, router)`,
-    fittedCall('    ', `const ${module} = ${type}_Module.initialize`, ['base', 'router']),
+    `    const ${module} = ${type}_Module.initialize(base)`,
+    `    const ${module} =\n      ${type}_Module.initialize(base)`,
+    fittedCall('    ', `const ${module} = ${type}_Module.initialize`, ['base']),
   )
 }
 
@@ -35,8 +36,9 @@ export function moduleTemplate({ backend, context, names, database, migration }:
   const contextFolder = join(backend, CONTEXTS_FOLDER, context.folder)
   const folder = join(contextFolder, 'modules', names.folder)
   const files: Record<string, string> = {
-    [`value-objects/${names.folder}-id.ts`]: idTs(names),
-    [`${names.folder}.schema.ts`]: schemaTs(names),
+    [`attributes/${names.folder}-id.ts`]: idTs(names),
+    [`${names.folder}.fields.ts`]: fieldsTs(names),
+    [`${names.folder}.contract.ts`]: contractTs(names),
     [`events/${names.folder}-created.ts`]: eventCreatedTs(names),
     [`errors/${names.folder}-not-found.ts`]: errorNotFoundTs(names),
     [`${names.folder}.ts`]: entityTs(names),

@@ -1,23 +1,23 @@
-import { beforeEach }       from 'bun:test'
-import { describe }         from 'bun:test'
-import { expect }           from 'bun:test'
-import { test }             from 'bun:test'
-import { z }                from 'zod'
+import { beforeEach }         from 'bun:test'
+import { describe }           from 'bun:test'
+import { expect }             from 'bun:test'
+import { test }               from 'bun:test'
+import { z }                  from 'zod'
 // --------------------------------------------------------
-import { MemoryDatabase }   from '../../../adapters/database/memory/memory-database/memory-database'
-import type { EntityInput } from '../../../domain/entity/entity-input'
-import { Entity }           from '../../../domain/entity/entity/entity'
-import type { DomainEvent } from '../../../domain/events/event/domain-event'
-import { eventsOf }         from '../../../domain/events/events-of/events-of'
-import { Module }           from '../../../domain/module/module/module'
-import { Repository }       from '../../../domain/repository/repository/repository'
-import { UseCase }          from '../../../domain/use-case/use-case/use-case'
-import type { WriteRule }   from '../../../domain/use-case/write-rule'
-import { uuidV7 }           from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
-import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
-import { captureLines }     from '../../platform/capture-lines/capture-lines'
-import { Platform }         from '../../platform/platform/platform'
-import { ContextBase }      from './context-base'
+import { MemoryDatabase }     from '../../../adapters/database/memory/memory-database/memory-database'
+import { Entity }             from '../../../domain/entity/entity/entity'
+import type { EntityInput }   from '../../../domain/entity/entity/entity'
+import { DomainEventEmitter } from '../../../domain/events/domain-event-emitter/domain-event-emitter'
+import type { EventRecord }   from '../../../domain/events/event/event-record'
+import { Module }             from '../../../domain/module/module/module'
+import { Repository }         from '../../../domain/repository/repository/repository'
+import type { WriteRule }     from '../../../domain/use-case/use-case-runner/use-case-runner'
+import { UseCase }            from '../../../domain/use-case/use-case/use-case'
+import { uuidV7 }             from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
+import { MemoryCluster }      from '../../cluster/memory-cluster/memory-cluster'
+import { captureLines }       from '../../platform/log/log'
+import { Platform }           from '../../platform/platform/platform'
+import { ContextBase }        from './context-base'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 
@@ -47,8 +47,9 @@ class Notes extends Repository<Note, NoteRow> {
   }
 }
 
-class Written implements DomainEvent<{ text: string }> {
+class Written implements EventRecord<{ text: string }> {
   static readonly eventName = 'diary.written'
+  static readonly schema = z.object({ text: z.string() })
   readonly name = Written.eventName
   readonly occurredAt = ''
   constructor(readonly payload: { text: string }) {}
@@ -57,8 +58,8 @@ class Written implements DomainEvent<{ text: string }> {
 class Diary extends Module {
   readonly events
   constructor(base: ContextBase, private readonly log: Log) {
-    super('diary', base.useCaseRunner)
-    this.events = eventsOf(base.bus, { written: Written })
+    super('diary', base)
+    this.events = { written: new DomainEventEmitter(this.bus, Written) }
   }
   @UseCase()
   async writeBoth(text: string) {
@@ -72,7 +73,7 @@ class Diary extends Module {
 
 class Log extends Module {
   constructor(base: ContextBase, private readonly notes: Notes) {
-    super('log', base.useCaseRunner)
+    super('log', base)
   }
   @UseCase()
   async add(text: string) {
@@ -92,7 +93,7 @@ beforeEach(() => {
 
 function open(writeRule: WriteRule) {
   const base = new ContextBase({ name: 'test', platform, database, writeRule })
-  const log = new Log(base, new Notes(base, database.records<NoteRow>('note'), { scope: 'none' }))
+  const log = new Log(base, new Notes(base, 'note', { scope: 'none' }))
   return { base, log, diary: new Diary(base, log) }
 }
 
@@ -114,7 +115,7 @@ describe('the write rule', () => {
   test("lets a use case call another context's, as an outside API", async () => {
     const shop = new ContextBase({ name: 'shop', platform, database, writeRule: 'error' })
     const other = new ContextBase({ name: 'other', platform, database, writeRule: 'error' })
-    const log = new Log(other, new Notes(other, database.records<NoteRow>('note'), { scope: 'none' }))
+    const log = new Log(other, new Notes(other, 'note', { scope: 'none' }))
     const diary = new Diary(shop, log)
 
     await diary.writeBoth('theirs')
@@ -124,10 +125,10 @@ describe('the write rule', () => {
   test('still holds inside the context that was called', async () => {
     const shop = new ContextBase({ name: 'shop', platform, database, writeRule: 'error' })
     const other = new ContextBase({ name: 'other', platform, database, writeRule: 'error' })
-    const otherDiary = new Diary(other, new Log(other, new Notes(other, database.records<NoteRow>('note'), { scope: 'none' })))
+    const otherDiary = new Diary(other, new Log(other, new Notes(other, 'note', { scope: 'none' })))
     class Caller extends Module {
       constructor() {
-        super('caller', shop.useCaseRunner)
+        super('caller', shop)
       }
       @UseCase()
       async callTheirs() {
@@ -140,7 +141,7 @@ describe('the write rule', () => {
 
   test('is an error by default', async () => {
     const base = new ContextBase({ name: 'test', platform, database })
-    const diary = new Diary(base, new Log(base, new Notes(base, database.records<NoteRow>('note'), { scope: 'none' })))
+    const diary = new Diary(base, new Log(base, new Notes(base, 'note', { scope: 'none' })))
 
     await expect(diary.writeBoth('theirs')).rejects.toThrow('outside a worker')
   })
@@ -183,7 +184,7 @@ describe('the write rule', () => {
 
 class Journal extends Module {
   constructor(base: ContextBase, private readonly notes: Notes, private readonly log: Log) {
-    super('journal', base.useCaseRunner)
+    super('journal', base)
   }
   @UseCase()
   async writeThenLog(text: string) {
@@ -209,7 +210,7 @@ class Journal extends Module {
 describe('the write rule, for one transaction', () => {
   function openJournal(writeRule: WriteRule) {
     const { base, log } = open(writeRule)
-    return { base, journal: new Journal(base, new Notes(base, database.records<NoteRow>('note'), { scope: 'none' }), log) }
+    return { base, journal: new Journal(base, new Notes(base, 'note', { scope: 'none' }), log) }
   }
 
   test('lets a worker save one module after another, each in its own', async () => {

@@ -104,7 +104,7 @@ curl https://newthub.example.com/health-check
 | En marcha | `200` | `{"status":"ok"}` |
 | Parándose | `503` | `{"status":"stopping"}` |
 
-Apunta a `/health-check` la comprobación de salud de tu proveedor o de tu balanceador. Cada contexto que sirve rutas responde además la suya, como `/tasks/health-check`.
+Apunta a `/health-check` la comprobación de salud de tu proveedor o de tu balanceador. Cada contexto responde además la suya, como `/tasks/health-check`.
 
 ## 5. Para sin cortar nada
 
@@ -202,8 +202,10 @@ BACKOFFICE_HOST=backoffice.midominio.com
 - Con ficheros locales, sus enlaces se firman en su host, con el protocolo de `PUBLIC_URL`, o si no en `PUBLIC_URL`.
 - Las páginas de su app dicen dónde está y dónde está su API, en `<meta name="newt:app">` y `<meta name="newt:api">`.
 
-Dónde responde está en su código, así lo ve su agente: el `<contexto>.site.ts` generado devuelve `siteOf('backoffice')`, y ahí se da lo que `.env` no debe mover, `siteOf('backoffice', { app: '/', api: '/api' })`. Su `<contexto>.context.ts` monta su router en `site.api` y `site.host`, y le da el sitio a la ejecución, junto a su router.
+Dónde responde está en su código, así lo ve su agente: el `open` de su `<contexto>.context.ts` generado lee `siteOf('backoffice')`, y ahí se da lo que `.env` no debe mover, `siteOf('backoffice', { app: '/', api: '/api' })`. Le da el sitio a `ContextBase.open`, cuyo router responde en `site.api` y `site.host`, y `runContexts` lo lee de la base del contexto.
 
 ## Apps
 
 Un backend sirve las apps de sus contextos desde el mismo proceso. Cada una la construyes con tus propias herramientas; cómo la sirve newt está en [Servir una app](/es/guides/app/). Sus páginas HTML llevan la Content-Security-Policy de newt y `X-Frame-Options: DENY`: si la app carga scripts, estilos o fuentes de otro origen, añádelos con la opción `csp` del servidor.
+
+Un contexto puede dar páginas en lugar de una app: pintadas en el servidor por un `HttpRouter` en el camino de app de su sitio, el `pages` de su base. El camino de app de su sitio toma sus páginas, o una app o unos ficheros, nunca dos; una app o unos ficheros en un camino propio, como `/spa`, conviven con sus páginas.

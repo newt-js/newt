@@ -2,52 +2,51 @@ import { Entity }                           from '@newt-js/core'
 import type { EntityInput }                 from '@newt-js/core'
 import type { Resolved }                    from '@newt-js/core'
 import { default as crypto }                from 'node:crypto'
+import type { z }                           from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO }              from '../application'
-import type { ApplicationClientFields }     from './application-client.schema'
-import { ApplicationClientPublicSchema }    from './application-client.schema'
-import type { ApplicationClientReferences } from './application-client.schema'
-import { ApplicationClientSchema }          from './application-client.schema'
+import type { ApplicationClientReferences } from './application-client.contract'
+import { ApplicationClientFields }          from './application-client.fields'
+import { ApplicationClientPublicFields }    from './application-client.fields'
+import type { RedirectUri }                 from './attributes/redirect-uri'
 import { ApplicationClient_Created }        from './events/application-client-created'
 import { ApplicationClient_Deleted }        from './events/application-client-deleted'
 import { ApplicationClient_Updated }        from './events/application-client-updated'
-import type { RedirectUri }                 from './value-objects/redirect-uri'
-
-export type ApplicationClientRegisterProps = {
-  application: ApplicationDTO,
-  name: string,
-  secretHash: string,
-  redirectUris: RedirectUri[],
-  postLogoutRedirectUris: RedirectUri[],
-  backchannelLogoutUri: RedirectUri | null,
-}
-
-/** What of a client can change; what is not given stays as it is. */
-export type ApplicationClientUpdateProps = Partial<Pick<ApplicationClientFields, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>
 
 type ApplicationClientRowDTO = Resolved<ApplicationClientFields, ApplicationClientReferences>
 
 export class ApplicationClient
-  extends Entity<typeof ApplicationClientSchema, typeof ApplicationClientPublicSchema, ApplicationClientReferences> {
+  extends Entity<typeof ApplicationClientFields, typeof ApplicationClientPublicFields, ApplicationClientReferences> {
 
-  private constructor(input: EntityInput<ApplicationClientRowDTO>, isNew: boolean) {
-    super(ApplicationClientSchema, input, isNew, ApplicationClientPublicSchema)
+  private constructor(input: EntityInput<Resolved<z.input<typeof ApplicationClientFields>, ApplicationClientReferences>>, isNew: boolean) {
+    super(ApplicationClientFields, input, isNew, ApplicationClientPublicFields)
   }
 
   static fromDTO(row: ApplicationClientRowDTO & { version: number }): ApplicationClient {
     return new ApplicationClient(row, false)
   }
 
-  static register(props: ApplicationClientRegisterProps): ApplicationClient {
+  static register(props: {
+    application: ApplicationDTO,
+    name: string,
+    secretHash: string,
+    redirectUris: RedirectUri[],
+    postLogoutRedirectUris: RedirectUri[],
+    backchannelLogoutUri: RedirectUri | null,
+  }): ApplicationClient {
     const client = new ApplicationClient(props, true)
     client.trackEvent(new ApplicationClient_Created(client.data))
     return client
   }
 
-  /** Changes what is given; the same as before changes nothing, and nothing is told. */
-  update(changes: ApplicationClientUpdateProps): void {
-    this.change(Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)))
-    if (this.hasPendingChanges) {
+  /**
+   * Changes what is given; the same as before changes nothing, and nothing is told. What of a client can change; what is
+   * not given stays as it is.
+   */
+  update(
+    changes: Partial<Pick<z.output<typeof ApplicationClientFields>, 'name' | 'redirectUris' | 'postLogoutRedirectUris' | 'backchannelLogoutUri'>>,
+  ): void {
+    if (this.change(changes).length) {
       this.trackEvent(new ApplicationClient_Updated(this.data))
     }
   }

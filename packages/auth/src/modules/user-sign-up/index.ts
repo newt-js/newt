@@ -1,5 +1,2 @@
-export { SignUpClosed }              from './errors/sign-up-closed'
-export { UserSignUpNotFound }        from './errors/user-sign-up-not-found'
-export type { UserSignUp_Module }    from './user-sign-up.module'
-export type { UserSignUpDTO }        from './user-sign-up.schema'
-export type { UserSignUpRequestDTO } from './user-sign-up.schema'
+export type { UserSignUp_Created } from './events/user-sign-up-created'
+export type { UserSignUp_Module }  from './user-sign-up.module'

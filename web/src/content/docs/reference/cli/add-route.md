@@ -57,8 +57,7 @@ Next steps:
 
 ```ts title="src/contexts/work/modules/note/note.routes.ts"
   router.post('/notes/:id/archive', async request => {
-    const id = NoteId.from(request.params.id)
-    return Response.json(await notes.archive({ id }))
+    return Response.json(await notes.archive({ id: request.params.id }))
   })
 ```
 
@@ -95,8 +94,7 @@ Next steps:
 
 ```ts title="src/contexts/work/modules/note/note.routes.ts"
   deps.workspace.routes.one.post('/notes/:id/archive', async request => {
-    const id = NoteId.from(request.params.id)
-    return Response.json(await notes.archive({ id }))
+    return Response.json(await notes.archive({ id: request.params.id }))
   })
 ```
 

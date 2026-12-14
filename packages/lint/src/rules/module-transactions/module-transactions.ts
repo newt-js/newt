@@ -1,18 +1,16 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import { TSESTree }                               from '@typescript-eslint/utils'
+import { TSESLint } from '@typescript-eslint/utils'
+import { TSESTree } from '@typescript-eslint/utils'
+// --------------------------------------------------------
+import { isDotted } from '../../ast/ast'
+import { keyOf }    from '../../ast/ast'
+import { typesOf }  from '../../paths/paths'
 
 const NAME = 'transactions'
 
 /** `x.transactions`, `x['transactions']` or `{ transactions } = x`: the node whose type says what it is. */
 function accessed(node: TSESTree.MemberExpression | TSESTree.Property): TSESTree.Node | undefined {
-  if (node.type === 'MemberExpression') {
-    const named = !node.computed && node.property.type === 'Identifier' ? node.property.name : node.property.type === 'Literal' ? node.property.value : undefined
-    return named === NAME ? node : undefined
-  }
-  if (node.parent.type !== 'ObjectPattern') return undefined
-  const named = node.key.type === 'Identifier' ? node.key.name : node.key.type === 'Literal' ? node.key.value : undefined
-  return named === NAME ? node.value : undefined
+  if (node.type === 'MemberExpression') return isDotted(node, NAME) || (node.property.type === 'Literal' && node.property.value === NAME) ? node : undefined
+  return node.parent.type === 'ObjectPattern' && keyOf(node) === NAME ? node.value : undefined
 }
 
 /**
@@ -32,9 +30,7 @@ export const moduleTransactions: TSESLint.RuleModule<'own'> = {
     schema: [],
   },
   create(context) {
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    const { checker, map } = typesOf(context)
     const isTransactions = (node: TSESTree.Node) => {
       if (!checker || !map) return true
       const type = checker.getTypeAtLocation(map.get(node))

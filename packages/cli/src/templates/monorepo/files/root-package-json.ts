@@ -1,3 +1,5 @@
+import { dirname }               from 'node:path'
+// --------------------------------------------------------
 import { lintOverrides }         from '../../backend/files/package-json'
 import type { TemplateVersions } from '../../template-versions/template-versions'
 
@@ -19,4 +21,12 @@ export function rootPackageJson(name: string, pattern: string, versions: Templat
     },
     ...rootDependencies(versions),
   }
+}
+
+export const APPS_PATTERN = 'apps/*'
+
+/** The workspaces pattern that takes a folder of the root: every folder beside it, or itself right under the root. */
+export function workspacePattern(inRoot: string): string {
+  const parent = dirname(inRoot)
+  return parent === '.' ? inRoot : `${parent}/*`
 }

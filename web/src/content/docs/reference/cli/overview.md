@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends only; there is no command for a frontend app, which [may be built](/guides/app/#build-it-with-newts-packages) on `@newt-js/client` and `@newt-js/react`. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
+`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends, and the pages a context paints on the server (`newt add page`, `newt add region`, `newt add action`, `newt add dialog`, `newt add form`); there is no command for a frontend app, which [may be built](/guides/app/#build-it-with-newts-packages) on `@newt-js/client` and `@newt-js/react`. A context's site's app path serves its pages or an app, one or the other: `newt add page` refuses a context with an app there. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
 
 ## How to run it
 
@@ -36,31 +36,36 @@ These pages write `newt <command>` for short.
 | [`newt add use-case`](/reference/cli/add-use-case/) | Adds a use case to a module |
 | [`newt add route`](/reference/cli/add-route/) | Adds a route that calls a use case |
 | [`newt add event`](/reference/cli/add-event/) | Adds an event to a module |
-| [`newt add subscription`](/reference/cli/add-subscription/) | Runs a use case when an event happens |
-| [`newt add schedule`](/reference/cli/add-schedule/) | Runs a use case on a cron |
+| [`newt add worker`](/reference/cli/add-worker/) | Runs a use case when an event happens |
+| [`newt add task`](/reference/cli/add-task/) | Runs a use case on a cron |
 | [`newt add error`](/reference/cli/add-error/) | Adds an error with its HTTP status |
 | [`newt add value-object`](/reference/cli/add-value-object/) | Adds a value object, its error and its test |
 | [`newt add service`](/reference/cli/add-service/) | Adds a function that use cases share |
 | [`newt add deps`](/reference/cli/add-deps/) | Lets a module use another module of its context, or another context |
 | [`newt publish`](/reference/cli/publish/) | Lets other contexts reach a module |
+| [`newt add page`](/reference/cli/add-page/) | Adds a page to a context's pages, registered at its path; the first one makes the backend take pages |
+| [`newt add region`](/reference/cli/add-region/) | Adds a region to a page, painted again on its own at its GET |
+| [`newt add action`](/reference/cli/add-action/) | Adds an action to a page, its POST, which calls one use case |
+| [`newt add dialog`](/reference/cli/add-dialog/) | Adds a dialog to a page, and what opens it |
+| [`newt add form`](/reference/cli/add-form/) | Adds a form to a page, which sends one of its actions |
 
 ### What each command needs first
 
-Each arrow goes from what a command needs to that command. A new module already comes with some use cases (`create`, `get`…) and the event `created`, so `add route` and `add subscription` may not need `add use-case` or `add event` first.
+Each arrow goes from what a command needs to that command. A new module already comes with some use cases (`create`, `get`…) and the event `created`, so `add route` and `add worker` may not need `add use-case` or `add event` first.
 
 ```mermaid
 flowchart TD
   backend["Backend: init or add backend"] --> context["Context: add context"]
   context --> module["Module: add module"]
-  module --> pieces["add error, value-object, service, schedule"]
+  module --> pieces["add error, value-object, service, task"]
   module --> deps["add deps, with a second module"]
   module --> publish["publish"]
   publish --> deps
   module --> useCase["Use case: add use-case"]
   module --> event["Event: add event"]
   useCase --> route["add route"]
-  useCase --> subscription["add subscription"]
-  event --> subscription
+  useCase --> worker["add worker"]
+  event --> worker
 ```
 
 ## Global flags
@@ -82,7 +87,6 @@ A command lists each file it touched, then its warnings and its next steps:
 
 ```text
   created  src/contexts/chat/chat.context.ts
-  created  src/contexts/chat/chat.site.ts
   created  src/contexts/chat/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env

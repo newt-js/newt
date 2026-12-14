@@ -2,8 +2,8 @@ import { expect }                 from 'bun:test'
 import { test }                   from 'bun:test'
 import { z }                      from 'zod'
 // --------------------------------------------------------
-import { agentTool }              from '../../../../domain/agent/agent-tool/agent-tool'
 import type { AgentConversation } from '../../../../domain/agent/agent/agent'
+import { agentTool }              from '../../../../domain/agent/agent/agent'
 import { ScriptedAgent }          from './scripted-agent'
 
 const COUNT = agentTool({ name: 'count', description: 'Counts.', input: z.strictObject({}), run: async () => 3 })

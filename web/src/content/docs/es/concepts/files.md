@@ -20,24 +20,20 @@ Casi todos los ficheros son privados: adjuntos de tareas, documentos. El almacen
 
 ## Cómo recibe un contexto su almacenamiento
 
-El contexto abre su almacenamiento en su `open`, con `openData`, y se lo pasa a `ContextBase` como `storage`. Esto es lo que genera `newt init` para ficheros locales:
+El contexto abre su almacenamiento en su `open`, con `ContextBase.open`, que lo guarda como el `storage` de la base. Esto es lo que genera `newt init` para ficheros locales:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
-  place,
-})
-const base = new ContextBase({
+const base = await ContextBase.open({
   name: 'tasks',
   platform,
-  database,
-  storage,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 
-`files` es `localFiles()` de `@newt-js/core/files/local`, `s3Files()` de `@newt-js/core/files/s3` o `memoryFiles()` de `@newt-js/core/files/memory`, según cómo se creó el backend. `localFiles()` guarda los ficheros en `<CONTEXT>_FILES`, o en `data/files/<contexto>`, y los sirve en el router del contexto en `/files/*`. Sus enlaces empiezan por `PUBLIC_URL`, o por el host del contexto cuando tiene uno, seguido del prefijo del router. Cuando el backend se abre con `data: 'memory'`, cada uno de ellos da un `MemoryStorage` nuevo.
+`storage` es `localFiles()` de `@newt-js/core/files/local`, `s3Files()` de `@newt-js/core/files/s3` o `memoryFiles()` de `@newt-js/core/files/memory`, según cómo se creó el backend. `localFiles()` guarda los ficheros en `<CONTEXT>_FILES`, o en `data/files/<contexto>`, y los sirve en el router del contexto en `/files/*`. Sus enlaces empiezan por `PUBLIC_URL`, o por el host del contexto cuando tiene uno, seguido del prefijo del router. Cuando el backend se abre con `data: 'memory'`, cada uno de ellos da un `MemoryStorage` nuevo.
 
 `StorageOptions` tiene dos campos opcionales:
 
@@ -62,10 +58,9 @@ export class Task_Module extends Module {
   private constructor(
     base: ContextBase,
     private readonly repository: Task_Repository,
-    router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
-    super('task', base.useCaseRunner, deps)
+    super('task', base, deps)
     this.attachments = base.storage.private.in('task')
     // ...
   }
@@ -139,9 +134,9 @@ sequenceDiagram
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 @UseCase()
 async attachmentUploadStart(
-  input: TaskAttachmentUploadStartDTO,
+  input: TaskAttachmentUploadStartInput,
 ): Promise<UploadAddress> {
-  const { id, size } = TaskAttachmentUploadStartSchema.parse(input)
+  const { id, size } = TaskAttachmentUploadStartInput.parse(input)
   return this.attachments.uploadUrl(`${id}/report.pdf`, {
     expiresIn: 600,
     contentType: 'application/pdf',
@@ -209,9 +204,9 @@ Un fichero privado se lee con un enlace firmado que caduca:
 ```ts
 @UseCase()
 async attachmentDownloadUrl(
-  input: TaskAttachmentDownloadUrlDTO,
+  input: TaskAttachmentDownloadUrlInput,
 ): Promise<string> {
-  const { id } = TaskAttachmentDownloadUrlSchema.parse(input)
+  const { id } = TaskAttachmentDownloadUrlInput.parse(input)
   return this.attachments.signedUrl(`${id}/report.pdf`, {
     expiresIn: 300,
     contentType: 'application/pdf',

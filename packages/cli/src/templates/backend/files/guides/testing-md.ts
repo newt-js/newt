@@ -1,4 +1,4 @@
-import type { DatabaseKind } from '../../../stores/store-databases'
+import type { DatabaseKind } from '../../../stores/stores'
 import type { Stores }       from '../../../stores/stores'
 
 type TestDatabase = { open: string, close: string, note: string }
@@ -47,10 +47,10 @@ as functions:
 beforeEach(async () => {
 ${parts.testDatabaseOpen}
   context = testContext({ name: 'work', cluster: new MemoryCluster(), database })
-  router = new HttpRouter({ prefix: '/work/api', database })
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  const composed = Work_Context.initialize(context.base, router)
+  const composed = Work_Context.initialize(context.base)
   notes = composed['note']
   workspaces = composed['workspace']
 })
@@ -59,7 +59,8 @@ ${parts.testDatabaseClose}
 \`\`\`
 
 \`composed['note']\` reaches the module the context keeps in a private field. Test through use cases and routes,
-never through a repository.
+never through a repository. A module given something of outside (a client in memory in place of its own) is built by
+its test instead, with the modules it uses: of those, a test may import \`<m>.module.ts\`.
 
 ${parts.testDatabaseNote}
 
@@ -99,7 +100,7 @@ expect(response?.status).toBe(201)
 
 \`signedIn = false\` before a request tests who has not signed in: a private route answers 401.
 
-## Workers, flows and schedules
+## Workers, flows and tasks
 
 Jobs do not run on their own in a test. \`await context.settle()\` runs every job that is due, and those they make,
 until none is left:
@@ -113,7 +114,7 @@ expect(read.archivedAt).not.toBeNull()
 \`\`\`
 
 - \`context.clock\` stands still: \`context.clock.advance(ms)\` and \`context.clock.set(iso)\` move it.
-- A schedule: \`await context.base.schedules.tick()\`, advance the clock past its time, \`tick()\` again, then \`settle()\`.
+- A task: \`await context.base.schedules.tick()\`, advance the clock past its time, \`tick()\` again, then \`settle()\`.
 - A failed job is retried after 10 seconds, doubling: advance the clock and settle again, or pass
   \`worker: { backoffMs: 0 }\` to \`testContext\`.
 - \`context.email.sent\` holds the emails sent; none goes out.

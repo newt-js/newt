@@ -1,5 +1,10 @@
-import { defineEvent } from '@newt-js/core'
+import { DomainEvent } from '@newt-js/core'
 // --------------------------------------------------------
-import { UserSchema }  from '../user.schema'
+import { UserFields }  from '../user.fields'
 
-export const User_Created = defineEvent('user.created', UserSchema)
+export class User_Created extends DomainEvent<typeof UserFields> {
+
+  static readonly eventName = 'user.created'
+  static readonly schema = UserFields
+
+}

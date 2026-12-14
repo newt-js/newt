@@ -1,15 +1,18 @@
-import { mkdtempSync }    from 'node:fs'
+import { mkdirSync }      from 'node:fs'
 import { writeFileSync }  from 'node:fs'
-import { tmpdir }         from 'node:os'
 import { join }           from 'node:path'
 // --------------------------------------------------------
 import { asRule }         from '../../testing/testing'
+import { emptyFolder }    from '../../testing/testing'
 import { tester }         from '../../testing/testing'
 import { workerOneWrite } from './worker-one-write'
 
-// A module whose workers run `sendEmail` and `spend`, on disk: the rule reads its workers.ts beside it.
-const folder = mkdtempSync(join(tmpdir(), 'worker-one-write-'))
-writeFileSync(join(folder, 'link.workers.ts'), "links.on(deps.user.events.created, 'sendEmail', created => [created.id])\nlinks.on(links.events.used, \"spend\", used => [used.id])\n")
+// A module whose worker runs `sendEmail` and whose task runs `spend`, on disk: the rule reads their files' names.
+const folder = emptyFolder()
+mkdirSync(join(folder, 'workers'))
+mkdirSync(join(folder, 'tasks'))
+writeFileSync(join(folder, 'workers', 'link.send-email.on.user.created.ts'), '')
+writeFileSync(join(folder, 'tasks', 'link.spend.ts'), '')
 const LINK_MODULE = join(folder, 'link.module.ts')
 const OTHER_MODULE = join(folder, 'other.module.ts')
 const linkModule = (body: string, more = '') => `export class Link_Module extends Module {\n@UseCase()\nasync sendEmail(id: string) {\n${body}\n}\n${more}\n}`
@@ -40,7 +43,7 @@ tester.run('worker-one-write', asRule(workerOneWrite), {
     { code: linkModule('if (id) {\nawait this.repository.persist(a)\nsendEmail(a)\n}'), filename: LINK_MODULE, errors: [{ messageId: 'afterWrite' }] },
     // A write in a loop.
     { code: linkModule('for (const each of links) { await this.repository.persist(each) }'), filename: LINK_MODULE, errors: [{ messageId: 'inLoop' }] },
-    // The other use case the workers run, its name in double quotes.
+    // The use case its task runs.
     { code: `export class Link_Module extends Module {\n@UseCase()\nasync spend(id: string) {\nawait this.repository.persist(a)\nawait this.deps.user.verify(id)\n}\n}`, filename: LINK_MODULE, errors: [{ messageId: 'afterWrite', data: { useCase: 'spend' } }] },
   ],
 })

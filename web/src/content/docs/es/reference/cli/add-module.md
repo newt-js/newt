@@ -5,7 +5,7 @@ sidebar:
   order: 4
 ---
 
-`newt add module` añade un tipo de cosa a un contexto, como `task` en `tasks`. Escribe un módulo que ya funciona: una entidad, su schema, un repositorio, casos de uso para crear, leer, buscar y listar una página, rutas, una tabla y un test. El módulo nace sin publicar: solo pueden usarlo los módulos de su propio contexto.
+`newt add module` añade un tipo de cosa a un contexto, como `task` en `tasks`. Escribe un módulo que ya funciona: una entidad, sus campos y su contrato, un repositorio, casos de uso para crear, leer, buscar, listar una página y contar, rutas, una tabla y un test. El módulo nace sin publicar: solo pueden usarlo los módulos de su propio contexto.
 
 ## Uso
 
@@ -51,8 +51,9 @@ newt add module tasks/task
 ```
 
 ```text
-  created  src/contexts/tasks/modules/task/value-objects/task-id.ts
-  created  src/contexts/tasks/modules/task/task.schema.ts
+  created  src/contexts/tasks/modules/task/attributes/task-id.ts
+  created  src/contexts/tasks/modules/task/task.fields.ts
+  created  src/contexts/tasks/modules/task/task.contract.ts
   created  src/contexts/tasks/modules/task/events/task-created.ts
   created  src/contexts/tasks/modules/task/errors/task-not-found.ts
   created  src/contexts/tasks/modules/task/task.ts
@@ -76,7 +77,7 @@ Next steps:
 - `<contexto>.context.ts` recibe la línea que arranca el módulo en `initialize`, y lo guarda en un campo privado.
 - El primer módulo de un contexto borra `migrations/.gitkeep`.
 - `index.ts` es lo que otros módulos pueden importar de él: el tipo de su módulo, sus DTOs y sus errores.
-- Los casos de uso son `create`, `get`, `find` y `paginate`, y el evento `created` está en `eventsOf`.
+- Los casos de uso son `create`, `get`, `find`, `paginate` y `count`, y el evento `created` está en el campo `events` del módulo: `created: new DomainEventEmitter(this.bus, Task_Created)`.
 - Las rutas son `POST /<plural>`, `GET /<plural>` y `GET /<plural>/:id`, bajo `/<contexto>/api`. `register<Module>Routes` devuelve `{ one: router.group('/<plural>/:<module>Id') }`: el grupo del que cuelgan las rutas de los módulos que viven bajo una de sus entidades (mira [`newt add route`](/es/reference/cli/add-route/#bajo-la-ruta-de-otro-módulo)).
 - Ejecutar el comando otra vez para el mismo módulo se salta todos los ficheros.
 

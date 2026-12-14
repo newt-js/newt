@@ -1,43 +1,41 @@
 import { Entity }                       from '@newt-js/core'
 import type { EntityInput }             from '@newt-js/core'
 import type { Resolved }                from '@newt-js/core'
+import type { z }                       from 'zod'
 // --------------------------------------------------------
 import type { UserDTO }                 from '../user'
+import type { UserEmailLinkPurpose }    from './attributes/user-email-link-purpose'
 import { UserEmailLink_Created }        from './events/user-email-link-created'
 import { UserEmailLink_Updated }        from './events/user-email-link-updated'
-import type { UserEmailLinkFields }     from './user-email-link.schema'
-import { UserEmailLinkPublicSchema }    from './user-email-link.schema'
-import type { UserEmailLinkReferences } from './user-email-link.schema'
-import { UserEmailLinkSchema }          from './user-email-link.schema'
-import type { UserEmailLinkPurpose }    from './value-objects/user-email-link-purpose'
+import type { UserEmailLinkReferences } from './user-email-link.contract'
+import { UserEmailLinkFields }          from './user-email-link.fields'
+import { UserEmailLinkPublicFields }    from './user-email-link.fields'
 
 const HOUR_MS = 60 * 60 * 1000
 
 /** How long each works: who was given access, or signed up, has some days; who asked to reset its password is there, waiting for it. */
-const LIFETIME_MS: Record<UserEmailLinkPurpose, number> = { access: 3 * 24 * HOUR_MS, reset: HOUR_MS }
-
-export type UserEmailLinkCreateProps = {
-  user: UserDTO,
-  purpose: UserEmailLinkPurpose,
-  tokenHash: string,
-  now: Date,
-}
+const LIFETIME_MS: Record<UserEmailLinkPurpose['value'], number> = { access: 3 * 24 * HOUR_MS, reset: HOUR_MS }
 
 type UserEmailLinkRowDTO = Resolved<UserEmailLinkFields, UserEmailLinkReferences>
 
 export class UserEmailLink
-  extends Entity<typeof UserEmailLinkSchema, typeof UserEmailLinkPublicSchema, UserEmailLinkReferences> {
+  extends Entity<typeof UserEmailLinkFields, typeof UserEmailLinkPublicFields, UserEmailLinkReferences> {
 
-  private constructor(input: EntityInput<UserEmailLinkRowDTO>, isNew: boolean) {
-    super(UserEmailLinkSchema, input, isNew, UserEmailLinkPublicSchema)
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserEmailLinkFields>, UserEmailLinkReferences>>, isNew: boolean) {
+    super(UserEmailLinkFields, input, isNew, UserEmailLinkPublicFields)
   }
 
   static fromDTO(row: UserEmailLinkRowDTO & { version: number }): UserEmailLink {
     return new UserEmailLink(row, false)
   }
 
-  static create({ now, ...props }: UserEmailLinkCreateProps): UserEmailLink {
-    const expiresAt = new Date(now.getTime() + LIFETIME_MS[props.purpose]).toISOString()
+  static create({ now, ...props }: {
+    user: UserDTO,
+    purpose: UserEmailLinkPurpose,
+    tokenHash: string,
+    now: Date,
+  }): UserEmailLink {
+    const expiresAt = new Date(now.getTime() + LIFETIME_MS[props.purpose.value]).toISOString()
     const link = new UserEmailLink({ ...props, expiresAt, usedAt: null }, true)
     link.trackEvent(new UserEmailLink_Created(link.data))
     return link

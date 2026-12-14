@@ -19,8 +19,7 @@ Esta página recoge todo lo que configuras en un proyecto newt: sus ficheros, su
 | `src/index.ts` | `startBackend`: la plataforma, los contextos y el servidor. Ejecutado como `bun src/index.ts`, arranca el backend en `PORT`. |
 | `src/index.test.ts` | Arranca el backend entero en memoria y comprueba su salud. |
 | `src/contexts/contexts.ts` | `openContexts`: qué contextos abre el backend, cada uno después de los que usa. |
-| `src/contexts/<contexto>/<contexto>.context.ts` | El contexto: `open` abre sus datos con `openData` (su base de datos, sus ficheros y su email) y crea su `ContextBase`; `initialize` monta sus módulos. |
-| `src/contexts/<contexto>/<contexto>.site.ts` | Dónde responde el contexto: `siteOf('<contexto>')`. Mira [Sitios](/es/reference/http/#sitios). |
+| `src/contexts/<contexto>/<contexto>.context.ts` | El contexto: `open` dice dónde responde (`siteOf('<contexto>')`, mira [Sitios](/es/reference/http/#sitios)) y crea su `ContextBase` con `ContextBase.open`, que abre sus datos (su base de datos, sus ficheros y su email) y hace su router; `initialize` monta sus módulos. |
 | `src/contexts/<contexto>/migrations/` | Las migraciones del contexto. |
 | `src/test-database.ts` | La base de datos de un test de módulo: solo con Postgres o MySQL. Mira [Tests](#tests). |
 | `src/auth.ts` | Quién llama al backend: mira [Autenticación](/es/guides/authentication/). |
@@ -69,7 +68,7 @@ No quites estos overrides, aunque tu proyecto use otro TypeScript. El parser del
 
 `<CONTEXTO>` es el nombre del contexto en mayúsculas, con `-` como `_`: `tasks` da `TASKS`, `web-session` da `WEB_SESSION`. Qué variables tiene un proyecto depende de los `--db`, `--files` y `--cluster` que elegiste en [`newt init`](/es/reference/cli/init/).
 
-Cuando el backend arranca con `data: 'memory'` (sus tests), no lee ninguna variable de base de datos, ficheros ni clúster. Cada variable la lee el adaptador que un contexto abre en `openData` (`sqlite()`, `postgres()`, `localFiles()`, `s3Files()`, `smtpEmail()`…), o `siteOf` para el host de un contexto. Si falta una obligatoria, el arranque se detiene con `<NAME> is not set: see .env.example`.
+Cuando el backend arranca con `data: 'memory'` (sus tests), no lee ninguna variable de base de datos, ficheros ni clúster. Cada variable la lee el adaptador que un contexto abre en `ContextBase.open` (`sqlite()`, `postgres()`, `localFiles()`, `s3Files()`, `smtpEmail()`…), o `siteOf` para el host de un contexto. Si falta una obligatoria, el arranque se detiene con `<NAME> is not set: see .env.example`.
 
 ### Servidor
 
@@ -227,26 +226,23 @@ Las opciones de `serve` que usa el proyecto generado:
 |---|---|---|
 | `port` | El puerto. Obligatoria. | ninguno |
 | `development` | El modo de desarrollo de Bun: un error responde con su página entera, no con el JSON de newt. El `src/index.ts` generado lo activa con `bun run dev`. | `false` |
-| `health` | Responde a `GET /health-check` con `{ "status": "ok" }` (`503` y `"stopping"` mientras se detiene), y `GET /<contexto>/health-check` para cada contexto que sirve rutas. `false` lo apaga. | activado |
+| `health` | Responde a `GET /health-check` con `{ "status": "ok" }` (`503` y `"stopping"` mientras se detiene), y `GET /<contexto>/health-check` para cada contexto. `false` lo apaga. | activado |
 
 `serve` tiene más opciones (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `frontend`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `routes`). Mira [API HTTP](/es/reference/http/).
 
 ## Opciones de un contexto
 
-Cada contexto crea un `ContextBase` en el `open` de su `<contexto>.context.ts`, con los datos que le abrió `openData`:
+Cada contexto crea un `ContextBase` en el `open` de su `<contexto>.context.ts`, con [`ContextBase.open`](/es/reference/core/#contextbaseopen), que abre sus datos y hace su router:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
-  place,
-})
-const base = new ContextBase({
+const site = siteOf('tasks')
+const base = await ContextBase.open({
   name: 'tasks',
   platform,
-  database,
-  storage,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 
@@ -254,9 +250,14 @@ const base = new ContextBase({
 |---|---|---|
 | `name` | El nombre del contexto. Sin `:`. | ninguno |
 | `platform` | La plataforma compartida. | ninguno |
-| `database` | La base de datos del contexto, de `openData`. | ninguno |
-| `storage` | `{ private?, public? }`: dónde van sus ficheros, de `openData`. | ninguno |
-| `email` | Lo que envía sus emails, de `openData` cuando se le da `email: smtpEmail()`. | ninguno: enviar un email lanza un error |
+| `place` | `'configured'`, donde diga `.env`, o `'memory'`, como quieren los tests. | ninguno |
+| `site` | Dónde responde: `{ host?, subdomains?, app, api }`. Su router está en `site.api`, en `site.host`. | `/<contexto>` y `/<contexto>/api`, en cualquier host |
+| `apps` | Sus apps, cada una `{ path, app }`: `app` es la carpeta donde se construyó, o la dirección de su servidor de desarrollo, en `path` bajo el camino de app de su sitio. Mira [Servir una app](/es/guides/app/). | ninguna |
+| `files` | Sus carpetas servidas tal cual, cada una `{ path, folder }` bajo el camino de app de su sitio. Mira [Ficheros tal cual](/es/guides/app/#ficheros-tal-cual). | ninguno |
+| `routes` | Las opciones de todas sus rutas: `cors`, `public`… | ninguna |
+| `database` | `{ adapter, migrations }`: el adaptador de su base de datos (`sqlite()`, `postgres()`, `mysql()`) y la carpeta de sus migraciones. | ninguno |
+| `storage` | Dónde se guardan sus ficheros: `localFiles()` o `s3Files()`. | ninguno |
+| `email` | Lo que envía sus emails: `smtpEmail()`. | ninguno: enviar un email lanza un error |
 | `clock` | El reloj del que lee la hora. | el reloj del sistema |
 | `worker` | Los ajustes del worker: `concurrency`, `pollMs`, `leaseMs`, `backoffMs`, `maxBackoffMs`, `keepDoneMs`, `seenEveryMs`, `orphansCheckEveryMs`. | mira [@newt-js/core](/es/reference/core/) |
 | `writeRule` | `'off'`, `'warn'` o `'error'`: qué pasa cuando un caso de uso escribe en otro módulo fuera de un worker, o guarda dos módulos en una transacción. | `'error'` |

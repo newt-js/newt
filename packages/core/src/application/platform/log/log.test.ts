@@ -8,13 +8,16 @@ import { test }          from 'bun:test'
 import type { Clock }    from '../../../domain/clock/clock'
 import { UseCaseRunner } from '../../../domain/use-case/use-case-runner/use-case-runner'
 import { MemoryCluster } from '../../cluster/memory-cluster/memory-cluster'
-import { ConsoleLogger } from '../../logs/console-logger/console-logger'
-import type { LogLine }  from '../../logs/log-line'
-import { observedBy }    from '../observed-by/observed-by'
+import { platformScope } from '../platform-scope/platform-scope'
 import { Platform }      from '../platform/platform'
-import { setLogger }     from '../set-logger/set-logger'
-import { unscopedLogs }  from '../unscoped-logs/unscoped-logs'
+import { observedBy }    from '../platform/platform'
+import { ConsoleLogger } from './log'
+import type { LogLine }  from './log'
+import { captureLines }  from './log'
+import { linesOf }       from './log'
 import { log }           from './log'
+import { setLogger }     from './log'
+import { unscopedLogs }  from './log'
 
 let previous = unscopedLogs.logger
 
@@ -101,6 +104,7 @@ describe('log', () => {
   })
 
   test('with no logger set, they are on the console', () => {
+    expect(previous).toBeInstanceOf(ConsoleLogger)
     setLogger(new ConsoleLogger())
     const warn = spyOn(console, 'warn').mockImplementation(() => {})
     try {
@@ -142,5 +146,70 @@ describe('log', () => {
     } finally {
       error.mockRestore()
     }
+  })
+})
+
+const line = (fields: Partial<LogLine>): LogLine => ({ at: '2026-01-01T00:00:00.000Z', level: 'info', message: 'placed', fields: {}, context: null, ...fields })
+
+describe('ConsoleLogger', () => {
+  const spiesOf = () => ({ log: spyOn(console, 'log'), warn: spyOn(console, 'warn'), error: spyOn(console, 'error') })
+  let spies: ReturnType<typeof spiesOf>
+
+  beforeEach(() => {
+    spies = spiesOf()
+  })
+
+  afterEach(() => {
+    for (const spy of Object.values(spies)) spy.mockRestore()
+  })
+
+  test('writes a line with its time and level first, its context in brackets, and its fields after', () => {
+    spies.log.mockImplementation(() => {})
+    new ConsoleLogger().write(line({ context: 'shop', fields: { orderId: 'o-1' } }))
+    expect(spies.log).toHaveBeenCalledWith('2026-01-01T00:00:00.000Z INFO [shop] placed', { orderId: 'o-1' })
+  })
+
+  test('says nothing of the fields or the context a line has none of', () => {
+    spies.log.mockImplementation(() => {})
+    new ConsoleLogger().write(line({}))
+    expect(spies.log).toHaveBeenCalledWith('2026-01-01T00:00:00.000Z INFO placed')
+  })
+
+  test('writes warnings and errors where the console keeps them', () => {
+    spies.warn.mockImplementation(() => {})
+    spies.error.mockImplementation(() => {})
+    const logger = new ConsoleLogger()
+    logger.write(line({ level: 'warn', message: 'odd' }))
+    logger.write(line({ level: 'error', message: 'broke' }))
+    expect(spies.warn).toHaveBeenCalledWith('2026-01-01T00:00:00.000Z WARN odd')
+    expect(spies.error).toHaveBeenCalledWith('2026-01-01T00:00:00.000Z ERROR broke')
+  })
+
+  test('writes debug lines only when asked', () => {
+    spies.log.mockImplementation(() => {})
+    new ConsoleLogger().write(line({ level: 'debug' }))
+    expect(spies.log).not.toHaveBeenCalled()
+    new ConsoleLogger({ debug: true }).write(line({ level: 'debug' }))
+    expect(spies.log).toHaveBeenCalledWith('2026-01-01T00:00:00.000Z DEBUG placed')
+  })
+})
+
+describe('captureLines', () => {
+  test('keeps the lines instead of writing them, until it puts the logger back', () => {
+    const platform = new Platform({ cluster: new MemoryCluster(), logger: { write: () => {} } })
+    const before = platform.logger
+    const captured = captureLines(platform)
+
+    platformScope.run(platform, () => log.warn('odd'))
+    captured.restore()
+
+    expect(captured.said('warn')).toEqual(['odd'])
+    expect(platform.logger).toBe(before)
+  })
+
+  test('linesOf gives the lines while a function runs', async () => {
+    const lines = await linesOf(() => log.info('inside'))
+
+    expect(lines.map(line => line.message)).toEqual(['inside'])
   })
 })

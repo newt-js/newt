@@ -53,7 +53,7 @@ Every route is private: without a session it answers 401. A route anyone may cal
 writes also takes a rate limit, defined from the context's base, which the module hands its routes function:
 
 \`\`\`ts
-// note.module.ts: this.routes = registerNoteRoutes(router, this, base.rateLimits)
+// note.module.ts: this.routes = registerNoteRoutes(base.router, this, base.rateLimits)
 const tries = rateLimits.define('note.shares', { limit: 20, windowMs: 60_000 })
 router.post('/shared-notes', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } })
 \`\`\`
@@ -88,9 +88,9 @@ Who may enter a path and everything under it (a workspace, only its members) is 
 
 \`\`\`ts
 // work.context.ts
-const workspace = Workspace_Module.initialize(base, router)
-const member = WorkspaceMember_Module.initialize(base, router, { workspace })
-router.guard('/workspaces/:workspaceId', async request => {
+const workspace = Workspace_Module.initialize(base)
+const member = WorkspaceMember_Module.initialize(base, { workspace })
+base.router.guard('/workspaces/:workspaceId', async request => {
   await member.current(request.params.workspaceId)
 })
 \`\`\`
@@ -133,10 +133,10 @@ each use case has to remember.
    })
    \`\`\`
 
-4. Its use cases take no \`workspaceId\`: they read it with \`currentWorkspaceId()\`, and brand it with the module's own
-   value object before handing it to another module: \`WorkspaceId.from(currentWorkspaceId())\`.
+4. Its use cases take no \`workspaceId\`: they read it with \`currentWorkspaceId()\`, and check it with the module's own
+   value object: \`new WorkspaceId(currentWorkspaceId())\`.
 
-- Workers and schedules run in no scope: a subscription enters the one its event says, with \`workspaceScope.run\`.
+- Workers and tasks run in no scope: a worker enters the one its event says, with \`workspaceScope.run\`.
   A flow carries every scope it was deferred in.
 - A read across accounts says so (the workspaces I am in): \`find(criteria, { everyScope: true })\`.
 - \`scope: 'none'\` is for rows of no account, or found from outside it (an invitation, by its link).

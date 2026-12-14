@@ -1,8 +1,10 @@
-import { defineEvent }               from '@newt-js/core'
+import { DomainEvent }               from '@newt-js/core'
 // --------------------------------------------------------
-import { SignInSessionPublicSchema } from '../sign-in-session.schema'
+import { SignInSessionPublicFields } from '../sign-in-session.fields'
 
-export const SignInSession_Created = defineEvent(
-  'signInSession.created',
-  SignInSessionPublicSchema,
-)
+export class SignInSession_Created extends DomainEvent<typeof SignInSessionPublicFields> {
+
+  static readonly eventName = 'signInSession.created'
+  static readonly schema = SignInSessionPublicFields
+
+}

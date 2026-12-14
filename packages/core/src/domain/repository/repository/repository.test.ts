@@ -4,27 +4,28 @@ import { test }                   from 'bun:test'
 import { z }                      from 'zod'
 // --------------------------------------------------------
 import { MemoryTransactions }     from '../../../adapters/database/memory/memory-transactions/memory-transactions'
-import { clockScope }             from '../../clock/clock-scope/clock-scope'
+import { clockScope }             from '../../clock/clock'
 import type { Criteria }          from '../../criteria/criteria/criteria'
 import { matches }                from '../../criteria/matches/matches'
-import type { EntityInput }       from '../../entity/entity-input'
+import { SaveRolledBack }         from '../../entity/entity-error/entity-error'
 import { Entity }                 from '../../entity/entity/entity'
-import { SaveRolledBack }         from '../../entity/errors/save-rolled-back/save-rolled-back'
-import { forRepository }          from '../../entity/for-repository/for-repository'
-import { ConcurrencyConflict }    from '../../errors/concurrency-conflict/concurrency-conflict'
-import { StaleVersion }           from '../../errors/stale-version/stale-version'
-import type { DomainEvent }       from '../../events/event/domain-event'
+import type { EntityInput }       from '../../entity/entity/entity'
+import { forRepository }          from '../../entity/entity/entity'
+import { ConcurrencyConflict }    from '../../errors/errors'
+import { StaleVersion }           from '../../errors/errors'
+import type { EventRecord }       from '../../events/event/event-record'
 import { UseCaseRunner }          from '../../use-case/use-case-runner/use-case-runner'
-import type { FindOptions }       from '../records/find-options'
-import type { NewRow }            from '../records/new-row'
-import type { Records }           from '../records/records'
-import type { RepositoryDeps }    from '../repository-deps'
-import type { RepositoryOptions } from '../repository-options'
-import type { SaveHooks }         from '../save-hooks'
-import type { SaveInProgress }    from '../transactions/save-in-progress'
-import { TransactionSpoiled }     from '../transactions/transaction-spoiled/transaction-spoiled'
+import type { SaveHooks }         from '../base-repository/base-repository'
+import type { FindOptions }       from '../records'
+import type { NewRow }            from '../records'
+import type { Records }           from '../records'
+import type { StoredRow }         from '../records'
+import type { SaveInProgress }    from '../transactions/transactions'
+import { TransactionSpoiled }     from '../transactions/transactions'
 import type { Transactions }      from '../transactions/transactions'
 import { Repository }             from './repository'
+import type { RepositoryDeps }    from './repository'
+import type { RepositoryOptions } from './repository'
 
 const ThingSchema = z.object({ id: z.string(), name: z.string(), createdAt: z.string().default(''), updatedAt: z.string().default('') })
 type ThingDTO = z.infer<typeof ThingSchema>
@@ -111,8 +112,9 @@ async function world(options: RepositoryOptions<ThingRow> = { scope: 'none' }, r
 
   let refuseWrites = false
   const deps: RepositoryDeps = {
+    database: { records: <Row extends StoredRow>() => records as unknown as Records<Row> },
     transactions,
-    bus: { publish: (event: DomainEvent) => void log.push(`publish ${event.name}`) },
+    bus: { publish: (event: EventRecord) => void log.push(`publish ${event.name}`) },
     useCaseRunner: {
       checkWriteRule: () => {
         log.push('checkWrite')
@@ -159,7 +161,7 @@ async function world(options: RepositoryOptions<ThingRow> = { scope: 'none' }, r
     log,
     updates,
     transactions,
-    repo: new Things(deps, records, options),
+    repo: new Things(deps, 'things', options),
     failNextWrite: () => {
       failNextWrite = true
     },

@@ -1,20 +1,14 @@
 import type { ContextBase }               from '@newt-js/core/application'
 import type { HttpRouter }                from '@newt-js/core/http'
 import { clearSessionCookie }             from '@newt-js/core/http'
-import { requestHost }                    from '@newt-js/core/http'
 import { toOauthErrorResponse }           from '@newt-js/core/http'
 // --------------------------------------------------------
+import { SECURE_COOKIES }                 from '../../http'
+import { basicCredentials }               from '../../http'
+import { hostOf }                         from '../../http'
 import type { SignInSession_Module }      from '../sign-in-session'
 import { MalformedOauthRequest }          from './errors/malformed-oauth-request'
 import type { OauthAuthorization_Module } from './oauth-authorization.module'
-
-/** Secure unless `.env` says otherwise, as the cookies of sessions are set. */
-const SECURE = Bun.env.AUTH_COOKIE_SECURE !== 'false'
-
-/** The host a request came to, which says the application. */
-export function hostOf(request: Request): string {
-  return requestHost(request) ?? new URL(request.url).host
-}
 
 /** The OAuth error of each of this module's errors; any other, `invalid_request`. */
 const OAUTH_ERRORS = {
@@ -26,23 +20,15 @@ const OAUTH_ERRORS = {
 
 /** A client's id and secret: in a Basic header (client_secret_basic), or else in the form (client_secret_post). */
 function clientCredentialsOf(request: Request, form: Record<string, string>): { clientId: string, clientSecret: string } {
-  const [scheme, encoded = ''] = (request.headers.get('authorization') ?? '').split(' ')
-  if (scheme?.toLowerCase() !== 'basic') {
+  const basic = basicCredentials(request)
+  if (basic === null) {
     return { clientId: form.client_id ?? '', clientSecret: form.client_secret ?? '' }
   }
   // One way to prove itself per request (RFC 6749 §2.3).
   if (form.client_secret !== undefined) {
     throw new MalformedOauthRequest()
   }
-  const decoded = Buffer.from(encoded, 'base64').toString()
-  const colon = decoded.indexOf(':')
-  // Each half is form-urlencoded first (RFC 6749 §2.3.1).
-  const unescape = (text: string) => decodeURIComponent(text.replaceAll('+', ' '))
-  try {
-    return { clientId: unescape(decoded.slice(0, colon)), clientSecret: unescape(decoded.slice(colon + 1)) }
-  } catch {
-    return { clientId: '', clientSecret: '' }
-  }
+  return basic
 }
 
 /** Parameters by name; one that comes twice is refused, as OAuth says (RFC 6749 §3.1). */
@@ -68,22 +54,15 @@ async function formOf(request: Request): Promise<Record<string, string>> {
   return singleParams((await request.formData()).entries())
 }
 
-/** An OAuth error; a client that failed to prove itself is told how to (RFC 6749 §5.2). */
-function oauthErrorOf(error: unknown): Response {
-  const response = toOauthErrorResponse(error, 'invalid_request', OAUTH_ERRORS)
-  if (response.status === 401) {
-    response.headers.set('www-authenticate', 'Basic realm="auth"')
+/** OAuth errors by these codes; a caller that failed to prove itself is told how to (RFC 6749 §5.2, RFC 6750 §3). */
+function oauthErrorsOf(codes: Record<string, string>, challenge: string): (error: unknown) => Response {
+  return error => {
+    const response = toOauthErrorResponse(error, 'invalid_request', codes)
+    if (response.status === 401) {
+      response.headers.set('www-authenticate', challenge)
+    }
+    return response
   }
-  return response
-}
-
-/** An error of a bearer token, as RFC 6750 §3 tells it. */
-function bearerErrorOf(error: unknown): Response {
-  const response = toOauthErrorResponse(error, 'invalid_request', { 'oauthAuthorization.invalid_token': 'invalid_token' })
-  if (response.status === 401) {
-    response.headers.set('www-authenticate', 'Bearer error="invalid_token"')
-  }
-  return response
 }
 
 /** OpenID's endpoints: public, since they are how one signs in. */
@@ -108,7 +87,7 @@ export function registerOauthAuthorizationRoutes(
     const form = await formOf(request)
     const exchanged = await oauthAuthorizations.exchange({ host: hostOf(request), ...clientCredentialsOf(request, form), form })
     return Response.json(exchanged, { headers: { 'cache-control': 'no-store', 'pragma': 'no-cache' } })
-  }, { public: true, crossOrigin: true, rateLimit: { limit: tokens, by: 'ip' }, onError: oauthErrorOf })
+  }, { public: true, crossOrigin: true, rateLimit: { limit: tokens, by: 'ip' }, onError: oauthErrorsOf(OAUTH_ERRORS, 'Basic realm="auth"') })
   // OpenID's UserInfo, by GET or POST, with the access token as a bearer (RFC 6750).
   const userInfo = async (request: Request) => {
     const [scheme, accessToken = ''] = (request.headers.get('authorization') ?? '').split(' ')
@@ -116,7 +95,7 @@ export function registerOauthAuthorizationRoutes(
     return Response.json(told, { headers: { 'cache-control': 'no-store' } })
   }
   const userInfos = rateLimits.define('oauthAuthorization.userInfos', { limit: 60, windowMs: 60_000 })
-  const userInfoOptions = { public: true, crossOrigin: true, rateLimit: { limit: userInfos, by: 'ip' as const }, onError: bearerErrorOf }
+  const userInfoOptions = { public: true, crossOrigin: true, rateLimit: { limit: userInfos, by: 'ip' as const }, onError: oauthErrorsOf({ 'oauthAuthorization.invalid_token': 'invalid_token' }, 'Bearer error="invalid_token"') }
   router.get('/oauth-authorizations/userinfo', userInfo, userInfoOptions)
   router.post('/oauth-authorizations/userinfo', userInfo, userInfoOptions)
   // OpenID's RP-Initiated Logout: this module checks where to go back, and the session is ended by its own module.
@@ -126,7 +105,7 @@ export function registerOauthAuthorizationRoutes(
     const cookies = Object.fromEntries(request.cookies.entries())
     const { endedCookie } = await signInSessions.endCurrent({ cookies, applicationSlug, userId })
     if (endedCookie !== null) {
-      clearSessionCookie(request, endedCookie, { secure: SECURE })
+      clearSessionCookie(request, endedCookie, { secure: SECURE_COOKIES })
     }
     if (redirectTo === null) {
       return Response.json({ signedOut: true }, { headers: { 'cache-control': 'no-store' } })

@@ -1,15 +1,28 @@
-import { z }                 from 'zod'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { defineValueObject } from '../define-value-object'
-import { InvalidUuid }       from './invalid-uuid/invalid-uuid'
-import { uuidV7 }            from './uuid-v7/uuid-v7'
+import { ValidationError } from '../../errors/errors'
+import { Text }            from '../text/text'
+import { uuidV7 }          from './uuid-v7/uuid-v7'
 
-export function uuidFactory<const Name extends string>(name: Name) {
-  const schema = z.uuidv7().brand<Name>() as unknown as z.ZodType<Uuid<Name>, string>
-  return defineValueObject(schema, () => new InvalidUuid(name), {
-    generate: (): Uuid<Name> => uuidV7() as Uuid<Name>,
-  })
+export class InvalidUuid extends ValidationError<{ type: string }> {
+  readonly code = 'invalid_uuid'
+  constructor(type: string) {
+    super(`That is not a valid ${type}`, { type })
+  }
 }
 
-export type Uuid<Name extends string> = string & z.$brand<Name>
-export const Uuid = uuidFactory('Uuid')
+/** A UUID v7, the id an entity is given: each module's id extends it, `class OrderId extends Uuid`. */
+export class Uuid extends Text {
+
+  static override readonly rules: z.ZodType<string, string> = z.uuidv7()
+
+  static override invalid(): InvalidUuid {
+    return new InvalidUuid(this.name)
+  }
+
+  /** A new one, of the class it is called on: `OrderId.generate()`. */
+  static generate<C extends new(value: string) => Uuid>(this: C): InstanceType<C> {
+    return new this(uuidV7()) as InstanceType<C>
+  }
+
+}

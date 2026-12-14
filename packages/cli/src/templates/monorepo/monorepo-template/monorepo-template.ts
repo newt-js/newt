@@ -1,7 +1,7 @@
 import { basename }               from 'node:path'
 import { join }                   from 'node:path'
 // --------------------------------------------------------
-import type { FileChange }        from '../../../commands/command'
+import type { FileChange }        from '../../../changes/apply-change/apply-change'
 import { backendTemplate }        from '../../backend/backend-template/backend-template'
 import { BUN_INIT_INDEX_TS }      from '../../backend/bun-init/bun-init'
 import { BUN_INIT_TSCONFIG_JSON } from '../../backend/bun-init/bun-init'
@@ -10,9 +10,9 @@ import type { Stores }            from '../../stores/stores'
 import type { TemplateVersions }  from '../../template-versions/template-versions'
 import { ROOT_AGENTS_BLOCK }      from '../files/root-agents-md'
 import { ROOT_AGENTS_REST }       from '../files/root-agents-md'
+import { APPS_PATTERN }           from '../files/root-package-json'
 import { rootPackageJson }        from '../files/root-package-json'
-import { APPS_PATTERN }           from '../workspace-pattern/workspace-pattern'
-import { workspacePattern }       from '../workspace-pattern/workspace-pattern'
+import { workspacePattern }       from '../files/root-package-json'
 
 export type MonorepoTemplateOptions = { folder: string, name: string, backend: string | undefined, port: number, stores: Stores, versions: TemplateVersions }
 

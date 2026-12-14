@@ -1,4 +1,3 @@
-export { UserPasswordResetNotFound }       from './errors/user-password-reset-not-found'
-export type { UserPasswordReset_Module }   from './user-password-reset.module'
-export type { UserPasswordResetCreateDTO } from './user-password-reset.schema'
-export type { UserPasswordResetDTO }       from './user-password-reset.schema'
+export type { UserPasswordReset_Created }    from './events/user-password-reset-created'
+export type { UserPasswordResetCreateInput } from './user-password-reset.contract'
+export type { UserPasswordReset_Module }     from './user-password-reset.module'

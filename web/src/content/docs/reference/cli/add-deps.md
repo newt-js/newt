@@ -57,10 +57,9 @@ export type Task_Deps = {
 ```ts title="src/contexts/tasks/tasks.context.ts"
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
   ): Tasks_Context {
-    const project = Project_Module.initialize(base, router)
-    const task = Task_Module.initialize(base, router, {
+    const project = Project_Module.initialize(base)
+    const task = Task_Module.initialize(base, {
       project,
     })
     return new Tasks_Context(base, { task, project })
@@ -99,7 +98,7 @@ Next steps:
 ```ts title="src/contexts/contexts.ts"
   const auth = await Auth_Context.open(platform, place)
   const tasks = await Tasks_Context.open(platform, place, {
-    auth: auth.context,
+    auth,
   })
 ```
 

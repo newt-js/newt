@@ -1,20 +1,23 @@
 import { describe }            from 'bun:test'
 import { expect }              from 'bun:test'
 import { test }                from 'bun:test'
+import { z }                   from 'zod'
 // --------------------------------------------------------
-import { EventId }             from '../../value-objects/event-id/event-id'
-import type { EventBus }       from '../bus/event-bus'
-import type { EventHandler }   from '../bus/event-handler'
-import type { DomainEvent }    from '../event/domain-event'
-import type { PublishedEvent } from '../event/published-event'
-import type { EventSource }    from '../subscription/event-source'
-import type { HandlerQueue }   from '../subscription/subscription'
-import type { Subscription }   from '../subscription/subscription'
+import type { EventBus }       from '../event-bus'
+import type { EventHandler }   from '../event-bus'
+import type { EventSource }    from '../event-bus'
+import type { HandlerQueue }   from '../event-bus'
+import type { Subscription }   from '../event-bus'
+import type { EventRecord }    from '../event/event-record'
+import type { PublishedEvent } from '../event/event-record'
 import { DomainEventEmitter }  from './domain-event-emitter'
+import { EVENT_EMITTER_BRAND } from './domain-event-emitter'
+import { isEventEmitter }      from './domain-event-emitter'
 
-class Placed implements DomainEvent<{ id: string }> {
+class Placed implements EventRecord<{ id: string }> {
   static readonly eventName = 'order.placed'
-  readonly id = 'e1' as EventId
+  static readonly schema = z.object({ id: z.string() })
+  readonly id = 'e1'
   readonly actor = null
   readonly name = Placed.eventName
   readonly occurredAt = ''
@@ -74,7 +77,7 @@ describe('DomainEventEmitter.subscribe', () => {
     placed.subscribe((_, meta) => seen.push(meta), { strategy: 'fire-and-forget' })
     placed.subscribe((_, meta) => seen.push(meta), { strategy: 'handler', queue: 'notification.orderPlaced_on_order.placed' })
     for (const { handler } of subscriptions) {
-      await handler({ id: 'e7' as EventId, name: 'order.placed', payload: { id: 'o1' }, occurredAt: '2026-01-01T00:00:00.000Z', actor: 'u1' })
+      await handler({ id: 'e7', name: 'order.placed', payload: { id: 'o1' }, occurredAt: '2026-01-01T00:00:00.000Z', actor: 'u1' })
     }
     for (const { handler } of subscriptions) {
       await handler({ id: 'e8', name: 'order.placed', payload: { id: 'o2' }, occurredAt: '2026-01-01T00:00:00.000Z' } as unknown as PublishedEvent)
@@ -130,9 +133,10 @@ describe('DomainEventEmitter.subscribe, when', () => {
 
   test('a type guard narrows what the handler gets', async () => {
     type Line = { sku: string, giftNote: string | null }
-    class Added implements DomainEvent<Line> {
+    class Added implements EventRecord<Line> {
       static readonly eventName = 'cart.added'
-      readonly id = 'e1' as EventId
+      static readonly schema = z.object({ sku: z.string(), giftNote: z.string().nullable() })
+      readonly id = 'e1'
       readonly actor = null
       readonly name = Added.eventName
       readonly occurredAt = ''
@@ -193,20 +197,22 @@ describe('DomainEventEmitter.subscribe, further', () => {
 describe('a payload', () => {
   test('is JSON, as a handler gets it back from its stored job: a Date is not', () => {
     // @ts-expect-error a Date would reach a `handler` as a string
-    class Due implements DomainEvent<{ dueAt: Date }> {
+    class Due implements EventRecord<{ dueAt: Date }> {
       static readonly eventName = 'invoice.due'
+      static readonly schema = z.object({ dueAt: z.date() })
       readonly name = Due.eventName
       readonly occurredAt = ''
       constructor(readonly payload: { dueAt: Date }) {}
     }
-    class DueOn implements DomainEvent<{ dueAt: string, paidAt?: string }> {
+    class DueOn implements EventRecord<{ dueAt: string, paidAt?: string }> {
       static readonly eventName = 'invoice.due'
+      static readonly schema = z.object({ dueAt: z.string(), paidAt: z.string().optional() })
       readonly name = DueOn.eventName
       readonly occurredAt = ''
       constructor(readonly payload: { dueAt: string, paidAt?: string }) {}
     }
 
-    expect(new DomainEventEmitter(recordingBus().bus, DueOn).name).toBe(Due.eventName)
+    expect(DueOn.eventName).toBe(Due.eventName)
   })
 })
 
@@ -221,5 +227,18 @@ describe('an EventSource', () => {
     placed.subscribe(() => {}, { strategy: 'fire-and-forget' })
     expect(subscriptions).toHaveLength(1)
     expect([standIn, other]).toHaveLength(2)
+  })
+})
+
+describe('isEventEmitter', () => {
+  test('sees the brand, whichever copy of the framework made it', () => {
+    expect(isEventEmitter({ name: 'order.placed', [EVENT_EMITTER_BRAND]: true })).toBe(true)
+    expect(isEventEmitter({ name: 'order.placed', [Symbol.for('@newt-js/core/event-emitter')]: true })).toBe(true)
+  })
+
+  test('is false for anything without it', () => {
+    expect(isEventEmitter({ name: 'order.placed' })).toBe(false)
+    expect(isEventEmitter(null)).toBe(false)
+    expect(isEventEmitter('order.placed')).toBe(false)
   })
 })

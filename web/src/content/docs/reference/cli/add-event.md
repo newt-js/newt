@@ -49,19 +49,24 @@ Next steps:
 ```
 
 ```ts title="src/contexts/tasks/modules/task/events/task-completed.ts"
-import { defineEvent } from '@newt-js/core'
+import { DomainEvent } from '@newt-js/core'
 // --------------------------------------------------------
-import { TaskSchema }  from '../task.schema'
+import { TaskFields }  from '../task.fields'
 
-export const Task_Completed = defineEvent('task.completed', TaskSchema)
+export class Task_Completed extends DomainEvent<typeof TaskFields> {
+
+  static readonly eventName = 'task.completed'
+  static readonly schema = TaskFields
+
+}
 ```
 
-The event carries the whole entity, as `TaskSchema` says. If the module has no `TaskSchema` in `<module>.schema.ts`, the event's schema is `z.object({ id: z.string() })` instead.
+The event carries the whole entity, as `TaskFields` says. If the module has no `TaskFields` in `<module>.fields.ts`, the event's schema is `z.object({ id: z.string() })` instead.
 
 ## Next steps
 
 - Emit it from a method of the entity, with the entity's data: `this.trackEvent(new Task_Completed(this.data))`. The module's `create` does the same for `created`: `task.trackEvent(new Task_Created(task.data))`.
-- newt adds it to `eventsOf` in `<module>.module.ts`, as `completed: Task_Completed`, so other modules can subscribe.
+- newt adds it to the module's `events` in `<module>.module.ts`, as `completed: new DomainEventEmitter(this.bus, Task_Completed)`, so other modules can subscribe.
 
 ## Errors
 

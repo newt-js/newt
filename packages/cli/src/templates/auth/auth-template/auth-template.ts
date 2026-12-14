@@ -1,16 +1,13 @@
 import { join }                  from 'node:path'
 // --------------------------------------------------------
-import type { FileChange }       from '../../../commands/command'
-import { contextNames }          from '../../../names/context-names/context-names'
-import { CONTEXTS_FOLDER }       from '../../../project/backend-contexts/backend-contexts'
-import { openingLines }          from '../../context/context-template/context-template'
+import type { FileChange }       from '../../../changes/apply-change/apply-change'
+import { contextNames }          from '../../../names/names'
+import { CONTEXTS_FOLDER }       from '../../../project/project'
+import { openedInContextsTs }    from '../../context/context-template/context-template'
 import type { TemplateVersions } from '../../template-versions/template-versions'
 import { AUTH_CONTEXT_TS }       from '../files/auth-context-ts'
-import { AUTH_SITE_TS }          from '../files/auth-site-ts'
 
 export const AUTH = contextNames('auth')
-
-const RETURN_CONTEXTS = '  return ['
 
 /** 32 random bytes in base64url: what auth encrypts the keys it signs tokens with by. */
 const signingKeysSecret = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
@@ -35,18 +32,9 @@ export function authTemplate({ backend, versions }: AuthTemplateOptions): FileCh
   const folder = at(join(CONTEXTS_FOLDER, AUTH.folder))
   return [
     { action: 'create', path: join(folder, 'auth.context.ts'), content: AUTH_CONTEXT_TS },
-    { action: 'create', path: join(folder, 'auth.site.ts'), content: AUTH_SITE_TS },
     { action: 'complete-json', path: at('package.json'), values: { dependencies: { '@newt-js/auth': versions.newt } } },
     { action: 'complete-env', path: at('.env'), variables: authEnv(false) },
     { action: 'complete-env', path: at('.env.example'), variables: authEnv(true) },
-    {
-      action: 'insert-lines',
-      path: at('src/contexts/contexts.ts'),
-      anchor: RETURN_CONTEXTS,
-      position: 'before',
-      lines: openingLines(AUTH),
-      imports: [`import { ${AUTH.type}_Context } from './${AUTH.folder}/${AUTH.folder}.context'`],
-    },
-    { action: 'add-returned-item', path: at('src/contexts/contexts.ts'), function: 'openContexts', item: AUTH.camel },
+    ...openedInContextsTs(backend, AUTH),
   ]
 }

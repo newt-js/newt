@@ -1,4 +1,4 @@
-import type { DatabaseKind } from '../../../stores/store-databases'
+import type { DatabaseKind } from '../../../stores/stores'
 import type { Stores }       from '../../../stores/stores'
 
 const NEXT_PAIR = `3. Write the next migration pair in \`src/contexts/<context>/migrations/\`: \`<number>_<name>_up.sql\` and
@@ -62,39 +62,56 @@ ${NOT_NULL(database === 'mysql' ? 'INT' : 'INTEGER')}
 `
 }
 
-/** docs/newt/data.md: schemas, migrations, reads, saves and the ids of other modules. */
+/** docs/newt/data.md: fields and contract, migrations, reads, saves and the ids of other modules. */
 export function dataMd({ database }: Stores): string {
   const parts = { migrations: migrations(database) }
-  return `# Data: schemas, migrations, reads and references
+  return `# Data: fields, contract, migrations, reads and references
 
-## The schema
+## The fields and the contract
 
-\`<module>.schema.ts\` says what the module's entity is and what each use case takes, with zod:
+A module's data is in two files, with zod. \`<module>.fields.ts\` is what its entity is: its fields and the rules of
+each, which the entity checks on every change.
 
 \`\`\`ts
-export const NoteSchema = z.object({
-  id: NoteId.schema,
+export const NoteFields = z.object({
+  id: NoteId.schema(),
   name: z.string().trim().min(1).max(100),
   archivedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
-
-export const NoteCreateSchema = NoteSchema.pick({ name: true })
-
-export type NoteDTO = z.infer<typeof NoteSchema>
-export type NoteCreateDTO = z.input<typeof NoteCreateSchema>
 \`\`\`
 
-- The entity's schema names \`id\`, \`createdAt\` and \`updatedAt\`; dates are ISO strings (\`now().toISOString()\`).
-- It is a \`z.object\`, never \`z.looseObject\` or \`.passthrough()\`.
-- A use case's input is picked from it, so each rule is written once. Inputs are \`z.input\`, outputs \`z.infer\`.
-- It imports only \`zod\`, \`@newt-js/core\`, its own \`value-objects/\`, and DTO types of other modules from their folder:
-  \`import type { WorkspaceDTO } from '../workspace'\`.
+\`<module>.contract.ts\` is what crosses the module: the DTO it gives, then the input of each use case, in the order of
+its methods, then how it is searched. Each schema has its type on the next line, with its name:
+
+\`\`\`ts
+export type NoteDTO = DTO<typeof NoteFields>
+
+export const NoteCreateInput = z.object({
+  name: NoteFields.shape.name,
+})
+export type NoteCreateInput = z.input<typeof NoteCreateInput>
+
+export const NoteFilter = defineFilter({ … }, { sort: ['name', 'createdAt'] })
+export type NoteFilter = z.input<typeof NoteFilter.schema>
+
+export type NoteSort = z.input<typeof NoteFilter.sortSchema>
+\`\`\`
+
+- The fields name \`id\`, \`createdAt\` and \`updatedAt\`; dates are ISO strings (\`now().toISOString()\`).
+- They are a \`z.object\`, never \`z.looseObject\` or \`.passthrough()\`.
+- An input takes each field from them, \`NoteFields.shape.name\`, so each rule is written once. Inputs are
+  \`z.input\`; the DTO is \`DTO<…>\`, the entity's JSON: each value object as its value (\`NoteId.schema()\` is a
+  \`NoteId\` in the entity, a string in its DTO and row). What a use case gives that is not the DTO is
+  \`<Module><UseCase>Output\`.
+- The entity and its events import the fields; the module, its routes and its \`index.ts\`, the contract.
+- Both import only \`zod\`, \`@newt-js/core\`, its own \`attributes/\`, and DTO types of other modules from their
+  folder (\`import type { WorkspaceDTO } from '../workspace'\`); the contract also its own fields.
 
 ## Adding a field
 
-1. Add it to the entity's schema, and to the input schemas that take it.
+1. Add it to the fields, and to the inputs that take it.
 2. Give it a value in the entity's \`create\` if callers do not send it (\`archivedAt: null\`).
 ${parts.migrations}
 
@@ -128,14 +145,14 @@ The module's filter says which fields a client may read by, with which operators
 
 \`\`\`ts
 export const NoteFilter = defineFilter({
-  id: { field: 'id', value: NoteId.schema, ops: ['eq', 'in'] },
+  id: { field: 'id', value: NoteId.schema(), ops: ['eq', 'in'] },
   name: { field: 'name', value: z.string(), ops: ['eq', 'ieq', 'icontains'] },
   archived: { field: 'archivedAt', value: z.string().nullable(), ops: ['eq', 'ne'] },
 }, { sort: ['name', 'createdAt'] })
 \`\`\`
 
 \`NoteFilter.toCriteria(filter)\` and \`NoteFilter.toOrder(sort)\` turn what a client sent into criteria, as the
-generated \`find\` and \`paginate\` do. A client sends \`{ "name": "Todo" }\`, or
+generated \`find\`, \`paginate\` and \`count\` do. A client sends \`{ "name": "Todo" }\`, or
 \`{ "or": [{ "field": "name", "op": "ieq", "value": "todo" }] }\`.
 
 ## Saving
@@ -162,38 +179,44 @@ A value that must be unique among many is a unique index in a migration: a taken
 ## Ids of other modules
 
 A note keeps the id of its workspace. That id is a value object of \`note\`'s own, with the same name as the
-workspace's, \`value-objects/workspace-id.ts\`:
+workspace's, \`attributes/workspace-id.ts\`:
 
 \`\`\`ts
-export const WorkspaceId = uuidFactory('WorkspaceId')
-export type WorkspaceId = Uuid<'WorkspaceId'>
+export class WorkspaceId extends Uuid {
+
+  declare private readonly isWorkspaceId: true
+
+}
 \`\`\`
 
-A use case never returns that id: it returns the workspace in its place. Declare the reference in the schema:
+It is a class of its own, not \`workspace\`'s: hand \`workspace\` its value, \`workspaceId.value\`.
+
+A use case never returns that id: it returns the workspace in its place. Declare the reference in the contract:
 
 \`\`\`ts
-import type { WorkspaceDTO } from '../workspace'
-
-export const NoteSchema = z.object({
-  id: NoteId.schema,
-  workspaceId: WorkspaceId.schema,
+// note.fields.ts
+export const NoteFields = z.object({
+  id: NoteId.schema(),
+  workspaceId: WorkspaceId.schema(),
   // …
 })
 
-export type NoteReferences = { workspaceId: WorkspaceDTO }
+// note.contract.ts: { id, workspace, … }, the workspace in place of its id
+import type { WorkspaceDTO } from '../workspace'
 
-/** { id, workspace, … }: the workspace in place of its id */
-export type NoteDTO = Resolved<z.infer<typeof NoteSchema>, NoteReferences>
+export type NoteReferences = { workspaceId: WorkspaceDTO }
+export type NoteDTO = Resolved<DTO<typeof NoteFields>, NoteReferences>
 \`\`\`
 
 The entity takes it as its third type, and is given the workspace, never its id alone:
 
 \`\`\`ts
-export type NoteCreateProps = { name: string, workspace: WorkspaceDTO }
-
-export class Note extends Entity<typeof NoteSchema, typeof NoteSchema, NoteReferences> {
+export class Note extends Entity<typeof NoteFields, typeof NoteFields, NoteReferences> {
   // …
-  static create(props: NoteCreateProps): Note {
+  static create(props: {
+    name: string,
+    workspace: WorkspaceDTO,
+  }): Note {
     const note = new Note({ ...props, archivedAt: null }, true)
     note.trackEvent(new Note_Created(note.data))
     return note
@@ -206,12 +229,11 @@ Events carry \`this.data\`, which keeps the id; \`toDTO()\` has the workspace in
 The repository loads them on every read, through the other module's \`find\`, which its module gives it:
 
 \`\`\`ts
-// note.repository.ts: the references come from the entity, so it is still Repository<Note, NoteRow>
-export class Note_Repository extends Repository<Note, NoteRow> {
+// note.repository.ts: the references come from the entity, so it is still Repository<Note>
+export class Note_Repository extends Repository<Note> {
 
   constructor(base: ContextBase, references: Loads<NoteReferences>) {
-    const records = base.database.records<NoteRow>('note')
-    super(base, records, { scope: 'none', references })
+    super(base, 'note', { scope: 'none', references })
   }
 
 }
@@ -226,13 +248,13 @@ A use case that takes the id reads the workspace in one call and hands it with \
 when it does not exist:
 
 \`\`\`ts
-const { name, workspaceId } = NoteCreateSchema.parse(input)
-const workspaces = await this.deps.workspace.find({ id: workspaceId })
+const { name, workspaceId } = NoteCreateInput.parse(input)
+const workspaces = await this.deps.workspace.find({ id: workspaceId.value })
 const note = Note.create({ name, workspace: referenced(workspaces, workspaceId, 'workspace') })
 \`\`\`
 
-An id from elsewhere (a scope, a route's param) is branded first, with this module's own value object:
-\`WorkspaceId.from(currentWorkspaceId())\`.
+An id from elsewhere (a scope, a route's param) is checked first, with this module's own value object:
+\`new WorkspaceId(currentWorkspaceId())\`.
 
 Load all the references of a list in one call (\`{ field: 'id', op: 'in', value: ids }\`), never one call per item.
 The module needs the other as a dependency first: \`bunx newt add deps work/note workspace\`.

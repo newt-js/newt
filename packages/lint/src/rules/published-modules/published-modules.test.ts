@@ -1,17 +1,15 @@
 import { mkdirSync }        from 'node:fs'
-import { mkdtempSync }      from 'node:fs'
-import { realpathSync }     from 'node:fs'
 import { writeFileSync }    from 'node:fs'
-import { tmpdir }           from 'node:os'
 import { dirname }          from 'node:path'
 import { join }             from 'node:path'
 // --------------------------------------------------------
 import { asRule }           from '../../testing/testing'
+import { emptyFolder }      from '../../testing/testing'
 import { tester }           from '../../testing/testing'
 import { publishedModules } from './published-modules'
 
 /** A context panel that publishes workspace and keeps workspaceInvite, and backoffice, which uses it. */
-const CONTEXTS = join(realpathSync(mkdtempSync(join(tmpdir(), 'newt-lint-published-'))), 'src/contexts')
+const CONTEXTS = join(emptyFolder(), 'src/contexts')
 const PANEL = [
   'export class Panel_Context extends BoundedContext {',
   '  public readonly workspace: Workspace_Module',

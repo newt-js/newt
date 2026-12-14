@@ -14,7 +14,7 @@ Los dos mantienen pequeño un módulo sin romper sus bordes: un servicio se qued
 Un servicio vive en la carpeta `services/` del módulo, un fichero cada uno:
 
 ```ts title="src/contexts/tasks/modules/task/services/due-dates.ts"
-import type { TaskDTO } from '../task.schema'
+import type { TaskDTO } from '../task.contract'
 
 export function dueDates(task: TaskDTO): TaskDTO {
   return task
@@ -54,10 +54,9 @@ El `initialize` del contexto, en `tasks.context.ts`, construye primero `project`
 ```ts title="src/contexts/tasks/tasks.context.ts"
 static initialize(
   base: ContextBase,
-  router: HttpRouter,
 ): Tasks_Context {
-  const project = Project_Module.initialize(base, router)
-  const task = Task_Module.initialize(base, router, {
+  const project = Project_Module.initialize(base)
+  const task = Task_Module.initialize(base, {
     project,
   })
   return new Tasks_Context(base, { project, task })
@@ -70,10 +69,9 @@ El módulo las guarda y se las pasa al constructor de `Module`:
 private constructor(
   base: ContextBase,
   private readonly repository: Task_Repository,
-  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
-  super('task', base.useCaseRunner, deps)
+  super('task', base, deps)
   // ...
 }
 ```
@@ -82,8 +80,8 @@ Un caso de uso llama entonces a los casos de uso del otro módulo:
 
 ```ts
 @UseCase()
-async moveToProject(input: TaskMoveToProjectDTO): Promise<TaskDTO> {
-  const { id, projectId } = TaskMoveToProjectSchema.parse(input)
+async moveToProject(input: TaskMoveToProjectInput): Promise<TaskDTO> {
+  const { id, projectId } = TaskMoveToProjectInput.parse(input)
   const project = await this.deps.project.get(projectId)
   // ...
 }
@@ -104,7 +102,7 @@ Esto es lo que `task` puede alcanzar de `project`, y lo que rechaza el lint:
 flowchart TD
   T["módulo task"] -->|"this.deps.project: casos de uso, eventos"| P["project.module.ts"]
   T -->|"importa de '../project'"| S["index.ts de project: tipos de su módulo, DTOs y eventos; sus errores"]
-  T -.->|"lo rechaza el lint"| X["schemas, entidad, repositorio, value objects, rutas, workers y servicios de project"]
+  T -.->|"lo rechaza el lint"| X["campos, contrato, entidad, repositorio, value objects, rutas, workers y servicios de project"]
   P -.->|"rechazado: un ciclo"| T
 ```
 
@@ -112,7 +110,7 @@ Lo que comprueba el lint:
 
 | Regla | Qué rechaza |
 |---|---|
-| `module-imports` | Importar de otro módulo algo que no ofrece su `index.ts`: su entidad, su repositorio, sus schemas, sus value objects, sus rutas, sus workers o sus servicios. |
+| `module-imports` | Importar de otro módulo algo que no ofrece su `index.ts`: su entidad, su repositorio, sus campos, su contrato, sus value objects, sus rutas, sus workers o sus servicios. |
 | `module-index` | Un `index.ts` que ofrece más que los tipos de su módulo, sus DTOs y sus eventos, y sus errores. |
 | `module-files` | Un fichero o carpeta que un módulo no tiene. `services/` y `<módulo>.deps.ts` están permitidos. |
 | `module-transactions` | Que un módulo abra una transacción propia. |
@@ -122,7 +120,7 @@ No importes el repositorio de otro módulo para leer su tabla "solo esta vez". E
 :::
 
 :::note
-El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object de su propio módulo. Ver [Value objects](/es/concepts/value-objects/).
+El id que un módulo guarda de la entidad de otro, como el `projectId` de una tarea, es un value object de su propio módulo, `class ProjectId extends Uuid`: a `project` le pasa su valor, `projectId.value`. Ver [Value objects](/es/concepts/value-objects/).
 :::
 
 ## Recursos anidados
@@ -184,7 +182,7 @@ La regla [`route-parent`](/es/reference/lint/#newtroute-parent) comprueba que ni
 Supón que solo los miembros de una carpeta pueden ver lo que hay dentro, y que los miembros son un módulo, `folderMember`, que usa `folder`. `folder` no puede preguntarle, y ningún hijo debería comprobarlo por los demás. Quién puede entrar lo dice el contexto, con un [guard](/es/concepts/http/#guards):
 
 ```ts title="src/contexts/notes/notes.context.ts"
-router.guard('/folders/:folderId', async request => {
+base.router.guard('/folders/:folderId', async request => {
   await folderMember.current(request.params.folderId)
 })
 ```
@@ -193,14 +191,19 @@ Cubre las rutas de la carpeta y las que cuelgan sus hijos, sin que ningún módu
 
 ### El padre cambia, los hijos le siguen
 
-Borrar una carpeta debería borrar sus notas. `folder` borra la carpeta y emite `folder.deleted`; `note` se suscribe a él a través de sus deps, que su `initialize` pasa a `registerNoteWorkers(module, deps)`, y borra las notas de la carpeta en un job:
+Borrar una carpeta debería borrar sus notas. `folder` borra la carpeta y emite `folder.deleted`; `note` se suscribe a él a través de sus deps con un worker, que el módulo guarda en un campo, `readonly deleteInFolderOnFolderDeleted = new Note_DeleteInFolder_On_Folder_Deleted()`, y borra las notas de la carpeta en un job:
 
-```ts title="src/contexts/notes/modules/note/note.workers.ts"
-export function registerNoteWorkers(
-  notes: Note_Module,
-  { folder }: Note_Deps,
-): void {
-  notes.on(folder.events.deleted, 'deleteInFolder', deleted => [deleted.id])
+```ts title="src/contexts/notes/modules/note/workers/note.delete-in-folder.on.folder.deleted.ts"
+export class Note_DeleteInFolder_On_Folder_Deleted extends Worker<Note_Module, Note_Deps> {
+
+  event({ folder }: Note_Deps) {
+    return folder.events.deleted
+  }
+
+  run(notes: Note_Module, deleted: Folder_Deleted['data']) {
+    return notes.deleteInFolder(deleted.id.value)
+  }
+
 }
 ```
 

@@ -1,16 +1,17 @@
 import { join }            from 'node:path'
 import { relative }        from 'node:path'
 // --------------------------------------------------------
-import { contextNames }    from '../../names/context-names/context-names'
-import { moduleNames }     from '../../names/module-names/module-names'
-import { CONTEXTS_FOLDER } from '../../project/backend-contexts/backend-contexts'
-import { backendContexts } from '../../project/backend-contexts/backend-contexts'
-import { contextDatabase } from '../../project/backend-stores/backend-stores'
-import { findBackend }     from '../../project/find-backend/find-backend'
-import { nextMigration }   from '../../project/next-migration/next-migration'
+import { contextNames }    from '../../names/names'
+import { moduleNames }     from '../../names/names'
+import { CONTEXTS_FOLDER } from '../../project/project'
+import { backendContexts } from '../../project/project'
+import { contextDatabase } from '../../project/project'
+import { findBackend }     from '../../project/project'
+import { nextMigration }   from '../../project/project'
 import { moduleTemplate }  from '../../templates/module/module-template/module-template'
+import { BACKEND_OPTION }  from '../command'
+import { CommandError }    from '../command'
 import { defineCommand }   from '../command'
-import { CommandError }    from '../command-error/command-error'
 
 const USAGE = 'newt add module takes the context and the module, as in newt add module auth/oauth-signing-key'
 
@@ -19,7 +20,7 @@ export const ADD_MODULE = defineCommand({
   summary: 'Adds a module to a context, unpublished: its entity, use cases, routes, table and test',
   args: '<context>/<module>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
     plural: { type: 'string', value: 'name', description: "Its plural, for its routes and its code, when English's rules miss it: --plural people" },
   },
   run: async ({ args, cwd, options }) => {

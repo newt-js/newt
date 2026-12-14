@@ -2,17 +2,18 @@ import { readdir }            from 'node:fs/promises'
 import { join }               from 'node:path'
 import { relative }           from 'node:path'
 // --------------------------------------------------------
-import { contextNames }       from '../../names/context-names/context-names'
-import { CONTEXTS_FOLDER }    from '../../project/backend-contexts/backend-contexts'
-import { backendPackageName } from '../../project/backend-package-name/backend-package-name'
-import { backendStores }      from '../../project/backend-stores/backend-stores'
-import { findBackend }        from '../../project/find-backend/find-backend'
+import { contextNames }       from '../../names/names'
+import { CONTEXTS_FOLDER }    from '../../project/project'
+import { backendPackageName } from '../../project/project'
+import { backendStores }      from '../../project/project'
+import { findBackend }        from '../../project/project'
 import { contextTemplate }    from '../../templates/context/context-template/context-template'
-import { STORE_DATABASES }    from '../../templates/stores/store-databases'
-import { databaseName }       from '../../templates/stores/store-databases'
-import { bucketName }         from '../../templates/stores/store-files'
+import { STORE_DATABASES }    from '../../templates/stores/stores'
+import { bucketName }         from '../../templates/stores/stores'
+import { databaseName }       from '../../templates/stores/stores'
+import { BACKEND_OPTION }     from '../command'
+import { CommandError }       from '../command'
 import { defineCommand }      from '../command'
-import { CommandError }       from '../command-error/command-error'
 
 /** The longest database or bucket name Postgres, MySQL and S3 all take whole. */
 const MAX_NAME = 63
@@ -34,7 +35,7 @@ export const ADD_CONTEXT = defineCommand({
   summary: "Adds a bounded context to the backend, on a database of its own and with its files, of the backend's kinds",
   args: '<name>',
   options: {
-    backend: { type: 'string', value: 'folder', description: 'The backend, in a monorepo with several' },
+    backend: BACKEND_OPTION,
   },
   run: async ({ args, cwd, options }) => {
     const [name, ...rest] = args

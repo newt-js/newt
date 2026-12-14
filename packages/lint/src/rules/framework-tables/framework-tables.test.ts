@@ -8,6 +8,7 @@ const REPOSITORY = `${MODULE}/price-change.repository.ts`
 tester.run('framework-tables', asRule(frameworkTables), {
   valid: [
     { code: "base.database.records<OrderRow>('order')", filename: REPOSITORY },
+    { code: "class Orders extends Repository<Order> { constructor(base) { super(base, 'order', { scope: 'none' }) } }", filename: REPOSITORY },
     { code: "base.database.records<OrderRow>('order_newt_view')", filename: REPOSITORY },
     { code: "connection.query('SELECT * FROM price_change WHERE id = ?')", filename: REPOSITORY },
     { code: "const label = 'newt_job'", filename: `${MODULE}/price-change.ts` },
@@ -16,6 +17,7 @@ tester.run('framework-tables', asRule(frameworkTables), {
   ],
   invalid: [
     { code: "base.database.records<JobRow>('newt_job')", filename: REPOSITORY, errors: [{ messageId: 'reserved', data: { name: 'newt_job' } }] },
+    { code: "class Jobs extends Repository<Job> { constructor(base) { super(base, 'newt_job', { scope: 'none' }) } }", filename: REPOSITORY, errors: [{ messageId: 'reserved', data: { name: 'newt_job' } }] },
     { code: 'base.database.records(`newt_job_queue`)', filename: '/repo/scripts/report.ts', errors: [{ messageId: 'reserved', data: { name: 'newt_job_queue' } }] },
     // A table of the app's own with newt's prefix would sit where newt's go.
     { code: "base.database.records<CacheRow>('newt_cache')", filename: REPOSITORY, errors: [{ messageId: 'reserved' }] },

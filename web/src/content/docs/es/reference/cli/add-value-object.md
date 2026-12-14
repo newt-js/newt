@@ -41,57 +41,65 @@ newt add value-object tasks/task priority
 ```
 
 ```text
-  created  src/contexts/tasks/modules/task/value-objects/priority.ts
-  created  src/contexts/tasks/modules/task/value-objects/priority.test.ts
+  created  src/contexts/tasks/modules/task/attributes/priority.ts
+  created  src/contexts/tasks/modules/task/attributes/priority.test.ts
   created  src/contexts/tasks/modules/task/errors/invalid-priority.ts
 
 Next steps:
-  give its rules to the schema it has: z.string().trim().min(1).max(100) in priority.ts
-  use it in the module's schema, Priority.schema, and where a value comes in, Priority.from(text)
+  give it its rules, z.string().trim().min(1).max(100) in priority.ts, and its logic, as methods
+  use it in the module's fields, Priority.schema(), and where a value comes in, new Priority(text)
 ```
 
-```ts title="src/contexts/tasks/modules/task/value-objects/priority.ts"
-import { defineValueObject } from '@newt-js/core'
-import { z }                 from 'zod'
+```ts title="src/contexts/tasks/modules/task/attributes/priority.ts"
+import { Text }            from '@newt-js/core'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { InvalidPriority }   from '../errors/invalid-priority'
+import { InvalidPriority } from '../errors/invalid-priority'
 
-export const Priority = defineValueObject(
-  z.string().trim().min(1).max(100).brand<'Priority'>(),
-  text => new InvalidPriority(text),
-)
-export type Priority = z.output<typeof Priority.schema>
+export class Priority extends Text {
+
+  declare private readonly isPriority: true
+
+  static override readonly rules = z.string().trim().min(1).max(100)
+
+  static override invalid(value: unknown): InvalidPriority {
+    return new InvalidPriority(String(value))
+  }
+
+}
 ```
 
 El error es un `ValidationError` (HTTP 400) con el código `<module>.invalid_<nombre>`.
 
 ### El id de otro módulo
 
-Cuando el nombre es el id de otro módulo del contexto, como `project-id` en `tasks/task`, newt escribe solo ese id, para que el módulo lo guarde en su schema:
+Cuando el nombre es el id de otro módulo del contexto, como `project-id` en `tasks/task`, newt escribe solo ese id, para que el módulo lo guarde en sus campos:
 
 ```sh
 newt add value-object tasks/task project-id
 ```
 
 ```text
-  created  src/contexts/tasks/modules/task/value-objects/project-id.ts
+  created  src/contexts/tasks/modules/task/attributes/project-id.ts
 
 Next steps:
-  keep it in the module's schema, ProjectId.schema, and give it as it is to the use cases of project
+  keep it in the module's fields, ProjectId.schema(), and give its value, .value, to the use cases of project
 ```
 
-```ts title="src/contexts/tasks/modules/task/value-objects/project-id.ts"
-import type { Uuid }   from '@newt-js/core'
-import { uuidFactory } from '@newt-js/core'
+```ts title="src/contexts/tasks/modules/task/attributes/project-id.ts"
+import { Uuid } from '@newt-js/core'
 
-export const ProjectId = uuidFactory('ProjectId')
-export type ProjectId = Uuid<'ProjectId'>
+export class ProjectId extends Uuid {
+
+  declare private readonly isProjectId: true
+
+}
 ```
 
 ## Siguientes pasos
 
-- Dale sus reglas, en lugar de `z.string().trim().min(1).max(100)`.
-- Usa `Priority.schema` en el schema del módulo, y `Priority.from(text)` donde llega un valor.
+- Dale sus reglas, en lugar de `z.string().trim().min(1).max(100)`, y su lógica, como métodos.
+- Usa `Priority.schema()` en los campos del módulo, y `new Priority(text)` donde llega un valor.
 
 ## Errores
 

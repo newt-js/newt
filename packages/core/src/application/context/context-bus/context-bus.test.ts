@@ -4,15 +4,14 @@ import { test }             from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase }   from '../../../adapters/database/memory/memory-database/memory-database'
 import type { Actor }       from '../../../domain/actor/actor'
-import { currentActor }     from '../../../domain/actor/current-actor/current-actor'
-import { NoActor }          from '../../../domain/actor/no-actor/no-actor'
-import { runAsActor }       from '../../../domain/actor/run-as-actor/run-as-actor'
-import { now }              from '../../../domain/clock/now/now'
-import type { DomainEvent } from '../../../domain/events/event/domain-event'
-import { defineScope }      from '../../../domain/scope/define-scope'
-import { EventId }          from '../../../domain/value-objects/event-id/event-id'
+import { NoActor }          from '../../../domain/actor/actor'
+import { currentActor }     from '../../../domain/actor/actor'
+import { runAsActor }       from '../../../domain/actor/actor'
+import { now }              from '../../../domain/clock/clock'
+import type { EventRecord } from '../../../domain/events/event/event-record'
+import { defineScope }      from '../../../domain/scope/scope'
 import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
-import { linesOf }          from '../../platform/capture-lines/capture-lines'
+import { linesOf }          from '../../platform/log/log'
 import { Platform }         from '../../platform/platform/platform'
 import { TestClock }        from '../../testing/test-clock/test-clock'
 import { ContextBase }      from '../context-base/context-base'
@@ -21,8 +20,8 @@ const platform = new Platform({ cluster: new MemoryCluster() })
 
 const busOf = (make: <T>(fn: () => Promise<T>) => Promise<T> = fn => fn()) => make(async () => new ContextBase({ name: 'shop', platform, database: new MemoryDatabase() }))
 
-const event: DomainEvent = { name: 'test.happened', payload: {}, occurredAt: '' }
-const named = (name: string): DomainEvent => ({ name, payload: name, occurredAt: '' })
+const event: EventRecord = { name: 'test.happened', payload: {}, occurredAt: '' }
+const named = (name: string): EventRecord => ({ name, payload: name, occurredAt: '' })
 
 const settle = () => Bun.sleep(0)
 
@@ -36,11 +35,11 @@ describe("a context's bus", () => {
 
     const forget = base.bus.subscribe('order.placed', () => {}, { strategy: 'handler', queue: 'mailer.send_on_order.placed', attempts: 2 })
     expect(base.useCaseRunner.registry.subscriptions).toEqual([{ event: 'order.placed', strategy: 'handler', queue: 'mailer.send_on_order.placed', attempts: 2, filtered: false }])
-    expect(await base.worker.enqueue({ ...named('order.placed'), id: 'e1' as EventId, actor: null })).toEqual(['mailer.send_on_order.placed'])
+    expect(await base.worker.enqueue({ ...named('order.placed'), id: 'e1', actor: null })).toEqual(['mailer.send_on_order.placed'])
 
     forget()
     expect(base.useCaseRunner.registry.subscriptions).toEqual([])
-    expect(await base.worker.enqueue({ ...named('order.placed'), id: 'e2' as EventId, actor: null })).toEqual([])
+    expect(await base.worker.enqueue({ ...named('order.placed'), id: 'e2', actor: null })).toEqual([])
   })
 
   test('keeps any other subscription in memory, never among its worker\'s queues', async () => {
@@ -49,7 +48,7 @@ describe("a context's bus", () => {
     base.bus.subscribe('order.placed', () => {})
 
     expect(base.useCaseRunner.registry.subscriptions).toEqual([{ event: 'order.placed', strategy: 'fire-and-forget', queue: null, attempts: null, filtered: null }])
-    expect(await base.worker.enqueue({ ...named('order.placed'), id: 'e1' as EventId, actor: null })).toEqual([])
+    expect(await base.worker.enqueue({ ...named('order.placed'), id: 'e1', actor: null })).toEqual([])
   })
 })
 

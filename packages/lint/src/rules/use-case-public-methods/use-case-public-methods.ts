@@ -1,17 +1,11 @@
-import { TSESLint }      from '@typescript-eslint/utils'
-import { TSESTree }      from '@typescript-eslint/utils'
-import { posix }         from 'node:path'
+import { TSESLint }    from '@typescript-eslint/utils'
+import { TSESTree }    from '@typescript-eslint/utils'
 // --------------------------------------------------------
-import { extendsModule } from '../../ast/ast'
-import { importedAs }    from '../../ast/ast'
-import { isHidden }      from '../../ast/ast'
-import { isUseCase }     from '../../ast/ast'
-import { slashed }       from '../../paths/paths'
-
-function nameOf(member: TSESTree.MethodDefinition | TSESTree.PropertyDefinition): string {
-  if (member.key.type === 'Identifier') return member.key.name
-  return member.key.type === 'Literal' ? String(member.key.value) : '[computed]'
-}
+import { extendsNewt } from '../../ast/ast'
+import { importedAs }  from '../../ast/ast'
+import { isDecorator } from '../../ast/ast'
+import { isHidden }    from '../../ast/ast'
+import { keyOf }       from '../../ast/ast'
 
 /**
  * A member anyone holding the module may call: neither private, protected, `#`, static,
@@ -53,11 +47,11 @@ export const useCasePublicMethods: TSESLint.RuleModule<'method' | 'field'> = {
     schema: [],
   },
   create(context) {
-    if (!posix.basename(slashed(context.filename)).endsWith('.module.ts')) return {}
+    if (!context.filename.endsWith('.module.ts')) return {}
     const modules = importedAs(context.sourceCode.ast, 'Module')
     const useCases = importedAs(context.sourceCode.ast, 'UseCase')
     const check = (node: TSESTree.ClassDeclaration | TSESTree.ClassExpression) => {
-      if (!extendsModule(node, modules)) return
+      if (!extendsNewt(node, modules, 'Module')) return
       const module = node.id?.name ?? 'this module'
       for (const member of node.body.body) {
         if (member.type === 'MethodDefinition' && member.kind === 'constructor') {
@@ -67,9 +61,9 @@ export const useCasePublicMethods: TSESLint.RuleModule<'method' | 'field'> = {
         }
         if (!isPublicCall(member)) continue
         if (member.type === 'PropertyDefinition') {
-          context.report({ node: member.key, messageId: 'field', data: { name: nameOf(member), module } })
-        } else if (!member.decorators.some(decorator => isUseCase(decorator, useCases))) {
-          context.report({ node: member.key, messageId: 'method', data: { name: nameOf(member), module } })
+          context.report({ node: member.key, messageId: 'field', data: { name: keyOf(member) ?? '[computed]', module } })
+        } else if (!member.decorators.some(decorator => isDecorator(decorator, useCases, 'UseCase'))) {
+          context.report({ node: member.key, messageId: 'method', data: { name: keyOf(member) ?? '[computed]', module } })
         }
       }
     }

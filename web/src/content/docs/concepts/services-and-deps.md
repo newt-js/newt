@@ -14,7 +14,7 @@ Both keep a module small without breaking its edges: a service stays inside the 
 A service lives in the module's `services/` folder, one file each:
 
 ```ts title="src/contexts/tasks/modules/task/services/due-dates.ts"
-import type { TaskDTO } from '../task.schema'
+import type { TaskDTO } from '../task.contract'
 
 export function dueDates(task: TaskDTO): TaskDTO {
   return task
@@ -54,10 +54,9 @@ The context's `initialize`, in `tasks.context.ts`, builds `project` first and ha
 ```ts title="src/contexts/tasks/tasks.context.ts"
 static initialize(
   base: ContextBase,
-  router: HttpRouter,
 ): Tasks_Context {
-  const project = Project_Module.initialize(base, router)
-  const task = Task_Module.initialize(base, router, {
+  const project = Project_Module.initialize(base)
+  const task = Task_Module.initialize(base, {
     project,
   })
   return new Tasks_Context(base, { project, task })
@@ -70,10 +69,9 @@ The module keeps them and passes them to `Module`'s constructor:
 private constructor(
   base: ContextBase,
   private readonly repository: Task_Repository,
-  router: HttpRouter,
   private readonly deps: Task_Deps,
 ) {
-  super('task', base.useCaseRunner, deps)
+  super('task', base, deps)
   // ...
 }
 ```
@@ -82,8 +80,8 @@ A use case then calls the other module's use cases:
 
 ```ts
 @UseCase()
-async moveToProject(input: TaskMoveToProjectDTO): Promise<TaskDTO> {
-  const { id, projectId } = TaskMoveToProjectSchema.parse(input)
+async moveToProject(input: TaskMoveToProjectInput): Promise<TaskDTO> {
+  const { id, projectId } = TaskMoveToProjectInput.parse(input)
   const project = await this.deps.project.get(projectId)
   // ...
 }
@@ -104,7 +102,7 @@ This is what `task` may reach of `project`, and what the lint refuses:
 flowchart TD
   T["task module"] -->|"this.deps.project: use cases, events"| P["project.module.ts"]
   T -->|"imports from '../project'"| S["project's index.ts: types of its module, DTOs and events; its errors"]
-  T -.->|"refused by lint"| X["project's schemas, entity, repository, value objects, routes, workers, services"]
+  T -.->|"refused by lint"| X["project's fields, contract, entity, repository, value objects, routes, workers, services"]
   P -.->|"refused: a cycle"| T
 ```
 
@@ -112,7 +110,7 @@ What the lint checks:
 
 | Rule | What it refuses |
 |---|---|
-| `module-imports` | Importing anything of another module but what its `index.ts` offers: its entity, repository, schemas, value objects, routes, workers or services. |
+| `module-imports` | Importing anything of another module but what its `index.ts` offers: its entity, repository, fields, contract, value objects, routes, workers or services. |
 | `module-index` | An `index.ts` that offers more than the types of its module, its DTOs and its events, and its errors. |
 | `module-files` | A file or folder a module does not have. `services/` and `<module>.deps.ts` are allowed. |
 | `module-transactions` | A module opening a transaction of its own. |
@@ -122,7 +120,7 @@ Do not import another module's repository to read its table "just this once". Th
 :::
 
 :::note
-An id a module keeps of another module's entity, such as `projectId` on a task, is a value object of its own module. See [Value objects](/concepts/value-objects/).
+An id a module keeps of another module's entity, such as `projectId` on a task, is a value object of its own module, `class ProjectId extends Uuid`: hand `project` its value, `projectId.value`. See [Value objects](/concepts/value-objects/).
 :::
 
 ## Nested resources
@@ -184,7 +182,7 @@ The [`route-parent`](/reference/lint/#newtroute-parent) rule checks that no modu
 Say only the members of a folder may see what is inside it, and the members are a module, `folderMember`, that uses `folder`. `folder` cannot ask it, and no child should check for all the others. Who may enter is the context's to say, with a [guard](/concepts/http/#guards):
 
 ```ts title="src/contexts/notes/notes.context.ts"
-router.guard('/folders/:folderId', async request => {
+base.router.guard('/folders/:folderId', async request => {
   await folderMember.current(request.params.folderId)
 })
 ```
@@ -193,14 +191,19 @@ It covers the folder's own routes and those its children hang, without any modul
 
 ### The parent changes, the children follow
 
-Deleting a folder should delete its notes. `folder` deletes the folder and emits `folder.deleted`; `note` subscribes to it through its deps, which its `initialize` hands to `registerNoteWorkers(module, deps)`, and deletes the folder's notes in a job:
+Deleting a folder should delete its notes. `folder` deletes the folder and emits `folder.deleted`; `note` subscribes to it through its deps with a worker, which the module holds in a field, `readonly deleteInFolderOnFolderDeleted = new Note_DeleteInFolder_On_Folder_Deleted()`, and deletes the folder's notes in a job:
 
-```ts title="src/contexts/notes/modules/note/note.workers.ts"
-export function registerNoteWorkers(
-  notes: Note_Module,
-  { folder }: Note_Deps,
-): void {
-  notes.on(folder.events.deleted, 'deleteInFolder', deleted => [deleted.id])
+```ts title="src/contexts/notes/modules/note/workers/note.delete-in-folder.on.folder.deleted.ts"
+export class Note_DeleteInFolder_On_Folder_Deleted extends Worker<Note_Module, Note_Deps> {
+
+  event({ folder }: Note_Deps) {
+    return folder.events.deleted
+  }
+
+  run(notes: Note_Module, deleted: Folder_Deleted['data']) {
+    return notes.deleteInFolder(deleted.id.value)
+  }
+
 }
 ```
 

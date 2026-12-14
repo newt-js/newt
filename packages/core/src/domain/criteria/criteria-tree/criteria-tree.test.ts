@@ -2,8 +2,7 @@ import { describe }     from 'bun:test'
 import { expect }       from 'bun:test'
 import { test }         from 'bun:test'
 // --------------------------------------------------------
-import { allOf }        from '../all-of/all-of'
-import { isCondition }  from '../is-condition/is-condition'
+import { allOf }        from '../criteria/criteria'
 import { criteriaTree } from './criteria-tree'
 
 describe('criteriaTree', () => {
@@ -29,17 +28,12 @@ describe('criteriaTree', () => {
   test('an empty condition is no condition, as one whose operators are all undefined', () => {
     expect(criteriaTree<Record<string, unknown>>({ a: {}, b: 2 })).toEqual({ kind: 'field', field: 'b', condition: { eq: 2 } })
   })
-})
 
-describe('isCondition', () => {
-  test('an object of operators only', () => {
-    expect(isCondition({ lt: 1, gte: 0 })).toBe(true)
-    expect(isCondition({})).toBe(true)
-    expect(isCondition({ lt: 1, label: 'x' })).toBe(false)
-    expect(isCondition(null)).toBe(false)
-    expect(isCondition([1])).toBe(false)
-    expect(isCondition('lt')).toBe(false)
-    expect(isCondition(new Date())).toBe(false)
+  test('only a plain object of operators is a condition: a list, an object of a class or one with other keys is a value to equal', () => {
+    const day = new Date()
+    expect(criteriaTree<Record<string, unknown>>({ a: [1] })).toEqual({ kind: 'field', field: 'a', condition: { eq: [1] } })
+    expect(criteriaTree<Record<string, unknown>>({ a: day })).toEqual({ kind: 'field', field: 'a', condition: { eq: day } })
+    expect(criteriaTree<Record<string, unknown>>({ a: { lt: 1, label: 'x' } })).toEqual({ kind: 'field', field: 'a', condition: { eq: { lt: 1, label: 'x' } } })
   })
 })
 

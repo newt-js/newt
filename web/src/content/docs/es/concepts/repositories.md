@@ -15,24 +15,17 @@ El `Repository` de newt ya sabe leer, guardar, comprobar versiones y publicar ev
 import { Repository }       from '@newt-js/core'
 import type { ResolvedRow } from '@newt-js/core'
 import type { ContextBase } from '@newt-js/core/application'
-import type { z }           from 'zod'
 // --------------------------------------------------------
 import { Task }             from './task'
-import type { TaskSchema }  from './task.schema'
 
-type TaskFields = z.infer<typeof TaskSchema>
-
-export type TaskRow = TaskFields & { version: number }
-
-export class Task_Repository extends Repository<Task, TaskRow> {
+export class Task_Repository extends Repository<Task> {
 
   constructor(base: ContextBase) {
-    const records = base.database.records<TaskRow>('task')
-    super(base, records, { scope: 'none' })
+    super(base, 'task', { scope: 'none' })
   }
 
   protected toEntity(
-    row: ResolvedRow<TaskRow, Task>,
+    row: ResolvedRow<Task>,
   ): Task {
     return Task.fromDTO(row)
   }
@@ -42,8 +35,8 @@ export class Task_Repository extends Repository<Task, TaskRow> {
 
 El constructor recibe:
 
-- La base del contexto, por sus transacciones, sus eventos y su ejecutor de casos de uso.
-- `base.database.records<TaskRow>('task')`: las filas de la tabla `task`.
+- La base del contexto, por su base de datos, sus transacciones, sus eventos y su ejecutor de casos de uso.
+- `'task'`: la tabla en que guarda sus entidades. Su tipo sale de los campos de su entidad.
 - Opciones: `scope` (obligatoria, `'none'` o un scope), `softDelete` (por defecto `false`) y, cuando su entidad referencia otras, `references`. Ver las secciones Scope, Borrado lógico y [Referencias a otros módulos](#referencias-a-otros-módulos).
 
 Un repositorio no tiene métodos propios: `find`, `count`, `paginate`, `persist` y `purge`, que le da newt, son todo lo que llama un caso de uso. La regla del lint `repository-public-methods` rechaza un método público, o uno que sobrescriba esos: lo que decide un módulo va en sus casos de uso y en su entidad.
@@ -241,14 +234,13 @@ De los reintentos, como mucho uno sigue a un `DuplicateValue` por defecto (`conf
 Cuando su entidad referencia entidades de otros módulos (ver [Entidades](/es/concepts/entities/#referencias-a-otros-módulos)), un repositorio recibe en sus opciones cómo se carga cada una: el `find` del otro módulo, por id. Cada lectura las resuelve antes de construir las entidades:
 
 ```ts title="order.repository.ts"
-export class Order_Repository extends Repository<Order, OrderRow> {
+export class Order_Repository extends Repository<Order> {
 
   constructor(base: ContextBase, references: Loads<OrderReferences>) {
-    const records = base.database.records<OrderRow>('order')
-    super(base, records, { scope: 'none', references })
+    super(base, 'order', { scope: 'none', references })
   }
 
-  protected toEntity(row: ResolvedRow<OrderRow, Order>): Order {
+  protected toEntity(row: ResolvedRow<Order>): Order {
     return Order.fromDTO(row)   // { customer, lines: [{ product, quantity }], version, ... }
   }
 
@@ -260,14 +252,13 @@ El módulo se las da en `initialize`, donde tiene sus dependencias:
 ```ts title="order.module.ts"
 static initialize(
   base: ContextBase,
-  router: HttpRouter,
   deps: Order_Deps,
 ): Order_Module {
   const repository = new Order_Repository(base, {
     customerId: ids => deps.customer.find({ field: 'id', op: 'in', value: ids }),
     lines: { productId: ids => deps.product.find({ field: 'id', op: 'in', value: ids }) },
   })
-  const module = new Order_Module(base, repository, router, deps)
+  const module = new Order_Module(base, repository, deps)
   // ...
 }
 ```
@@ -289,8 +280,7 @@ Un string con el carácter NUL o con un surrogate suelto no se puede guardar com
 Un scope limita un repositorio a las filas de un dueño, como el espacio de trabajo actual:
 
 ```ts
-const records = base.database.records<TaskRow>('task')
-super(base, records, {
+super(base, 'task', {
   scope: { field: 'workspaceId', current: currentWorkspaceId },
 })
 ```

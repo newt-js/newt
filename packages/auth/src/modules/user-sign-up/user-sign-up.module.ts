@@ -1,21 +1,19 @@
-import { Module }                    from '@newt-js/core'
-import { UseCase }                   from '@newt-js/core'
-import { eventsOf }                  from '@newt-js/core'
-import type { ContextBase }          from '@newt-js/core/application'
-import type { HttpRouter }           from '@newt-js/core/http'
+import { DomainEventEmitter }       from '@newt-js/core'
+import { Module }                   from '@newt-js/core'
+import { UseCase }                  from '@newt-js/core'
+import type { ContextBase }         from '@newt-js/core/application'
 // --------------------------------------------------------
-import type { ApplicationDTO }       from '../application'
-import { SignUpClosed }              from './errors/sign-up-closed'
-import { UserSignUpNotFound }        from './errors/user-sign-up-not-found'
-import { UserSignUp_Created }        from './events/user-sign-up-created'
-import { UserSignUp }                from './user-sign-up'
-import type { UserSignUp_Deps }      from './user-sign-up.deps'
-import { UserSignUp_Repository }     from './user-sign-up.repository'
-import { registerUserSignUpRoutes }  from './user-sign-up.routes'
-import type { UserSignUpDTO }        from './user-sign-up.schema'
-import type { UserSignUpRequestDTO } from './user-sign-up.schema'
-import { UserSignUpRequestSchema }   from './user-sign-up.schema'
-import { UserSignUpId }              from './value-objects/user-sign-up-id'
+import type { ApplicationDTO }      from '../application'
+import { UserSignUpId }             from './attributes/user-sign-up-id'
+import { SignUpClosed }             from './errors/sign-up-closed'
+import { UserSignUpNotFound }       from './errors/user-sign-up-not-found'
+import { UserSignUp_Created }       from './events/user-sign-up-created'
+import { UserSignUp }               from './user-sign-up'
+import type { UserSignUpDTO }       from './user-sign-up.contract'
+import { UserSignUpRequestInput }   from './user-sign-up.contract'
+import type { UserSignUp_Deps }     from './user-sign-up.deps'
+import { UserSignUp_Repository }    from './user-sign-up.repository'
+import { registerUserSignUpRoutes } from './user-sign-up.routes'
 
 type SignUpOf = { application: ApplicationDTO, email: string }
 
@@ -25,39 +23,33 @@ type SignUpOf = { application: ApplicationDTO, email: string }
  */
 export class UserSignUp_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    router: HttpRouter,
-    deps: UserSignUp_Deps,
-  ): UserSignUp_Module {
+  static initialize(base: ContextBase, deps: UserSignUp_Deps): UserSignUp_Module {
     const repository = new UserSignUp_Repository(base, deps)
-    const module = new UserSignUp_Module(base, repository, router, deps)
-    return module
+    return new UserSignUp_Module(base, repository, deps)
   }
 
-  readonly events
+  readonly events = {
+    created: new DomainEventEmitter(this.bus, UserSignUp_Created),
+  }
+
   readonly routes
   private readonly ofAnEmail
 
   private constructor(
     base: ContextBase,
     private readonly repository: UserSignUp_Repository,
-    router: HttpRouter,
     private readonly deps: UserSignUp_Deps,
   ) {
-    super('userSignUp', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      created: UserSignUp_Created,
-    })
+    super('userSignUp', base, deps)
     // Each one sends an email: whoever asks, no one gets more than a few.
     this.ofAnEmail = base.rateLimits.define('userSignUp.ofAnEmail', { limit: 3, windowMs: 15 * 60_000 })
-    this.routes = registerUserSignUpRoutes(router, this, base.rateLimits)
+    this.routes = registerUserSignUpRoutes(base.router, this, base.rateLimits)
   }
 
   /** Someone asks to sign up to the application of a host, if it is open. */
   @UseCase()
-  async request(input: UserSignUpRequestDTO): Promise<void> {
-    const { host, email, name } = UserSignUpRequestSchema.parse(input)
+  async request(input: UserSignUpRequestInput): Promise<void> {
+    const { host, email, name } = UserSignUpRequestInput.parse(input)
     const { application } = await this.deps.application.fromHost(host)
     if (!await this.maySignUpWithPassword({ application, email })) {
       throw new SignUpClosed()
@@ -68,7 +60,7 @@ export class UserSignUp_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<UserSignUpDTO> {
-    const [signUp] = await this.repository.find({ id: UserSignUpId.from(id) }, { limit: 1 })
+    const [signUp] = await this.repository.find({ id: new UserSignUpId(id) }, { limit: 1 })
     if (!signUp) {
       throw new UserSignUpNotFound()
     }

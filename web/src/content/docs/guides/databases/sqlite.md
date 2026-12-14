@@ -33,14 +33,16 @@ The variable is the context's folder name in capitals, with `-` turned into `_`,
 TASKS_DATABASE=data/databases/tasks/tasks.sqlite
 ```
 
-`sqlite()`, the adapter the context gives `openData` in its `<context>.context.ts`, reads it, and falls back to `data/databases/<context>/<context>.sqlite` when it is not set:
+`sqlite()`, the adapter the context gives `ContextBase.open` in its `<context>.context.ts`, reads it, and falls back to `data/databases/<context>/<context>.sqlite` when it is not set:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
   place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 

@@ -1,24 +1,33 @@
 import type { Clock }           from '../../clock/clock'
-import { clockScope }           from '../../clock/clock-scope/clock-scope'
-import { ConcurrencyConflict }  from '../../errors/concurrency-conflict/concurrency-conflict'
-import { DuplicateValue }       from '../../errors/duplicate-value/duplicate-value'
+import { clockScope }           from '../../clock/clock'
+import { ConcurrencyConflict }  from '../../errors/errors'
+import { DuplicateValue }       from '../../errors/errors'
 import type { Flows }           from '../../flow/flows'
-import { noObservability }      from '../../observability/no-observability/no-observability'
 import type { Observability }   from '../../observability/observability'
-import type { UseCaseAttempt }  from '../../observability/use-case-attempt'
+import type { UseCaseAttempt }  from '../../observability/observability'
+import { noObservability }      from '../../observability/observability'
 import { ContextRegistry }      from '../../registry/context-registry/context-registry'
-import { AlreadyReceived }      from '../already-received/already-received'
+import { runtimeScope }         from '../../scope/scope'
 import type { ConflictRetries } from '../conflict-retries/conflict-retries'
 import { conflictRetries }      from '../conflict-retries/conflict-retries'
-import type { GuardRule }       from '../guard-rule'
+import { AlreadyReceived }      from '../inbox'
 import type { Inbox }           from '../inbox'
-import type { ReactionRun }     from '../reaction-run'
-import { reactionScope }        from '../reaction-scope/reaction-scope'
-import { sleep }                from '../sleep/sleep'
-import { useCaseChainScope }    from '../use-case-chain-scope/use-case-chain-scope'
-import type { UseCaseOptions }  from '../use-case-options'
-import { workerScope }          from '../worker-scope/worker-scope'
-import type { WriteRule }       from '../write-rule'
+import { reactionScope }        from '../inbox'
+
+export type GuardRule = 'off' | 'warn' | 'error'
+
+export type WriteRule = 'off' | 'warn' | 'error'
+
+export type UseCaseOptions = {
+  retryOnConflict?: boolean
+}
+
+type UseCaseLink = { context: string, module: string, useCase: string }
+
+/** The use case the work runs in, and the one that started the chain it belongs to. */
+export const useCaseChainScope = runtimeScope<{ root: UseCaseLink, current: UseCaseLink, retry: { allowed: boolean } }>('use-case-chain')
+
+export const workerScope = runtimeScope<true>('worker')
 
 export type UseCaseRunnerOptions = {
   context?: string | undefined
@@ -68,7 +77,13 @@ export class UseCaseRunner {
     const invoke = () => useCaseChainScope.run({ root, current: link, retry }, () =>
       this.observability.useCase({ name, module, context: this.context }, attempt => this.runs(fn, chain ? undefined : retry, attempt)))
     const reaction = chain ? undefined : reactionScope.get()
-    const start = reaction && !reaction.received && this.inbox ? () => this.unlessReceived(reaction).then(invoke) : invoke
+    const { inbox } = this
+    const start = reaction && !reaction.received && inbox ? async () => {
+      if (await inbox.has(reaction)) {
+        throw new AlreadyReceived(reaction.event, reaction.queue)
+      }
+      return invoke()
+    } : invoke
     return this.clock ? clockScope.run(this.clock, start) : start()
   }
 
@@ -131,12 +146,6 @@ export class UseCaseRunner {
     this.observability.warn(message, fields)
   }
 
-  private async unlessReceived(reaction: ReactionRun): Promise<void> {
-    if (await this.inbox?.has(reaction)) {
-      throw new AlreadyReceived(reaction.event, reaction.queue)
-    }
-  }
-
   private async runs<T>(fn: () => Promise<T>, retry: { allowed: boolean } | undefined, attempt: UseCaseAttempt): Promise<T> {
     for (let run = 0, duplicates = 0; ; run++) {
       try {
@@ -149,7 +158,7 @@ export class UseCaseRunner {
           throw error
         }
         attempt.retrying(error, run + 1)
-        await sleep(Math.random() * this.retries.backoffMs * (run + 1))
+        await Bun.sleep(Math.random() * this.retries.backoffMs * (run + 1))
       }
     }
   }

@@ -19,15 +19,13 @@ import { bodyOf }           from '@newt-js/core/http'
 import { pageRequestFrom }  from '@newt-js/core/http'
 // --------------------------------------------------------
 import type { Task_Module } from './task.module'
-import { TaskId }           from './value-objects/task-id'
 
 export function registerTaskRoutes(
   router: HttpRouter,
   tasks: Task_Module,
 ) {
   router.post('/tasks/:id/complete-task', async request => {
-    const id = TaskId.from(request.params.id)
-    return Response.json(await tasks.completeTask({ id }))
+    return Response.json(await tasks.completeTask({ id: request.params.id }))
   })
   router.post('/tasks', async request => {
     const body = await bodyOf(request)
@@ -52,17 +50,24 @@ La función devuelve los grupos del módulo: `one`, en `/tasks/:taskId`, es dond
 
 ## El router
 
-Cada contexto tiene un `HttpRouter`. El contexto lo crea y se lo pasa a cada módulo:
+Cada contexto tiene un `HttpRouter`, `base.router`. Lo hace su `ContextBase` en el `site` que le da el contexto, y cada módulo registra en él sus rutas:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const site = tasksSite()
-const router = new HttpRouter({ prefix: site.api, host: site.host })
-router.authenticateWith(authenticate)
+const site = siteOf('tasks')
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
+})
+base.router.authenticateWith(authenticate)
 ```
 
-- **Prefijo.** El router de un contexto pone `/<contexto>/api` delante de cada ruta: la ruta `/tasks` responde en `/tasks/api/tasks`. Como cada contexto tiene su prefijo, dos contextos nunca cogen la misma ruta. Una ruta nunca repite el nombre de su contexto, salvo que sea el plural de su módulo, como `/tasks` de `task` (lo comprueba la regla [`route-context`](/es/reference/lint/#newtroute-context)). Sin `prefix`, `HttpRouter` usa `/api`. El router de un contexto toma su prefijo de su sitio, `siteOf('<contexto>').api`, `/<contexto>/api` salvo que `.env` lo mueva, y `runContexts` rechaza uno que esté en otro sitio: mira [Dónde responde un contexto](/es/guides/deploy/#dónde-responde-un-contexto).
-- **Base de datos.** El router guarda las respuestas de las [claves de idempotencia](#claves-de-idempotencia) en la base de datos del contexto: `openData` se la pasa al abrirla.
-- **Valores por defecto.** Cualquier [opción de ruta](#opciones-de-ruta) que le des al router se aplica a todas sus rutas.
+- **Prefijo.** El router de un contexto pone `/<contexto>/api` delante de cada ruta: la ruta `/tasks` responde en `/tasks/api/tasks`. Como cada contexto tiene su prefijo, dos contextos nunca cogen la misma ruta. Una ruta nunca repite el nombre de su contexto, salvo que sea el plural de su módulo, como `/tasks` de `task` (lo comprueba la regla [`route-context`](/es/reference/lint/#newtroute-context)). El router de un contexto toma su prefijo de su sitio, `siteOf('<contexto>').api`, `/<contexto>/api` salvo que `.env` lo mueva; sin sitio, `/<contexto>/api` también: mira [Dónde responde un contexto](/es/guides/deploy/#dónde-responde-un-contexto).
+- **Base de datos.** El router guarda las respuestas de las [claves de idempotencia](#claves-de-idempotencia) en la base de datos del contexto: el `ContextBase` del contexto le da su base de datos a su router al hacerlo.
+- **Valores por defecto.** Cualquier [opción de ruta](#opciones-de-ruta) que le des a la base del contexto como `routes` se aplica a todas sus rutas.
 
 Métodos: `get`, `post`, `put`, `patch`, `delete`. Registrar dos veces el mismo método y ruta lanza un error.
 
@@ -175,9 +180,9 @@ reports.get('/overdue', async () => Response.json(await tasks.find({})))
 Un guard dice quién puede seguir en un camino y en lo que cuelga de él. Dáselo al router en el `initialize` del contexto, después de sus módulos:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const project = Project_Module.initialize(base, router)
-const projectMember = ProjectMember_Module.initialize(base, router, { project })
-router.guard('/projects/:projectId', async request => {
+const project = Project_Module.initialize(base)
+const projectMember = ProjectMember_Module.initialize(base, { project })
+base.router.guard('/projects/:projectId', async request => {
   await projectMember.current(request.params.projectId)
 })
 ```
@@ -254,13 +259,12 @@ Una ruta `GET` no debe cambiar nada. Usa `POST`, `PUT`, `PATCH` o `DELETE` para 
 
 ## CORS
 
-Para que páginas de otros orígenes llamen a tu API, dale al router o a la ruta la opción `cors`:
+Para que páginas de otros orígenes llamen a tu API, dale a las rutas del contexto (`routes`) o a la ruta la opción `cors`:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({
-  prefix: site.api,
-  host: site.host,
-  cors: { origin: ['https://newthub.app'] },
+const base = await ContextBase.open({
+  // ...
+  routes: { cors: { origin: ['https://newthub.app'] } },
 })
 ```
 
@@ -308,7 +312,7 @@ Un límite se llama `<módulo>.<nombre>` y recibe `limit` (peticiones) y `window
 Una ruta pública que escribe (`POST`, `PUT`, `PATCH`, `DELETE`) tiene que tener un límite: la regla del lint `route-public-rate-limit` la rechaza sin él. El módulo le pasa a su función de rutas los `base.rateLimits` del contexto, y el límite cuenta por IP:
 
 ```ts
-// task.module.ts: this.routes = registerTaskRoutes(router, this, base.rateLimits)
+// task.module.ts: this.routes = registerTaskRoutes(base.router, this, base.rateLimits)
 const tries = rateLimits.define('task.shares', { limit: 20, windowMs: 60_000 })
 router.post('/shared-tasks', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } })
 ```
@@ -339,7 +343,7 @@ router.post(
 - Los errores y las respuestas `5xx` no se guardan: un reintento se ejecuta otra vez.
 - Las respuestas de más de 1 MiB y los *event streams* no se guardan: un reintento responde `409`, código `idempotency_answer_not_kept`.
 
-Reglas: solo `POST`, solo rutas privadas (las claves se guardan por usuario con sesión, así que newt lanza un error si la ruta es pública), y el router necesita la base de datos del contexto, que le da `openData`. Una petición sin la cabecera se ejecuta como siempre.
+Reglas: solo `POST`, solo rutas privadas (las claves se guardan por usuario con sesión, así que newt lanza un error si la ruta es pública), y el router necesita la base de datos del contexto, que le da su `ContextBase`. Una petición sin la cabecera se ejecuta como siempre.
 
 ## Sesiones
 
@@ -357,7 +361,7 @@ clearSessionCookie(request, 'session', { secure: true })
 
 ## Arrancar el servidor
 
-`runContexts` abre un servidor de Bun para los routers de todos los contextos, arranca sus workers y lo para todo limpiamente con `SIGINT` o `SIGTERM`:
+`runContexts` abre un servidor de Bun para los routers de todos los contextos, y el de sus páginas si su base tiene `pages` (un `HttpRouter` en el camino de app de su sitio, donde no tiene app), arranca sus workers y lo para todo limpiamente con `SIGINT` o `SIGTERM`:
 
 ```ts title="src/index.ts"
 return runContexts(contexts, {
@@ -371,13 +375,13 @@ Las opciones de `serve` que más vas a tocar:
 | Opción | Qué hace |
 |---|---|
 | `port` | El puerto. Obligatorio. |
-| `health` | Encendido salvo con `false`: responde `GET /health-check` para todo el backend, y `GET /<contexto>/health-check` para cada contexto que sirve rutas, con `{ "status": "ok" }`. No pide sesión. Mientras para, responde `503` con `{ "status": "stopping" }`. |
+| `health` | Encendido salvo con `false`: responde `GET /health-check` para todo el backend, y `GET /<contexto>/health-check` para cada contexto, con `{ "status": "ok" }`. No pide sesión. Mientras para, responde `503` con `{ "status": "stopping" }`. |
 | `drainMs` | Al parar, sigue sirviendo este tiempo antes, para que el balanceador vea el `503` y deje de enviar tráfico. |
 | `trustProxy` | Cuántos proxies hay delante. Con él, la IP y el host del cliente salen de `X-Forwarded-For` y `X-Forwarded-Host`. Ponlo detrás de un proxy, o los límites por IP y la comprobación de origen verán el proxy. |
 | `maxBodyBytes` | Límite del cuerpo por defecto del servidor. |
 | `securityHeaders` | Cabeceras que se añaden a toda respuesta. Por defecto `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` y `X-Frame-Options: DENY`. `false` las quita; un valor `null` quita una. |
 | `hsts` | `true` añade `Strict-Transport-Security` durante un año. |
-| `csp`, `proxy` | La Content-Security-Policy de las apps de los contextos, y los caminos que se reenvían a otro servidor. La app de un contexto se sirve en `/<contexto>`: mira [Servir una app](/es/guides/app/). |
+| `csp`, `proxy` | La Content-Security-Policy de las apps de los contextos, y los caminos que se reenvían a otro servidor. Las apps y los ficheros de un contexto se sirven en sus caminos bajo `/<contexto>`: mira [Servir una app](/es/guides/app/). |
 
 :::danger
 Pon en `trustProxy` solo el número de proxies que tienes de verdad. Con un número mayor, un cliente puede falsear su IP en `X-Forwarded-For` y saltarse los límites por IP.

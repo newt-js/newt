@@ -1,49 +1,30 @@
 import { Entity }                            from '@newt-js/core'
 import type { EntityInput }                  from '@newt-js/core'
 import type { Resolved }                     from '@newt-js/core'
+import type { z }                            from 'zod'
 // --------------------------------------------------------
+import { challengeOf }                       from '../../tokens'
 import type { ApplicationClientDTO }         from '../application-client'
 import type { UserDTO }                      from '../user'
 import { OauthAuthorization_Created }        from './events/oauth-authorization-created'
 import { OauthAuthorization_Updated }        from './events/oauth-authorization-updated'
-import type { OauthAuthorizationFields }     from './oauth-authorization.schema'
-import { OauthAuthorizationPublicSchema }    from './oauth-authorization.schema'
-import type { OauthAuthorizationReferences } from './oauth-authorization.schema'
-import { OauthAuthorizationSchema }          from './oauth-authorization.schema'
+import type { OauthAuthorizationReferences } from './oauth-authorization.contract'
+import { OauthAuthorizationFields }          from './oauth-authorization.fields'
+import { OauthAuthorizationPublicFields }    from './oauth-authorization.fields'
 
 /** A code is exchanged at once by the client's backend: a minute is plenty, and little for a thief. */
 const CODE_LIFETIME_MS = 60 * 1000
 
-export type OauthAuthorizationIssueProps = {
-  client: ApplicationClientDTO,
-  user: UserDTO,
-  redirectUri: string,
-  scopes: string[],
-  codeChallenge: string,
-  nonce: string | null,
-  amr: string[],
-  authTime: string,
-  codeHash: string,
-  now: Date,
-}
-
 /** A PKCE verifier, as RFC 7636 writes it. */
 const CODE_VERIFIER = /^[\w.~-]{43,128}$/
-
-export type OauthAuthorizationExchangeProps = {
-  clientId: string,
-  redirectUri: string,
-  codeVerifier: string,
-  now: Date,
-}
 
 type OauthAuthorizationRowDTO = Resolved<OauthAuthorizationFields, OauthAuthorizationReferences>
 
 export class OauthAuthorization
-  extends Entity<typeof OauthAuthorizationSchema, typeof OauthAuthorizationPublicSchema, OauthAuthorizationReferences> {
+  extends Entity<typeof OauthAuthorizationFields, typeof OauthAuthorizationPublicFields, OauthAuthorizationReferences> {
 
-  private constructor(input: EntityInput<OauthAuthorizationRowDTO>, isNew: boolean) {
-    super(OauthAuthorizationSchema, input, isNew, OauthAuthorizationPublicSchema)
+  private constructor(input: EntityInput<Resolved<z.input<typeof OauthAuthorizationFields>, OauthAuthorizationReferences>>, isNew: boolean) {
+    super(OauthAuthorizationFields, input, isNew, OauthAuthorizationPublicFields)
   }
 
   static fromDTO(row: OauthAuthorizationRowDTO & { version: number }): OauthAuthorization {
@@ -51,7 +32,18 @@ export class OauthAuthorization
   }
 
   /** What someone signed in allows a client, with the hash of the code the client exchanges once. */
-  static issue({ now, ...props }: OauthAuthorizationIssueProps): OauthAuthorization {
+  static issue({ now, ...props }: {
+    client: ApplicationClientDTO,
+    user: UserDTO,
+    redirectUri: string,
+    scopes: string[],
+    codeChallenge: string,
+    nonce: string | null,
+    amr: string[],
+    authTime: string,
+    codeHash: string,
+    now: Date,
+  }): OauthAuthorization {
     const expiresAt = new Date(now.getTime() + CODE_LIFETIME_MS).toISOString()
     const authorization = new OauthAuthorization({ ...props, expiresAt, usedAt: null }, true)
     authorization.trackEvent(new OauthAuthorization_Created(authorization.data))
@@ -62,14 +54,18 @@ export class OauthAuthorization
    * Whether a client may exchange the code now: the code is unused and in time, the client and redirect_uri are those
    * it was given to, and the verifier is the one of its PKCE challenge.
    */
-  canBeExchanged({ clientId, redirectUri, codeVerifier, now }: OauthAuthorizationExchangeProps): boolean {
-    const challenge = new Bun.CryptoHasher('sha256').update(codeVerifier).digest('base64url')
+  canBeExchanged({ clientId, redirectUri, codeVerifier, now }: {
+    clientId: string,
+    redirectUri: string,
+    codeVerifier: string,
+    now: Date,
+  }): boolean {
     return this.data.usedAt === null
       && now < new Date(this.data.expiresAt)
-      && this.data.clientId === clientId
+      && this.data.clientId.value === clientId
       && this.data.redirectUri === redirectUri
       && CODE_VERIFIER.test(codeVerifier)
-      && challenge === this.data.codeChallenge
+      && challengeOf(codeVerifier) === this.data.codeChallenge
   }
 
   /** Exchanged: the code never works again. */

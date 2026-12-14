@@ -1,11 +1,10 @@
 import { describe }         from 'bun:test'
 import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
-import { mkdtempSync }      from 'node:fs'
-import { tmpdir }           from 'node:os'
 import { join }             from 'node:path'
 // --------------------------------------------------------
-import { diskFiles }        from '../../testing/disk-files/disk-files'
+import { diskFiles }        from '../../testing/testing'
+import { emptyFolder }      from '../../testing/testing'
 import { openUsedContexts } from './open-used-contexts'
 
 const TEST = `let context: TestContext
@@ -14,7 +13,7 @@ let features: Backoffice_Context
 beforeEach(async () => {
   context = testContext({ name: 'backoffice' })
   router.authenticateWith(async () => null)
-  features = Backoffice_Context.initialize(context.base, router)
+  features = Backoffice_Context.initialize(context.base)
   accounts = features.accounts.account
 })
 
@@ -27,7 +26,7 @@ const IMPORTS = ["import { Auth_Context } from '../../../../auth/auth.context'",
 const CHANGE = { action: 'open-used-contexts' as const, path: 't.ts', context: 'Backoffice', opened: [AUTH, PANEL], uses: ['auth', 'panel'], imports: IMPORTS }
 
 async function edited(content: string, change = CHANGE): Promise<string> {
-  const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-used-'))
+  const cwd = emptyFolder()
   await Bun.write(join(cwd, 't.ts'), content)
   await openUsedContexts(change, diskFiles(cwd))
   return Bun.file(join(cwd, 't.ts')).text()
@@ -43,12 +42,12 @@ beforeEach(async () => {
   const platform = new Platform()
   const auth = await Auth_Context.open(platform, 'memory')
   const panel = await Panel_Context.open(platform, 'memory', {
-    auth: auth.context,
+    auth,
   })
   used = [auth, panel]
-  features = Backoffice_Context.initialize(context.base, router, {
-    auth: auth.context,
-    panel: panel.context,
+  features = Backoffice_Context.initialize(context.base, {
+    auth,
+    panel,
   })
   accounts = features.accounts.account
 })
@@ -56,7 +55,7 @@ beforeEach(async () => {
 afterEach(async () => {
   await context.close()
   for (const each of used.toReversed()) {
-    await each.context.close()
+    await each.close()
   }
 })
 `
@@ -77,7 +76,7 @@ describe('openUsedContexts', () => {
   })
 
   test('with code of its own between, changes nothing and says what to write', async () => {
-    const cwd = mkdtempSync(join(tmpdir(), 'newt-cli-used-'))
+    const cwd = emptyFolder()
     await Bun.write(join(cwd, 't.ts'), TEST.replace('  features =', '  seed()\n  features ='))
     const outcome = await openUsedContexts(CHANGE, diskFiles(cwd))
     expect(outcome.failed).toBe(true)

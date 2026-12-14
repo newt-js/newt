@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt solo crea backends; no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
+`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt crea backends, y las páginas que un contexto pinta en el servidor (`newt add page`, `newt add region`, `newt add action`, `newt add dialog`, `newt add form`); no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. El camino de app del sitio de un contexto sirve sus páginas o una app, una cosa o la otra: `newt add page` rechaza un contexto con una app ahí. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
 
 ## Cómo ejecutarlo
 
@@ -36,31 +36,36 @@ Estas páginas escriben `newt <comando>` para abreviar.
 | [`newt add use-case`](/es/reference/cli/add-use-case/) | Añade un caso de uso a un módulo |
 | [`newt add route`](/es/reference/cli/add-route/) | Añade una ruta que llama a un caso de uso |
 | [`newt add event`](/es/reference/cli/add-event/) | Añade un evento a un módulo |
-| [`newt add subscription`](/es/reference/cli/add-subscription/) | Ejecuta un caso de uso cuando ocurre un evento |
-| [`newt add schedule`](/es/reference/cli/add-schedule/) | Ejecuta un caso de uso según un cron |
+| [`newt add worker`](/es/reference/cli/add-worker/) | Ejecuta un caso de uso cuando ocurre un evento |
+| [`newt add task`](/es/reference/cli/add-task/) | Ejecuta un caso de uso según un cron |
 | [`newt add error`](/es/reference/cli/add-error/) | Añade un error con su estado HTTP |
 | [`newt add value-object`](/es/reference/cli/add-value-object/) | Añade un value object, su error y su test |
 | [`newt add service`](/es/reference/cli/add-service/) | Añade una función que comparten los casos de uso |
 | [`newt add deps`](/es/reference/cli/add-deps/) | Deja que un módulo use otro módulo de su contexto, u otro contexto |
 | [`newt publish`](/es/reference/cli/publish/) | Deja que otros contextos lleguen a un módulo |
+| [`newt add page`](/es/reference/cli/add-page/) | Añade una página a las páginas de un contexto, registrada en su camino; la primera prepara el backend para tener páginas |
+| [`newt add region`](/es/reference/cli/add-region/) | Añade una región a una página, que se vuelve a pintar sola en su GET |
+| [`newt add action`](/es/reference/cli/add-action/) | Añade una acción a una página, su POST, que llama a un caso de uso |
+| [`newt add dialog`](/es/reference/cli/add-dialog/) | Añade un diálogo a una página, y lo que lo abre |
+| [`newt add form`](/es/reference/cli/add-form/) | Añade un formulario a una página, que envía una de sus acciones |
 
 ### Qué necesita cada comando antes
 
-Cada flecha va de lo que un comando necesita a ese comando. Un módulo nuevo ya trae algunos casos de uso (`create`, `get`…) y el evento `created`, así que `add route` y `add subscription` pueden no necesitar `add use-case` ni `add event` antes.
+Cada flecha va de lo que un comando necesita a ese comando. Un módulo nuevo ya trae algunos casos de uso (`create`, `get`…) y el evento `created`, así que `add route` y `add worker` pueden no necesitar `add use-case` ni `add event` antes.
 
 ```mermaid
 flowchart TD
   backend["Backend: init o add backend"] --> context["Contexto: add context"]
   context --> module["Módulo: add module"]
-  module --> pieces["add error, value-object, service, schedule"]
+  module --> pieces["add error, value-object, service, task"]
   module --> deps["add deps, con un segundo módulo"]
   module --> publish["publish"]
   publish --> deps
   module --> useCase["Caso de uso: add use-case"]
   module --> event["Evento: add event"]
   useCase --> route["add route"]
-  useCase --> subscription["add subscription"]
-  event --> subscription
+  useCase --> worker["add worker"]
+  event --> worker
 ```
 
 ## Flags globales
@@ -82,7 +87,6 @@ Un comando lista cada fichero que tocó, y luego sus avisos y sus siguientes pas
 
 ```text
   created  src/contexts/chat/chat.context.ts
-  created  src/contexts/chat/chat.site.ts
   created  src/contexts/chat/migrations/.gitkeep
   skipped  src/auth.ts (already exists)
   updated  .env

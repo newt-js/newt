@@ -1,8 +1,10 @@
-import { defineEvent }                   from '@newt-js/core'
+import { DomainEvent }                   from '@newt-js/core'
 // --------------------------------------------------------
-import { ApplicationClientPublicSchema } from '../application-client.schema'
+import { ApplicationClientPublicFields } from '../application-client.fields'
 
-export const ApplicationClient_Updated = defineEvent(
-  'applicationClient.updated',
-  ApplicationClientPublicSchema,
-)
+export class ApplicationClient_Updated extends DomainEvent<typeof ApplicationClientPublicFields> {
+
+  static readonly eventName = 'applicationClient.updated'
+  static readonly schema = ApplicationClientPublicFields
+
+}

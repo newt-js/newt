@@ -5,16 +5,15 @@ import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 import { ESLint }        from 'eslint'
 import { mkdir }         from 'node:fs/promises'
-import { mkdtemp }       from 'node:fs/promises'
 import { rm }            from 'node:fs/promises'
 import { writeFile }     from 'node:fs/promises'
-import { tmpdir }        from 'node:os'
 import { dirname }       from 'node:path'
 import { join }          from 'node:path'
 import { pathToFileURL } from 'node:url'
 // --------------------------------------------------------
 import { newt }          from './index'
 import { SEPARATOR }     from './rules/imports-and-exports/imports-and-exports'
+import { emptyFolder }   from './testing/testing'
 
 let root: string
 let eslint: ESLint
@@ -34,7 +33,7 @@ async function allComplaints(path: string, code: string, linter = eslint): Promi
 }
 
 beforeAll(async () => {
-  root = await mkdtemp(join(tmpdir(), 'newt-lint-'))
+  root = emptyFolder()
   await writeFile(join(root, 'tsconfig.json'), JSON.stringify({ compilerOptions: { strict: true, module: 'ESNext', moduleResolution: 'bundler', paths: { '@/*': ['./src/*'] } }, include: ['**/*.ts'] }))
   eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: newt({ contexts: { folder: 'src/contexts', uses: { auth: [], ws: ['auth'], cs: ['auth'] } } }) })
   // A module is a folder with its <module>.module.ts: these are the modules the tests write files in.
@@ -56,14 +55,14 @@ describe('the preset of newt', () => {
   test('reaches another context only through its class and the modules it publishes', async () => {
     const order = 'src/contexts/ws/modules/order/order.module.ts'
     await complaints('src/contexts/auth/auth.context.ts', 'export class Auth_Context {\n\n  public readonly user: unknown\n\n}\n')
-    await complaints('src/contexts/auth/modules/user/user.schema.ts', 'export type UserDTO = { id: string }\n')
-    await complaints('src/contexts/auth/modules/secret/secret.schema.ts', 'export type SecretDTO = { id: string }\n')
-    await complaints('src/contexts/auth/modules/user/index.ts', "export type { UserDTO } from './user.schema'\n")
-    await complaints('src/contexts/auth/modules/secret/index.ts', "export type { SecretDTO } from './secret.schema'\n")
+    await complaints('src/contexts/auth/modules/user/user.contract.ts', 'export type UserDTO = { id: string }\n')
+    await complaints('src/contexts/auth/modules/secret/secret.contract.ts', 'export type SecretDTO = { id: string }\n')
+    await complaints('src/contexts/auth/modules/user/index.ts', "export type { UserDTO } from './user.contract'\n")
+    await complaints('src/contexts/auth/modules/secret/index.ts', "export type { SecretDTO } from './secret.contract'\n")
 
     expect(await complaints(order, "import type { Auth_Context } from '../../../auth/auth.context'\nexport type A = Auth_Context\n")).toEqual([])
     expect(await complaints(order, "import type { UserDTO } from '../../../auth/modules/user'\nexport type U = UserDTO\n")).toEqual([])
-    expect(await complaints(order, "import type { UserDTO } from '../../../auth/modules/user/user.schema'\nexport type U = UserDTO\n")).toEqual(['newt/published-modules'])
+    expect(await complaints(order, "import type { UserDTO } from '../../../auth/modules/user/user.contract'\nexport type U = UserDTO\n")).toEqual(['newt/published-modules'])
     expect(await complaints(order, "import type { SecretDTO } from '../../../auth/modules/secret'\nexport type S = SecretDTO\n")).toEqual(['newt/published-modules'])
   })
 
@@ -112,7 +111,7 @@ describe('the preset of newt', () => {
       `  deps.customer.events.created.subscribe(o => ${calls}, { strategy: 'handler', queue: 'order.fulfil_on_customer.created' })`,
       '}',
     ].join('\n')
-    const file = 'src/contexts/ws/modules/order/order.workers.ts'
+    const file = 'src/contexts/ws/modules/order/workers/order.fulfil.on.customer.created.ts'
     expect(await complaints(file, workers('orders.fulfil(o.id)'))).toEqual([])
     // Named after the module, but not of its type: not the module.
     expect(await complaints(file, workers('deps.orders.fulfil(o.id)'))).toEqual(['newt/reaction-queue'])
@@ -120,23 +119,24 @@ describe('the preset of newt', () => {
     expect(await complaints(file, workers('untyped.fulfil(o.id)'))).toEqual([])
   })
 
-  test("keeps a module's schema to its contract", async () => {
-    const schema = 'src/contexts/ws/modules/order/order.schema.ts'
+  test("keeps a module's contract to what the data is", async () => {
+    const schema = 'src/contexts/ws/modules/order/order.contract.ts'
     expect(await complaints(schema, "import { defineFilter } from '@newt-js/core'\nimport { z } from 'zod'\nexport const x = [defineFilter, z]\n")).toEqual([])
-    expect(await complaints(schema, "import { HttpRouter } from '@newt-js/core/http'\nexport const x = HttpRouter\n")).toEqual(['newt/schema-imports'])
-    expect(await complaints(schema, "import { Order } from './order'\nexport const x = Order\n")).toEqual(['newt/schema-imports'])
+    expect(await complaints(schema, "import { HttpRouter } from '@newt-js/core/http'\nexport const x = HttpRouter\n")).toEqual(['newt/contract-imports'])
+    expect(await complaints(schema, "import { Order } from './order'\nexport const x = Order\n")).toEqual(['newt/contract-imports'])
     // The rest of a module is not its contract: it may.
     expect(await complaints('src/contexts/ws/modules/order/order.routes.ts', "import { HttpRouter } from '@newt-js/core/http'\nexport const x = HttpRouter\n")).toEqual([])
   })
 
-  test("reaches another module only through its index.ts: its DTOs as types, never its schema", async () => {
-    await complaints('src/contexts/ws/modules/folder/folder.schema.ts', "import { z } from 'zod'\nexport const FolderSchema = z.object({ id: z.string() })\nexport type FolderDTO = z.infer<typeof FolderSchema>\n")
-    expect(await complaints('src/contexts/ws/modules/folder/index.ts', "export type { FolderDTO } from './folder.schema'\n")).toEqual([])
-    expect(await complaints('src/contexts/ws/modules/folder/index.ts', "export { FolderSchema } from './folder.schema'\n")).toEqual(['newt/module-index'])
-    const schema = 'src/contexts/ws/modules/note/note.schema.ts'
-    expect((await complaints(schema, "import { z } from 'zod'\nimport { FolderSchema } from '../folder/folder.schema'\nexport const NoteSchema = z.object({ folderId: FolderSchema.shape.id })\n")).sort()).toEqual(['newt/module-imports', 'newt/schema-imports'])
-    expect(await complaints(schema, "import { z } from 'zod'\nimport type { FolderDTO } from '../folder'\nexport const NoteSchema = z.object({ folderId: z.string() })\nexport type NoteFolder = FolderDTO\n")).toEqual([])
-    expect(await complaints('src/contexts/ws/modules/note/note.module.ts', "import { FolderSchema } from '@/contexts/ws/modules/folder/folder.schema'\nexport const x = FolderSchema\n")).toEqual(['newt/module-imports'])
+  test("reaches another module only through its index.ts: its DTOs as types, never its fields", async () => {
+    await complaints('src/contexts/ws/modules/folder/folder.fields.ts', "import { z } from 'zod'\nexport const FolderFields = z.object({ id: z.string() })\n")
+    await complaints('src/contexts/ws/modules/folder/folder.contract.ts', "import type { DTO } from '@newt-js/core'\nimport type { FolderFields } from './folder.fields'\nexport type FolderDTO = DTO<typeof FolderFields>\n")
+    expect(await complaints('src/contexts/ws/modules/folder/index.ts', "export type { FolderDTO } from './folder.contract'\n")).toEqual([])
+    expect(await complaints('src/contexts/ws/modules/folder/index.ts', "export { FolderFields } from './folder.fields'\n")).toEqual(['newt/module-index'])
+    const fields = 'src/contexts/ws/modules/note/note.fields.ts'
+    expect((await complaints(fields, "import { z } from 'zod'\nimport { FolderFields } from '../folder/folder.fields'\nexport const NoteFields = z.object({ folderId: FolderFields.shape.id })\n")).sort()).toEqual(['newt/contract-imports', 'newt/module-imports'])
+    expect(await complaints(fields, "import { z } from 'zod'\nimport type { FolderDTO } from '../folder'\nexport const NoteFields = z.object({ folderId: z.string() })\nexport type NoteFolder = FolderDTO\n")).toEqual([])
+    expect(await complaints('src/contexts/ws/modules/note/note.module.ts', "import { FolderFields } from '@/contexts/ws/modules/folder/folder.fields'\nexport const x = FolderFields\n")).toEqual(['newt/module-imports'])
   })
 
   test('keeps every public method of a module a use case, wherever the module is', async () => {
@@ -215,7 +215,7 @@ describe('the preset of newt', () => {
   })
 
   test('reads where a module is from the project, not from the folders above it', async () => {
-    const outer = await mkdtemp(join(tmpdir(), 'newt-lint-'))
+    const outer = emptyFolder()
     const project = join(outer, 'modules', 'proj', 'modules', 'x')
     await mkdir(join(project, 'shop/modules/order'), { recursive: true })
     await writeFile(join(project, 'tsconfig.json'), JSON.stringify({ include: ['**/*.ts'] }))
@@ -246,7 +246,7 @@ describe('the preset of newt', () => {
   })
 
   test('keeps contexts a tree from any folder ESLint runs in, with the folder written either way', async () => {
-    const outer = await mkdtemp(join(tmpdir(), 'newt-lint-'))
+    const outer = emptyFolder()
     const preset = JSON.stringify(pathToFileURL(join(import.meta.dirname, 'index.ts')).href)
     // A project with its own eslint.config.ts, linted from `inside` it.
     const lint = async (name: string, folder: string, inside: string) => {

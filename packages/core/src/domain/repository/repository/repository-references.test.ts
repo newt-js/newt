@@ -5,10 +5,10 @@ import { z }                 from 'zod'
 // --------------------------------------------------------
 import { MemoryDatabase }    from '../../../adapters/database/memory/memory-database/memory-database'
 import { Entity }            from '../../entity/entity/entity'
-import { ReferenceNotFound } from '../../errors/reference-not-found/reference-not-found'
+import { ReferenceNotFound } from '../../errors/errors'
 import type { Loads }        from '../../module/resolve-reference/resolve-reference'
 import { resolveReference }  from '../../module/resolve-reference/resolve-reference'
-import type { Records }      from '../records/records'
+import type { Records }      from '../records'
 import { Repository }        from './repository'
 import type { ResolvedRow }  from './repository'
 
@@ -30,7 +30,7 @@ class Order extends Entity<typeof OrderSchema, typeof OrderSchema, OrderReferenc
     return new Order(OrderSchema, props, true)
   }
 
-  static fromDTO(dto: ResolvedRow<OrderRow, Order>) {
+  static fromDTO(dto: ResolvedRow<Order, OrderRow>) {
     return new Order(OrderSchema, dto, false)
   }
 
@@ -41,10 +41,10 @@ class Order extends Entity<typeof OrderSchema, typeof OrderSchema, OrderReferenc
 
 class Orders extends Repository<Order, OrderRow> {
   constructor(database: MemoryDatabase, references: Loads<OrderReferences>) {
-    super({ transactions: database, bus: { publish: () => {} } }, database.records<OrderRow>('orders'), { scope: 'none', references })
+    super({ database, transactions: database, bus: { publish: () => {} } }, 'orders', { scope: 'none', references })
   }
 
-  protected toEntity(row: ResolvedRow<OrderRow, Order>): Order {
+  protected toEntity(row: ResolvedRow<Order, OrderRow>): Order {
     return Order.fromDTO(row)
   }
 
@@ -158,10 +158,10 @@ describe('a repository of entities with references', () => {
     const wrong = (database: MemoryDatabase) => class extends Repository<Order, OrderRow> {
       constructor() {
         // @ts-expect-error no references: its entity's could not be read
-        super({ transactions: database, bus: { publish: () => {} } }, database.records<OrderRow>('orders'), { scope: 'none' })
+        super({ database, transactions: database, bus: { publish: () => {} } }, 'orders', { scope: 'none' })
       }
 
-      protected toEntity(row: ResolvedRow<OrderRow, Order>) {
+      protected toEntity(row: ResolvedRow<Order, OrderRow>) {
         return Order.fromDTO(row)
       }
     }

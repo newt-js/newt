@@ -1,5 +1,5 @@
-import type { DatabaseKind } from '../../../stores/store-databases'
-import type { FilesKind }    from '../../../stores/store-files'
+import type { DatabaseKind } from '../../../stores/stores'
+import type { FilesKind }    from '../../../stores/stores'
 import type { Stores }       from '../../../stores/stores'
 
 const DATABASE_ROWS: Record<DatabaseKind, string[]> = {
@@ -42,7 +42,7 @@ A context reaches another only through the modules that one publishes, and never
 1. \`bunx newt publish work/workspace\` makes the field that holds the module in \`Work_Context\` public.
 2. \`bunx newt add deps billing/invoice work\` gives \`invoice\` the whole \`work\` context, opened before \`billing\`.
 3. A use case of \`invoice\` calls \`this.deps.work.workspace.get(id)\`.
-4. To react to its events: \`bunx newt add subscription billing/invoice <use-case> --on work/workspace/archived\`.
+4. To react to its events: \`bunx newt add worker billing/invoice <use-case> --on work/workspace/archived\`.
 
 Of a module of another context, import only what its \`index.ts\` offers.
 
@@ -51,12 +51,12 @@ Of a module of another context, import only what its \`index.ts\` offers.
 newt's auth is a context of sign-in in its package, \`@newt-js/auth\`: an OpenID Connect provider whose applications each
 have their own people. \`bunx newt add auth\` puts it beside the others, in \`src/contexts/auth/\`:
 
-- \`auth.context.ts\` exports \`Auth_Context\`: as a value it opens the package's context where \`auth.site.ts\` says, as
-  every context is opened in \`contexts.ts\`; as a type it is that context, which \`newt add deps <context>/<module> auth\`
-  hands a module. Its modules and migrations are the package's: the command line and the lint leave them alone.
-- \`auth.site.ts\` puts its API at \`/auth/api\`, at the host of \`PUBLIC_URL\` and at a subdomain of it for each
-  application, as part of its issuer: \`http://staff.localhost:3000/auth/api\`. A host a context takes is its contexts'
-  alone, so the others answer at that host too: \`siteOf('staff', { host, app: '/staff', api: '/staff/api' })\`, as
+- \`auth.context.ts\` exports \`Auth_Context\`, which extends the package's context: it is opened in \`contexts.ts\` as
+  every context is, and \`newt add deps <context>/<module> auth\` hands it to a module. Its modules and migrations are
+  the package's: the command line and the lint leave them alone.
+- Its open puts its API at \`/auth/api\`, at the host of \`PUBLIC_URL\` and at a subdomain of it for each application, as
+  part of its issuer: \`http://staff.localhost:3000/auth/api\`. A host a context takes is its contexts' alone, so the
+  others answer at that host too: \`const site = { host, app: '/staff', api: '/staff/api' }\` in their open, as
   \`newt add context\` writes them once auth is there.
 - It serves no screens: the apps make their own, with the DTOs \`@newt-js/auth\` exports.
 
@@ -67,17 +67,18 @@ gives \`start\`, \`finish\`, \`verifyLogout\` and \`signOutUrl\`. The context ke
 | Module | What it keeps |
 |---|---|
 | \`user\` | who signed in, by auth's \`sub\` as its id, with a copy of the email and name; made by \`signIn\`, never by a route |
-| \`sign-in-session\` | its sessions, by a cookie whose token it keeps hashed, with the id_token to sign out of auth |
+| \`user-session\` | its sessions, by a cookie whose token it keeps hashed, with the id_token to sign out of auth |
 
 - The client is the session module's, in \`clients/auth/auth-client.ts\` (\`type AuthClient = OidcClient\`), with an
   adapter that reads \`<CONTEXT>_AUTH_ISSUER\`, \`_CLIENT_ID\` and \`_CLIENT_SECRET\` on first use, and one in memory for
-  its tests. The context takes it as a port: \`initialize(base, router, ports: Partial<<Context>_Ports> = {})\`.
-- Its routes: \`GET /sign-in-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
-  \`GET /sign-in-sessions/callback\` (public: \`signInSession.finish\`, then \`user.signIn\`, then \`signInSession.open\`,
-  each saving only its module, and then the cookie), \`GET\` and \`DELETE /sign-in-sessions/current\`, and
-  \`POST /sign-in-sessions/backchannel-logout\` (public, \`crossOrigin\`: auth posts who signs out).
-- The context authenticates by its own cookie, in its \`open\`: \`router.authenticateWith\` reads it and asks
-  \`signInSession.actorOf(token)\`, in place of \`src/auth.ts\`.
+  its tests. The module takes its own, \`options.auth ?? oidcAuthClient()\`; its test hands it the one in memory,
+  building the modules it uses: \`UserSession_Module.initialize(base, { user }, { auth })\`.
+- Its routes: \`GET /user-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
+  \`GET /user-sessions/callback\` (public: \`userSession.finish\`, then \`user.signIn\`, then \`userSession.open\`,
+  each saving only its module, and then the cookie), \`GET\` and \`DELETE /user-sessions/current\`, and
+  \`POST /user-sessions/backchannel-logout\` (public, \`crossOrigin\`: auth posts who signs out).
+- The context authenticates by its own cookie, in its \`open\`: \`base.router.authenticateWith\` reads it and asks
+  \`userSession.actorOf(token)\`, in place of \`src/auth.ts\`.
 
 ## Files
 
@@ -103,8 +104,8 @@ this.attachments = base.storage.private.in('note')
 ## Email
 
 \`this.base.email.send({ to, subject, text, html? })\`. During \`bun run dev\` without \`SMTP_URL\`, emails are written to
-the console. To send them, give the context \`email: smtpEmail()\` from \`@newt-js/core/email/smtp\` in \`openData\`, pass
-\`email\` to its \`ContextBase\`, \`bun add nodemailer\`, and set \`SMTP_URL\` and \`EMAIL_FROM\` in \`.env\`.
+the console. To send them, give the context \`email: smtpEmail()\` from \`@newt-js/core/email/smtp\` in its \`ContextBase.open\`,
+\`bun add nodemailer\`, and set \`SMTP_URL\` and \`EMAIL_FROM\` in \`.env\`.
 
 ## .env
 

@@ -1,5 +1,5 @@
+import { CommandError }  from '../commands/command'
 import { defineCommand } from '../commands/command'
-import { CommandError }  from '../commands/command-error/command-error'
 
 export const ADD_BACKEND = defineCommand({
   name: 'add backend',

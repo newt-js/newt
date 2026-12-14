@@ -49,7 +49,7 @@ El contexto guarda cada módulo en un campo, `private` hasta que se publica. Eje
 ## Siguientes pasos
 
 - Deja que lo use un módulo de otro contexto: [`newt add deps`](/es/reference/cli/add-deps/) `<context>/<module> auth`, y llama a `this.deps.auth.user`.
-- Ejecuta un caso de uso con uno de sus eventos: [`newt add subscription`](/es/reference/cli/add-subscription/) `<context>/<module> <use-case> --on auth/user/created`.
+- Ejecuta un caso de uso con uno de sus eventos: [`newt add worker`](/es/reference/cli/add-worker/) `<context>/<module> <use-case> --on auth/user/created`.
 
 ## Errores
 

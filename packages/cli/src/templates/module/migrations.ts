@@ -1,14 +1,14 @@
-import type { ModuleNames }  from '../../names/module-names/module-names'
-import type { DatabaseKind } from '../stores/store-databases'
+import type { ModuleNames }  from '../../names/names'
+import type { DatabaseKind } from '../stores/stores'
 
 type Migration = { up: string, down: string }
 
 const COLUMNS = ['name', 'created_at', 'updated_at']
 
 function migration(table: string, id: string, text: string, after = ''): Migration {
-  const columns = COLUMNS.map(column => `  ${column} ${text} NOT NULL,`).join('\n')
+  const columns = COLUMNS.map(column => `  ${column} ${text} NOT NULL`).join(',\n')
   return {
-    up: `CREATE TABLE ${table} (\n  id ${id} PRIMARY KEY,\n  version INTEGER NOT NULL,\n${columns.slice(0, -1)}\n)${after};\n`,
+    up: `CREATE TABLE ${table} (\n  id ${id} PRIMARY KEY,\n  version INTEGER NOT NULL,\n${columns}\n)${after};\n`,
     down: `DROP TABLE ${table};\n`,
   }
 }

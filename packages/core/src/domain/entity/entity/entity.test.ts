@@ -4,15 +4,15 @@ import { test }                  from 'bun:test'
 import { z }                     from 'zod'
 // --------------------------------------------------------
 import type { Clock }            from '../../clock/clock'
-import { clockScope }            from '../../clock/clock-scope/clock-scope'
-import type { EntityInput }      from '../entity-input'
-import { EntityAlreadyDeleted }  from '../errors/entity-already-deleted/entity-already-deleted'
-import { EventWithoutChange }    from '../errors/event-without-change/event-without-change'
-import { InvalidEntity }         from '../errors/invalid-entity/invalid-entity'
-import { NewEntityNotDeletable } from '../errors/new-entity-not-deletable/new-entity-not-deletable'
-import { UnknownEntityField }    from '../errors/unknown-entity-field/unknown-entity-field'
-import { forRepository }         from '../for-repository/for-repository'
+import { clockScope }            from '../../clock/clock'
+import { EntityAlreadyDeleted }  from '../entity-error/entity-error'
+import { EventWithoutChange }    from '../entity-error/entity-error'
+import { InvalidEntity }         from '../entity-error/entity-error'
+import { NewEntityNotDeletable } from '../entity-error/entity-error'
+import { UnknownEntityField }    from '../entity-error/entity-error'
 import { Entity }                from './entity'
+import type { EntityInput }      from './entity'
+import { forRepository }         from './entity'
 
 const ThingSchema = z.object({
   id: z.string(),
@@ -75,10 +75,11 @@ describe('isNew', () => {
 })
 
 describe('change', () => {
-  test('compares object refs by structure, not identity', () => {
+  test('compares object refs by structure, not identity: an equal one is no change, and updatedAt stays', () => {
     const thing = existing()
     thing.apply({ ref: { id: 'ref-1', label: 'one' } })
     expect(thing.getChanges()).toBeNull()
+    expect(thing.toDTO().updatedAt).toBe('2026-01-01T00:00:00.000Z')
   })
 
   test('detects a real change inside a ref', () => {
@@ -91,12 +92,6 @@ describe('change', () => {
     const thing = existing()
     thing.apply({ name: 'original' })
     expect(thing.toDTO().updatedAt).toBe('2026-01-01T00:00:00.000Z')
-  })
-
-  test('with a real change it bumps updatedAt', () => {
-    const thing = existing()
-    thing.apply({ name: 'other' })
-    expect(thing.toDTO().updatedAt).not.toBe('2026-01-01T00:00:00.000Z')
   })
 
   test('a key outside the schema throws instead of being ignored', () => {
@@ -150,10 +145,27 @@ describe('change', () => {
       }
     }
     const tidy = Tidy.of()
-    tidy.apply({ name: '  Bea  ', tags: undefined })
+    tidy.apply({ name: '  Bea  ' })
 
-    expect(tidy.toDTO()).toMatchObject({ name: 'Bea', tags: [] })
-    expect(tidy.getChanges()).toEqual({ name: 'Bea', tags: [] })
+    expect(tidy.toDTO()).toMatchObject({ name: 'Bea' })
+    expect(tidy.getChanges()).toEqual({ name: 'Bea' })
+  })
+
+  test('a change says which fields changed: a field given undefined, or what it already is, is not one of them', () => {
+    const Named = z.object({ id: z.string(), name: z.string(), tags: z.array(z.string()), createdAt: z.string().default(''), updatedAt: z.string().default('') })
+    class Card extends Entity<typeof Named> {
+      static of() {
+        return new Card(Named, { id: 'c', name: 'x', tags: ['a'], version: 1 }, false)
+      }
+      apply(changes: { name?: string | undefined, tags?: string[] | undefined }) {
+        return this.change(changes)
+      }
+    }
+    const card = Card.of()
+
+    expect(card.apply({ name: 'y', tags: undefined })).toEqual(['name'])
+    expect(card.apply({ name: 'y', tags: ['a'] })).toEqual([])
+    expect(card.toDTO()).toMatchObject({ name: 'y', tags: ['a'] })
   })
 
   test('a change the schema refuses as a whole, across fields, is refused, and changes nothing', () => {
@@ -189,7 +201,7 @@ describe('getChanges', () => {
     expect(thing.getChanges()).toBeNull()
   })
 
-  test('leaves updatedAt out even after it was stamped', () => {
+  test('leaves updatedAt out even after a change bumped it', () => {
     const thing = existing()
     thing.apply({ name: 'other' })
     expect(thing.toDTO().updatedAt).not.toBe('2026-01-01T00:00:00.000Z')
@@ -258,6 +270,24 @@ describe('its schema', () => {
     const { updatedAt: __, ...withoutUpdated } = shape
     expect(() => Any.read(z.object(withoutCreated) as unknown as Schema)).toThrow("Any's schema does not name createdAt")
     expect(() => Any.read(z.object(withoutUpdated) as unknown as Schema)).toThrow("Any's schema does not name updatedAt")
+  })
+
+  test('is checked once, however many entities read it', () => {
+    let reads = 0
+    const schema = z.object(shape)
+    const watched = new Proxy(schema, { get: (target, key, receiver) => {
+      if (key === 'def') {
+        reads++
+      }
+      return Reflect.get(target, key, receiver)
+    } })
+
+    Any.read(watched)
+    const once = reads
+    Any.read(watched)
+
+    expect(once).toBeGreaterThan(0)
+    expect(reads).toBe(once)
   })
 })
 
@@ -423,13 +453,6 @@ describe('change, further', () => {
     expect(() => thing.apply({ createdAt: '2019-01-01T00:00:00.000Z' })).toThrow("Field 'createdAt' cannot be changed")
     expect(() => thing.apply({ name: 'other', updatedAt: '2019-01-01T00:00:00.000Z' })).toThrow(UnknownEntityField)
     expect(thing.toDTO()).toMatchObject({ name: 'original', createdAt: '2026-01-01T00:00:00.000Z' })
-  })
-
-  test('a structurally equal ref is no change: updatedAt stays', () => {
-    const thing = existing()
-    thing.apply({ ref: { id: 'ref-1', label: 'one' } })
-
-    expect(thing.toDTO().updatedAt).toBe('2026-01-01T00:00:00.000Z')
   })
 
   test('once saved, a later change is a change again', () => {

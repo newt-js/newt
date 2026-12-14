@@ -1,30 +1,25 @@
 import { Entity }              from '@newt-js/core'
 import type { EntityInput }    from '@newt-js/core'
+import type { Resolved }       from '@newt-js/core'
+import type { z }              from 'zod'
 // --------------------------------------------------------
 import type { ApplicationDTO } from '../application'
+import type { UserId }         from './attributes/user-id'
 import { User_AccessGranted }  from './events/user-access-granted'
 import { User_AccessRevoked }  from './events/user-access-revoked'
 import { User_Created }        from './events/user-created'
 import { User_SignedUp }       from './events/user-signed-up'
 import { User_Updated }        from './events/user-updated'
-import type { UserDTO }        from './user.schema'
-import type { UserReferences } from './user.schema'
-import { UserSchema }          from './user.schema'
-import type { UserId }         from './value-objects/user-id'
+import type { UserDTO }        from './user.contract'
+import type { UserReferences } from './user.contract'
+import { UserFields }          from './user.fields'
 
-export type UserCreateProps = {
-  application: ApplicationDTO,
-  email: string | null,
-  name: string,
-}
+type NewUser = { application: ApplicationDTO, email: string | null, name: string }
 
-/** Who signed up, with the id its sign-up has: a sign-up makes one user, however many times it is worked on. */
-export type UserSignUpProps = UserCreateProps & { id: UserId }
+export class User extends Entity<typeof UserFields, typeof UserFields, UserReferences> {
 
-export class User extends Entity<typeof UserSchema, typeof UserSchema, UserReferences> {
-
-  private constructor(input: EntityInput<UserDTO>, isNew: boolean) {
-    super(UserSchema, input, isNew)
+  private constructor(input: EntityInput<Resolved<z.input<typeof UserFields>, UserReferences>>, isNew: boolean) {
+    super(UserFields, input, isNew)
   }
 
   static fromDTO(dto: UserDTO & { version: number }): User {
@@ -32,7 +27,7 @@ export class User extends Entity<typeof UserSchema, typeof UserSchema, UserRefer
   }
 
   /** A user of the application, its email not verified yet. */
-  static create(props: UserCreateProps & { id?: UserId }): User {
+  static create(props: NewUser & { id?: UserId }): User {
     const user = new User({ ...props, emailVerified: false, revokedAt: null }, true)
     // What it keeps, the application by its id: events carry ids.
     user.trackEvent(new User_Created(user.data))
@@ -40,7 +35,7 @@ export class User extends Entity<typeof UserSchema, typeof UserSchema, UserRefer
   }
 
   /** A user whose email is proved already, so it gets none: its password comes from the link it is sent to. */
-  static proved(props: UserCreateProps): User {
+  static proved(props: NewUser): User {
     const user = new User({ ...props, emailVerified: true, revokedAt: null }, true)
     user.trackEvent(new User_Created(user.data))
     return user
@@ -48,22 +43,20 @@ export class User extends Entity<typeof UserSchema, typeof UserSchema, UserRefer
 
   /** The same name as before changes nothing, and nothing is told. */
   rename(name: string): void {
-    this.change({ name })
-    if (this.hasPendingChanges) {
+    if (this.change({ name }).length) {
       this.trackEvent(new User_Updated(this.data))
     }
   }
 
   /** Its email is its own: it opened a link sent there. One already verified changes nothing, and nothing is told. */
   verifyEmail(): void {
-    this.change({ emailVerified: true })
-    if (this.hasPendingChanges) {
+    if (this.change({ emailVerified: true }).length) {
       this.trackEvent(new User_Updated(this.data))
     }
   }
 
   /** A user an admin lets in, with no password: it sets one from the email it gets. */
-  static grantAccess(props: UserCreateProps): User {
+  static grantAccess(props: NewUser): User {
     const user = User.create(props)
     user.trackEvent(new User_AccessGranted(user.data))
     return user
@@ -91,8 +84,11 @@ export class User extends Entity<typeof UserSchema, typeof UserSchema, UserRefer
     this.trackEvent(new User_AccessGranted(this.data))
   }
 
-  /** A user that signed up by itself, with no password: it sets one from the email it gets. */
-  static signUp(props: UserSignUpProps): User {
+  /**
+   * A user that signed up by itself, with no password: it sets one from the email it gets. It has the id its sign-up has:
+   * a sign-up makes one user, however many times it is worked on.
+   */
+  static signUp(props: NewUser & { id: UserId }): User {
     const user = User.create(props)
     user.trackEvent(new User_SignedUp(user.data))
     return user

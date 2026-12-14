@@ -1,49 +1,39 @@
-import { Module }                               from '@newt-js/core'
-import { StaleVersion }                         from '@newt-js/core'
-import { UseCase }                              from '@newt-js/core'
-import { eventsOf }                             from '@newt-js/core'
-import type { ContextBase }                     from '@newt-js/core/application'
-import type { HttpRouter }                      from '@newt-js/core/http'
+import { DomainEventEmitter }                                      from '@newt-js/core'
+import { Module }                                                  from '@newt-js/core'
+import { StaleVersion }                                            from '@newt-js/core'
+import { UseCase }                                                 from '@newt-js/core'
+import type { ContextBase }                                        from '@newt-js/core/application'
 // --------------------------------------------------------
-import type { ApplicationClientDTO }            from '../application-client'
-import type { UserDTO }                         from '../user'
-import { InvalidAuthorizationRequest }          from './errors/invalid-authorization-request'
-import { InvalidClient }                        from './errors/invalid-client'
-import { InvalidGrant }                         from './errors/invalid-grant'
-import { InvalidToken }                         from './errors/invalid-token'
-import { UnsupportedGrantType }                 from './errors/unsupported-grant-type'
-import { OauthAuthorization_Created }           from './events/oauth-authorization-created'
-import { OauthAuthorization_Updated }           from './events/oauth-authorization-updated'
-import { OauthAuthorization }                   from './oauth-authorization'
-import type { OauthAuthorization_Deps }         from './oauth-authorization.deps'
-import { OauthAuthorization_Repository }        from './oauth-authorization.repository'
-import { registerOauthAuthorizationRoutes }     from './oauth-authorization.routes'
-import type { OauthAuthorizationAuthorizeDTO }  from './oauth-authorization.schema'
-import { OauthAuthorizationAuthorizeSchema }    from './oauth-authorization.schema'
-import type { OauthAuthorizationDTO }           from './oauth-authorization.schema'
-import type { OauthAuthorizationEndSessionDTO } from './oauth-authorization.schema'
-import { OauthAuthorizationEndSessionSchema }   from './oauth-authorization.schema'
-import type { OauthAuthorizationExchangeDTO }   from './oauth-authorization.schema'
-import { OauthAuthorizationExchangeSchema }     from './oauth-authorization.schema'
-import type { OauthAuthorizationRedirectDTO }   from './oauth-authorization.schema'
-import type { OauthAuthorizationSendLogoutDTO } from './oauth-authorization.schema'
-import { OauthAuthorizationSendLogoutSchema }   from './oauth-authorization.schema'
-import type { OauthAuthorizationUserInfoDTO }   from './oauth-authorization.schema'
-import { OauthAuthorizationUserInfoSchema }     from './oauth-authorization.schema'
-import type { OauthDiscoveryDTO }               from './oauth-authorization.schema'
-import type { OauthEndSessionDTO }              from './oauth-authorization.schema'
-import type { OauthTokensDTO }                  from './oauth-authorization.schema'
-import type { OauthUserInfoDTO }                from './oauth-authorization.schema'
-import { registerOauthAuthorizationWorkers }    from './oauth-authorization.workers'
-import { sendLogoutToken }                      from './services/send-logout-token'
-import { ApplicationClientId }                  from './value-objects/application-client-id'
-import { UserId }                               from './value-objects/user-id'
-
-
-/** Codes are long and random: SHA-256 is enough, as for the tokens of sessions. */
-function hashOf(code: string): string {
-  return new Bun.CryptoHasher('sha256').update(code).digest('hex')
-}
+import { hashOf }                                                  from '../../tokens'
+import { randomToken }                                             from '../../tokens'
+import type { ApplicationClientDTO }                               from '../application-client'
+import type { UserDTO }                                            from '../user'
+import { ApplicationClientId }                                     from './attributes/application-client-id'
+import { UserId }                                                  from './attributes/user-id'
+import { InvalidAuthorizationRequest }                             from './errors/invalid-authorization-request'
+import { InvalidClient }                                           from './errors/invalid-client'
+import { InvalidGrant }                                            from './errors/invalid-grant'
+import { InvalidToken }                                            from './errors/invalid-token'
+import { UnsupportedGrantType }                                    from './errors/unsupported-grant-type'
+import { OauthAuthorization_Created }                              from './events/oauth-authorization-created'
+import { OauthAuthorization_Updated }                              from './events/oauth-authorization-updated'
+import { OauthAuthorization }                                      from './oauth-authorization'
+import { OauthAuthorizationAuthorizeInput }                        from './oauth-authorization.contract'
+import type { OauthAuthorizationAuthorizeOutput }                  from './oauth-authorization.contract'
+import type { OauthAuthorizationDTO }                              from './oauth-authorization.contract'
+import type { OauthAuthorizationDiscoveryOutput }                  from './oauth-authorization.contract'
+import { OauthAuthorizationEndSessionInput }                       from './oauth-authorization.contract'
+import type { OauthAuthorizationEndSessionOutput }                 from './oauth-authorization.contract'
+import { OauthAuthorizationExchangeInput }                         from './oauth-authorization.contract'
+import type { OauthAuthorizationExchangeOutput }                   from './oauth-authorization.contract'
+import { OauthAuthorizationSendLogoutInput }                       from './oauth-authorization.contract'
+import { OauthAuthorizationUserInfoInput }                         from './oauth-authorization.contract'
+import type { OauthAuthorizationUserInfoOutput }                   from './oauth-authorization.contract'
+import type { OauthAuthorization_Deps }                            from './oauth-authorization.deps'
+import { OauthAuthorization_Repository }                           from './oauth-authorization.repository'
+import { registerOauthAuthorizationRoutes }                        from './oauth-authorization.routes'
+import { OauthAuthorization_SendLogout_On_UserCredential_Updated } from './workers/oauth-authorization.send-logout.on.user-credential.updated'
+import { OauthAuthorization_SendLogout_On_User_AccessRevoked }     from './workers/oauth-authorization.send-logout.on.user.access-revoked'
 
 /** Tokens are used and thrown away: five minutes, so taking access away takes five minutes at most. */
 const TOKEN_LIFETIME_S = 5 * 60
@@ -104,23 +94,40 @@ function problemOf(query: Record<string, string>): { error: string, error_descri
 /** An address with these parameters added to its query: a redirect_uri may already have one. */
 function withQuery(address: string, params: Record<string, string>): string {
   const url = new URL(address)
-  for (const [name, value] of Object.entries(params)) {
-    url.searchParams.set(name, value)
-  }
+  Object.entries(params).forEach(([name, value]) => url.searchParams.set(name, value))
   return url.href
+}
+
+/** How long a client has to take it. */
+const TIMEOUT_MS = 10_000
+
+/** Whether a client took its logout token (OpenID Connect Back-Channel Logout §2.5). */
+function sendLogoutToken({ address, token }: { address: string, token: string }): Promise<boolean> {
+  const sending = fetch(address, {
+    method: 'POST',
+    body: new URLSearchParams({ logout_token: token }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  })
+  return sending.then(response => response.ok, () => false)
 }
 
 /** OpenID Connect for each application: code + PKCE only, as OAuth 2.1 asks. */
 export class OauthAuthorization_Module extends Module {
 
-  static initialize(base: ContextBase, router: HttpRouter, deps: OauthAuthorization_Deps): OauthAuthorization_Module {
+  static initialize(base: ContextBase, deps: OauthAuthorization_Deps): OauthAuthorization_Module {
     const repository = new OauthAuthorization_Repository(base, deps)
-    const module = new OauthAuthorization_Module(base, repository, router, deps)
-    registerOauthAuthorizationWorkers(module, deps)
-    return module
+    return new OauthAuthorization_Module(base, repository, deps)
   }
 
-  readonly events
+  readonly sendLogoutOnUserAccessRevoked = new OauthAuthorization_SendLogout_On_User_AccessRevoked()
+  readonly sendLogoutOnUserCredentialUpdated = new OauthAuthorization_SendLogout_On_UserCredential_Updated()
+
+  readonly events = {
+    updated: new DomainEventEmitter(this.bus, OauthAuthorization_Updated),
+    created: new DomainEventEmitter(this.bus, OauthAuthorization_Created),
+  }
+
   readonly routes
   /** Where auth's routes are: an application's issuer is its address and this path. */
   private readonly prefix: string
@@ -128,22 +135,18 @@ export class OauthAuthorization_Module extends Module {
   private constructor(
     private readonly base: ContextBase,
     private readonly repository: OauthAuthorization_Repository,
-    router: HttpRouter,
     private readonly deps: OauthAuthorization_Deps,
   ) {
-    super('oauthAuthorization', base.useCaseRunner, deps)
-    this.prefix = router.prefix
-    this.events = eventsOf(base.bus, {
-      updated: OauthAuthorization_Updated,
-      created: OauthAuthorization_Created,
-    })
-    this.routes = registerOauthAuthorizationRoutes(router, this, { rateLimits: base.rateLimits, signInSessions: deps.signInSession })
+    super('oauthAuthorization', base, deps)
+    this.prefix = base.router.prefix
+    this.routes = registerOauthAuthorizationRoutes(base.router, this, { rateLimits: base.rateLimits, signInSessions: deps.signInSession })
   }
 
   /** The OpenID configuration of the application at a host: each one has its own issuer. */
   @UseCase()
-  async discovery(host: string): Promise<OauthDiscoveryDTO> {
-    const issuer = await this.issuerAt(host)
+  async discovery(host: string): Promise<OauthAuthorizationDiscoveryOutput> {
+    const { url } = await this.deps.application.fromHost(host)
+    const issuer = `${url}${this.prefix}`
     return {
       issuer,
       authorization_endpoint: `${issuer}/oauth-authorizations/authorize`,
@@ -158,7 +161,7 @@ export class OauthAuthorization_Module extends Module {
       token_endpoint_auth_methods_supported: ['client_secret_basic', 'client_secret_post'],
       subject_types_supported: ['public'],
       id_token_signing_alg_values_supported: ['RS256'],
-      scopes_supported: ['openid', 'email', 'profile'],
+      scopes_supported: SCOPES,
       claims_supported: ['iss', 'sub', 'aud', 'exp', 'iat', 'auth_time', 'nonce', 'amr', 'email', 'email_verified', 'name'],
       authorization_response_iss_parameter_supported: true,
       backchannel_logout_supported: true,
@@ -172,8 +175,8 @@ export class OauthAuthorization_Module extends Module {
    * session of the application, or with one of another than the login_hint, the browser goes to sign in, and comes back here.
    */
   @UseCase()
-  async authorize(input: OauthAuthorizationAuthorizeDTO): Promise<OauthAuthorizationRedirectDTO> {
-    const { host, cookies, query } = OauthAuthorizationAuthorizeSchema.parse(input)
+  async authorize(input: OauthAuthorizationAuthorizeInput): Promise<OauthAuthorizationAuthorizeOutput> {
+    const { host, cookies, query } = OauthAuthorizationAuthorizeInput.parse(input)
     const { application, url } = await this.deps.application.fromHost(host)
     const issuer = `${url}${this.prefix}`
     const client = await this.clientOf(query.client_id)
@@ -202,7 +205,7 @@ export class OauthAuthorization_Module extends Module {
       const signIn = await this.deps.application.signInUrl(application.slug)
       return { redirectTo: withQuery(signIn, { return_to: returnTo, ...hint === undefined ? {} : { login_hint: hint } }) }
     }
-    const code = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
+    const code = randomToken()
     const authorization = OauthAuthorization.issue({
       client,
       user: session.user,
@@ -224,8 +227,8 @@ export class OauthAuthorization_Module extends Module {
    * A code used twice, late, or by another client is refused, all with the same error.
    */
   @UseCase()
-  async exchange(input: OauthAuthorizationExchangeDTO): Promise<OauthTokensDTO> {
-    const { host, clientId, clientSecret, form } = OauthAuthorizationExchangeSchema.parse(input)
+  async exchange(input: OauthAuthorizationExchangeInput): Promise<OauthAuthorizationExchangeOutput> {
+    const { host, clientId, clientSecret, form } = OauthAuthorizationExchangeInput.parse(input)
     const { application, url } = await this.deps.application.fromHost(host)
     const client = await this.deps.applicationClient.verifySecret({ clientId, secret: clientSecret })
     if (client?.application.id !== application.id) {
@@ -259,8 +262,8 @@ export class OauthAuthorization_Module extends Module {
    * link from anywhere signs no one out. It ends nothing: this module never writes sessions.
    */
   @UseCase()
-  async endSession(input: OauthAuthorizationEndSessionDTO): Promise<OauthEndSessionDTO> {
-    const { host, query } = OauthAuthorizationEndSessionSchema.parse(input)
+  async endSession(input: OauthAuthorizationEndSessionInput): Promise<OauthAuthorizationEndSessionOutput> {
+    const { host, query } = OauthAuthorizationEndSessionInput.parse(input)
     const { application, url } = await this.deps.application.fromHost(host)
     const hint = query.id_token_hint === undefined
       ? null
@@ -290,19 +293,17 @@ export class OauthAuthorization_Module extends Module {
    * the application at that host: an id_token, an expired token or one of another application, `InvalidToken`.
    */
   @UseCase()
-  async userInfo(input: OauthAuthorizationUserInfoDTO): Promise<OauthUserInfoDTO> {
-    const { host, accessToken } = OauthAuthorizationUserInfoSchema.parse(input)
+  async userInfo(input: OauthAuthorizationUserInfoInput): Promise<OauthAuthorizationUserInfoOutput> {
+    const { host, accessToken } = OauthAuthorizationUserInfoInput.parse(input)
     const { url } = await this.deps.application.fromHost(host)
     const claims = await this.deps.oauthSigningKey.verify({ token: accessToken, issuer: `${url}${this.prefix}`, type: 'at+jwt' })
     const now = Math.floor(this.base.clock.now().getTime() / 1000)
     if (!claims || claims.aud !== url || (claims.exp ?? 0) <= now || typeof claims.sub !== 'string') {
       throw new InvalidToken()
     }
-    const [user] = await this.deps.user.find({ id: UserId.from(claims.sub), revokedAt: null })
+    const [user] = await this.deps.user.find({ id: new UserId(claims.sub).value, revokedAt: null })
     // A token of a client deleted since is worth nothing.
-    const clientId = ApplicationClientId.schema.safeParse(claims.client_id)
-    const [client] = clientId.success ? await this.deps.applicationClient.find({ id: clientId.data }) : []
-    if (!user || !client) {
+    if (!user || !await this.findClient(claims.client_id)) {
       throw new InvalidToken()
     }
     const scopes = typeof claims.scope === 'string' ? claims.scope.split(' ') : []
@@ -315,9 +316,9 @@ export class OauthAuthorization_Module extends Module {
    * nothing of it ends every session of the user. One that does not take it, and it is sent again to all: twice is as once.
    */
   @UseCase()
-  async sendLogout(input: OauthAuthorizationSendLogoutDTO): Promise<void> {
-    const { userId, signedInUntil } = OauthAuthorizationSendLogoutSchema.parse(input)
-    const { application } = await this.deps.user.get(userId)
+  async sendLogout(input: OauthAuthorizationSendLogoutInput): Promise<void> {
+    const { userId, signedInUntil } = OauthAuthorizationSendLogoutInput.parse(input)
+    const { application } = await this.deps.user.get(userId.value)
     const clients = (await this.deps.applicationClient.find({ applicationId: application.id })).filter(each => each.backchannelLogoutUri !== null)
     if (clients.length === 0) {
       return
@@ -325,7 +326,7 @@ export class OauthAuthorization_Module extends Module {
     const iat = Math.floor(this.base.clock.now().getTime() / 1000)
     const claims = {
       iss: `${await this.deps.application.url(application.slug)}${this.prefix}`,
-      sub: userId,
+      sub: userId.value,
       aud: clients.map(each => each.id),
       iat,
       exp: iat + LOGOUT_TOKEN_LIFETIME_S,
@@ -351,7 +352,7 @@ export class OauthAuthorization_Module extends Module {
   private async tokensOf(
     { client, user, scopes, nonce, amr, authTime }: OauthAuthorizationDTO,
     { issuer, audience, now }: { issuer: string, audience: string, now: Date },
-  ): Promise<OauthTokensDTO> {
+  ): Promise<OauthAuthorizationExchangeOutput> {
     const iat = Math.floor(now.getTime() / 1000)
     const common = { iss: issuer, sub: user.id, iat, exp: iat + TOKEN_LIFETIME_S, auth_time: Math.floor(Date.parse(authTime) / 1000), amr }
     const idClaims = { ...common, aud: client.id, azp: client.id, ...nonce === null ? {} : { nonce }, ...this.claimsOf(user, scopes) }
@@ -367,17 +368,16 @@ export class OauthAuthorization_Module extends Module {
 
   /** The client of a client_id; any other id, the same error as a redirect_uri it does not have. */
   private async clientOf(clientId: string | undefined): Promise<ApplicationClientDTO> {
-    const parsed = ApplicationClientId.schema.safeParse(clientId)
-    const [client] = parsed.success ? await this.deps.applicationClient.find({ id: parsed.data }) : []
+    const client = await this.findClient(clientId)
     if (!client) {
       throw new InvalidAuthorizationRequest()
     }
     return client
   }
 
-  private async issuerAt(host: string): Promise<string> {
-    const { url } = await this.deps.application.fromHost(host)
-    return `${url}${this.prefix}`
+  private async findClient(clientId: unknown): Promise<ApplicationClientDTO | undefined> {
+    const parsed = ApplicationClientId.schema().safeParse(clientId)
+    return parsed.success ? (await this.deps.applicationClient.find({ id: parsed.data.value }))[0] : undefined
   }
 
 }

@@ -1,21 +1,17 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import { TSESTree }                               from '@typescript-eslint/utils'
+import { TSESLint }          from '@typescript-eslint/utils'
+import { TSESTree }          from '@typescript-eslint/utils'
 // --------------------------------------------------------
-import { appPlaceOf }                             from '../../paths/paths'
-
-type Fn = TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression
+import type { FunctionNode } from '../../ast/ast'
+import { functionName }      from '../../ast/ast'
+import { isDotted }          from '../../ast/ast'
+import { FOLDER_SCHEMA }     from '../../paths/paths'
+import { appPlaceOf }        from '../../paths/paths'
+import { typesOf }           from '../../paths/paths'
 
 const COMPONENT_NAME = /^[A-Z]/
 
-/** The name a function is known by: its own, or the variable it is assigned to. */
-function nameOf(node: Fn): string | null {
-  if (node.type !== 'ArrowFunctionExpression' && node.id) return node.id.name
-  return node.parent.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier' ? node.parent.id.name : null
-}
-
 /** The closest function around a node. */
-function functionOf(node: TSESTree.Node): Fn | null {
+function functionOf(node: TSESTree.Node): FunctionNode | null {
   for (let at = node.parent; at; at = at.parent) {
     if (at.type === 'FunctionDeclaration' || at.type === 'FunctionExpression' || at.type === 'ArrowFunctionExpression') return at
   }
@@ -35,15 +31,13 @@ export const appSignalReads: TSESLint.RuleModule<'render', [{ folder: string }]>
     messages: {
       render: "`.value` read while {{name}} renders gives a value that never repaints it: read it with `useValue(signal)`. Outside render (a handler, an effect) `.value` is fine.",
     },
-    schema: [{ type: 'object', properties: { folder: { type: 'string' } }, required: ['folder'], additionalProperties: false }],
+    schema: FOLDER_SCHEMA,
   },
   create(context) {
     const [{ folder }] = context.options
     const place = appPlaceOf(context, folder)
     if (!place || !/\.tsx$/.test(place.inside)) return {}
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    const { checker, map } = typesOf(context)
     /** With types, whether it is a signal: what has `peek` and `subscribe`. Without, anything may be. */
     const isSignal = (node: TSESTree.Node) => {
       if (!checker || !map) return true
@@ -52,10 +46,9 @@ export const appSignalReads: TSESLint.RuleModule<'render', [{ folder: string }]>
     }
     return {
       MemberExpression(node) {
-        const isValue = !node.computed && node.property.type === 'Identifier' && node.property.name === 'value'
-        if (!isValue) return
+        if (!isDotted(node, 'value')) return
         const owner = functionOf(node)
-        const name = owner && nameOf(owner)
+        const name = owner && functionName(owner)
         if (!name || !COMPONENT_NAME.test(name) || !isSignal(node.object)) return
         context.report({ node, messageId: 'render', data: { name } })
       },

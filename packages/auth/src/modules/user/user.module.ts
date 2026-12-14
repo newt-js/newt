@@ -1,76 +1,63 @@
-import { Module }                  from '@newt-js/core'
-import type { Page }               from '@newt-js/core'
-import type { PageRequest }        from '@newt-js/core'
-import { UseCase }                 from '@newt-js/core'
-import { currentActor }            from '@newt-js/core'
-import { eventsOf }                from '@newt-js/core'
-import { mapPage }                 from '@newt-js/core'
-import type { ContextBase }        from '@newt-js/core/application'
-import type { HttpRouter }         from '@newt-js/core/http'
+import { DomainEventEmitter }                from '@newt-js/core'
+import { Module }                            from '@newt-js/core'
+import type { Page }                         from '@newt-js/core'
+import type { PageRequest }                  from '@newt-js/core'
+import { UseCase }                           from '@newt-js/core'
+import { currentActor }                      from '@newt-js/core'
+import { mapPage }                           from '@newt-js/core'
+import type { ContextBase }                  from '@newt-js/core/application'
 // --------------------------------------------------------
-import { OwnAccess }               from './errors/own-access'
-import { SetupClosed }             from './errors/setup-closed'
-import { UserHasNoAccess }         from './errors/user-has-no-access'
-import { UserNotFound }            from './errors/user-not-found'
-import { User_AccessGranted }      from './events/user-access-granted'
-import { User_AccessRevoked }      from './events/user-access-revoked'
-import { User_Created }            from './events/user-created'
-import { User_SignedUp }           from './events/user-signed-up'
-import { User_Updated }            from './events/user-updated'
-import { User }                    from './user'
-import type { User_Deps }          from './user.deps'
-import { User_Repository }         from './user.repository'
-import { registerUserRoutes }      from './user.routes'
-import type { UserDTO }            from './user.schema'
-import { UserFilter }              from './user.schema'
-import type { UserFilterDTO }      from './user.schema'
-import type { UserFirstAdminDTO }  from './user.schema'
-import { UserFirstAdminSchema }    from './user.schema'
-import type { UserGrantAccessDTO } from './user.schema'
-import { UserGrantAccessSchema }   from './user.schema'
-import type { UserProveEmailDTO }  from './user.schema'
-import { UserProveEmailSchema }    from './user.schema'
-import type { UserRenameDTO }      from './user.schema'
-import { UserRenameSchema }        from './user.schema'
-import type { UserSortDTO }        from './user.schema'
-import { registerUserWorkers }     from './user.workers'
-import { ApplicationId }           from './value-objects/application-id'
-import { UserId }                  from './value-objects/user-id'
-
-/** The slug of auth's own application, which its first migration creates. */
-const AUTH_SLUG = 'auth'
+import { AUTH_SLUG }                         from '../../own-application'
+import { ApplicationId }                     from './attributes/application-id'
+import { UserId }                            from './attributes/user-id'
+import { OwnAccess }                         from './errors/own-access'
+import { SetupClosed }                       from './errors/setup-closed'
+import { UserHasNoAccess }                   from './errors/user-has-no-access'
+import { UserNotFound }                      from './errors/user-not-found'
+import { User_AccessGranted }                from './events/user-access-granted'
+import { User_AccessRevoked }                from './events/user-access-revoked'
+import { User_Created }                      from './events/user-created'
+import { User_SignedUp }                     from './events/user-signed-up'
+import { User_Updated }                      from './events/user-updated'
+import { User }                              from './user'
+import type { UserDTO }                      from './user.contract'
+import { UserFilter }                        from './user.contract'
+import { UserFirstAdminInput }               from './user.contract'
+import { UserGrantAccessInput }              from './user.contract'
+import { UserProveEmailInput }               from './user.contract'
+import { UserRenameInput }                   from './user.contract'
+import type { UserSort }                     from './user.contract'
+import type { User_Deps }                    from './user.deps'
+import { User_Repository }                   from './user.repository'
+import { registerUserRoutes }                from './user.routes'
+import { User_SignUp_On_UserSignUp_Created } from './workers/user.sign-up.on.user-sign-up.created'
 
 export class User_Module extends Module {
 
-  static initialize(
-    base: ContextBase,
-    router: HttpRouter,
-    deps: User_Deps,
-  ): User_Module {
+  static initialize(base: ContextBase, deps: User_Deps): User_Module {
     const repository = new User_Repository(base, deps)
-    const module = new User_Module(base, repository, router, deps)
-    registerUserWorkers(module, deps)
-    return module
+    return new User_Module(base, repository, deps)
   }
 
-  readonly events
+  readonly signUpOnUserSignUpCreated = new User_SignUp_On_UserSignUp_Created()
+
+  readonly events = {
+    updated: new DomainEventEmitter(this.bus, User_Updated),
+    created: new DomainEventEmitter(this.bus, User_Created),
+    accessGranted: new DomainEventEmitter(this.bus, User_AccessGranted),
+    accessRevoked: new DomainEventEmitter(this.bus, User_AccessRevoked),
+    signedUp: new DomainEventEmitter(this.bus, User_SignedUp),
+  }
+
   readonly routes
 
   private constructor(
     private readonly base: ContextBase,
     private readonly repository: User_Repository,
-    router: HttpRouter,
     private readonly deps: User_Deps,
   ) {
-    super('user', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      updated: User_Updated,
-      created: User_Created,
-      accessGranted: User_AccessGranted,
-      accessRevoked: User_AccessRevoked,
-      signedUp: User_SignedUp,
-    })
-    this.routes = registerUserRoutes(router, this, deps, base.rateLimits)
+    super('user', base, deps)
+    this.routes = registerUserRoutes(base.router, this, deps, base.rateLimits)
   }
 
   /**
@@ -78,9 +65,9 @@ export class User_Module extends Module {
    * was taken from, who is let in again as the same user.
    */
   @UseCase()
-  async grantAccess(input: UserGrantAccessDTO): Promise<UserDTO> {
-    const { applicationId, email, name } = UserGrantAccessSchema.parse(input)
-    const application = await this.deps.application.get(applicationId)
+  async grantAccess(input: UserGrantAccessInput): Promise<UserDTO> {
+    const { applicationId, email, name } = UserGrantAccessInput.parse(input)
+    const application = await this.deps.application.get(applicationId.value)
     const [revoked] = await this.repository.find({ applicationId, email, revokedAt: { ne: null } }, { limit: 1 })
     revoked?.grantAccessAgain(name)
     const user = revoked ?? User.grantAccess({ application, email, name })
@@ -91,10 +78,7 @@ export class User_Module extends Module {
   /** An admin takes someone's access to its application away. Its row stays: let in again, it is the same user. */
   @UseCase()
   async revokeAccess(id: string): Promise<void> {
-    const [user] = await this.repository.find({ id: UserId.from(id) }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+    const user = await this.load(new UserId(id))
     if (user.id === currentActor().userId) {
       throw new OwnAccess()
     }
@@ -106,11 +90,11 @@ export class User_Module extends Module {
   @UseCase()
   async signUp(signUpId: string): Promise<void> {
     const { application, email, name } = await this.deps.userSignUp.get(signUpId)
-    const [existing] = await this.repository.find({ applicationId: ApplicationId.from(application.id), email }, { limit: 1 })
+    const [existing] = await this.repository.find({ applicationId: new ApplicationId(application.id), email }, { limit: 1 })
     if (existing) {
       return
     }
-    await this.repository.persist(User.signUp({ id: UserId.from(signUpId), application, email, name }))
+    await this.repository.persist(User.signUp({ id: new UserId(signUpId), application, email, name }))
   }
 
   /**
@@ -118,9 +102,9 @@ export class User_Module extends Module {
    * until it chooses a name.
    */
   @UseCase()
-  async proveEmail(input: UserProveEmailDTO): Promise<UserDTO> {
-    const { applicationId, email } = UserProveEmailSchema.parse(input)
-    const application = await this.deps.application.get(applicationId)
+  async proveEmail(input: UserProveEmailInput): Promise<UserDTO> {
+    const { applicationId, email } = UserProveEmailInput.parse(input)
+    const application = await this.deps.application.get(applicationId.value)
     const [existing] = await this.repository.find({ applicationId, email }, { limit: 1 })
     if (existing?.isRevoked) {
       throw new UserHasNoAccess()
@@ -133,12 +117,9 @@ export class User_Module extends Module {
 
   /** The name a user chose for itself. */
   @UseCase()
-  async rename(input: UserRenameDTO): Promise<void> {
-    const { id, name } = UserRenameSchema.parse(input)
-    const [user] = await this.repository.find({ id }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+  async rename(input: UserRenameInput): Promise<void> {
+    const { id, name } = UserRenameInput.parse(input)
+    const user = await this.load(id)
     user.rename(name)
     await this.repository.persist(user)
   }
@@ -146,20 +127,17 @@ export class User_Module extends Module {
   /** The user proved the email is its own. Verifying twice changes nothing. */
   @UseCase()
   async verifyEmail(id: string): Promise<void> {
-    const [user] = await this.repository.find({ id: UserId.from(id) }, { limit: 1 })
-    if (!user) {
-      throw new UserNotFound()
-    }
+    const user = await this.load(new UserId(id))
     user.verifyEmail()
     await this.repository.persist(user)
   }
 
   /** The setup: the first user of auth, open while auth has none. */
   @UseCase()
-  async createFirstAdmin(input: UserFirstAdminDTO): Promise<UserDTO> {
-    const { email, name } = UserFirstAdminSchema.parse(input)
+  async createFirstAdmin(input: UserFirstAdminInput): Promise<UserDTO> {
+    const { email, name } = UserFirstAdminInput.parse(input)
     const [auth] = await this.deps.application.find({ slug: AUTH_SLUG })
-    const ofAuth = { applicationId: ApplicationId.from(auth!.id) }
+    const ofAuth = { applicationId: new ApplicationId(auth!.id) }
     const [anyone] = await this.repository.find(ofAuth, { limit: 1 })
     if (anyone) {
       throw new SetupClosed()
@@ -179,20 +157,13 @@ export class User_Module extends Module {
 
   @UseCase()
   async get(id: string): Promise<UserDTO> {
-    const [user] = await this.repository.find(
-      { id: UserId.from(id) },
-      { limit: 1 },
-    )
-    if (!user) {
-      throw new UserNotFound()
-    }
-    return user.toDTO()
+    return (await this.load(new UserId(id))).toDTO()
   }
 
   @UseCase()
   async find(
-    criteria: UserFilterDTO,
-    sort?: UserSortDTO,
+    criteria: UserFilter,
+    sort?: UserSort,
   ): Promise<UserDTO[]> {
     const found = await this.repository.find(
       UserFilter.toCriteria(criteria),
@@ -203,7 +174,7 @@ export class User_Module extends Module {
 
   @UseCase()
   async paginate(
-    criteria: UserFilterDTO,
+    criteria: UserFilter,
     page: PageRequest,
   ): Promise<Page<UserDTO>> {
     const found = await this.repository.paginate(
@@ -212,6 +183,14 @@ export class User_Module extends Module {
       { newestFirst: true },
     )
     return mapPage(found, each => each.toDTO())
+  }
+
+  private async load(id: UserId): Promise<User> {
+    const [user] = await this.repository.find({ id }, { limit: 1 })
+    if (!user) {
+      throw new UserNotFound()
+    }
+    return user
   }
 
 }

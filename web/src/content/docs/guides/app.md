@@ -5,13 +5,13 @@ sidebar:
   order: 5
 ---
 
-newt is a backend: it writes no frontend. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
+newt is a backend: it writes no frontend app. A context's screens are an app or pages its backend paints (`newt add page`), and its site's app path serves one of them: a context with an app there has no pages, and `newt add page` refuses it. An app at a path of its own, such as `/spa`, sits beside its pages. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
 
 The app is either the folder it was built into, or, while you develop, the address of its dev server.
 
-## Hand it to run
+## Give it to the context
 
-The context hands its app to run, next to its router:
+The context gives its apps to its base, in `apps` in `ContextBase.open`, next to its site: each at a `path` under its site's app path, `/` for that path itself. `runContexts` reads them from there, `base.apps`, and serves them:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 import { join } from 'node:path'
@@ -19,11 +19,19 @@ import { join } from 'node:path'
   static async open(
     platform: Platform,
     place: DataPlace,
-  ): Promise<ContextToRun & { context: Tasks_Context }> {
+  ): Promise<Tasks_Context> {
+    const site = siteOf('tasks')
+    const base = await ContextBase.open({
+      name: 'tasks',
+      platform,
+      place,
+      site,
+      apps: [{ path: '/', app: Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist') }],
+      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+      storage: localFiles(),
+    })
     // …
-    const context = Tasks_Context.initialize(base, router)
-    const app = Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist')
-    return { context, router, site, app }
+    return context
   }
 ```
 
@@ -31,6 +39,18 @@ import { join } from 'node:path'
 - An `http://` or `https://` address is a dev server: newt forwards each request under the app's path to it.
 
 The folder cannot be one that holds the backend, since everything in it would be served, `.env` included.
+
+An app at a path of its own, `{ path: '/spa', app }`, answers at `/tasks/spa/`, and its pages are told so; `/tasks/spa` without its `/` gets a 301 to it, so relative links in its page work. A path is `/` or segments of letters, digits and `- _ ~ . @ + ( ) ! $ & ' , ; =`, never `.` or `..`, nor anything to encode, `:` or `*`: anything else throws as it starts. Under an app or files, a method other than `GET` or `HEAD` is a 404. A route of the pages still answers first: pages at the root with `/:slug` take `/tasks/spa` itself, never what is under it. Two things at one path of one host, apps, files, pages or APIs, of one context or of two, throw before anything starts; one under another is fine, as the longer path answers first.
+
+### Files as they are
+
+Files with no app around them, such as a documentation site already built, go in `files`, each at its path as well:
+
+```ts
+files: [{ path: '/docs', folder: join(import.meta.dir, '../../../docs/dist') }],
+```
+
+A file that exists is served as it is, with the same headers as an app's; a path that ends in `/` gets its folder's `index.html`, and a folder asked for without its `/` a 301 to it. Dotfiles are never served, but those in a `.well-known/` at the folder's root. Anything else is a 404, never a page. Files at the site's app path leave no room for pages either.
 
 ## How it is served
 
@@ -72,7 +92,7 @@ const page = await fetch(`${api}/tasks`).then(response => response.json())
 
 - The browser sends the backend's cookies with these requests, so a session cookie signs them in. See [authentication](/guides/authentication/).
 - A `POST`, `PUT`, `PATCH` or `DELETE` from the page passes the cross-origin check, because it comes from the backend's own origin.
-- Import the types of the context's schemas with `import type`, so the app never copies a DTO by hand, and never imports server code.
+- Import the types of the context's contracts with `import type`, so the app never copies a DTO by hand, and never imports server code.
 
 :::tip
 Read the `code` of an error answer, such as `task.not_found`, to decide what the page shows. See [errors](/concepts/errors/).

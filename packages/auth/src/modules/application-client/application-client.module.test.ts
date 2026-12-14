@@ -1,22 +1,19 @@
 import { NotFoundError }                 from '@newt-js/core'
+import type { RowOf }                    from '@newt-js/core'
 import type { TestContext }              from '@newt-js/core/application/testing'
-import { testContext }                   from '@newt-js/core/application/testing'
-import { MemoryCluster }                 from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }                from '@newt-js/core/database/sqlite'
 import { HttpRouter }                    from '@newt-js/core/http'
 import { afterEach }                     from 'bun:test'
 import { beforeEach }                    from 'bun:test'
 import { expect }                        from 'bun:test'
 import { test }                          from 'bun:test'
-import { join }                          from 'node:path'
 import { ZodError }                      from 'zod'
 // --------------------------------------------------------
 import { Auth_Context }                  from '../../auth.context'
+import { authTestContext }               from '../../testing'
+import { jsonRequest }                   from '../../testing'
+import type { ApplicationClient }        from './application-client'
 import type { ApplicationClient_Module } from './application-client.module'
-import type { ApplicationClientRow }     from './application-client.repository'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-const JSON_HEADERS = { 'content-type': 'application/json' }
 const CALLBACK = 'https://backoffice.example.com/api/callback'
 
 let context: TestContext
@@ -27,16 +24,11 @@ let signedIn: boolean
 let backofficeId: string
 
 beforeEach(async () => {
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
-  router = new HttpRouter({ prefix: '/auth/api', database })
+  context = await authTestContext()
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  composed = Auth_Context.initialize(context.base, router)
+  composed = Auth_Context.initialize(context.base)
   applicationClients = composed['applicationClient']
   backofficeId = (await composed['application'].create({ name: 'Backoffice', homeUrl: 'https://backoffice.test/' })).id
 })
@@ -45,10 +37,7 @@ afterEach(() => context.close())
 
 function call(method: string, path: string, body?: unknown) {
   const url = `http://backend.test${router.prefix}${path}`
-  const init = body === undefined
-    ? { method }
-    : { method, headers: JSON_HEADERS, body: JSON.stringify(body) }
-  return router.answer(new Request(url, init))
+  return router.answer(jsonRequest(method, url, body))
 }
 
 function register(changes: object = {}) {
@@ -81,7 +70,7 @@ test('its secret is seen once, when registered, and kept only as a hash', async 
   expect(await applicationClients.get(client.id)).not.toHaveProperty('secretHash')
   expect(told).toHaveLength(1)
   expect(told[0]).not.toHaveProperty('secretHash')
-  const [row] = await context.base.database.records<ApplicationClientRow>('application_client').find({})
+  const [row] = await context.base.database.records<RowOf<ApplicationClient>>('application_client').find({})
   expect(row!.secretHash).not.toContain(secret)
   expect((await register()).secret).not.toBe(secret)
 })

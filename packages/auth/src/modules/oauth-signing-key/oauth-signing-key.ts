@@ -1,23 +1,17 @@
 import { Entity }                      from '@newt-js/core'
 import type { EntityInput }            from '@newt-js/core'
+import type { z }                      from 'zod'
 // --------------------------------------------------------
+import type { OauthSigningKeyId }      from './attributes/oauth-signing-key-id'
 import { OauthSigningKey_Created }     from './events/oauth-signing-key-created'
-import type { OauthSigningKeyFields }  from './oauth-signing-key.schema'
-import { OauthSigningKeyPublicSchema } from './oauth-signing-key.schema'
-import { OauthSigningKeySchema }       from './oauth-signing-key.schema'
-import type { PublicJwk }              from './oauth-signing-key.schema'
-import type { OauthSigningKeyId }      from './value-objects/oauth-signing-key-id'
+import type { PublicJwk }              from './oauth-signing-key.contract'
+import { OauthSigningKeyFields }       from './oauth-signing-key.fields'
+import { OauthSigningKeyPublicFields } from './oauth-signing-key.fields'
 
-export type OauthSigningKeyGenerateProps = {
-  id: OauthSigningKeyId,
-  publicJwk: PublicJwk,
-  privateKeyEncrypted: string,
-}
+export class OauthSigningKey extends Entity<typeof OauthSigningKeyFields, typeof OauthSigningKeyPublicFields> {
 
-export class OauthSigningKey extends Entity<typeof OauthSigningKeySchema, typeof OauthSigningKeyPublicSchema> {
-
-  private constructor(input: EntityInput<OauthSigningKeyFields>, isNew: boolean) {
-    super(OauthSigningKeySchema, input, isNew, OauthSigningKeyPublicSchema)
+  private constructor(input: EntityInput<z.input<typeof OauthSigningKeyFields>>, isNew: boolean) {
+    super(OauthSigningKeyFields, input, isNew, OauthSigningKeyPublicFields)
   }
 
   static fromDTO(row: OauthSigningKeyFields & { version: number }): OauthSigningKey {
@@ -25,7 +19,11 @@ export class OauthSigningKey extends Entity<typeof OauthSigningKeySchema, typeof
   }
 
   /** A new key, made by the module: its private half comes already encrypted. */
-  static generate(props: OauthSigningKeyGenerateProps): OauthSigningKey {
+  static generate(props: {
+    id: OauthSigningKeyId,
+    publicJwk: PublicJwk,
+    privateKeyEncrypted: string,
+  }): OauthSigningKey {
     const key = new OauthSigningKey({ ...props, retiredAt: null }, true)
     key.trackEvent(new OauthSigningKey_Created(key.toDTO()))
     return key

@@ -54,14 +54,16 @@ TASKS_DATABASE_URL=mysql://root:root@localhost:3306/newthub__tasks
 - The suggested database name is `<backend>__<context>`: the backend's package name and the context's folder, with anything but letters and digits turned into `_`. Two backends on one server never share a database.
 - The variable is required. Without it the backend does not start: `TASKS_DATABASE_URL is not set: see .env.example`.
 
-`mysql()`, the adapter the context gives `openData` in its `<context>.context.ts`, opens each one:
+`mysql()`, the adapter the context gives `ContextBase.open` in its `<context>.context.ts`, opens each one:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: mysql(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
   place,
+  site,
+  database: { adapter: mysql(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 

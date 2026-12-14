@@ -1,10 +1,11 @@
 import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
 // --------------------------------------------------------
+import { isDotted } from '../../ast/ast'
 import { textOf }   from '../../ast/ast'
 
 /** The prefix of newt's tables. */
-export const PREFIX = 'newt_'
+const PREFIX = 'newt_'
 
 /** The calls that name a table by their first argument: a database's `records`. */
 const NAMING = new Set(['records'])
@@ -18,7 +19,7 @@ const IN_SQL = /\b(?:from|into|update|join|on|table(?:\s+if\s+(?:not\s+)?exists)
  * keys, the migrations it applied. newt makes them, migrates them and reads them; an
  * application that named one would depend on what newt may change in any release, or
  * make a table of its own where newt's go. So no code names a table `newt_…`: not to
- * a database (`database.records('newt_job')`), nor in SQL.
+ * a database (`database.records('newt_job')`), nor to a repository (`super(base, 'newt_job', …)`), nor in SQL.
  */
 export const frameworkTables: TSESLint.RuleModule<'reserved'> = {
   defaultOptions: [],
@@ -39,8 +40,12 @@ export const frameworkTables: TSESLint.RuleModule<'reserved'> = {
     return {
       CallExpression(node) {
         const { callee } = node
-        const method = callee.type === 'MemberExpression' && !callee.computed && callee.property.type === 'Identifier' ? callee.property.name : undefined
-        if (method === undefined || !NAMING.has(method)) return
+        if (callee.type === 'Super') {
+          const table = textOf(node.arguments[1])
+          if (table?.startsWith(PREFIX)) report(node.arguments[1]!, table)
+          return
+        }
+        if (!isDotted(callee) || !NAMING.has(callee.property.name)) return
         const name = textOf(node.arguments[0])
         if (name?.startsWith(PREFIX)) report(node.arguments[0]!, name)
       },

@@ -4,14 +4,17 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase }   from '../../../adapters/database/memory/memory-database/memory-database'
-import type { DomainEvent } from '../../../domain/events/event/domain-event'
+import type { EventRecord } from '../../../domain/events/event/event-record'
 import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
+import { ConsoleEmail }     from '../../email/email'
+import { MemoryEmail }      from '../../email/email'
 import { log }              from '../../platform/log/log'
-import { unscopedLogs }     from '../../platform/unscoped-logs/unscoped-logs'
+import { unscopedLogs }     from '../../platform/log/log'
 import type { TestContext } from './test-context'
+import { sentEmails }       from './test-context'
 import { testContext }      from './test-context'
 
-const created: DomainEvent = { name: 'user.created', payload: { id: 'u1' }, occurredAt: '' }
+const created: EventRecord = { name: 'user.created', payload: { id: 'u1' }, occurredAt: '' }
 
 let shop: TestContext
 
@@ -32,7 +35,7 @@ describe('testContext', () => {
     const ran: string[] = []
     shop.base.bus.subscribe('user.created', async () => {
       ran.push('welcome')
-      await shop.base.bus.publish({ name: 'mail.sent', payload: {}, occurredAt: '' } as DomainEvent)
+      await shop.base.bus.publish({ name: 'mail.sent', payload: {}, occurredAt: '' } as EventRecord)
     }, { strategy: 'handler', queue: 'mailer.sendWelcome_on_user.created' })
     shop.base.bus.subscribe('mail.sent', () => void ran.push('counted'), { strategy: 'handler', queue: 'counter.count_on_mail.sent' })
 
@@ -96,5 +99,18 @@ describe('testContext', () => {
     await own.close()
 
     expect([order.slice(0, 2).sort(), order[2]]).toEqual([['schedules stopped', 'worker stopped'], 'database closed'])
+  })
+})
+
+describe('sentEmails', () => {
+  test('are those a context keeps in memory', async () => {
+    const email = new MemoryEmail()
+    await email.send({ to: 'ana@example.com', subject: 'Hi', text: 'Hello' })
+
+    expect(sentEmails({ name: 'shop', email })).toMatchObject([{ to: 'ana@example.com', subject: 'Hi' }])
+  })
+
+  test('are not known of a context that sends them', () => {
+    expect(() => sentEmails({ name: 'shop', email: new ConsoleEmail() })).toThrow("The context 'shop' does not keep its emails in memory")
   })
 })

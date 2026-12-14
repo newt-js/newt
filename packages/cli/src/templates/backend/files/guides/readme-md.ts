@@ -19,7 +19,7 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
    use case whose entity method nobody writes does nothing.
 3. **Write the rule in the entity**, in a method that checks, calls \`this.change(…)\` and tracks its events; the use case
    reads the entity, calls that method and saves it with \`persist\`.
-4. **A field in a schema needs its column**: the next migration pair in the context's \`migrations/\`.
+4. **A field of the entity needs its column**: the next migration pair in the context's \`migrations/\`.
 5. **Run \`bun run typecheck\`, \`bun run test\` and \`bun run lint\`** after every change. All three must pass.
    \`bun run lint --fix\` fixes imports and style. Never turn a rule off: its message says what to write instead.
 
@@ -28,16 +28,20 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
 | A context | \`bunx newt add context <context>\` |
 | newt's auth, where people sign in, beside the contexts | \`bunx newt add auth\` |
 | A module: entity, use cases, routes, table, test | \`bunx newt add module <context>/<module>\` |
-| A use case, its input schema and its test | \`bunx newt add use-case <context>/<module> <use-case>\` |
+| A use case, its input and its test | \`bunx newt add use-case <context>/<module> <use-case>\` |
 | A route that calls a use case | \`bunx newt add route <context>/<module> <use-case>\` (\`--method\`, \`--path\`) |
 | An event | \`bunx newt add event <context>/<module> <event>\` |
 | An error | \`bunx newt add error <context>/<module> <error> --kind <validation, unauthorized, forbidden, not-found, conflict>\` |
 | A value object, its error and its test | \`bunx newt add value-object <context>/<module> <value-object>\` |
 | A function its use cases share | \`bunx newt add service <context>/<module> <service>\` |
 | Another module it uses | \`bunx newt add deps <context>/<module> <module>\` |
-| A use case run on another module's event | \`bunx newt add subscription <context>/<module> <use-case> --on <module>/<event>\` |
-| A use case run on a cron | \`bunx newt add schedule <context>/<module> <use-case> --cron "0 3 * * *"\` |
+| A use case run on another module's event | \`bunx newt add worker <context>/<module> <use-case> --on <module>/<event>\` |
+| A use case run on a cron | \`bunx newt add task <context>/<module> <use-case> --cron "0 3 * * *"\` |
 | A module other contexts may use | \`bunx newt publish <context>/<module>\` |
+| A page of a context's screens, at its path; the first makes the backend take pages | \`bunx newt add page <context>/<page> [--path /<path>/:<param>]\` |
+| A region of a page, painted again on its own, at its GET | \`bunx newt add region <context>/<page>/…/<region>\` |
+| An action of a page, its POST, which calls one use case | \`bunx newt add action <context>/<page>/…/<action> --calls <module>.<use-case>\` |
+| A dialog, or a form that sends an action, of a page | \`bunx newt add dialog <context>/<page>/…/<dialog>\`, \`bunx newt add form <context>/<page>/…/<form> --action <action>\` |
 
 Names are kebab-case on the command line (\`archive-in-workspace\`) and camelCase in code (\`archiveInWorkspace\`).
 Before \`bun install\`, run \`bunx @newt-js/cli\`: npm's \`newt\` is another package.
@@ -49,20 +53,21 @@ src/index.ts                    startBackend: opens the contexts and serves them
 src/auth.ts                     authenticate: who calls, for every context's router
 src/contexts/contexts.ts        the contexts the backend opens
 ${parts.testDatabaseLine}src/contexts/<context>/
-  <context>.context.ts          opens its database and files, builds its modules in initialize
-  <context>.site.ts             where it answers: its API at /<context>/api
+  <context>.context.ts          where it answers, opens its database and files, builds its modules in initialize
   migrations/                   its SQL, <number>_<name>_up.sql and _down.sql
   scopes/                       the scopes of its accounts, as workspace-scope.ts
   modules/<module>/
     <module>.module.ts          its use cases, the @UseCase() methods
     <module>.ts                 its one entity
-    <module>.schema.ts          its zod schemas, DTOs and filter
+    <module>.fields.ts          what its entity is: its fields and their rules
+    <module>.contract.ts        what crosses it: its DTO, the input of each use case, its filter
     <module>.repository.ts      how its entity is read and saved
     <module>.routes.ts          its HTTP routes
-    <module>.workers.ts         what it runs on events and schedules
     <module>.deps.ts            the modules it uses
     index.ts                    what other modules may import of it
-    events/ errors/ value-objects/ services/
+    events/ errors/ attributes/ services/
+    workers/                    what it runs on events of other modules: <module>.<use-case>.on.<module>.<event>.ts
+    tasks/                      what it runs on a cron: <module>.<use-case>.ts
 \`\`\`
 
 ## Designing
@@ -88,7 +93,7 @@ a thing goes before writing it:
 
 - One module, one entity. What grows with use or is listed on its own (a workspace's notes) is a module of its own
   that keeps the other's id, never an array inside it.
-- Every public method of a module is a \`@UseCase()\`; it parses its input with its schema first.
+- Every public method of a module is a \`@UseCase()\`; it parses its input first, \`XCreateInput.parse(input)\`.
 - A use case saves only its own module. To change another, that module reacts to an event, or the save defers a flow.
 - A module never reacts to its own events. Another module is reached through \`this.deps\`, and imported only through
   its \`index.ts\` (\`'../workspace'\`), as types and errors.
@@ -106,12 +111,12 @@ Read the one for what you are about to do. Each is short.
 |---|---|
 | [modules.md](modules.md) | changing an entity, a use case, an error or a value object |
 | [data.md](data.md) | adding a field, a migration, a filter, a read, or an id of another module |
-| [modules-together.md](modules-together.md) | making modules work together: deps, events, subscriptions, flows, schedules |
+| [modules-together.md](modules-together.md) | making modules work together: deps, events, workers, flows, tasks |
 | [http.md](http.md) | adding routes, sign-in, guards, or data that belongs to one account (workspaces, teams) |
+| [pages.md](pages.md) or [front.md](front.md) | a context's screens: pages (pages.md) or a built app (front.md), one or the other at its site's app path |
 | [testing.md](testing.md) | writing or fixing a test |
 | [contexts.md](contexts.md) | adding a context, newt's auth or signing in through it, using one context from another, files, email, \`.env\` |
 | [lint.md](lint.md) | a lint error whose fix is not obvious |
-| [front.md](front.md) | building a context's app: its screens, services, requests and look |
 
 The code of newt is in \`node_modules/@newt-js/core/src\`, with its types: read it when a guide is not enough.
 

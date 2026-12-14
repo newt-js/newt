@@ -1,36 +1,38 @@
-import { describe }   from 'bun:test'
-import { expect }     from 'bun:test'
-import { test }       from 'bun:test'
+import { describe }        from 'bun:test'
+import { expect }          from 'bun:test'
+import { test }            from 'bun:test'
+import { z }               from 'zod'
 // --------------------------------------------------------
-import { Key }        from './key'
-import { keyFactory } from './key'
+import { ValidationError } from '../../errors/errors'
+import { InvalidKey }      from './key'
+import { Key }             from './key'
+
+class ProductKey extends Key {
+  declare private readonly isProductKey: true
+  static override readonly rules = z.string().regex(/^[a-z][a-z0-9-]*$/)
+}
 
 describe('Key', () => {
-  test('is a string at runtime, but one of its kind only to the compiler', () => {
-    const product = 'cooper' as Key<'ProductId'>
-    // @ts-expect-error a ClientId is no ProductId
-    const client: Key<'ClientId'> = product
-    // @ts-expect-error a plain string is no ProductId
-    const plain: Key<'ProductId'> = 'cooper'
+  test('takes 1 to 200 letters, digits, ., _, : or -', () => {
+    expect(new Key('cooper-web:1').value).toBe('cooper-web:1')
+    expect(() => new Key('x'.repeat(201))).toThrow(expect.objectContaining({ code: 'invalid_key' }))
+  })
 
-    expect([client, plain] as string[]).toEqual(['cooper', 'cooper'])
+  test('a subclass narrows it to its own pattern, and its error names it', () => {
+    expect(new ProductKey('cooper').value).toBe('cooper')
+    for (const value of ['', 'Cooper', 'a b']) {
+      expect(() => new ProductKey(value)).toThrow(expect.objectContaining({ code: 'invalid_key', kind: 'validation', params: { type: 'ProductKey' } }))
+    }
   })
 })
 
-const ProductId = keyFactory('ProductId', /^[a-z][a-z0-9-]*$/)
-type ProductId = Key<'ProductId'>
-const ClientId = keyFactory('ClientId')
+describe('InvalidKey', () => {
+  test('is a validation error that says what was wrong', () => {
+    const error = new InvalidKey('BoardId')
 
-describe('keyFactory', () => {
-  test('takes a key of its pattern', () => {
-    expect(ProductId.from('cooper')).toBe('cooper' as ProductId)
-    expect(ClientId.from('cooper-web:1')).toBe('cooper-web:1' as Key<'ClientId'>)
-  })
-
-  test('refuses anything else with a validation error that names its type', () => {
-    for (const value of ['', 'Cooper', 'a b']) {
-      expect(() => ProductId.from(value)).toThrow(expect.objectContaining({ code: 'invalid_key', kind: 'validation', params: { type: 'ProductId' } }))
-    }
-    expect(() => ClientId.from('x'.repeat(201))).toThrow(expect.objectContaining({ code: 'invalid_key' }))
+    expect(error).toBeInstanceOf(ValidationError)
+    expect(error.code).toBe('invalid_key')
+    expect(error.message).toBe('That is not a valid BoardId')
+    expect(error.params).toEqual({ type: 'BoardId' })
   })
 })

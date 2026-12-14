@@ -1,13 +1,13 @@
-/** docs/newt/modules-together.md: deps, events, subscriptions, flows, schedules and email. */
+/** docs/newt/modules-together.md: deps, events, workers, flows, tasks and email. */
 export const MODULES_TOGETHER_MD = `# Modules working together
 
 | A module… | Writes it as |
 |---|---|
 | reads another module | a call to its use case: \`await this.deps.workspace.get(id)\` |
-| reacts to what another module did | a subscription in its own \`<module>.workers.ts\` |
+| reacts to what another module did | a worker, a class of its own \`workers/\` |
 | changes another module, or itself, because of its own save | a flow its save defers |
 | tells others what happened | an event its entity tracks |
-| does something on a clock | a schedule |
+| does something on a clock | a task, a class of its own \`tasks/\` |
 
 A use case saves only its own module: calling a use case of another module that saves throws
 \`[write rule]\`. Workers and the steps of flows may, one module per step.
@@ -19,7 +19,7 @@ A use case saves only its own module: calling a use case of another module that 
 
 - Call its use cases: \`this.deps.workspace.get(id)\`, \`find(…)\`, \`paginate(…)\`.
 - Of its files, import only what its \`index.ts\` offers, from its folder: \`import type { WorkspaceDTO } from '../workspace'\`,
-  and its errors as values, to tell them apart with \`instanceof\`. Its schema, entity, repository and services are its own.
+  and its errors as values, to tell them apart with \`instanceof\`. Its fields, entity, repository and services are its own.
 - No cycles: if \`note\` uses \`workspace\`, \`workspace\` never uses \`note\`, even through a third module.
 - Call it once for a list, never once per item: \`find({ field: 'id', op: 'in', value: ids })\`.
 
@@ -28,11 +28,23 @@ A use case saves only its own module: calling a use case of another module that 
 \`bunx newt add event work/workspace archived\` writes \`events/workspace-archived.ts\`:
 
 \`\`\`ts
-export const Workspace_Archived = defineEvent('workspace.archived', WorkspaceSchema)
+export class Workspace_Archived extends DomainEvent<typeof WorkspaceFields> {
+
+  static readonly eventName = 'workspace.archived'
+  static readonly schema = WorkspaceFields
+
+}
 \`\`\`
 
-and adds it to the module's \`eventsOf\`, in \`workspace.module.ts\`, so other modules can subscribe:
-\`this.events = eventsOf(base.bus, { created: Workspace_Created, archived: Workspace_Archived })\`.
+and adds it to the module's \`events\`, in \`workspace.module.ts\`, so other modules can subscribe, those of other
+contexts too: an emitter goes by the bus of the context that publishes it.
+
+\`\`\`ts
+readonly events = {
+  created: new DomainEventEmitter(this.bus, Workspace_Created),
+  archived: new DomainEventEmitter(this.bus, Workspace_Archived),
+}
+\`\`\`
 
 Then, as it says, track it in the entity method that makes the change:
 \`this.trackEvent(new Workspace_Archived(this.data))\`. It goes out when \`persist\` saves the entity, in the same
@@ -40,33 +52,46 @@ transaction.
 
 A payload is JSON: no \`.transform()\` and no \`.default()\` in its schema.
 
-## Subscriptions
+## Workers
 
-\`bunx newt add subscription work/note archive-in-workspace --on workspace/archived\` runs a use case of \`note\` each
-time a workspace is archived. The use case must exist first (\`newt add use-case\`). It writes, in \`note.workers.ts\`:
+\`bunx newt add worker work/note archive-in-workspace --on workspace/archived\` runs a use case of \`note\` each time a
+workspace is archived. The use case must exist first (\`newt add use-case\`). It writes
+\`workers/note.archive-in-workspace.on.workspace.archived.ts\`:
 
 \`\`\`ts
-notes.on(
-  deps.workspace.events.archived,
-  'archiveInWorkspace',
-  archived => [{ workspaceId: archived.id }],
-)
+export class Note_ArchiveInWorkspace_On_Workspace_Archived extends Worker<Note_Module, Note_Deps> {
+
+  event(deps: Note_Deps) {
+    return deps.workspace.events.archived
+  }
+
+  run(notes: Note_Module, archived: Workspace_Archived['data']) {
+    return notes.archiveInWorkspace({ workspaceId: archived.id.value })
+  }
+
+}
 \`\`\`
 
-The third argument turns the event's payload into the use case's arguments, as an array. newt gives the event's id
-as \`workspaceId\` when the use case's schema picks it (\`NoteSchema.pick({ workspaceId: true })\`), and as \`id\` otherwise:
-pick the field before adding the subscription, or change the line to what the use case takes. The use case runs later, on the worker, as a job kept in the context's database:
+and holds it in a field of \`Note_Module\`, \`readonly archiveInWorkspaceOnWorkspaceArchived = new Note_ArchiveInWorkspace_On_Workspace_Archived()\`:
+the context runs it when it opens, with the module's deps.
+Its file and its class say what it runs and on what: \`<module>.<use-case>.on.<module>.<event>\`, with the context
+before the module for an event of another context (\`note.forget.on.auth.user.deleted.ts\`).
+
+\`event\` is the event it runs on; \`run\` calls one use case of its module with what the event carries. newt gives the
+event's id as \`workspaceId\` when the use case's input takes it (\`workspaceId: NoteFields.shape.workspaceId\`), and as \`id\`
+otherwise: add the field before adding the worker, or change \`run\`. \`readonly attempts\` and \`when(payload)\` are
+optional. The use case runs later, on the worker, as a job kept in the context's database:
 
 - It is retried when it throws, 5 times by default, and may run twice: make it safe to repeat.
-- Nobody is signed in: \`currentActor()\` throws. Take who did it from \`(payload, meta) => [… meta.actor]\`.
+- Nobody is signed in: \`currentActor()\` throws. Take who did it from \`run\`'s third argument, \`meta.actor\`.
 - It runs in no scope: enter the account's scope from the payload, \`workspaceScope.run(workspaceId, …)\`.
 - It writes once, and last: its first \`persist\` marks the event as handled, so what comes after it is never retried.
   Send an email before the write; save a list with one \`persist([…])\`, never one per item.
 
 \`\`\`ts
 @UseCase()
-async archiveInWorkspace(input: NoteArchiveInWorkspaceDTO): Promise<void> {
-  const { workspaceId } = NoteArchiveInWorkspaceSchema.parse(input)
+async archiveInWorkspace(input: NoteArchiveInWorkspaceInput): Promise<void> {
+  const { workspaceId } = NoteArchiveInWorkspaceInput.parse(input)
   await workspaceScope.run(workspaceId, async () => {
     const notes = await this.repository.find({ archivedAt: null })
     notes.forEach(note => note.archive())
@@ -75,7 +100,7 @@ async archiveInWorkspace(input: NoteArchiveInWorkspaceDTO): Promise<void> {
 }
 \`\`\`
 
-A module never subscribes to its own events: they are for the others. What its own save should also do is a flow.
+A module never runs a worker on its own events: they are for the others. What its own save should also do is a flow.
 
 ## Flows
 
@@ -87,7 +112,7 @@ import { Flow }      from '@newt-js/core'
 import type { Step } from '@newt-js/core'
 
 @UseCase()
-async create(input: NoteCreateDTO): Promise<NoteDTO> {
+async create(input: NoteCreateInput): Promise<NoteDTO> {
   // …
   await this.repository.persist(note, {
     defer: [this.flow(this.countInWorkspace, { workspaceId }, { key: \`workspace:\${workspaceId}\` })],
@@ -113,15 +138,22 @@ private async countInWorkspace(step: Step, { workspaceId }: { workspaceId: strin
   A flow that does something per save, as an email, takes no key.
 - A flow keeps the scopes it was deferred in, not the actor.
 
-## Schedules
+## Tasks
 
-\`bunx newt add schedule work/note purge-archived --cron "0 3 * * *"\` defines the schedule in the module's
-constructor, adds the use case and runs it from \`note.workers.ts\`:
+\`bunx newt add task work/note purge-archived --cron "0 3 * * *"\` adds the use case, writes
+\`tasks/note.purge-archived.ts\` and holds it in a field of \`Note_Module\`,
+\`readonly purgeArchivedTask = new Note_PurgeArchived_Task()\`, which the context runs at its cron:
 
 \`\`\`ts
-this.purgeArchivedSchedule = base.schedules.define('note.purgeArchived', '0 3 * * *')
-// note.workers.ts
-notes.on(notes.purgeArchivedSchedule, 'purgeArchived')
+export class Note_PurgeArchived_Task extends Task<Note_Module> {
+
+  readonly cron = '0 3 * * *'
+
+  run(notes: Note_Module) {
+    return notes.purgeArchived()
+  }
+
+}
 \`\`\`
 
 The cron is in UTC. The use case takes no input, runs with no actor and no scope, and runs once across all instances.

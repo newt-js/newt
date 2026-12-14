@@ -7,98 +7,133 @@ sidebar:
 
 A schema is a [zod](https://zod.dev) description of your data: its fields and their rules. A DTO is the plain object a use case takes or returns, and its type comes from a schema.
 
-Writing the rules once, in the schema, means the entity, the use cases, the routes and the client all agree on what a task is.
+Writing the rules once, in the entity's fields, means the entity, the use cases, the routes and the client all agree on what a task is.
 
-## The module's schema file
+## Two files: fields and contract
 
-Each module keeps its schemas in `<module>.schema.ts`. It is the module's contract with the rest of the app:
+Each module keeps its schemas in two files:
 
-```ts title="src/contexts/tasks/modules/task/task.schema.ts"
-import { defineFilter } from '@newt-js/core'
-import { z }            from 'zod'
-// --------------------------------------------------------
-import { TaskId }       from './value-objects/task-id'
+| File | Holds | Who imports it |
+|---|---|---|
+| `<module>.fields.ts` | The core: what the entity is, `<Type>Fields`. | The entity and its events. |
+| `<module>.contract.ts` | The boundary: what crosses the module, its DTO, the input of each use case, its filter and sort. | The module, the routes, the repository and `index.ts`. |
 
-export const TaskSchema = z.object({
-  id: TaskId.schema,
+The fields say what a task is:
+
+```ts title="src/contexts/tasks/modules/task/task.fields.ts"
+import { z } from 'zod'
+import { TaskId } from './attributes/task-id'
+
+export const TaskFields = z.object({
+  id: TaskId.schema(),
   name: z.string().trim().min(1).max(100),
   createdAt: z.string(),
   updatedAt: z.string(),
 })
-
-export const TaskCreateSchema = TaskSchema.pick({ name: true })
-
-export const TaskFilter = defineFilter({
-  id: { field: 'id', value: TaskId.schema, ops: ['eq', 'in'] },
-  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq'] },
-}, { sort: ['name', 'createdAt'] })
-
-export type TaskDTO = z.infer<typeof TaskSchema>
-export type TaskCreateDTO = z.input<typeof TaskCreateSchema>
-export type TaskFilterDTO = z.input<typeof TaskFilter.schema>
-export type TaskSortDTO = z.input<typeof TaskFilter.sortSchema>
-
-export const TaskCompleteTaskSchema = TaskSchema.pick({ id: true })
-export type TaskCompleteTaskDTO = z.input<typeof TaskCompleteTaskSchema>
 ```
 
-The lint rule `schema-imports` keeps it a contract. A schema file imports only `zod`, `@newt-js/core`, the module's own `value-objects/` and other modules' DTO types, from their folder: `import type { ProjectDTO } from '../project'`. Never the entity, the repository or the module, nor another module's schema as a value: a field that holds another module's id takes a value object of its own module (see [Value objects](/concepts/value-objects/)).
+The contract says what crosses the module. In this order, a blank line between groups, each schema with its type on the next line:
 
-This is how everything in the file comes from `TaskSchema` and the id's value object:
+```ts title="src/contexts/tasks/modules/task/task.contract.ts"
+import { defineFilter, type DTO } from '@newt-js/core'
+import { z } from 'zod'
+import { TaskId } from './attributes/task-id'
+import { TaskFields } from './task.fields'
+
+export type TaskDTO = DTO<typeof TaskFields>
+
+export const TaskCreateInput = z.object({
+  name: TaskFields.shape.name,
+})
+export type TaskCreateInput = z.input<typeof TaskCreateInput>
+
+export const TaskCompleteTaskInput = z.object({
+  id: TaskFields.shape.id,
+})
+export type TaskCompleteTaskInput = z.input<typeof TaskCompleteTaskInput>
+
+export const TaskFilter = defineFilter({
+  id: { field: 'id', value: TaskId.schema(), ops: ['eq', 'in'] },
+  name: { field: 'name', value: z.string(), ops: ['eq', 'ieq', 'icontains'] },
+}, { sort: ['name', 'createdAt'] })
+export type TaskFilter = z.input<typeof TaskFilter.schema>
+
+export type TaskSort = z.input<typeof TaskFilter.sortSchema>
+```
+
+The names say what each one is:
+
+| Name | What it is |
+|---|---|
+| `<Type>Fields` | The entity's fields, in `.fields.ts`. |
+| `<Type>DTO` | The entity as it crosses the module. |
+| `<Type><UseCase>Input` | A use case's input: the schema and its type share the name. |
+| `<Type><UseCase>Output` | A use case's result, written by hand, when it is not the entity's DTO. |
+| `<Type>Filter` | The filter, and the type of what clients send to it. |
+| `<Type>Sort` | The type of a sort. |
+
+The lint rule `contract-imports` keeps both files clean. The fields and the contract import only `zod`, `@newt-js/core` (its root), the module's own `attributes/`, and other modules' DTO types, from their folder: `import type { ProjectDTO } from '../project'`. The contract also imports its own fields. Never the entity, the repository or the module, nor another module's schema as a value: a field that holds another module's id takes a value object of its own module (see [Value objects](/concepts/value-objects/)).
+
+This is how everything comes from `TaskFields` and the id's value object:
 
 ```mermaid
 flowchart TD
-  V[TaskId.schema] --> S[TaskSchema]
+  V["TaskId.schema()"] --> S[TaskFields]
   V --> F[TaskFilter]
-  S -->|pick name| C[TaskCreateSchema]
-  S -->|pick id| K[TaskCompleteTaskSchema]
-  S -->|z.infer| D[TaskDTO]
-  S -->|parses its data| E[Task entity]
+  S -->|shape.name| C[TaskCreateInput]
+  S -->|shape.id| K[TaskCompleteTaskInput]
+  S -->|DTO| D[TaskDTO]
+  S -->|checks its data| E[Task entity]
+  S -->|payload| EV[Events]
 ```
 
-## The entity's schema
+## The entity's fields
 
-`TaskSchema` describes a task as it is kept and returned. The [entity](/concepts/entities/) parses its data with it, and `toDTO()` returns its fields.
+`TaskFields` describes a task as it is kept and returned. The [entity](/concepts/entities/) checks its data with it on every change, its [events](/concepts/events/) use it as their payload's schema, and `toDTO()` returns its fields.
 
-It always names `id`, `createdAt` and `updatedAt`. Each field matches a column of the module's table: `createdAt` in the schema is `created_at` in SQL.
+It always names `id`, `createdAt` and `updatedAt`. Each field matches a column of the module's table: `createdAt` in the fields is `created_at` in SQL.
 
 :::caution
-Adding a field to the schema does not add the column. Write a migration for it too (see [Database and migrations](/concepts/database/)).
+Adding a field to `TaskFields` does not add the column. Write a migration for it too (see [Database and migrations](/concepts/database/)).
 :::
 
-## Input schemas
+## Inputs
 
-A use case's input schema is picked from the entity's schema, so the rules stay in one place:
+A use case's input is written field by field from the entity's fields, so the rules stay in one place:
 
 ```ts
-export const TaskCreateSchema = TaskSchema.pick({ name: true })
-export const TaskCompleteTaskSchema = TaskSchema.pick({ id: true })
+export const TaskCreateInput = z.object({
+  name: TaskFields.shape.name,
+})
+export const TaskCompleteTaskInput = z.object({
+  id: TaskFields.shape.id,
+})
 ```
 
 The use case parses its input with it before anything else:
 
 ```ts
-const { id } = TaskCompleteTaskSchema.parse(input)
+const { id } = TaskCompleteTaskInput.parse(input)
 ```
 
 If the input does not pass, zod throws a `ZodError`, and HTTP answers `400` with the code `validation` and the list of issues (see [Errors](/concepts/errors/)).
 
-The lint rule `use-case-params` checks that every parameter typed with an input DTO is parsed with its schema.
+The lint rule `use-case-params` checks that every parameter typed with an input (`z.input<typeof XInput>`) is parsed with that schema.
 
-## DTO types: z.input and z.infer
+## DTO types: z.input and DTO
 
-A schema has two types: what it takes and what it gives back after parsing. They differ when the schema transforms values or fills in defaults.
+A schema has two types: what it takes, and what it gives back as JSON. They differ when the schema fills in defaults, and where it holds value objects: parsing makes a `TaskId` of the id, and the DTO holds its value.
 
 | Type | Is | Use it for |
 |---|---|---|
 | `z.input<typeof S>` | What a caller may send, before parsing. | A use case's parameters. |
-| `z.infer<typeof S>` | What parsing gives back. | What a use case returns. |
+| `DTO<typeof S>` | What parsing gives back, as JSON: each value object, its value. | What a use case returns. |
 
 With `priority: z.string().default('normal')`, the input type has `priority?: string` and the output type has `priority: string`. A caller may leave it out; the use case always gets it.
 
-That is why the generated code types `TaskCreateDTO` with `z.input` and `TaskDTO` with `z.infer`.
+That is why the generated code types `TaskCreateInput` with `z.input` and `TaskDTO` with `DTO`. The entity holds what parsing gives back, value objects and all; its `toDTO()` returns the `DTO`.
 
-An entity that references others shows them in its DTO: `Resolved<z.infer<typeof OrderSchema>, OrderReferences>` puts `customer` in place of `customerId`. See [Entities](/concepts/entities/#references-to-other-modules).
+An entity that references others shows them in its DTO: `Resolved<DTO<typeof OrderFields>, OrderReferences>` puts `customer` in place of `customerId`. See [Entities](/concepts/entities/#references-to-other-modules).
 
 ## Filters
 
@@ -113,10 +148,10 @@ Each entry of `fields` is a name clients use, with:
 | Key | What it is |
 |---|---|
 | `field` | The entity's field it reads, as `'projectId'`. |
-| `value` | The zod schema of a value, as `TaskId.schema`. |
+| `value` | The zod schema of a value, as `TaskId.schema()`. |
 | `ops` | The operators allowed on it. |
 
-The name and the field can differ: `project: { field: 'projectId', value: ProjectId.schema, ops: ['eq'] }`.
+The name and the field can differ: `project: { field: 'projectId', value: ProjectId.schema(), ops: ['eq'] }`.
 
 ### Operators
 
@@ -183,4 +218,4 @@ List only the fields and operators clients need. A filter is also a limit on whi
 
 ## With the CLI
 
-No command writes a schema alone. `newt add module` writes the schema file with the entity's schema, its create schema and its filter. `newt add use-case` adds a picked input schema and its DTO type. See [`newt add module`](/reference/cli/add-module/) and [`newt add use-case`](/reference/cli/add-use-case/).
+No command writes a schema alone. `newt add module` writes both files: the fields, and the contract with the DTO, the create input, the filter and the sort. `newt add use-case` adds its input, field by field, and its type to the contract, before the filter. See [`newt add module`](/reference/cli/add-module/) and [`newt add use-case`](/reference/cli/add-use-case/).

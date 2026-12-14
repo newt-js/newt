@@ -5,15 +5,15 @@ import { test }             from 'bun:test'
 import { z }                from 'zod'
 // --------------------------------------------------------
 import { MemoryDatabase }   from '../../../adapters/database/memory/memory-database/memory-database'
-import type { EntityInput } from '../../../domain/entity/entity-input'
 import { Entity }           from '../../../domain/entity/entity/entity'
+import type { EntityInput } from '../../../domain/entity/entity/entity'
 import { Module }           from '../../../domain/module/module/module'
 import { Repository }       from '../../../domain/repository/repository/repository'
-import type { GuardRule }   from '../../../domain/use-case/guard-rule'
+import type { GuardRule }   from '../../../domain/use-case/use-case-runner/use-case-runner'
 import { UseCase }          from '../../../domain/use-case/use-case/use-case'
 import { uuidV7 }           from '../../../domain/value-objects/uuid/uuid-v7/uuid-v7'
 import { MemoryCluster }    from '../../cluster/memory-cluster/memory-cluster'
-import { captureLines }     from '../../platform/capture-lines/capture-lines'
+import { captureLines }     from '../../platform/log/log'
 import { Platform }         from '../../platform/platform/platform'
 import { ContextBase }      from './context-base'
 
@@ -87,7 +87,7 @@ class Columns extends Repository<Column, ColumnRow> {
 
 class Board extends Module {
   constructor(base: ContextBase, readonly columns: Columns) {
-    super('column', base.useCaseRunner)
+    super('column', base)
   }
   @UseCase()
   async add(boardId: string, name: string) {
@@ -103,7 +103,7 @@ beforeEach(() => {
 
 function open(guardRule?: GuardRule) {
   const base = new ContextBase({ name: 'test', platform, database, guardRule })
-  return new Columns(base, database.records<ColumnRow>('column'), { scope: 'none' })
+  return new Columns(base, 'column', { scope: 'none' })
 }
 
 const saved = () => database.records('column').count()

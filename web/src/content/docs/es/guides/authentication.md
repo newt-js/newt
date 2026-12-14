@@ -38,8 +38,15 @@ El que se genera devuelve `null`, así que todas las rutas privadas responden 40
 Cada contexto se lo da a su router, en su `<contexto>.context.ts`:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const router = new HttpRouter({ prefix: site.api, host: site.host })
-router.authenticateWith(authenticate)
+const base = await ContextBase.open({
+  name: 'tasks',
+  platform,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
+})
+base.router.authenticateWith(authenticate)
 ```
 
 Todos los contextos importan el mismo `authenticate`, así que una función cubre todo el backend. Un contexto puede llamar a `authenticateWith` con otra.
@@ -80,13 +87,13 @@ router.post('/sign-in', signIn, { public: true })
 |---|---|
 | `router.get(path, route, { public: true })` | una ruta |
 | `router.group(prefix, { public: true })` | todas las rutas del grupo |
-| `new HttpRouter({ public: true })` | todas las rutas del router |
+| `ContextBase.open({ routes: { public: true }, ... })` | todas las rutas del router |
 
 - Una ruta pública no tiene actor. `currentActor()` lanza un error ahí; `findCurrentActor()` devuelve `undefined`.
 - Una ruta pública no puede ser idempotente: el router lanza un error si registras una con `idempotency`.
 
 :::note
-Las rutas que sirven los ficheros locales de un contexto, que `openData` añade a su router, son públicas. Sus URLs van firmadas con `FILES_SECRET`, y eso es lo que las deja pasar. Consulta [ficheros](/es/concepts/files/).
+Las rutas que sirven los ficheros locales de un contexto, que `ContextBase.open` añade a su router, son públicas. Sus URLs van firmadas con `FILES_SECRET`, y eso es lo que las deja pasar. Consulta [ficheros](/es/concepts/files/).
 :::
 
 ### Quién puede seguir
@@ -203,7 +210,7 @@ const auth = oidcClient({
   issuer: Bun.env.STAFF_AUTH_ISSUER!, // http://staff.localhost:3000/auth/api
   clientId: Bun.env.STAFF_AUTH_CLIENT_ID!,
   clientSecret: Bun.env.STAFF_AUTH_CLIENT_SECRET!,
-  redirectUri: 'http://localhost:3000/staff/api/sign-in-sessions/callback',
+  redirectUri: 'http://localhost:3000/staff/api/user-sessions/callback',
 })
 ```
 
@@ -214,16 +221,16 @@ const auth = oidcClient({
 | `verifyLogout({ logoutToken })` | a quién cierra la sesión el aviso de auth por back-channel, y hasta cuándo; o `null` |
 | `signOutUrl({ idToken })` | a dónde mandar al navegador para cerrar también la sesión de auth |
 
-El contexto guarda lo suyo en dos módulos: `user`, que nace la primera vez que alguien entra, con el `sub` de auth como id, y `sign-in-session`, sus sesiones con su propia cookie. Su callback llama a un caso de uso de cada uno, porque cada uno guarda solo su módulo:
+El contexto guarda lo suyo en dos módulos: `user`, que nace la primera vez que alguien entra, con el `sub` de auth como id, y `user-session`, sus sesiones con su propia cookie. Su callback llama a un caso de uso de cada uno, porque cada uno guarda solo su módulo:
 
 ```ts
-router.get('/sign-in-sessions/callback', async request => {
+router.get('/user-sessions/callback', async request => {
   const query = Object.fromEntries(new URL(request.url).searchParams)
   const pending = readSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
   clearSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
-  const { user, idToken, returnTo } = await signInSessions.finish({ query, pending })
+  const { user, idToken, returnTo } = await userSessions.finish({ query, pending })
   const signedIn = await users.signIn(user)
-  const { session, token } = await signInSessions.open({ userId: signedIn.id, idToken })
+  const { session, token } = await userSessions.open({ userId: signedIn.id, idToken })
   setSessionCookie(request, SESSION_COOKIE, token, { secure: SECURE, maxAgeSeconds: secondsUntil(session.expiresAt) })
   return new Response(null, { status: 302, headers: { location: returnTo } })
 }, { public: true, rateLimit: { limit: callbacks, by: 'ip' } })
@@ -232,14 +239,14 @@ router.get('/sign-in-sessions/callback', async request => {
 Y el router del contexto lee su propia cookie, en lugar de `src/auth.ts`:
 
 ```ts
-router.authenticateWith(async request => {
+base.router.authenticateWith(async request => {
   const token = readSessionCookie(request, SESSION_COOKIE, { secure: SECURE })
-  return token ? context.signInSession.actorOf(token) : null
+  return token ? context.userSession.actorOf(token) : null
 })
 ```
 
 - auth no tiene pantallas: cada app hace las suyas.
-- `POST /sign-in-sessions/backchannel-logout`, público y `crossOrigin`, es donde auth dice a quién cerrar la sesión: cuando se le quita el acceso o cambia su contraseña.
+- `POST /user-sessions/backchannel-logout`, público y `crossOrigin`, es donde auth dice a quién cerrar la sesión: cuando se le quita el acceso o cambia su contraseña.
 - El `docs/newt/contexts.md` que se genera en el backend cuenta el resto: dónde va el cliente, sus adaptadores y cada ruta.
 
 ## El actor en tu código
@@ -273,7 +280,8 @@ Consulta [actor y scope](/es/concepts/actor-and-scope/).
 Los tests de módulo generados dan al router su propio autenticador, que apagan para comprobar el 401:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
-router = new HttpRouter({ prefix: '/tasks/api', database })
+context = testContext({ name: 'tasks', cluster, database })
+router = context.base.router
 signedIn = true
 router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
 ```

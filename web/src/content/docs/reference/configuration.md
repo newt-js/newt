@@ -19,8 +19,7 @@ This page lists everything you configure in a newt project: its files, its scrip
 | `src/index.ts` | `startBackend`: the platform, the contexts and the server. Run as `bun src/index.ts`, it starts the backend on `PORT`. |
 | `src/index.test.ts` | Starts the whole backend in memory and checks its health. |
 | `src/contexts/contexts.ts` | `openContexts`: which contexts the backend opens, each after those it uses. |
-| `src/contexts/<context>/<context>.context.ts` | The context: `open` opens its data with `openData` (its database, files and email) and builds its `ContextBase`; `initialize` builds its modules. |
-| `src/contexts/<context>/<context>.site.ts` | Where the context answers: `siteOf('<context>')`. See [Sites](/reference/http/#sites). |
+| `src/contexts/<context>/<context>.context.ts` | The context: `open` says where it answers (`siteOf('<context>')`, see [Sites](/reference/http/#sites)) and builds its `ContextBase` with `ContextBase.open`, which opens its data (its database, files and email) and makes its router; `initialize` builds its modules. |
 | `src/contexts/<context>/migrations/` | The context's migrations. |
 | `src/test-database.ts` | A module test's database: only with Postgres or MySQL. See [Tests](#tests). |
 | `src/auth.ts` | Who calls the backend: see [Authentication](/guides/authentication/). |
@@ -69,7 +68,7 @@ Keep these overrides, even if your project uses another TypeScript. The lint's p
 
 `<CONTEXT>` is the context's name in upper case with `-` as `_`: `tasks` gives `TASKS`, `web-session` gives `WEB_SESSION`. Which variables a project has depends on the `--db`, `--files` and `--cluster` you chose in [`newt init`](/reference/cli/init/).
 
-When the backend starts with `data: 'memory'` (its tests), it reads none of the database, files or cluster variables. Each variable is read by the adapter a context opens in `openData` (`sqlite()`, `postgres()`, `localFiles()`, `s3Files()`, `smtpEmail()`…), or by `siteOf` for a context's host. A required one that is missing stops the start with `<NAME> is not set: see .env.example`.
+When the backend starts with `data: 'memory'` (its tests), it reads none of the database, files or cluster variables. Each variable is read by the adapter a context opens in `ContextBase.open` (`sqlite()`, `postgres()`, `localFiles()`, `s3Files()`, `smtpEmail()`…), or by `siteOf` for a context's host. A required one that is missing stops the start with `<NAME> is not set: see .env.example`.
 
 ### Server
 
@@ -227,26 +226,23 @@ The `serve` options the generated project sets:
 |---|---|---|
 | `port` | The port. Required. | none |
 | `development` | Bun's development mode: an error answers with its full page, not with newt's JSON. The generated `src/index.ts` sets it under `bun run dev`. | `false` |
-| `health` | Answers `GET /health-check` with `{ "status": "ok" }` (`503` and `"stopping"` while stopping), and `GET /<context>/health-check` for each context that serves routes. `false` turns it off. | on |
+| `health` | Answers `GET /health-check` with `{ "status": "ok" }` (`503` and `"stopping"` while stopping), and `GET /<context>/health-check` for each context. `false` turns it off. | on |
 
 `serve` has more options (`maxBodyBytes`, `trustProxy`, `securityHeaders`, `hsts`, `csp`, `frontend`, `proxy`, `drainMs`, `idleTimeoutSeconds`, `routes`). See [HTTP API](/reference/http/).
 
 ## Context options
 
-Each context builds a `ContextBase` in the `open` of its `<context>.context.ts`, with the data `openData` opened for it:
+Each context builds a `ContextBase` in the `open` of its `<context>.context.ts`, with [`ContextBase.open`](/reference/core/#contextbaseopen), which opens its data and makes its router:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
-const { database, storage } = await openData('tasks', {
-  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-  files: localFiles(),
-  router,
-  place,
-})
-const base = new ContextBase({
+const site = siteOf('tasks')
+const base = await ContextBase.open({
   name: 'tasks',
   platform,
-  database,
-  storage,
+  place,
+  site,
+  database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+  storage: localFiles(),
 })
 ```
 
@@ -254,9 +250,14 @@ const base = new ContextBase({
 |---|---|---|
 | `name` | The context's name. No `:`. | none |
 | `platform` | The shared platform. | none |
-| `database` | The context's database, from `openData`. | none |
-| `storage` | `{ private?, public? }`: where its files go, from `openData`. | none |
-| `email` | What sends its emails, from `openData` when it is given `email: smtpEmail()`. | none: sending an email throws |
+| `place` | `'configured'`, where `.env` says, or `'memory'`, as tests want. | none |
+| `site` | Where it answers: `{ host?, subdomains?, app, api }`. Its router is at `site.api`, at `site.host`. | `/<context>` and `/<context>/api`, at any host |
+| `apps` | Its apps, each `{ path, app }`: `app` is the folder it was built into, or its dev server's address, at `path` under its site's app path. See [Serving an app](/guides/app/). | none |
+| `files` | Its folders served as they are, each `{ path, folder }` under its site's app path. See [Files as they are](/guides/app/#files-as-they-are). | none |
+| `routes` | The options of all its routes: `cors`, `public`… | none |
+| `database` | `{ adapter, migrations }`: its database's adapter (`sqlite()`, `postgres()`, `mysql()`) and the folder of its migrations. | none |
+| `storage` | Where its files are kept: `localFiles()` or `s3Files()`. | none |
+| `email` | What sends its emails: `smtpEmail()`. | none: sending an email throws |
 | `clock` | The clock it reads time from. | the system clock |
 | `worker` | The worker's settings: `concurrency`, `pollMs`, `leaseMs`, `backoffMs`, `maxBackoffMs`, `keepDoneMs`, `seenEveryMs`, `orphansCheckEveryMs`. | see [@newt-js/core](/reference/core/) |
 | `writeRule` | `'off'`, `'warn'` or `'error'`: what happens when a use case writes to another module outside a worker, or saves two modules in one transaction. | `'error'` |

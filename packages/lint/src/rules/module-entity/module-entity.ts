@@ -1,20 +1,14 @@
-import type { ParserServicesWithTypeInformation } from '@typescript-eslint/utils'
-import { TSESLint }                               from '@typescript-eslint/utils'
-import type { TSESTree }                          from '@typescript-eslint/utils'
-import { default as ts }                          from 'typescript'
+import { TSESLint }      from '@typescript-eslint/utils'
+import type { TSESTree } from '@typescript-eslint/utils'
+import { default as ts } from 'typescript'
 // --------------------------------------------------------
-import { importedAs }                             from '../../ast/ast'
-import { modulePlace }                            from '../../paths/paths'
-import { rootOf }                                 from '../../paths/paths'
+import { extendsNewt }   from '../../ast/ast'
+import { importedAs }    from '../../ast/ast'
+import { modulePlace }   from '../../paths/paths'
+import { rootOf }        from '../../paths/paths'
+import { typesOf }       from '../../paths/paths'
 
 type ClassNode = TSESTree.ClassDeclaration | TSESTree.ClassExpression
-
-/** `Entity`, `core.Entity`, or the name `Entity` is imported under. */
-function extendsEntity(node: ClassNode, entities: Set<string>): boolean {
-  const parent = node.superClass
-  if (parent?.type === 'Identifier') return entities.has(parent.name)
-  return parent?.type === 'MemberExpression' && !parent.computed && parent.property.type === 'Identifier' && parent.property.name === 'Entity'
-}
 
 /** newt's own `Entity`, where its package is. */
 const isNewtEntity = (symbol: ts.Symbol | undefined) => symbol?.getName() === 'Entity'
@@ -49,25 +43,20 @@ export const moduleEntity: TSESLint.RuleModule<'elsewhere' | 'second'> = {
     const place = modulePlace(context.filename, rootOf(context))
     if (!place || /\.test\.tsx?$/.test(place.inside)) return {}
     const ownFile = place.inside === `${place.module}.ts`
-    const services = context.sourceCode.parserServices as Partial<ParserServicesWithTypeInformation> | undefined
-    const checker = services?.program?.getTypeChecker()
-    const map = services?.esTreeNodeToTSNodeMap
+    const { checker, map } = typesOf(context)
     let entities = new Set<string>()
     let found = 0
     const isEntity = (node: ClassNode) => {
-      if (extendsEntity(node, entities)) return true
+      if (extendsNewt(node, entities, 'Entity')) return true
       if (!checker || !map || !node.superClass) return false
       return reachesEntity(checker.getTypeAtLocation(map.get(node)))
     }
     const check = (node: ClassNode) => {
       if (!isEntity(node)) return
       found++
-      const name = node.id?.name ?? 'an anonymous class'
-      if (!ownFile) {
-        context.report({ node: node.id ?? node, messageId: 'elsewhere', data: { name, module: place.module } })
-      } else if (found > 1) {
-        context.report({ node: node.id ?? node, messageId: 'second', data: { name, module: place.module } })
-      }
+      if (ownFile && found === 1) return
+      const data = { name: node.id?.name ?? 'an anonymous class', module: place.module }
+      context.report({ node: node.id ?? node, messageId: ownFile ? 'second' : 'elsewhere', data })
     }
     return {
       Program: program => {

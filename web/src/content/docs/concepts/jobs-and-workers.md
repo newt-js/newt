@@ -87,7 +87,7 @@ A failed job waits before its next attempt, twice as long each time:
 wait = min(backoffMs * 2 ^ (attempts - 1), maxBackoffMs)
 ```
 
-With the defaults: 10 s, 20 s, 40 s, 80 s. A subscription is tried 5 times unless it sets `attempts` (see [subscription options](/concepts/events/#options)).
+With the defaults: 10 s, 20 s, 40 s, 80 s. A subscription is tried 5 times unless its worker sets `attempts` (see [subscription options](/concepts/events/#options)).
 
 After the last attempt the job is `dead`. It stays in `newt_job` with its `lastError`, and is never run again on its own.
 
@@ -124,7 +124,7 @@ const base = new ContextBase({
 
 ### Orphan queues
 
-If jobs wait in a queue that no running worker serves, and no instance has seen it lately, the worker logs a warning. It usually means a subscription was renamed or removed while it still had jobs.
+If jobs wait in a queue that no running worker serves, and no instance has seen it lately, the worker logs a warning. It usually means a worker or a task was renamed or removed while it still had jobs.
 
 ## Looking inside the queue
 
@@ -177,11 +177,11 @@ See [Database and migrations](/concepts/database/#the-tables-newt-owns) for the 
 
 ## With the CLI
 
-There is no command for jobs: you get them by subscribing a use case to an event of another module or to a schedule, and by deferring a [flow](/concepts/flows/) in a save.
+There is no command for jobs: you get them by running a use case on an event of another module (a worker) or at a cron (a task), and by deferring a [flow](/concepts/flows/) in a save.
 
 ```sh
-newt add subscription tasks/notification notify-assignee --on task/completed
-newt add schedule tasks/task remind-overdue --cron "0 9 * * *"
+newt add worker tasks/notification notify-assignee --on task/completed
+newt add task tasks/task remind-overdue --cron "0 9 * * *"
 ```
 
-See [newt add subscription](/reference/cli/add-subscription/) and [newt add schedule](/reference/cli/add-schedule/).
+See [newt add worker](/reference/cli/add-worker/) and [newt add task](/reference/cli/add-task/).

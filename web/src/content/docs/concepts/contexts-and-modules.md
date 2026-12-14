@@ -38,13 +38,16 @@ A module is one kind of thing in a context: `task` and `project` in `tasks`. It 
 src/contexts/tasks/modules/task/
   task.module.ts       the use cases
   task.ts              the entity
-  task.schema.ts       the DTOs and the filter
+  task.fields.ts       what a task is: its fields
+  task.contract.ts     what crosses it: the DTO, the inputs, the filter
   task.repository.ts   how a task is read and saved
   task.routes.ts       its HTTP routes
-  task.workers.ts      what it does when an event happens
   task.deps.ts         the other modules it uses
   index.ts             what other modules may import of it
-  events/  errors/  value-objects/  services/
+  events/              its events, one file each
+  workers/             what it does when an event of another module happens
+  tasks/               what it does at fixed times
+  errors/  attributes/  services/
 ```
 
 The lint holds this shape: a module has only these files and folders (plus its tests, an optional `task-options.ts` and a `clients/` folder), and one entity. A second entity is a module of its own. See [Project structure](/start/project-structure/) for every file.
@@ -56,7 +59,7 @@ Inside a context, a module reaches another in two ways:
 - It calls the other's use cases, which it gets as a dependency. See [Services and dependencies](/concepts/services-and-deps/).
 - It reacts to the other's events. See [Events and subscriptions](/concepts/events/).
 
-That is a module's API, and all another module reaches of it. Of another module it imports only what that module's `index.ts` offers, by its folder: `import type { ProjectDTO } from '../project'`. An `index.ts` offers, name by name, the types of its module, its DTOs and its events, and its errors (to tell a known error apart). The lint rule `module-imports` refuses the rest: its schemas, entity, value objects, repository, routes, workers and services. `module-index` holds what an `index.ts` may offer.
+That is a module's API, and all another module reaches of it. Of another module it imports only what that module's `index.ts` offers, by its folder: `import type { ProjectDTO } from '../project'`. An `index.ts` offers, name by name, the types of its module, its contract (DTO, inputs, filter, sort) and its events, and its errors (to tell a known error apart). The lint rule `module-imports` refuses the rest: its fields, contract, entity, value objects, repository, routes, workers and services. `module-index` holds what an `index.ts` may offer.
 
 ## How contexts talk to each other
 
@@ -75,11 +78,9 @@ This is what runs when the backend opens the `tasks` context:
 ```mermaid
 flowchart TD
   A["src/contexts/contexts.ts"] --> B["Tasks_Context.open"]
-  B --> D["HttpRouter"]
-  B --> C["openData"]
-  C --> E["ContextBase"]
+  B --> C["ContextBase.open"]
+  C --> E["ContextBase, with its HttpRouter"]
   E --> F["Tasks_Context.initialize"]
-  D --> F
   F --> G["Project_Module.initialize"]
   F --> H["Task_Module.initialize"]
   G -->|"given as { project }"| H
@@ -98,7 +99,7 @@ export async function openContexts(
 }
 ```
 
-Each context opens its data in `open` (its router, its database and its files) and builds its modules in `initialize`. A module that uses another gets it there, so the one it uses is built first:
+Each context opens its data in `open` with `ContextBase.open` (its database, its files and its router) and builds its modules in `initialize`. A module that uses another gets it there, so the one it uses is built first:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const MIGRATIONS_FOLDER = join(import.meta.dir, 'migrations')
@@ -107,10 +108,9 @@ export class Tasks_Context extends BoundedContext {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
   ): Tasks_Context {
-    const project = Project_Module.initialize(base, router)
-    const task = Task_Module.initialize(base, router, {
+    const project = Project_Module.initialize(base)
+    const task = Task_Module.initialize(base, {
       project,
     })
     return new Tasks_Context(base, { project, task })
@@ -134,61 +134,55 @@ export class Tasks_Context extends BoundedContext {
   static async open(
     platform: Platform,
     place: DataPlace,
-  ): Promise<ContextToRun & { context: Tasks_Context }> {
-    const site = tasksSite()
-    const router = new HttpRouter({ prefix: site.api, host: site.host })
-    router.authenticateWith(authenticate)
-    const { database, storage } = await openData('tasks', {
-      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
-      files: localFiles(),
-      router,
-      place,
-    })
-    const base = new ContextBase({
+  ): Promise<Tasks_Context> {
+    const site = siteOf('tasks')
+    const base = await ContextBase.open({
       name: 'tasks',
       platform,
-      database,
-      storage,
+      place,
+      site,
+      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+      storage: localFiles(),
     })
-    const context = Tasks_Context.initialize(base, router)
-    return { context, router, site }
+    base.router.authenticateWith(authenticate)
+    const context = Tasks_Context.initialize(base)
+    return context
   }
 
 }
 ```
 
-`tasksSite()`, in `tasks.site.ts`, says where the context answers: its API at `/tasks/api`. Tests call `initialize` with a database of their own.
+`siteOf('tasks')` says where the context answers: its app at `/tasks` and its API at `/tasks/api`, unless `.env` moves them. `open` returns the context itself: `runContexts` reads its router, its site, its pages, its apps and its files from its base. Tests call `initialize` with a base of their own, from `testContext`.
 
-Each module's `initialize` makes its repository and the module, which registers its routes and keeps their groups in `routes`, then registers its workers:
+Each module's `initialize` makes its repository and the module, which registers its routes and keeps their groups in `routes`. Its workers and tasks are fields of the module, which the context runs when it opens:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 export class Task_Module extends Module {
 
   static initialize(
     base: ContextBase,
-    router: HttpRouter,
     deps: Task_Deps,
   ): Task_Module {
     const repository = new Task_Repository(base)
-    const module = new Task_Module(base, repository, router, deps)
-    registerTaskWorkers(module, deps)
+    const module = new Task_Module(base, repository, deps)
     return module
   }
 
-  readonly events
+  readonly addFirstTaskOnProjectCreated = new Task_AddFirstTask_On_Project_Created()
+
+  readonly events = {
+    created: new DomainEventEmitter(this.bus, Task_Created),
+  }
+
   readonly routes
 
   private constructor(
     base: ContextBase,
     private readonly repository: Task_Repository,
-    router: HttpRouter,
     private readonly deps: Task_Deps,
   ) {
-    super('task', base.useCaseRunner, deps)
-    this.events = eventsOf(base.bus, {
-      created: Task_Created,
-    })
-    this.routes = registerTaskRoutes(router, this, deps)
+    super('task', base, deps)
+    this.routes = registerTaskRoutes(base.router, this, deps)
   }
 
 }
@@ -257,11 +251,13 @@ Reading a `storage` that was not given throws.
 
 ### Module
 
-`Module` is the class every module extends. Its constructor takes the module's name, the context's `useCaseRunner` and, optionally, its deps. It gives you:
+`Module` is the class every module extends. Its constructor takes the module's name, the context's `base` and, optionally, its deps. It gives you:
 
 - `name`: the module's name, `'task'`.
 - `useCaseRunner`: the runner its use cases go through.
-- `on(event, useCase, args?, options?)`: runs a use case when an event happens. See [Events and subscriptions](/concepts/events/).
+- `bus`: `protected`, the bus of its context. Its emitters go by it: `new DomainEventEmitter(this.bus, Task_Created)`.
+- `addWorker(worker, deps)`: runs a worker's use case when its event happens. Its context calls it, for each worker the module holds in a field. See [Events and subscriptions](/concepts/events/).
+- `addTask(task, schedules)`: runs a task's use case at its cron. Its context calls it, for each task the module holds in a field. See [Scheduled tasks](/concepts/schedules/).
 
 ## With the CLI
 
@@ -270,4 +266,4 @@ newt add context tasks
 newt add module tasks/task
 ```
 
-`newt add context` writes the context's folder, its `.context.ts`, its `.site.ts`, its migrations folder, its lines in `.env` and `.env.example`, and opens it in `src/contexts/contexts.ts`. `newt add module` writes a module with its entity, its use cases, its routes, its table and its test. See [`newt add context`](/reference/cli/add-context/) and [`newt add module`](/reference/cli/add-module/).
+`newt add context` writes the context's folder, its `.context.ts`, its migrations folder, its lines in `.env` and `.env.example`, and opens it in `src/contexts/contexts.ts`. `newt add module` writes a module with its entity, its use cases, its routes, its table and its test. See [`newt add context`](/reference/cli/add-context/) and [`newt add module`](/reference/cli/add-module/).

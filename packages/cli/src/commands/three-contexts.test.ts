@@ -2,9 +2,9 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../run/run-command/run-command'
-import { checkGenerated } from '../testing/check-generated/check-generated'
-import { generate }       from '../testing/generate/generate'
+import { runCommand }     from '../run/run'
+import { checkGenerated } from '../testing/testing'
+import { generate }       from '../testing/testing'
 import { ADD_CONTEXT }    from './add-context/add-context'
 import { ADD_DEPS }       from './add-deps/add-deps'
 import { ADD_MODULE }     from './add-module/add-module'
@@ -55,6 +55,6 @@ test('backoffice using panel and auth, and panel using auth, made with the CLI i
   expect(contexts.indexOf('const auth =')).toBeLessThan(contexts.indexOf('const panel ='))
   expect(contexts.indexOf('const panel =')).toBeLessThan(contexts.indexOf('const backoffice ='))
   const test = await Bun.file(join(backend, 'src/contexts/backoffice/modules/plan/plan.module.test.ts')).text()
-  expect(test).toContain("  const auth = await Auth_Context.open(platform, 'memory')\n  const panel = await Panel_Context.open(platform, 'memory', {\n    auth: auth.context,\n  })\n  used = [auth, panel]")
+  expect(test).toContain("  const auth = await Auth_Context.open(platform, 'memory')\n  const panel = await Panel_Context.open(platform, 'memory', {\n    auth,\n  })\n  used = [auth, panel]")
   expect(await checkGenerated(backend)).toEqual([])
 }, 90_000)

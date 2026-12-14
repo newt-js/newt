@@ -1,8 +1,10 @@
-import { defineEvent }                    from '@newt-js/core'
+import { DomainEvent }                    from '@newt-js/core'
 // --------------------------------------------------------
-import { OauthAuthorizationPublicSchema } from '../oauth-authorization.schema'
+import { OauthAuthorizationPublicFields } from '../oauth-authorization.fields'
 
-export const OauthAuthorization_Created = defineEvent(
-  'oauthAuthorization.created',
-  OauthAuthorizationPublicSchema,
-)
+export class OauthAuthorization_Created extends DomainEvent<typeof OauthAuthorizationPublicFields> {
+
+  static readonly eventName = 'oauthAuthorization.created'
+  static readonly schema = OauthAuthorizationPublicFields
+
+}

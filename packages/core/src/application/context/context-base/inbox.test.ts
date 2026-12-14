@@ -5,23 +5,28 @@ import { test }               from 'bun:test'
 import { z }                  from 'zod'
 // --------------------------------------------------------
 import { MemoryDatabase }     from '../../../adapters/database/memory/memory-database/memory-database'
-import type { EntityInput }   from '../../../domain/entity/entity-input'
 import { Entity }             from '../../../domain/entity/entity/entity'
-import { defineEvent }        from '../../../domain/events/define-event/define-event'
-import { eventsOf }           from '../../../domain/events/events-of/events-of'
+import type { EntityInput }   from '../../../domain/entity/entity/entity'
+import { DomainEventEmitter } from '../../../domain/events/domain-event-emitter/domain-event-emitter'
+import { DomainEvent }        from '../../../domain/events/event/domain-event'
 import { Module }             from '../../../domain/module/module/module'
 import { Repository }         from '../../../domain/repository/repository/repository'
 import { UseCase }            from '../../../domain/use-case/use-case/use-case'
 import { MemoryCluster }      from '../../cluster/memory-cluster/memory-cluster'
-import type { CapturedLines } from '../../platform/capture-lines/capture-lines'
-import { captureLines }       from '../../platform/capture-lines/capture-lines'
+import type { CapturedLines } from '../../platform/log/log'
+import { captureLines }       from '../../platform/log/log'
 import { Platform }           from '../../platform/platform/platform'
 import { TestClock }          from '../../testing/test-clock/test-clock'
 import { ContextBase }        from './context-base'
 
 const platform = new Platform({ cluster: new MemoryCluster() })
 
-const Placed = defineEvent('order.placed', z.object({ order: z.string() }))
+const PlacedSchema = z.object({ order: z.string() })
+
+class Placed extends DomainEvent<typeof PlacedSchema> {
+  static readonly eventName = 'order.placed'
+  static readonly schema = PlacedSchema
+}
 
 const InvoiceSchema = z.object({ id: z.string(), order: z.string(), createdAt: z.string().default(''), updatedAt: z.string().default('') })
 type InvoiceRow = z.infer<typeof InvoiceSchema> & { version: number }
@@ -44,15 +49,15 @@ class Invoices extends Repository<Invoice, InvoiceRow> {
 class Orders extends Module {
   readonly events
   constructor(base: ContextBase) {
-    super('order', base.useCaseRunner)
-    this.events = eventsOf(base.bus, { placed: Placed })
+    super('order', base)
+    this.events = { placed: new DomainEventEmitter(this.bus, Placed) }
   }
 }
 
 class Billing extends Module {
   failures = 0
   constructor(base: ContextBase, private readonly invoices: Invoices) {
-    super('invoice', base.useCaseRunner)
+    super('invoice', base)
   }
   @UseCase()
   async invoice(order: string) {
@@ -81,7 +86,7 @@ function open() {
   const billingDatabase = new MemoryDatabase()
   const billingContext = new ContextBase({ name: 'billing', platform, database: billingDatabase, clock })
   const orders = new Orders(shop)
-  const billing = new Billing(billingContext, new Invoices(billingContext, billingDatabase.records<InvoiceRow>('invoice'), { scope: 'none' }))
+  const billing = new Billing(billingContext, new Invoices(billingContext, 'invoice', { scope: 'none' }))
   billing.on(orders.events.placed, 'invoice', placed => [placed.order])
   const place = (order: string) => shop.database.run(() => shop.bus.publish(new Placed({ order })))
   const invoices = () => billingDatabase.records<InvoiceRow>('invoice').find()

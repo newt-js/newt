@@ -1,18 +1,39 @@
-import type { EntityInput }     from '../../entity/entity-input'
 import { Entity }               from '../../entity/entity/entity'
-import type { Json }            from '../../events/event/json'
-import type { AgentTurnEvents } from '../agent-turn-events/agent-turn-events'
+import type { EntityInput }     from '../../entity/entity/entity'
+import { ConflictError }        from '../../errors/errors'
+import { NotFoundError }        from '../../errors/errors'
+import { DomainEvent }          from '../../events/event/domain-event'
+import type { Json }            from '../../events/event/event-record'
 import type { AgentUsage }      from '../agent/agent'
-import { AgentTurnNotFailed }   from '../errors/agent-turn-not-failed/agent-turn-not-failed'
 import type { AgentTurnCall }   from './agent-turn.schema'
 import type { AgentTurnDTO }    from './agent-turn.schema'
+import { AgentTurnEventSchema } from './agent-turn.schema'
 import type { AgentTurnFields } from './agent-turn.schema'
 import { AgentTurnSchema }      from './agent-turn.schema'
 
-export type AgentTurnCreateProps = { agent: string, key: string, input: Json }
+/** An event of an agent's turns, named as its module says. */
+function turnEvent(eventName: string) {
+  return class extends DomainEvent<typeof AgentTurnEventSchema> {
+    static readonly eventName = eventName
+    static readonly schema = AgentTurnEventSchema
+  }
+}
 
-/** What it took, whatever it ended with. */
-export type AgentTurnEndProps = { usage: AgentUsage | null, calls: AgentTurnCall[], now: Date }
+/** The events of an agent's turns, named after its module: `<agent>.turnCreated`, and so on. */
+export function agentTurnEvents(agent: string) {
+  return {
+    created: turnEvent(`${agent}.turnCreated`),
+    updated: turnEvent(`${agent}.turnUpdated`),
+    started: turnEvent(`${agent}.turnStarted`),
+    /** Answered or failed: it is not taken again but by hand. */
+    finished: turnEvent(`${agent}.turnFinished`),
+  }
+}
+
+export type AgentTurnEvents = ReturnType<typeof agentTurnEvents>
+
+/** What a turn ends with, answered or failed. */
+type TurnEnding = { usage: AgentUsage | null, calls: AgentTurnCall[], now: Date }
 
 export class AgentTurn extends Entity<typeof AgentTurnSchema> {
 
@@ -24,7 +45,7 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
     return new AgentTurn(dto, false, events)
   }
 
-  static create(props: AgentTurnCreateProps, events: AgentTurnEvents): AgentTurn {
+  static create(props: { agent: string, key: string, input: Json }, events: AgentTurnEvents): AgentTurn {
     const nothing = { output: null, failure: null, usage: null, calls: [], endedAt: null }
     const turn = new AgentTurn({ ...props, ...nothing, state: 'waiting' }, true, events)
     turn.trackEvent(new events.created(turn.told()))
@@ -41,12 +62,12 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
     this.trackEvent(new this.events.started(this.told()))
   }
 
-  answer({ output, usage, calls, now }: AgentTurnEndProps & { output: Json }): void {
-    this.end({ state: 'answered', output, usage, calls, endedAt: now.toISOString() })
+  answer({ output, ...ending }: TurnEnding & { output: Json }): void {
+    this.end({ state: 'answered', output }, ending)
   }
 
-  fail({ failure, usage, calls, now }: AgentTurnEndProps & { failure: string }): void {
-    this.end({ state: 'failed', failure, usage, calls, endedAt: now.toISOString() })
+  fail({ failure, ...ending }: TurnEnding & { failure: string }): void {
+    this.end({ state: 'failed', failure }, ending)
   }
 
   /** It waits again, once it has failed. */
@@ -62,8 +83,8 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
     return this.toDTO() as AgentTurnDTO<Input, Output>
   }
 
-  private end(ended: Partial<AgentTurnFields>): void {
-    this.change(ended)
+  private end(ended: Partial<AgentTurnFields>, { usage, calls, now }: TurnEnding): void {
+    this.change({ ...ended, usage, calls, endedAt: now.toISOString() })
     this.trackEvent(new this.events.updated(this.told()))
     this.trackEvent(new this.events.finished(this.told()))
   }
@@ -71,6 +92,37 @@ export class AgentTurn extends Entity<typeof AgentTurnSchema> {
   private told() {
     const { id, agent, key, state, failure, endedAt, createdAt, updatedAt } = this.data
     return { id, agent, key, state, failure, endedAt, createdAt, updatedAt }
+  }
+
+}
+
+/** Another of its key started meanwhile: it waits for it. */
+export class AgentTurnAlreadyWorking extends ConflictError {
+
+  readonly code = 'agentTurn.already_working'
+
+  constructor() {
+    super('Another turn of the same key is at work')
+  }
+
+}
+
+export class AgentTurnNotFailed extends ConflictError {
+
+  readonly code = 'agentTurn.not_failed'
+
+  constructor() {
+    super('Only a turn that has failed is taken again')
+  }
+
+}
+
+export class AgentTurnNotFound extends NotFoundError {
+
+  readonly code = 'agentTurn.not_found'
+
+  constructor() {
+    super('There is no such turn')
   }
 
 }

@@ -5,23 +5,23 @@ import { expect }               from 'bun:test'
 import { test }                 from 'bun:test'
 import { z }                    from 'zod'
 // --------------------------------------------------------
-import type { EntityInput }     from '../../../../domain/entity/entity-input'
 import { Entity }               from '../../../../domain/entity/entity/entity'
+import type { EntityInput }     from '../../../../domain/entity/entity/entity'
 import { Flow }                 from '../../../../domain/flow/flow/flow'
-import type { Step }            from '../../../../domain/flow/step'
+import type { Step }            from '../../../../domain/flow/flows'
 import { Module }               from '../../../../domain/module/module/module'
-import type { NewRow }          from '../../../../domain/repository/records/new-row'
+import type { NewRow }          from '../../../../domain/repository/records'
 import { Repository }           from '../../../../domain/repository/repository/repository'
-import { defineScope }          from '../../../../domain/scope/define-scope'
+import { defineScope }          from '../../../../domain/scope/scope'
 import { UseCase }              from '../../../../domain/use-case/use-case/use-case'
 import { MemoryCluster }        from '../../../cluster/memory-cluster/memory-cluster'
 import { ContextBase }          from '../../../context/context-base/context-base'
-import type { CapturedLines }   from '../../../platform/capture-lines/capture-lines'
-import { captureLines }         from '../../../platform/capture-lines/capture-lines'
+import type { CapturedLines }   from '../../../platform/log/log'
+import { captureLines }         from '../../../platform/log/log'
 import { Platform }             from '../../../platform/platform/platform'
 import { TestClock }            from '../../../testing/test-clock/test-clock'
 import type { Database }        from '../../database'
-import type { FlowRow }         from '../../flows/flow-row'
+import type { FlowRow }         from '../../database-flows'
 import type { DatabaseFixture } from '../database-fixture'
 
 const shelfScope = defineScope<string>('flows-contract-shelf')
@@ -57,7 +57,7 @@ class Things extends Repository<Thing, ThingRow> {
 
 class Tally extends Module {
   constructor(base: ContextBase, private readonly things: Things) {
-    super('tally', base.useCaseRunner)
+    super('tally', base)
   }
   @UseCase()
   async record(name: string, count: number, shelf: string | null) {
@@ -70,7 +70,7 @@ class Shelf extends Module {
   failures = 0
   held: Promise<void> = Promise.resolve()
   constructor(base: ContextBase, private readonly things: Things, private readonly tally: Tally) {
-    super('shelf', base.useCaseRunner)
+    super('shelf', base)
   }
   @UseCase()
   async put(name: string, options: { key?: string, also?: boolean, then?: () => void } = {}) {
@@ -112,7 +112,7 @@ export function describeFlowsContract(name: string, fixture: DatabaseFixture): v
       const platform = new Platform({ cluster: new MemoryCluster() })
       logs = captureLines(platform)
       base = new ContextBase({ name: 'shop', platform, database, clock, worker: { backoffMs: 1, maxBackoffMs: 1 } })
-      const things = new Things(base, database.records<ThingRow>('things'), { scope: 'none' })
+      const things = new Things(base, 'things', { scope: 'none' })
       shelf = new Shelf(base, things, new Tally(base, things))
     })
 

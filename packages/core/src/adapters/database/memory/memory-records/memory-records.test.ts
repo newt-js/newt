@@ -2,8 +2,8 @@ import { describe }                from 'bun:test'
 import { expect }                  from 'bun:test'
 import { test }                    from 'bun:test'
 // --------------------------------------------------------
+import type { ContractRow }        from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
 import { describeRecordsContract } from '../../../../domain/repository/contract/describe-records-contract/describe-records-contract'
-import type { ContractRow }        from '../../../../domain/repository/contract/records-fixture'
 import { MemoryTransactions }      from '../memory-transactions/memory-transactions'
 import { MemoryRecords }           from './memory-records'
 

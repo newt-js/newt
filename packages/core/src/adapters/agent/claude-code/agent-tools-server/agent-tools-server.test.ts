@@ -4,8 +4,8 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 import { z }                from 'zod'
 // --------------------------------------------------------
-import { agentTool }        from '../../../../domain/agent/agent-tool/agent-tool'
-import { ConflictError }    from '../../../../domain/errors/conflict-error/conflict-error'
+import { agentTool }        from '../../../../domain/agent/agent/agent'
+import { ConflictError }    from '../../../../domain/errors/errors'
 import { AgentToolsServer } from './agent-tools-server'
 
 class Full extends ConflictError {
@@ -38,7 +38,7 @@ let server: AgentToolsServer
 
 beforeEach(() => {
   failures = []
-  server = AgentToolsServer.open({ tools: [seat], onFailure: error => failures.push(error) })
+  server = new AgentToolsServer({ tools: [seat], onFailure: error => failures.push(error) })
 })
 
 afterEach(() => server.close())

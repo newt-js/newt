@@ -9,59 +9,55 @@ Una tarea programada ejecuta un caso de uso a horas fijas, escritas como expresi
 
 ## Una tarea programada
 
-La defines en el constructor del módulo con `base.schedules.define(nombre, cron)` y le suscribes un caso de uso:
+La escribes como una clase de la carpeta `tasks/` del módulo, un fichero cada una, con el nombre del caso de uso que ejecuta: su cron, y un `run` que llama a ese caso de uso.
+
+```ts title="src/contexts/tasks/modules/task/tasks/task.remind-overdue.ts"
+import { Task }              from '@newt-js/core'
+// --------------------------------------------------------
+import type { Task_Module }  from '../task.module'
+
+export class Task_RemindOverdue_Task extends Task<Task_Module> {
+
+  readonly cron = '0 9 * * *'
+
+  run(tasks: Task_Module) {
+    return tasks.remindOverdue()
+  }
+
+}
+```
+
+El caso de uso es uno más del módulo:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
-readonly remindOverdueSchedule
-
-private constructor(
-  base: ContextBase,
-  private readonly repository: Task_Repository,
-  router: HttpRouter,
-  private readonly deps: Task_Deps,
-) {
-  super('task', base.useCaseRunner, deps)
-  this.routes = registerTaskRoutes(router, this, deps)
-  this.remindOverdueSchedule = base.schedules.define(
-    'task.remindOverdue',
-    '0 9 * * *',
-  )
-}
-
 @UseCase()
 async remindOverdue(): Promise<void> {
 }
 ```
 
-```ts title="src/contexts/tasks/modules/task/task.workers.ts"
-export function registerTaskWorkers(
-  tasks: Task_Module,
-): void {
-  tasks.on(tasks.remindOverdueSchedule, 'remindOverdue')
-}
+El módulo guarda la tarea en un campo, con el nombre de su caso de uso más `Task`; su contexto la pone en marcha al abrirse, con su `base.schedules`:
+
+```ts title="src/contexts/tasks/modules/task/task.module.ts"
+export class Task_Module extends Module {
+
+  readonly remindOverdueTask = new Task_RemindOverdue_Task()
+
+  readonly events
+  // ...
 ```
 
-`define` devuelve una fuente de eventos, como uno de los [eventos](/es/concepts/events/) del módulo. Cuando llega la hora, la tarea emite un evento con su nombre, y `on` ejecuta el caso de uso desde un job, como cualquier suscripción.
+Cuando llega la hora, la tarea emite un evento con su nombre, y el caso de uso de la tarea se ejecuta desde un job, como cualquier suscripción.
 
 ### Nombres
 
-- Una tarea programada se llama `<módulo>.<nombre>`, en camelCase: `task.remindOverdue`.
-- Cada nombre se define una vez por contexto. Definirlo dos veces lanza un error.
-- La cola de la suscripción es `task.remindOverdue_on_task.remindOverdue`.
+- La clase se llama como su fichero: `task.remind-overdue.ts` contiene `Task_RemindOverdue_Task` (lint `module-files`).
+- Su tarea programada se llama `<módulo>.<casoDeUso>`: `task.remindOverdue`.
+- Cada nombre se define una vez por contexto. Añadir la misma tarea dos veces lanza un error.
+- Su cola es `task.remindOverdue_on_task.remindOverdue`.
 
 ### Qué recibe el caso de uso
 
-El payload del evento es `{ dueAt }`: la hora a la que tocaba la ejecución, como fecha ISO. Un caso de uso sin entrada lo ignora. Para pasárselo, conviértelo:
-
-```ts
-tasks.on(tasks.remindOverdueSchedule, 'remindOverdue', tick => [
-  { until: tick.dueAt },
-])
-```
-
-:::tip
-Usa `dueAt`, no la hora actual, para decidir qué procesar. Si la ejecución llega tarde o se reintenta, cubre el mismo periodo.
-:::
+Nada: `run(module)` llama al caso de uso sin entrada, porque una tarea programada no da ninguna.
 
 El caso de uso se ejecuta sin [actor](/es/concepts/actor-and-scope/) y en ningún scope. Para leer las filas de todas las cuentas de un repositorio con scope, pasa `{ everyScope: true }`.
 
@@ -162,10 +158,10 @@ El primer `tick()` apunta el punto de partida; el segundo, un año después, enc
 
 ## Con el CLI
 
-`newt add schedule` escribe la tarea programada, el caso de uso y su suscripción:
+`newt add task` escribe el caso de uso y la tarea que lo ejecuta:
 
 ```sh
-newt add schedule tasks/task remind-overdue --cron "0 9 * * *"
+newt add task tasks/task remind-overdue --cron "0 9 * * *"
 ```
 
-Añade al módulo `remindOverdueSchedule` y un caso de uso `remindOverdue` vacío, la línea en `task.workers.ts` y un test. El caso de uso no puede recibir entrada, porque una tarea programada no da ninguna. Consulta [newt add schedule](/es/reference/cli/add-schedule/).
+Añade al módulo un caso de uso `remindOverdue` vacío, crea `tasks/task.remind-overdue.ts`, añade el campo `remindOverdueTask = new Task_RemindOverdue_Task()` al módulo y escribe un test. El caso de uso no puede recibir entrada, porque una tarea programada no da ninguna. Consulta [newt add task](/es/reference/cli/add-task/).

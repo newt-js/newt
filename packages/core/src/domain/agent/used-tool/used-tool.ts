@@ -1,6 +1,6 @@
 import { ZodError }       from 'zod'
 // --------------------------------------------------------
-import { KnownError }     from '../../errors/known-error/known-error'
+import { KnownError }     from '../../errors/errors'
 import type { AgentTool } from '../agent/agent'
 
 /** What an agent is told of a tool it uses. */

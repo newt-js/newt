@@ -1,25 +1,20 @@
 import type { TestContext }          from '@newt-js/core/application/testing'
-import { testContext }               from '@newt-js/core/application/testing'
-import { MemoryCluster }             from '@newt-js/core/cluster/memory'
-import { SqliteDatabase }            from '@newt-js/core/database/sqlite'
 import { HttpRouter }                from '@newt-js/core/http'
 import { afterEach }                 from 'bun:test'
 import { beforeEach }                from 'bun:test'
 import { expect }                    from 'bun:test'
 import { test }                      from 'bun:test'
-import { join }                      from 'node:path'
 // --------------------------------------------------------
 import { Auth_Context }              from '../../auth.context'
+import { AUTH }                      from '../../testing'
+import { authTestContext }           from '../../testing'
+import { jsonRequest }               from '../../testing'
 import { SignInAttemptExpired }      from './errors/sign-in-attempt-expired'
 import { SignInAttemptLocked }       from './errors/sign-in-attempt-locked'
 import { UnexpectedSignInStep }      from './errors/unexpected-sign-in-step'
 import { WrongCredentials }          from './errors/wrong-credentials'
 import type { SignInAttempt_Module } from './sign-in-attempt.module'
 
-const MIGRATIONS = join(import.meta.dir, '../../migrations')
-const JSON_HEADERS = { 'content-type': 'application/json' }
-/** auth's own application, which the first migration creates. */
-const AUTH = '01a1f4f7-41e3-755d-adb7-298eb0bc0198'
 const ADMIN = { email: 'admin@example.com', name: 'Admin' }
 const PASSWORD = 'correct horse battery staple'
 /** Where auth's own application is, as AUTH_APPLICATIONS_URL says in these tests. */
@@ -34,17 +29,11 @@ let signedIn: boolean
 let adminId: string
 
 beforeEach(async () => {
-  Bun.env.AUTH_APPLICATIONS_URL = 'http://auth.test'
-  const database = await SqliteDatabase.open({
-    path: ':memory:',
-    migrations: MIGRATIONS,
-  })
-  const cluster = new MemoryCluster()
-  context = testContext({ name: 'auth', cluster, database })
-  router = new HttpRouter({ prefix: '/auth/api', database })
+  context = await authTestContext()
+  router = context.base.router
   signedIn = true
   router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
-  composed = Auth_Context.initialize(context.base, router)
+  composed = Auth_Context.initialize(context.base)
   signInAttempts = composed['signInAttempt']
   const admin = await composed['user'].createFirstAdmin(ADMIN)
   adminId = admin.id
@@ -56,10 +45,7 @@ afterEach(() => context.close())
 
 function call(method: string, path: string, body?: unknown) {
   const url = `http://${AUTH_HOST}${router.prefix}${path}`
-  const init = body === undefined
-    ? { method }
-    : { method, headers: JSON_HEADERS, body: JSON.stringify(body) }
-  return router.answer(new Request(url, init))
+  return router.answer(jsonRequest(method, url, body))
 }
 
 function startAs(email: string) {
@@ -146,11 +132,7 @@ test('the host the request came to says the application: one in the body counts 
   const started = await call('POST', '/sign-in-attempts', { email: ADMIN.email, host: `${backOffice.slug}.auth.test` })
   const { id } = await started!.json() as { id: string }
   expect(await signInAttempts.get(id)).toMatchObject({ application: { slug: 'auth' } })
-  const nowhere = await router.answer(new Request('http://nowhere.auth.test/auth/api/sign-in-attempts', {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ email: ADMIN.email }),
-  }))
+  const nowhere = await router.answer(jsonRequest('POST', 'http://nowhere.auth.test/auth/api/sign-in-attempts', { email: ADMIN.email }))
   expect(nowhere?.status).toBe(404)
 })
 

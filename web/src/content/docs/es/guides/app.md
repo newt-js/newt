@@ -5,13 +5,13 @@ sidebar:
   order: 5
 ---
 
-newt es un backend: no escribe ningún frontend. La app de un contexto la haces con lo que quieras, Vite, Bun o cualquier otra cosa, y newt la sirve junto a la API del contexto, en el mismo origen. Para una app de React, newt ofrece aquello con lo que piensa, `@newt-js/client` y `@newt-js/react`, y las reglas de lint que la mantienen en forma: mira [Hazla con los paquetes de newt](#hazla-con-los-paquetes-de-newt). Los componentes los eliges tú.
+newt es un backend: no escribe ninguna app de frontend. Las pantallas de un contexto son una app o páginas que pinta su backend (`newt add page`), y el camino de app de su sitio sirve una de ellas: un contexto con una app ahí no tiene páginas, y `newt add page` lo rechaza. Una app en un camino propio, como `/spa`, convive con sus páginas. La app de un contexto la haces con lo que quieras, Vite, Bun o cualquier otra cosa, y newt la sirve junto a la API del contexto, en el mismo origen. Para una app de React, newt ofrece aquello con lo que piensa, `@newt-js/client` y `@newt-js/react`, y las reglas de lint que la mantienen en forma: mira [Hazla con los paquetes de newt](#hazla-con-los-paquetes-de-newt). Los componentes los eliges tú.
 
 La app es o la carpeta donde se construyó o, mientras desarrollas, la dirección de su servidor de desarrollo.
 
-## Dásela a run
+## Dásela al contexto
 
-El contexto le da su app a run, junto a su router:
+El contexto le da sus apps a su base, en `apps` en `ContextBase.open`, junto a su sitio: cada una en un `path` bajo el camino de app de su sitio, `/` para ese mismo camino. `runContexts` las lee de ahí, `base.apps`, y las sirve:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 import { join } from 'node:path'
@@ -19,11 +19,19 @@ import { join } from 'node:path'
   static async open(
     platform: Platform,
     place: DataPlace,
-  ): Promise<ContextToRun & { context: Tasks_Context }> {
+  ): Promise<Tasks_Context> {
+    const site = siteOf('tasks')
+    const base = await ContextBase.open({
+      name: 'tasks',
+      platform,
+      place,
+      site,
+      apps: [{ path: '/', app: Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist') }],
+      database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
+      storage: localFiles(),
+    })
     // …
-    const context = Tasks_Context.initialize(base, router)
-    const app = Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist')
-    return { context, router, site, app }
+    return context
   }
 ```
 
@@ -31,6 +39,18 @@ import { join } from 'node:path'
 - Una dirección `http://` o `https://` es un servidor de desarrollo: newt le reenvía cada petición bajo el camino de la app.
 
 La carpeta no puede ser una que contenga el backend, porque se serviría todo lo que hay en ella, `.env` incluido.
+
+Una app en un camino propio, `{ path: '/spa', app }`, responde en `/tasks/spa/`, y sus páginas lo saben; `/tasks/spa` sin su `/` recibe un 301 a él, así funcionan los enlaces relativos de su página. Un camino es `/` o segmentos de letras, dígitos y `- _ ~ . @ + ( ) ! $ & ' , ; =`, nunca `.` ni `..`, ni nada que haya que codificar, `:` o `*`: cualquier otra cosa lanza un error al arrancar. Bajo una app o unos ficheros, un método que no sea `GET` ni `HEAD` da 404. Una ruta de las páginas sigue respondiendo primero: unas páginas en la raíz con `/:slug` se quedan con `/tasks/spa` mismo, nunca con lo que hay debajo. Dos cosas en un mismo camino de un mismo host, apps, ficheros, páginas o APIs, de un contexto o de dos, lanzan un error antes de arrancar nada; una bajo otra está bien, porque responde primero el camino más largo.
+
+### Ficheros tal cual
+
+Los ficheros sin una app alrededor, como un sitio de documentación ya construido, van en `files`, cada uno también en su camino:
+
+```ts
+files: [{ path: '/docs', folder: join(import.meta.dir, '../../../docs/dist') }],
+```
+
+Un fichero que existe se sirve tal cual, con las mismas cabeceras que los de una app; un camino que acaba en `/` recibe el `index.html` de su carpeta, y una carpeta pedida sin su `/` un 301 a él. Los ficheros que empiezan por punto nunca se sirven, salvo los de un `.well-known/` en la raíz de la carpeta. Todo lo demás da 404, nunca una página. Unos ficheros en el camino de app del sitio tampoco dejan sitio para páginas.
 
 ## Cómo se sirve
 
@@ -72,7 +92,7 @@ const page = await fetch(`${api}/tasks`).then(response => response.json())
 
 - El navegador envía las cookies del backend con estas peticiones, así que una cookie de sesión las autentica. Mira [autenticación](/es/guides/authentication/).
 - Un `POST`, `PUT`, `PATCH` o `DELETE` desde la página pasa la comprobación de origen cruzado, porque viene del propio origen del backend.
-- Importa los tipos de los schemas del contexto con `import type`, para que la app nunca copie un DTO a mano ni importe código del servidor.
+- Importa los tipos de los contratos del contexto con `import type`, para que la app nunca copie un DTO a mano ni importe código del servidor.
 
 :::tip
 Lee el `code` de una respuesta de error, como `task.not_found`, para decidir qué muestra la página. Mira [errores](/es/concepts/errors/).

@@ -1,12 +1,13 @@
 import { default as Anthropic }   from '@anthropic-ai/sdk'
+import { z }                      from 'zod'
 // --------------------------------------------------------
 import type { Agent }             from '../../../../domain/agent/agent/agent'
 import type { AgentConversation } from '../../../../domain/agent/agent/agent'
+import type { AgentMessage }      from '../../../../domain/agent/agent/agent'
 import type { AgentReply }        from '../../../../domain/agent/agent/agent'
+import type { AgentTool }         from '../../../../domain/agent/agent/agent'
 import type { AgentUsage }        from '../../../../domain/agent/agent/agent'
 import { usedTool }               from '../../../../domain/agent/used-tool/used-tool'
-import { messagesOf }             from '../messages-of/messages-of'
-import { toolOf }                 from '../tool-of/tool-of'
 
 /** What else a call to the model may say, as Anthropic's API takes it: thinking, speed, service tier, and so on. */
 export type AnthropicRequest = Omit<Anthropic.MessageCreateParamsNonStreaming, 'model' | 'max_tokens' | 'messages' | 'system' | 'tools' | 'stream'>
@@ -112,4 +113,17 @@ function textOf(message: Anthropic.Message): string {
     throw new Error('The model said nothing')
   }
   return text
+}
+
+/** A conversation as Anthropic takes it: what the agent said is its own, and each of the others says who said it, so that none passes for another. */
+function messagesOf(messages: AgentMessage[]): Anthropic.MessageParam[] {
+  return messages.map(({ author, text }) => author === null
+    ? { role: 'assistant', content: text }
+    : { role: 'user', content: JSON.stringify({ from: author, text }) })
+}
+
+/** A tool as Anthropic is told of it. Its input comes as it is written, unchecked: the tool checks it, and refuses it if it is not valid. */
+function toolOf({ name, description, input }: AgentTool): Anthropic.Tool {
+  const { $schema: _, ...schema } = z.toJSONSchema(input, { io: 'input' })
+  return { name, description, input_schema: schema as Anthropic.Tool.InputSchema, eager_input_streaming: true }
 }

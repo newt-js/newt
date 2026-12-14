@@ -104,7 +104,7 @@ curl https://newthub.example.com/health-check
 | Running | `200` | `{"status":"ok"}` |
 | Stopping | `503` | `{"status":"stopping"}` |
 
-Point your host's or load balancer's health check at `/health-check`. Each context that serves routes also answers its own, as `/tasks/health-check`.
+Point your host's or load balancer's health check at `/health-check`. Each context also answers its own, as `/tasks/health-check`.
 
 ## 5. Stop gracefully
 
@@ -202,8 +202,10 @@ BACKOFFICE_HOST=backoffice.midominio.com
 - With local files, its file links are signed at its host, with the protocol of `PUBLIC_URL`, or else at `PUBLIC_URL`.
 - Its app's pages say where it is and where its API is, in `<meta name="newt:app">` and `<meta name="newt:api">`.
 
-Where it answers is in its code, so its agent sees it: the generated `<context>.site.ts` returns `siteOf('backoffice')`, and gives there what `.env` should not move, `siteOf('backoffice', { app: '/', api: '/api' })`. Its `<context>.context.ts` builds its router at `site.api` and `site.host`, and hands the site to run, next to its router.
+Where it answers is in its code, so its agent sees it: the `open` of its generated `<context>.context.ts` reads `siteOf('backoffice')`, and gives there what `.env` should not move, `siteOf('backoffice', { app: '/', api: '/api' })`. It gives the site to `ContextBase.open`, whose router answers at `site.api` and `site.host`, and `runContexts` reads it from the context's base.
 
 ## Apps
 
 A backend serves its contexts' apps from the same process. You build each one with your own tools; how newt serves it is in [Serving an app](/guides/app/). Its HTML pages get newt's Content-Security-Policy and `X-Frame-Options: DENY`: if the app loads scripts, styles or fonts from another origin, add them with the server's `csp` option.
+
+A context may give pages instead of an app: painted on the server by an `HttpRouter` at its site's app path, its base's `pages`. Its site's app path takes its pages, or an app or files, never two; an app or files at a path of their own, such as `/spa`, sit beside its pages.

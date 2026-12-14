@@ -3,18 +3,19 @@ import { expect }           from 'bun:test'
 import { test }             from 'bun:test'
 // --------------------------------------------------------
 import { MemoryDatabase }   from '../../../../adapters/database/memory/memory-database/memory-database'
-import { systemClock }      from '../../../../domain/clock/system-clock/system-clock'
-import { StaleVersion }     from '../../../../domain/errors/stale-version/stale-version'
-import type { EventBus }    from '../../../../domain/events/bus/event-bus'
-import type { DomainEvent } from '../../../../domain/events/event/domain-event'
-import type { NewRow }      from '../../../../domain/repository/records/new-row'
-import type { Records }     from '../../../../domain/repository/records/records'
+import { systemClock }      from '../../../../domain/clock/clock'
+import { StaleVersion }     from '../../../../domain/errors/errors'
+import type { EventBus }    from '../../../../domain/events/event-bus'
+import type { EventRecord } from '../../../../domain/events/event/event-record'
+import type { NewRow }      from '../../../../domain/repository/records'
+import type { Records }     from '../../../../domain/repository/records'
 import { UseCaseRunner }    from '../../../../domain/use-case/use-case-runner/use-case-runner'
 import { MemoryCluster }    from '../../../cluster/memory-cluster/memory-cluster'
 import { Platform }         from '../../../platform/platform/platform'
 import { TestClock }        from '../../../testing/test-clock/test-clock'
-import type { TickRow }     from '../tick-row'
 import { Schedules }        from './schedules'
+
+type TickRow = { id: string, dueAt: string, version: number }
 
 async function setup() {
   const log: string[] = []
@@ -113,18 +114,20 @@ describe('Schedules.tick', () => {
 
 function told(database: MemoryDatabase, clock: TestClock, failing = { publish: false }) {
   const dueAts: string[] = []
+  const events: EventRecord[] = []
   const bus: EventBus = {
     publish: event => {
       if (failing.publish) {
         throw new Error('the bus is down')
       }
-      dueAts.push(`${event.name} ${(event as DomainEvent<{ dueAt: string }>).payload.dueAt}`)
+      events.push(event)
+      dueAts.push(`${event.name} ${(event as EventRecord<{ dueAt: string }>).payload.dueAt}`)
     },
     subscribe: () => () => {},
   }
   const schedules = new Schedules(database, bus, new UseCaseRunner(), new Platform({ cluster: new MemoryCluster() }), clock)
   schedules.define('report.minutely', '* * * * *')
-  return { schedules, dueAts }
+  return { schedules, dueAts, events }
 }
 
 describe('Schedules.tick, told on its bus', () => {
@@ -139,7 +142,7 @@ describe('Schedules.tick, told on its bus', () => {
 
   test('once the cron is due again, tells that tick once, with when it was due', async () => {
     const clock = new TestClock('2026-01-01T02:59:30.000Z')
-    const { schedules, dueAts } = told(new MemoryDatabase(), clock)
+    const { schedules, dueAts, events } = told(new MemoryDatabase(), clock)
     await schedules.tick()
 
     clock.advance(60_000)
@@ -147,6 +150,8 @@ describe('Schedules.tick, told on its bus', () => {
     await schedules.tick()
 
     expect(dueAts).toEqual(['report.minutely 2026-01-01T03:00:00.000Z'])
+    expect(events[0]).toMatchObject({ name: 'report.minutely', occurredAt: '2026-01-01T03:00:30.000Z', payload: { dueAt: '2026-01-01T03:00:00.000Z' } })
+    expect((events[0]!.constructor as { eventName?: string }).eventName).toBe('report.minutely')
   })
 
   test('two instances on one database tell each tick once between them', async () => {

@@ -3,16 +3,13 @@ import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 import { join }           from 'node:path'
 // --------------------------------------------------------
-import { runCommand }     from '../../run/run-command/run-command'
-import { checkGenerated } from '../../testing/check-generated/check-generated'
-import { moduleProject }  from '../../testing/module-project/module-project'
+import { checkGenerated } from '../../testing/testing'
+import { moduleProject }  from '../../testing/testing'
+import { run }            from '../../testing/testing'
 import { ADD_CONTEXT }    from '../add-context/add-context'
 import { ADD_MODULE }     from '../add-module/add-module'
-import type { Command }   from '../command'
 import { PUBLISH }        from '../publish/publish'
 import { ADD_DEPS }       from './add-deps'
-
-const run = (command: Command, args: string[], cwd: string) => runCommand(command, args, { cwd, ask: null })
 
 const SALES = 'src/contexts/sales'
 
@@ -29,8 +26,8 @@ describe('newt add deps', () => {
     const backend = await withInvoice()
     expect((await run(ADD_DEPS, ['sales/order', 'invoice'], backend)).code).toBe(0)
     expect(await read(backend, 'modules/order/order.deps.ts')).toBe("import type { Invoice_Module } from '../invoice'\n\nexport type Order_Deps = {\n  invoice: Invoice_Module\n}\n")
-    expect(await read(backend, 'modules/order/order.module.ts')).toContain("    super('order', base.useCaseRunner, deps)")
-    expect(await read(backend, 'sales.context.ts')).toContain('    const invoice = Invoice_Module.initialize(base, router)\n    const order = Order_Module.initialize(base, router, {\n      invoice,\n    })')
+    expect(await read(backend, 'modules/order/order.module.ts')).toContain("    super('order', base, deps)")
+    expect(await read(backend, 'sales.context.ts')).toContain('    const invoice = Invoice_Module.initialize(base)\n    const order = Order_Module.initialize(base, {\n      invoice,\n    })')
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
 
@@ -39,13 +36,12 @@ describe('newt add deps', () => {
     await run(ADD_DEPS, ['sales/order', 'invoice'], backend)
     const routes = join(backend, SALES, 'modules/order/order.routes.ts')
     expect(await Bun.file(routes).text()).toContain('export function registerOrderRoutes(\n  router: HttpRouter,\n  orders: Order_Module,\n  deps: Order_Deps,\n) {')
-    expect(await read(backend, 'modules/order/order.module.ts')).toContain('    this.routes = registerOrderRoutes(router, this, deps)')
+    expect(await read(backend, 'modules/order/order.module.ts')).toContain('    this.routes = registerOrderRoutes(base.router, this, deps)')
     const under = "  deps.invoice.routes.one.get('/orders', async request => {\n    return Response.json({ invoice: request.params.invoiceId })\n  })\n"
     await Bun.write(routes, (await Bun.file(routes).text()).replace('  return { one:', `${under}  return { one:`))
     await Bun.write(join(backend, SALES, 'modules/order/order-under-invoice.test.ts'), `import { testContext }    from '@newt-js/core/application/testing'
 import { MemoryCluster }  from '@newt-js/core/cluster/memory'
 import { MemoryDatabase } from '@newt-js/core/database/memory'
-import { HttpRouter }     from '@newt-js/core/http'
 import { expect }         from 'bun:test'
 import { test }           from 'bun:test'
 // --------------------------------------------------------
@@ -54,9 +50,9 @@ import { Sales_Context }  from '../../sales.context'
 test('GET /invoices/:invoiceId/orders answers from order', async () => {
   const cluster = new MemoryCluster()
   const database = new MemoryDatabase()
-  const context = await testContext({ name: 'sales', cluster, database })
-  const router = new HttpRouter({ prefix: '/sales/api', public: true })
-  Sales_Context.initialize(context.base, router)
+  const context = await testContext({ name: 'sales', cluster, database, routes: { public: true } })
+  Sales_Context.initialize(context.base)
+  const { router } = context.base
   const url = 'http://backend.test/sales/api/invoices/7/orders'
   const response = await router.answer(new Request(url))
   expect(await response?.json()).toEqual({ invoice: '7' })
@@ -71,7 +67,7 @@ test('GET /invoices/:invoiceId/orders answers from order', async () => {
     await run(ADD_MODULE, ['sales/customer'], backend)
     await run(ADD_DEPS, ['sales/order', 'invoice'], backend)
     await run(ADD_DEPS, ['sales/order', 'customer'], backend)
-    expect(await read(backend, 'sales.context.ts')).toContain('Order_Module.initialize(base, router, {\n      invoice,\n      customer,\n    })')
+    expect(await read(backend, 'sales.context.ts')).toContain('Order_Module.initialize(base, {\n      invoice,\n      customer,\n    })')
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
 
@@ -137,11 +133,11 @@ describe('newt add deps, of another context', () => {
     const context = await read(backend, 'sales.context.ts')
     expect(context).toContain('export type Sales_Uses = {\n  auth: Auth_Context\n}')
     expect(context).toContain('    uses: Sales_Uses,\n  ): Sales_Context {')
-    expect(context).toContain('    uses: Sales_Uses,\n  ): Promise<ContextToRun & { context: Sales_Context }> {')
-    expect(context).toContain('Order_Module.initialize(base, router, {\n      auth: uses.auth,\n    })')
-    expect(context).toContain('Sales_Context.initialize(base, router, uses)')
+    expect(context).toContain('    uses: Sales_Uses,\n  ): Promise<Sales_Context> {')
+    expect(context).toContain('Order_Module.initialize(base, {\n      auth: uses.auth,\n    })')
+    expect(context).toContain('Sales_Context.initialize(base, uses)')
     const contexts = await Bun.file(join(backend, 'src/contexts/contexts.ts')).text()
-    expect(contexts).toContain('  const auth = await Auth_Context.open(platform, place)\n  const sales = await Sales_Context.open(platform, place, {\n    auth: auth.context,\n  })\n  return [sales, auth]')
+    expect(contexts).toContain('  const auth = await Auth_Context.open(platform, place)\n  const sales = await Sales_Context.open(platform, place, {\n    auth,\n  })\n  return [sales, auth]')
     expect(await read(backend, 'modules/order/order.module.test.ts')).toContain("  const auth = await Auth_Context.open(platform, 'memory')\n  used = [auth]")
     const order = join(backend, SALES, 'modules/order/order.module.ts')
     const call = "\n  @UseCase()\n  async userCount(): Promise<number> {\n    return (await this.deps.auth.user.find({})).length\n  }\n\n}\n"

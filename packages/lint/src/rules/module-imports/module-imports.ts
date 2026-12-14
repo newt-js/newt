@@ -1,45 +1,36 @@
-import { TSESLint }      from '@typescript-eslint/utils'
-import { TSESTree }      from '@typescript-eslint/utils'
-import { readFileSync }  from 'node:fs'
-import { readdirSync }   from 'node:fs'
-import { statSync }      from 'node:fs'
-import { posix }         from 'node:path'
-import { default as ts } from 'typescript'
+import { TSESLint }        from '@typescript-eslint/utils'
+import { TSESTree }        from '@typescript-eslint/utils'
+import { readdirSync }     from 'node:fs'
+import { statSync }        from 'node:fs'
+import { posix }           from 'node:path'
 // --------------------------------------------------------
-import { camelCase }     from '../../paths/paths'
-import { importsOf }     from '../../paths/paths'
-import { isModuleEntry } from '../../paths/paths'
-import { modulePlace }   from '../../paths/paths'
-import { real }          from '../../paths/paths'
-import { resolved }      from '../../paths/paths'
-import { rootOf }        from '../../paths/paths'
-import { sameModule }    from '../../paths/paths'
-import { slashed }       from '../../paths/paths'
-import { target }        from '../../paths/paths'
+import { camelCase }       from '../../paths/paths'
+import { importsOf }       from '../../paths/paths'
+import { isModuleEntry }   from '../../paths/paths'
+import { keptBy }          from '../../paths/paths'
+import { modulePlace }     from '../../paths/paths'
+import { real }            from '../../paths/paths'
+import { relativeImports } from '../../paths/paths'
+import { resolved }        from '../../paths/paths'
+import { rootOf }          from '../../paths/paths'
+import { sameModule }      from '../../paths/paths'
+import { slashed }         from '../../paths/paths'
 
-/** What the modules of each `modules/` folder use, kept while their deps files are as they were read. */
-const declared = new Map<string, { stamp: string, uses: Record<string, string[]> }>()
+/** The modules of its `modules/` folder a module's `<m>.deps.ts` imports. */
+const importedModules = keptBy((text, file) => {
+  const modules = posix.dirname(posix.dirname(file))
+  return relativeImports(text, file).filter(path => path.startsWith(`${modules}/`)).map(path => path.slice(modules.length + 1).split('/')[0]!)
+})
 
 /** What each module of `modules` (absolute) uses: the modules of its context its `<m>.deps.ts` imports. */
-export function declaredModuleUses(modules: string): Record<string, string[]> {
+function declaredModuleUses(modules: string): Record<string, string[]> {
   const isFolder = statSync(modules, { throwIfNoEntry: false })?.isDirectory() ?? false
   const entries = isFolder ? readdirSync(modules, { withFileTypes: true }) : []
   const names = entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
-  const files = names.map(name => posix.join(modules, name, `${name}.deps.ts`))
-  const stamp = files.map(file => `${file}:${statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0}`).join(' ')
-  const known = declared.get(modules)
-  if (known?.stamp === stamp) return known.uses
-  const uses: Record<string, string[]> = {}
-  names.forEach((name, at) => {
-    const file = files[at]!
-    const text = statSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file, 'utf8') : ''
-    const imported = ts.preProcessFile(text, true, true).importedFiles.map(each => each.fileName).filter(specifier => specifier.startsWith('.'))
-    const inModules = imported.map(specifier => target(file, specifier)).filter(path => path.startsWith(`${modules}/`))
-    const others = inModules.map(path => path.slice(modules.length + 1).split('/')[0]!)
-    uses[name] = [...new Set(others.filter(other => other !== name && names.includes(other)))].sort()
-  })
-  declared.set(modules, { stamp, uses })
-  return uses
+  return Object.fromEntries(names.map(name => {
+    const others = importedModules(posix.join(modules, name, `${name}.deps.ts`))
+    return [name, [...new Set(others.filter(other => other !== name && names.includes(other)))].sort()]
+  }))
 }
 
 /** A path of modules from `from` to `to` through what each uses, `from` and `to` among them; `null` when `to` is not reached. */
@@ -65,7 +56,8 @@ function pathOf(uses: Record<string, string[]>, from: string, to: string, seen =
  * another's entity is a value object of its own. A file of no module (a context's
  * composition, a shared file) may import what it needs, but re-exports only a module's
  * `index.ts`. The modules of a context never use each other in a cycle, as their
- * `<m>.deps.ts` say.
+ * `<m>.deps.ts` say. A module's test may import another's `<m>.module.ts`, to build the
+ * modules it uses and hand them over as its context would.
  */
 export const moduleImports: TSESLint.RuleModule<'private' | 'barrel' | 'cycle'> = {
   defaultOptions: [],
@@ -82,32 +74,31 @@ export const moduleImports: TSESLint.RuleModule<'private' | 'barrel' | 'cycle'> 
   create(context) {
     const root = rootOf(context)
     const place = modulePlace(context.filename, root)
-    /** What is wrong with naming `specifier`: nothing (`null`), or that it is the other module's own. */
-    const problemOf = (specifier: string) => {
+    const isTest = context.filename.endsWith('.test.ts')
+    /** The other module whose own file `specifier` names, else `null`. */
+    const ownedBy = (specifier: string) => {
       const path = resolved(context, specifier)
-      if (!path) return null
-      const imported = modulePlace(path, root)
-      if (!imported) return null
-      if (place && sameModule(imported, place)) return null
+      const imported = path && modulePlace(path, root)
       // Another context's modules are reached as it publishes them: newt/published-modules says so.
-      if (place && imported.context !== place.context) return null
-      return isModuleEntry(imported.inside) ? null : { imported, messageId: 'private' as const }
+      if (!imported || (place && (sameModule(imported, place) || imported.context !== place.context)) || isModuleEntry(imported.inside)) return null
+      // A test builds the modules its module uses, to hand them over as the context would.
+      return isTest && imported.inside.replace(/\.[jt]s$/, '') === `${imported.module}.module` ? null : imported.module
     }
     const dataOf = (path: string, module: string) => ({ path, module, camel: camelCase(module) })
     if (!place) {
       const reexport = (node: TSESTree.ExportAllDeclaration | TSESTree.ExportNamedDeclaration) => {
         if (node.source?.type !== 'Literal' || typeof node.source.value !== 'string') return
-        const problem = problemOf(node.source.value)
-        if (problem) context.report({ node: node.source, messageId: 'barrel', data: dataOf(node.source.value, problem.imported.module) })
+        const module = ownedBy(node.source.value)
+        if (module) context.report({ node: node.source, messageId: 'barrel', data: dataOf(node.source.value, module) })
       }
       return { ExportAllDeclaration: reexport, ExportNamedDeclaration: reexport }
     }
     const isDeps = place.inside === `${place.module}.deps.ts`
     const modules = posix.dirname(real(slashed(context.filename)).slice(0, -place.inside.length - 1))
     return importsOf((node, specifier) => {
-      const problem = problemOf(specifier)
-      if (problem) {
-        context.report({ node, messageId: problem.messageId, data: dataOf(specifier, problem.imported.module) })
+      const module = ownedBy(specifier)
+      if (module) {
+        context.report({ node, messageId: 'private', data: dataOf(specifier, module) })
         return
       }
       const path = resolved(context, specifier)
