@@ -396,6 +396,8 @@ readonly events = {
 |---|---|
 | `strategy: 'fire-and-forget'` | Runs in memory after the commit. Lost if the process stops. |
 | `strategy: 'handler'` | A job in the outbox, the queue of jobs that lives in your database. Needs `queue`. |
+| `strategy: 'broadcast'` | Runs in memory after the commit, once on every instance of the context: at once on the one that published, through its cluster on the others. At most once: an instance disconnected from the cluster then never runs it. |
+| `missed()` | Of a broadcast subscription: called when its instance may have missed some events: as its cluster connects again, or when it hears a message it cannot read. |
 | `queue` | `<module>.<use case>_on_<event name>` (type `HandlerQueue`). Another shape, or another event's name, throws. |
 | `attempts` | Tries before the job is dead. Default `5`. |
 | `when(payload)` | Only events it returns `true` for. |
@@ -784,7 +786,7 @@ The base class of `<Name>_Context`. The context builds its modules in a `static 
 
 ### `ContextBus`
 
-The context's `EventBus`. `publish(event)` puts a job in the outbox for each handler, in the same transaction, and runs fire-and-forget handlers after the commit. `ContextBusParts` is its constructor's input.
+The context's `EventBus`. `publish(event)` puts a job in the outbox for each handler, in the same transaction, and runs fire-and-forget handlers after the commit. After the commit, too, it runs this instance's broadcast handlers, and tells every event to the other instances on the cluster's channel `newt:events:<context>`, those of one commit together, in messages of up to 256 KB, or one event alone if bigger, each with an id of the bus that told it; each other instance runs its broadcast handlers when it hears them, and a bus skips what it told itself. A message that cannot be sent is logged: only the other instances miss it. `close()` stops hearing them. `ContextBusParts` is its constructor's input.
 
 ## Where a context keeps its data
 
@@ -858,15 +860,15 @@ Members: `cluster`, `logger`, `observability`, `useLogger(logger)`, `useObservab
 
 See [Running several instances](/guides/scaling/).
 
-`Cluster` is what instances of one app share: rate-limit counters and the signal that new jobs wait.
+`Cluster` is what instances of one app share: rate-limit counters, the signal that new jobs wait, and the events broadcast subscriptions hear. A message is UTF-8 text, `''` when none is given. Each listener of a channel hears it at most once, as it was sent; a listener whose instance is disconnected, or not yet subscribed, when it is published never hears it. `missed` is called when a listener may have missed some: `ValkeyCluster` calls it once it subscribes again after its connection dropped, `MemoryCluster` never. Valkey keeps keys apart by database but shares channels across them: `ValkeyCluster` begins its channels with its URL's database number, unless it is 0, so apps on different databases of one Valkey never hear each other.
 
 | Member | Signature |
 |---|---|
 | `count` | `(key) => Promise<number>` |
 | `increment` | `(key, by, ttlMs) => Promise<number>` |
 | `forget` | `(key) => Promise<void>` |
-| `publish` | `(channel) => Promise<void>` |
-| `subscribe` | `(channel, listener) => () => void` |
+| `publish` | `(channel, message?) => Promise<void>` |
+| `subscribe` | `(channel, listener: (message) => void, missed?: () => void) => () => void` |
 
 ## Runtime
 

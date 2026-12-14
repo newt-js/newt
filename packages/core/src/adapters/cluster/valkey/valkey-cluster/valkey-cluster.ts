@@ -10,7 +10,8 @@ return value`
 const RECONNECT_FIRST_MS = 50
 const RECONNECT_MOST_MS = 2000
 
-type Channel = { listeners: Set<() => void>, hear: () => void, dispatch: () => void, subscribed: Promise<unknown> }
+type Listener = (message: string) => void
+type Channel = { listeners: Set<Listener>, missed: Set<() => void>, hear: Listener, dispatch: Listener, subscribed: Promise<unknown> }
 
 export class ValkeyCluster implements Cluster {
 
@@ -18,9 +19,13 @@ export class ValkeyCluster implements Cluster {
   private listening: Promise<RedisClient> | null = null
   private readonly channels = new Map<string, Channel>()
   private closing = false
+  /** What its channels begin with in Valkey: its database's number and a ':', none on database 0. */
+  private readonly wire: string
 
   constructor(url?: string, options?: RedisOptions) {
     this.client = this.heal(new RedisClient(url, options))
+    const database = databaseOf(url ?? process.env.VALKEY_URL ?? process.env.REDIS_URL)
+    this.wire = database > 0 ? `${database}:` : ''
   }
 
   async count(key: string): Promise<number> {
@@ -35,21 +40,26 @@ export class ValkeyCluster implements Cluster {
     await this.client.del(key)
   }
 
-  async publish(channel: string): Promise<void> {
+  async publish(channel: string, message = ''): Promise<void> {
     await this.channels.get(channel)?.subscribed
-    await this.client.publish(channel, '')
+    await this.client.publish(this.wire + channel, message)
   }
 
-  subscribe(channel: string, listener: () => void): () => void {
-    const each = () => listener()
+  subscribe(channel: string, listener: (message: string) => void, missed?: () => void): () => void {
+    const each = (message: string) => listener(message)
+    const lost = () => missed?.()
     const known = this.channels.get(channel) ?? this.listen(channel)
     known.listeners.add(each)
+    known.missed.add(lost)
     return () => {
       known.listeners.delete(each)
+      known.missed.delete(lost)
       if (known.listeners.size === 0 && this.channels.get(channel) === known) {
         this.channels.delete(channel)
-        void Promise.all([this.subscriber(), known.subscribed]).then(([subscriber]) => subscriber.unsubscribe(channel, known.dispatch)).catch((error: unknown) => {
-          log.error(`[ValkeyCluster] could not unsubscribe from ${channel}`, { channel, error })
+        void Promise.all([this.subscriber(), known.subscribed]).then(([subscriber]) => subscriber.unsubscribe(this.wire + channel, known.dispatch)).catch((error: unknown) => {
+          if (!this.closing) {
+            log.error(`[ValkeyCluster] could not unsubscribe from ${channel}`, { channel, error })
+          }
         })
       }
     }
@@ -69,19 +79,20 @@ export class ValkeyCluster implements Cluster {
   private listen(channel: string): Channel {
     const known: Channel = {
       listeners: new Set(),
-      hear: () => {
+      missed: new Set(),
+      hear: (message: string) => {
         for (const listener of [...known.listeners]) {
           try {
-            listener()
+            listener(message)
           } catch (error) {
             log.error(`[ValkeyCluster] a listener of ${channel} failed`, { channel, error })
           }
         }
       },
-      dispatch: () => known.hear(),
+      dispatch: (message: string) => known.hear(message),
       subscribed: Promise.resolve(),
     }
-    known.subscribed = this.subscriber().then(subscriber => subscriber.subscribe(channel, known.dispatch)).catch((error: unknown) => {
+    known.subscribed = this.subscriber().then(subscriber => subscriber.subscribe(this.wire + channel, known.dispatch)).catch((error: unknown) => {
       log.error(`[ValkeyCluster] could not subscribe to ${channel}`, { channel, error })
     })
     this.channels.set(channel, known)
@@ -112,17 +123,25 @@ export class ValkeyCluster implements Cluster {
     return client
   }
 
-  private resubscribe(subscriber: RedisClient): void {
+  /** `again` when its connection came back, rather than made the first time: what was published while it was away is lost. */
+  private resubscribe(subscriber: RedisClient, again: boolean): void {
     for (const [channel, known] of this.channels) {
       known.subscribed = known.subscribed.then(async () => {
         if (this.channels.get(channel) !== known) {
           return
         }
         const before = known.dispatch
-        const dispatch = () => known.hear()
-        await subscriber.subscribe(channel, dispatch)
+        const dispatch = (message: string) => known.hear(message)
+        await subscriber.subscribe(this.wire + channel, dispatch)
         known.dispatch = dispatch
-        await subscriber.unsubscribe(channel, before)
+        await subscriber.unsubscribe(this.wire + channel, before)
+        for (const lost of again ? [...known.missed] : []) {
+          try {
+            lost()
+          } catch (error) {
+            log.error(`[ValkeyCluster] a listener of ${channel} failed`, { channel, error })
+          }
+        }
       }).catch((error: unknown) => {
         log.error(`[ValkeyCluster] could not subscribe again to ${channel}`, { channel, error })
       })
@@ -131,8 +150,21 @@ export class ValkeyCluster implements Cluster {
 
   private subscriber(): Promise<RedisClient> {
     return this.listening ??= this.client.duplicate().then(subscriber => {
-      subscriber.onconnect = () => this.resubscribe(subscriber)
+      let again = subscriber.connected
+      subscriber.onconnect = () => {
+        this.resubscribe(subscriber, again)
+        again = true
+      }
       return this.heal(subscriber)
     })
   }
+}
+
+/**
+ * The number of the database a URL names, as `redis://host:6379/2`: 0 without one. Valkey's keys are kept apart by
+ * database, its channels are not: a cluster's begin with its number, so two apps on one Valkey never hear each other.
+ */
+function databaseOf(url: string | undefined): number {
+  const path = URL.parse(url ?? '')?.pathname.slice(1) ?? ''
+  return /^\d+$/.test(path) ? Number(path) : 0
 }

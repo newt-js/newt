@@ -99,7 +99,7 @@ What a page gives a region beside its signals, `<TaskSheetRegion mode="edit" />`
 
 ## Live
 
-`on` lists the events a region is painted again on, as a module publishes them, with `*` for any: `['task.*']` paints it again whole in every open page that shows it. Regions are told in the order they were registered.
+`on` lists the events a region is painted again on, as a module publishes them, with `*` for any: `['task.*']` paints it again whole in every open page that shows it, on every instance that shares the cluster: the region subscribes with `{ strategy: 'broadcast' }`, see [the cluster](/guides/scaling/#the-cluster). Regions are told in the order they were registered.
 
 As a record, each pattern takes a `RepaintsOn`, `(event: PublishedEvent, page: OpenPage) => boolean | string | null | undefined`, asked for each open page of the context's pages; a page that does not show the region ignores what it is told:
 
@@ -109,9 +109,11 @@ As a record, each pattern takes a `RepaintsOn`, `(event: PublishedEvent, page: O
 | a string | The item with that key alone, as `item(key)` marked it. |
 | `false`, `null`, `undefined` | Nothing. |
 
-`OpenPage` is `{ path, params, actor }`: the page's own path, its params and who has it open. An event's `payload` is JSON: read it with a schema.
+`OpenPage` is `{ path, params, actor }`: the page's own path, its params and who has it open. An event's `payload` is JSON, on the instance that published it as on the others: read it with a schema.
 
 Where `on` cannot say, the region is painted again whole: when the function throws, as a schema's `parse` does on an event it does not fit, and when it answers a string that is not a key. A page that has no other item of the region asks for it whole too.
+
+`on` is asked only for the events its instance hears. When the instance may have missed some, as its cluster connects again or when it hears a message it cannot read, every region with `on` is painted again whole in every page open on it, and `on` is not asked.
 
 A region asked for one item alone gets its `key` and paints that item, if it is still one it shows with the page's signals, or none. newt puts it in place of the one the page has, takes that one away, or adds it where its `place` says. Painting another item than the one asked for is an error.
 

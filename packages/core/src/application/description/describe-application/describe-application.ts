@@ -51,7 +51,7 @@ export type ModuleDependency =
 
 export type SubscriptionDescription = {
   event: string
-  strategy: 'handler' | 'fire-and-forget'
+  strategy: 'handler' | 'fire-and-forget' | 'broadcast'
   queue: string | null
   handler: string | null
   attempts: number | null

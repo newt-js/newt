@@ -99,7 +99,7 @@ Lo que una página le da a una región aparte de sus señales, `<TaskSheetRegion
 
 ## En vivo
 
-`on` lista los eventos con los que se vuelve a pintar una región, tal como los publica un módulo, con `*` para cualquiera: `['task.*']` la vuelve a pintar entera en cada página abierta que la muestra. A las regiones se les avisa en el orden en que se registraron.
+`on` lista los eventos con los que se vuelve a pintar una región, tal como los publica un módulo, con `*` para cualquiera: `['task.*']` la vuelve a pintar entera en cada página abierta que la muestra, en cada instancia que comparte el clúster: la región se suscribe con `{ strategy: 'broadcast' }`, ver [el clúster](/es/guides/scaling/#el-clúster). A las regiones se les avisa en el orden en que se registraron.
 
 Como registro, cada patrón recibe un `RepaintsOn`, `(event: PublishedEvent, page: OpenPage) => boolean | string | null | undefined`, al que se pregunta por cada página abierta de las páginas del contexto; una página que no muestra la región ignora lo que se le dice:
 
@@ -109,9 +109,11 @@ Como registro, cada patrón recibe un `RepaintsOn`, `(event: PublishedEvent, pag
 | un string | Solo el elemento con esa clave, tal como lo marcó `item(key)`. |
 | `false`, `null`, `undefined` | Nada. |
 
-`OpenPage` es `{ path, params, actor }`: el camino propio de la página, sus params y quién la tiene abierta. El `payload` de un evento es JSON: léelo con un schema.
+`OpenPage` es `{ path, params, actor }`: el camino propio de la página, sus params y quién la tiene abierta. El `payload` de un evento es JSON, en la instancia que lo publicó como en las demás: léelo con un schema.
 
 Cuando `on` no puede decirlo, la región se vuelve a pintar entera: cuando la función lanza un error, como hace el `parse` de un schema con un evento al que no se ajusta, y cuando responde un string que no es una clave. Una página que no tiene ningún otro elemento de la región también la pide entera.
+
+A `on` solo se le pregunta por los eventos que oye su instancia. Cuando la instancia puede haberse perdido alguno, al volver a conectar su clúster o al oír un mensaje que no puede leer, cada región con `on` se vuelve a pintar entera en cada página abierta en ella, y no se pregunta a `on`.
 
 Una región a la que se pide un solo elemento recibe su `key` y pinta ese elemento, si todavía es uno que muestra con las señales de la página, o ninguno. newt lo pone en lugar del que tiene la página, quita ese, o lo añade donde diga su `place`. Pintar otro elemento que el pedido es un error.
 

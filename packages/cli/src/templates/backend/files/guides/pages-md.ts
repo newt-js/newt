@@ -143,7 +143,8 @@ that request alone: the cursor is never a signal of the page, so name the ones t
 ## Live
 
 A region that names events, \`on: ['contact.*']\`, is painted again in every page open that shows it once its
-context publishes one, in this tab or any other: an action needs to repaint nothing by hand.
+context publishes one, in this tab or any other, on any instance that shares a ValkeyCluster: an action needs to repaint
+nothing by hand.
 
 A list repaints the one item an event is about, never all of it: mark each item with its key, \`<Row {...item(contact.id)}>\`,
 and say the key by event, \`on: { 'contact.*': event => event.payload.id }\`. Each page that shows it asks for that item
@@ -160,7 +161,10 @@ have them. What a page gives it beside them, \`<ContactSheetRegion mode="edit" /
 painted again on its own, live or by \`refresh\`, it asks for itself with it.
 
 Every page open is told of every repaint its events name: of a context whose data is each actor's, check
-\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. A page links to another by its whole path, a string, in the kit's
+\`page.actor\` in \`on\`, as \`(event, page) => event.payload.ownerId === page.actor?.userId\`. Once its instance may
+have missed events, as its cluster connects again, every page open on it is told to repaint its live regions (those
+with \`on\`) whole, without asking \`on\`.
+A page links to another by its whole path, a string, in the kit's
 \`<Link>\`: \`\` <Link href={\`/contacts/\${contactId}\`}> \`\`, as Links says.
 
 ## The kit, and the exception

@@ -287,6 +287,17 @@ tasks.events.completed.subscribe(
 
 No se guarda ningún job. Si el handler lanza un error, newt lo escribe en el log y no hace nada más. Úsalo solo para cosas que puedas permitirte perder; para trabajo real, usa un worker.
 
+Con `{ strategy: 'broadcast' }`, el handler se ejecuta en cambio en cada instancia del contexto, como mucho una vez en cada una: al momento en la que publicó, a través del [clúster](/es/guides/scaling/#el-clúster) en las demás. Así llega un cambio guardado en una instancia a lo que las demás tienen en memoria:
+
+```ts
+tasks.events.completed.subscribe(
+  payload => cache.forget(payload.id),
+  { strategy: 'broadcast', missed: () => cache.clear() },
+)
+```
+
+Tampoco se guarda: una instancia desconectada del clúster cuando se envía el evento no lo ejecuta nunca. `missed()`, si la suscripción lo tiene, se llama cuando su instancia puede haberse perdido eventos, como al volver a conectar o al oír un mensaje que no puede leer. Un evento que su instancia no pudo enviar lo pierden las demás, y su `missed()` no se llama: se escribe en el log. Con un `MemoryCluster`, el handler solo se ejecuta en la instancia donde se publicó el evento (mira [el clúster](/es/guides/scaling/#el-clúster)).
+
 ## En los tests
 
 El contexto de test ejecuta los jobs en segundo plano. `context.settle()` espera hasta que todos los jobs encolados terminan:

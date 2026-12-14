@@ -8,7 +8,7 @@ const SWEEP_EVERY_MS = 1000
 export class MemoryCluster implements Cluster {
 
   private readonly counters = new Map<string, Counter>()
-  private readonly listeners = new Map<string, Set<() => void>>()
+  private readonly listeners = new Map<string, Set<(message: string) => void>>()
   private nextSweepAt = 0
 
   async count(key: string): Promise<number> {
@@ -26,18 +26,18 @@ export class MemoryCluster implements Cluster {
     this.counters.delete(key)
   }
 
-  async publish(channel: string): Promise<void> {
+  async publish(channel: string, message = ''): Promise<void> {
     for (const listener of [...this.listeners.get(channel) ?? []]) {
       try {
-        listener()
+        listener(message)
       } catch (error) {
         log.error(`[MemoryCluster] a listener of ${channel} failed`, { channel, error })
       }
     }
   }
 
-  subscribe(channel: string, listener: () => void): () => void {
-    const each = () => listener()
+  subscribe(channel: string, listener: (message: string) => void): () => void {
+    const each = (message: string) => listener(message)
     const listeners = this.listeners.get(channel) ?? new Set()
     listeners.add(each)
     this.listeners.set(channel, listeners)

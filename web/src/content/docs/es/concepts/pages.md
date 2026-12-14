@@ -76,6 +76,8 @@ flowchart TD
   action -->|un caso de uso| module
   module -->|publica eventos| bus
   bus -->|regiones que escuchan| live
+  bus -->|a las demás instancias| cluster[Clúster]
+  cluster -->|regiones de las demás instancias| live
   live -->|vuelve a pintar esta región| open
 ```
 
@@ -181,12 +183,13 @@ sequenceDiagram
 
 ### 4. Un evento vuelve a pintar las páginas abiertas
 
-Un caso de uso publica un evento, desde esta página o cualquier otra, desde un worker o desde la API. Por cada región que lo escucha, newt le pregunta a su `on` qué debe volver a pintar cada página abierta, y se lo dice a esas páginas por su stream en vivo. Cada página pide entonces esa región con sus propias señales: su propia búsqueda, su propia pestaña. Así, una tarea creada aquí aparece en la lista de otra persona, si encaja con lo que está mirando, y solo ahí.
+Un caso de uso publica un evento, desde esta página o cualquier otra, desde un worker o desde la API, en cualquier instancia que comparta el clúster (Valkey, ver [Varias instancias](/es/guides/scaling/)). Por cada región que lo escucha, newt le pregunta a su `on` qué debe volver a pintar cada página abierta, y se lo dice a esas páginas por su stream en vivo. Cada página pide entonces esa región con sus propias señales: su propia búsqueda, su propia pestaña. Así, una tarea creada aquí aparece en la lista de otra persona, si encaja con lo que está mirando, y solo ahí. Si una instancia puede haberse perdido eventos, porque se le cayó la conexión con el clúster, cada página abierta en ella repinta enteras sus regiones en vivo (las que tienen `on`), sin preguntar a `on`.
 
 ```mermaid
 sequenceDiagram
   participant M as Módulo
   participant E as Bus de eventos
+  participant C as Clúster
   participant L as Stream en vivo de una página
   participant B as Navegador
   participant R as Región
@@ -197,6 +200,8 @@ sequenceDiagram
   B->>R: GET /tasks/rows?key=42, con sus propias señales
   R-->>B: la fila de 42, o nada
   B->>B: sustituye la fila, la quita o la añade
+  E-)C: task.completed, a las demás instancias
+  Note right of C: cada una repinta las páginas abiertas en ella
 ```
 
 ## Señales

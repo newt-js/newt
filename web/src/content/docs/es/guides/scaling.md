@@ -55,10 +55,12 @@ newt init newthub --db postgres --files s3 --cluster valkey
 
 ## El clúster
 
-El clúster es lo que comparten las instancias de un backend fuera de la base de datos. newt lo usa para dos cosas:
+El clúster es lo que comparten las instancias de un backend fuera de la base de datos. newt lo usa para cuatro cosas:
 
 1. Despertar workers. Cuando un caso de uso guarda jobs nuevos, la instancia avisa a las demás a través del clúster, y sus workers buscan trabajo al momento.
 2. Límites de peticiones. Cada [límite de peticiones](/es/concepts/http/) cuenta en el clúster, así que el límite se cumple entre todas las instancias.
+3. Suscripciones broadcast. Cuando una transacción se confirma, su instancia ejecuta al momento sus handlers `{ strategy: 'broadcast' }` y avisa de cada evento a las demás, y cada una ejecuta una vez los que tiene para él. Valkey no guarda ningún mensaje: una instancia con la conexión caída cuando se envía el evento no lo oye nunca, y el `missed()` de su suscripción se llama al volver a conectar; un evento que su instancia no puede enviar lo pierden las demás, y su `missed()` no se llama: se escribe en el log.
+4. Páginas en vivo. Las regiones de las [páginas](/es/concepts/pages/) son suscripciones broadcast: la instancia donde se guarda un cambio repinta las páginas abiertas en ella, y cada una de las demás repinta las que tiene abiertas. Cuando una instancia vuelve a conectar, cada región en vivo (las que tienen `on`) de cada página abierta en ella se repinta entera.
 
 newt ofrece dos clústeres:
 
@@ -73,6 +75,8 @@ Con `MemoryCluster` en varias instancias no se rompe nada, pero:
 
 - Cada instancia cuenta sus propios límites: con 3 instancias, un límite de 10 deja pasar hasta 30 peticiones.
 - La instancia que guarda jobs nuevos los ejecuta al momento, pero las demás solo los ven en su siguiente vistazo, cada 5 segundos.
+- Una suscripción broadcast solo se ejecuta en la instancia que publicó el evento.
+- Una página abierta en una instancia no se repinta por lo que hace otra.
 
 ### Usar Valkey
 
@@ -111,7 +115,7 @@ VALKEY_URL=redis://localhost:6379
 Para añadir Valkey a un backend que ya existe, cambia `src/index.ts` como se muestra y añade `VALKEY_URL` a `.env` y a `.env.example`.
 
 :::note
-El clúster no guarda datos que necesites conservar: contadores que caducan y mensajes para despertar workers. Perder el servidor Valkey no te hace perder ningún dato.
+El clúster no guarda datos que necesites conservar: contadores que caducan y mensajes. Perder el servidor Valkey no te hace perder ningún dato. Mientras falta, cada instancia sigue ejecutando sus propios handlers broadcast, así que una sola instancia mantiene sus páginas en vivo; al volver a conectar, sus regiones en vivo se repintan enteras. Los eventos enviados mientras Valkey falta pueden perderse, o llegar tarde.
 :::
 
 ## Qué mantiene newt correcto entre instancias
@@ -122,6 +126,8 @@ Esto funciona sin nada más, siempre que las instancias compartan la base de dat
 - Cada tarea programada se ejecuta una vez por cada hora que le toca. Antes de lanzarla, una instancia apunta esa hora en la base de datos del contexto; las demás ven que ya está tomada y la saltan.
 - Las migraciones se ejecutan una vez. Todas las instancias las ejecutan al arrancar, pero newt toma un bloqueo mientras migra, así que solo la primera las aplica.
 - Las claves de idempotencia se guardan en la base de datos, así que una petición repetida se reconoce llegue a la instancia que llegue.
+
+Con `ValkeyCluster`, también las páginas en vivo: una página repinta lo que cambia en cualquier instancia, y si su instancia puede haberse perdido cambios, repinta enteras sus regiones en vivo (las que tienen `on`). Un cambio que su instancia no pudo enviar a las demás no se repinta allí; se escribe en el log.
 
 Así se ponen de acuerdo dos instancias con una tarea programada para las 9:00:
 

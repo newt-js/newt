@@ -7,7 +7,7 @@ export type RegisteredModule = {
 
 export type RegisteredSubscription = {
   event: string
-  strategy: 'handler' | 'fire-and-forget'
+  strategy: 'handler' | 'fire-and-forget' | 'broadcast'
   queue: string | null
   attempts: number | null
   filtered: boolean | null

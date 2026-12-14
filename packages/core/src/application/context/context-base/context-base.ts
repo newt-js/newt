@@ -162,7 +162,8 @@ export class ContextBase implements RepositoryDeps {
     })
     this.worker = new Worker(this.database.outbox, this.useCaseRunner, this.platform, options.worker, clock)
     flows.serve(this.worker, this.useCaseRunner)
-    this.unwatch = this.platform.cluster.subscribe(jobsChannel(this.name), () => this.worker.wake())
+    // New jobs told while it could not hear are taken at once, once it hears again.
+    this.unwatch = this.platform.cluster.subscribe(jobsChannel(this.name), () => this.worker.wake(), () => this.worker.wake())
     this.bus = new ContextBus({ name: this.name, database: this.database, worker: this.worker, registry: this.useCaseRunner.registry, platform: this.platform, clock })
     this.schedules = new Schedules(this.database, this.bus, this.useCaseRunner, this.platform, clock)
     this.storage = storageOf(options.storage, options.name)
@@ -205,6 +206,7 @@ export class ContextBase implements RepositoryDeps {
 
   async close(): Promise<void> {
     this.unwatch()
+    this.bus.close()
     await this.database.close()
   }
 }
