@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-newt is a backend: it writes no frontend app. A context's screens are an app or pages its backend paints (`newt add page`), and its site's app path serves one of them: a context with an app there has no pages, and `newt add page` refuses it. An app at a path of its own, such as `/spa`, sits beside its pages. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
+newt is a backend: it writes no frontend app. If your screens are mostly data and forms, [pages the backend paints](/guides/pages/) need no app at all. A context's screens are an app or pages its backend paints (`newt add page`), and its site's app path serves one of them: a context with an app there has no pages, and `newt add page` refuses it. An app at a path of its own, such as `/spa`, sits beside its pages. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
 
 The app is either the folder it was built into, or, while you develop, the address of its dev server.
 

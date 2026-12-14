@@ -67,6 +67,23 @@ Una **tarea programada** ejecuta un caso de uso según un cron, como "todos los 
 
 Consulta [eventos y suscripciones](/es/concepts/events/), [jobs y workers](/es/concepts/jobs-and-workers/) y [tareas programadas](/es/concepts/schedules/).
 
+## Pantallas
+
+Un contexto muestra sus pantallas de una de dos formas:
+
+- **Páginas** que pinta el backend. Son HTML del servidor, con [Datastar](https://data-star.dev) para lo que cambia en el navegador, y un kit de componentes para su aspecto. Una página lee tus módulos mediante sus casos de uso, como hace una ruta, y sus regiones se vuelven a pintar solas, en cada navegador abierto, cuando un evento cambia lo que muestran. Sin build de frontend, sin API JSON, sin estado que mantener sincronizado. Consulta [páginas](/es/concepts/pages/).
+- **Una app** hecha con cualquier herramienta, como React, que el backend sirve junto a su API. Consulta [servir una app](/es/guides/app/).
+
+```mermaid
+flowchart TD
+  browser[Navegador] -->|GET| page[Página y sus regiones]
+  browser -->|POST| action[Acción]
+  page -->|lee| module[Módulo]
+  action -->|un caso de uso| module
+  module -->|evento| live[Stream en vivo de cada página abierta]
+  live -->|vuelve a pintar| open[Cada navegador que la tiene abierta]
+```
+
 ## Una base de datos por contexto
 
 Cada contexto abre su propia base de datos. Las tablas de tareas viven en `tasks`; las del chat, en `chat`. Un módulo nunca lee las tablas de otro contexto: pregunta mediante un caso de uso, o escucha sus eventos.
@@ -82,6 +99,7 @@ Empieza con un contexto. Añade un segundo cuando una parte de tu aplicación te
 - **`@newt-js/core`**: el framework. Módulos, entidades, casos de uso, eventos, jobs, tareas programadas, ficheros, HTTP, y adaptadores para SQLite, Postgres y MySQL.
 - **`@newt-js/cli`**: el comando `newt`. Crea un proyecto y añade contextos, módulos, casos de uso, rutas, eventos y lo demás, cada cosa en su sitio.
 - **`@newt-js/lint`**: las reglas de ESLint que sostienen la forma. Se ejecuta con `bun run lint`, y en tu editor mediante su extensión de ESLint.
+- **`@newt-js/html`** y **`@newt-js/ui-basecoat`**: el JSX que escribe HTML, con Datastar, y el kit de componentes del que están hechas las páginas. Un backend los añade con su primera página.
 
 ## Siguientes pasos
 

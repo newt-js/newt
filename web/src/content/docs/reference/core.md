@@ -195,7 +195,7 @@ Members: `run(name, fn, options?)`, `receive()`, `checkWriteRule()`, `checkOneMo
 
 ## Repositories
 
-See [Repositories, filters and pages](/concepts/repositories/).
+See [Repositories, filters and pagination](/concepts/repositories/).
 
 ### `Repository<E, Row = RowOf<E>, D = RepositoryDeps>`
 
@@ -270,7 +270,7 @@ What a database adapter offers. You use them through `base.database`.
 
 ## Filters and criteria
 
-See [Repositories, filters and pages](/concepts/repositories/).
+See [Repositories, filters and pagination](/concepts/repositories/).
 
 ### `defineFilter(fields, limits?)`
 
@@ -334,7 +334,7 @@ await tasks.find({
 
 ## Pagination
 
-See [Repositories, filters and pages](/concepts/repositories/).
+See [Repositories, filters and pagination](/concepts/repositories/).
 
 | Export | Signature | Meaning |
 |---|---|---|
