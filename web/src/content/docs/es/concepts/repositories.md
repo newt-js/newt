@@ -1,5 +1,5 @@
 ---
-title: Repositorios, filtros y páginas
+title: Repositorios, filtros y paginación
 description: Cómo lee y guarda un módulo sus entidades, filtra filas con criterios y devuelve listas página a página.
 sidebar:
   order: 6

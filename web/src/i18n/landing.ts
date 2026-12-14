@@ -99,6 +99,29 @@ const en = {
       { id: 'scheduler', name: 'Scheduler', label: 'attachment.sweepPending', text: 'Once an hour, the module sweeps uploads left halfway, through the same kind of worker.' },
     ],
   },
+  screens: {
+    eyebrow: '%PKG%/html',
+    title: 'The screens, too.',
+    rest: 'Painted by the backend, live.',
+    lead: 'Pages, regions and actions on the same router as the API. Datastar puts the HTML in place, and when a use case publishes an event, every open page paints again what it changed: one row, not the whole list.',
+    windows: [
+      { url: '/tasks', who: 'Ana' },
+      { url: '/tasks?priority=high', who: 'Luis' },
+    ],
+    rows: [
+      { name: 'Write the quarterly report', priority: 'high' },
+      { name: 'Call the bank', priority: 'high' },
+      { name: 'Renew the domain', priority: 'high' },
+    ],
+    complete: 'Complete',
+    done: 'Done',
+    eventNote: 'each open page paints that row again, with its own filters',
+    points: [
+      'No JSON API, no client state, no frontend build.',
+      'A region names the events it listens to: the whole region, one row, or only the pages it is about.',
+      'Signals come from schemas: a misspelt name does not compile.',
+    ],
+  },
   review: {
     eyebrow: '%PKG%/review',
     title: 'The branch, against its plan.',
@@ -245,6 +268,29 @@ const es: LandingCopy = {
       { id: 'worker', name: 'Worker', label: 'on card.deleted', text: 'Otro módulo escucha. Cada reacción es un trabajo que se reintenta hasta que sale bien.' },
       { id: 'reaction', name: 'Caso de uso', label: 'removeOfCard()', text: 'El worker solo llama a un caso de uso de su propio módulo: los ficheros de la tarjeta se van con ella.' },
       { id: 'scheduler', name: 'Scheduler', label: 'attachment.sweepPending', text: 'Cada hora, el módulo barre las subidas que quedaron a medias, con el mismo tipo de worker.' },
+    ],
+  },
+  screens: {
+    eyebrow: '%PKG%/html',
+    title: 'Las pantallas, también.',
+    rest: 'Pintadas por el backend, en vivo.',
+    lead: 'Páginas, regiones y acciones en el mismo router que la API. Datastar pone el HTML en su sitio y, cuando un caso de uso publica un evento, cada página abierta repinta lo que cambió: una fila, no la lista entera.',
+    windows: [
+      { url: '/tasks', who: 'Ana' },
+      { url: '/tasks?priority=high', who: 'Luis' },
+    ],
+    rows: [
+      { name: 'Escribir el informe trimestral', priority: 'high' },
+      { name: 'Llamar al banco', priority: 'high' },
+      { name: 'Renovar el dominio', priority: 'high' },
+    ],
+    complete: 'Completar',
+    done: 'Hecha',
+    eventNote: 'cada página abierta repinta esa fila, con sus propios filtros',
+    points: [
+      'Sin API JSON, sin estado en el cliente, sin build de front.',
+      'Una región dice qué eventos escucha: la región entera, una fila o solo las páginas a las que afectan.',
+      'Las señales salen de esquemas: un nombre mal escrito no compila.',
     ],
   },
   review: {

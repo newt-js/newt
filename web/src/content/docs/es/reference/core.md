@@ -195,7 +195,7 @@ Miembros: `run(name, fn, options?)`, `receive()`, `checkWriteRule()`, `checkOneM
 
 ## Repositorios
 
-Mira [Repositorios, filtros y páginas](/es/concepts/repositories/).
+Mira [Repositorios, filtros y paginación](/es/concepts/repositories/).
 
 ### `Repository<E, Row = RowOf<E>, D = RepositoryDeps>`
 
@@ -270,7 +270,7 @@ Lo que ofrece un adaptador de base de datos. Las usas a través de `base.databas
 
 ## Filtros y criterios
 
-Mira [Repositorios, filtros y páginas](/es/concepts/repositories/).
+Mira [Repositorios, filtros y paginación](/es/concepts/repositories/).
 
 ### `defineFilter(fields, limits?)`
 
@@ -334,7 +334,7 @@ await tasks.find({
 
 ## Paginación
 
-Mira [Repositorios, filtros y páginas](/es/concepts/repositories/).
+Mira [Repositorios, filtros y paginación](/es/concepts/repositories/).
 
 | Export | Firma | Significado |
 |---|---|---|

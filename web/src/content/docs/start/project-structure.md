@@ -29,6 +29,8 @@ newthub/
 │   ├── http.md
 │   ├── testing.md
 │   ├── contexts.md
+│   ├── pages.md
+│   ├── front.md
 │   └── lint.md
 ├── data/                              created on the first start
 │   ├── databases/tasks/tasks.sqlite
@@ -41,6 +43,14 @@ newthub/
         ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
+            ├── pages/                     the screens the backend paints, if it has them
+            │   ├── tasks.pages.ts
+            │   ├── signed-in.ts
+            │   ├── task-list/
+            │   │   ├── task-list.page.tsx
+            │   │   ├── task-list.page.routes.ts
+            │   │   └── task-rows/task-rows.region.tsx
+            │   └── components/
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
@@ -156,6 +166,7 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 | `<context>.context.ts` | opens the context: where it answers, database, router, storage in `open`, modules in `initialize` |
 | `migrations/` | SQL files that create and change the tables |
 | `modules/` | one folder per module |
+| `pages/` | the screens the backend paints: a folder per page, its regions, actions and components inside it; `<context>.pages.ts` registers each page at its path. See [building pages](/guides/pages/) |
 | `scopes/` | the context's [scopes](/concepts/actor-and-scope/#scope), such as the current workspace; no command writes it |
 
 - Migrations come in pairs: `<number>_<table>_up.sql` makes the change, `<number>_<table>_down.sql` undoes it. The backend runs the pending ones when it opens the database. See [database and migrations](/concepts/database/).

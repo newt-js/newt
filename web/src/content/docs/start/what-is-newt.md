@@ -67,6 +67,23 @@ A **schedule** runs a use case on a cron, such as "every day at 9:00", through t
 
 See [events and subscriptions](/concepts/events/), [jobs and workers](/concepts/jobs-and-workers/) and [scheduled tasks](/concepts/schedules/).
 
+## Screens
+
+A context shows its screens in one of two ways:
+
+- **Pages** the backend paints. They are HTML from the server, with [Datastar](https://data-star.dev) for what changes in the browser, and a kit of components for how they look. A page reads your modules through their use cases, as a route does, and its regions are painted again by themselves, in every open browser, when an event changes what they show. No frontend build, no JSON API, no state to keep in sync. See [pages](/concepts/pages/).
+- **An app** built with any tool, such as React, served by the backend beside its API. See [serving an app](/guides/app/).
+
+```mermaid
+flowchart TD
+  browser[Browser] -->|GET| page[Page and its regions]
+  browser -->|POST| action[Action]
+  page -->|reads| module[Module]
+  action -->|one use case| module
+  module -->|event| live[Live stream of each open page]
+  live -->|paint again| open[Every browser with it open]
+```
+
 ## One database per context
 
 Each context opens its own database. The task tables live in `tasks`, the chat tables in `chat`. A module never reads another context's tables: it asks through a use case, or listens to its events.
@@ -82,6 +99,7 @@ Start with one context. Add a second one when a part of your app has its own dat
 - **`@newt-js/core`**: the framework. Modules, entities, use cases, events, jobs, schedules, files, HTTP, and adapters for SQLite, Postgres and MySQL.
 - **`@newt-js/cli`**: the `newt` command. It creates a project and adds contexts, modules, use cases, routes, events and the rest, each in its place.
 - **`@newt-js/lint`**: the ESLint rules that hold the shape. It runs with `bun run lint`, and in your editor through its ESLint extension.
+- **`@newt-js/html`** and **`@newt-js/ui-basecoat`**: the JSX that writes HTML, with Datastar, and the kit of components pages are made of. A backend takes them with its first page.
 
 ## Next steps
 

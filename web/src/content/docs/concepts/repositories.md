@@ -1,5 +1,5 @@
 ---
-title: Repositories, filters and pages
+title: Repositories, filters and pagination
 description: How a module reads and saves its entities, filters rows with criteria, and returns lists one page at a time.
 sidebar:
   order: 6
