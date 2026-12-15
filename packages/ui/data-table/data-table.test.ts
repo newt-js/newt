@@ -1,0 +1,242 @@
+import { ChangeDetectionStrategy }    from '@angular/core'
+import { Component }                  from '@angular/core'
+import { signal }                     from '@angular/core'
+import { EVENT_MANAGER_PLUGINS }      from '@angular/platform-browser'
+import { UiEventManagerPlugin }       from '@newt-js/ui/core'
+import { columnPinningFeature }       from '@tanstack/angular-table'
+import { columnVisibilityFeature }    from '@tanstack/angular-table'
+import { createColumnHelper }         from '@tanstack/angular-table'
+import { createPaginatedRowModel }    from '@tanstack/angular-table'
+import { createSortedRowModel }       from '@tanstack/angular-table'
+import { flexRenderComponent }        from '@tanstack/angular-table'
+import { injectTable }                from '@tanstack/angular-table'
+import { rowExpandingFeature }        from '@tanstack/angular-table'
+import { rowPaginationFeature }       from '@tanstack/angular-table'
+import { rowSelectionFeature }        from '@tanstack/angular-table'
+import { rowSortingFeature }          from '@tanstack/angular-table'
+import { sortFn_alphanumeric }        from '@tanstack/angular-table'
+import { sortFn_text }                from '@tanstack/angular-table'
+import { tableFeatures }              from '@tanstack/angular-table'
+import { render }                     from '@testing-library/angular'
+import { screen }                     from '@testing-library/angular'
+import { within }                     from '@testing-library/angular'
+import { default as userEvent }       from '@testing-library/user-event'
+// --------------------------------------------------------
+import type { UiDataTableColumnMeta } from './data-table'
+import { UiDataTableColumnHeader }    from './data-table-column-header'
+import { UiDataTableImports }         from './data-table.imports'
+
+interface Person {
+  name: string
+  age: number
+}
+
+const features = tableFeatures({
+  columnVisibilityFeature,
+  rowPaginationFeature,
+  rowSelectionFeature,
+  rowSortingFeature,
+  paginatedRowModel: createPaginatedRowModel(),
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text },
+})
+
+const helper = createColumnHelper<typeof features, Person>()
+
+const columns = helper.columns([
+  helper.accessor('name', {
+    header: () => flexRenderComponent(UiDataTableColumnHeader, { inputs: { title: 'Name' } }),
+  }),
+  helper.accessor('age', { header: 'Age' }),
+])
+
+const PEOPLE: Person[] = [
+  { name: 'Charlie', age: 35 },
+  { name: 'Ada', age: 36 },
+  { name: 'Bea', age: 28 },
+]
+
+@Component({
+  selector: 'ui-test-data-table',
+  imports: [UiDataTableImports],
+  template: `
+    <ui-data-table-view-options [table]="table" />
+    <ui-data-table [table]="table" />
+    <ui-data-table-pagination [table]="table" />
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestDataTableComponent {
+  readonly data = signal<Person[]>(PEOPLE)
+  readonly table = injectTable(() => ({
+    features,
+    columns,
+    data: this.data(),
+    initialState: { pagination: { pageIndex: 0, pageSize: 2 } },
+  }))
+}
+
+/** `click.prevent-with-stop` on the dropdown triggers needs the event plugin that apps get from provideUi. */
+function renderTable() {
+  return render(TestDataTableComponent, {
+    providers: [{ provide: EVENT_MANAGER_PLUGINS, useClass: UiEventManagerPlugin, multi: true }],
+  })
+}
+
+/** A table with no paging, to exercise the meta classes, expansion, pinning and loading. */
+const extraFeatures = tableFeatures({
+  columnPinningFeature,
+  rowExpandingFeature,
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: { alphanumeric: sortFn_alphanumeric, text: sortFn_text },
+  columnMeta: {} as UiDataTableColumnMeta,
+})
+
+const extraHelper = createColumnHelper<typeof extraFeatures, Person>()
+
+const extraColumns = extraHelper.columns([
+  extraHelper.accessor('name', {
+    header: () => flexRenderComponent(UiDataTableColumnHeader, { inputs: { title: 'Name' } }),
+  }),
+  extraHelper.accessor('age', { header: 'Age', meta: { headerClass: 'text-end', cellClass: 'text-end tabular-nums' } }),
+])
+
+@Component({
+  selector: 'ui-test-data-table-extras',
+  imports: [UiDataTableImports],
+  template: `
+    <ui-data-table [table]="table" [expandedRow]="detail" [loading]="loading()" />
+    <ng-template #detail let-row>Details of {{ row.original.name }}</ng-template>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+class TestDataTableExtrasComponent {
+  readonly loading = signal(false)
+  readonly table = injectTable(() => ({
+    features: extraFeatures,
+    columns: extraColumns,
+    data: PEOPLE,
+    getRowId: row => row.name,
+    getRowCanExpand: () => true,
+    initialState: { columnPinning: { start: ['name'], end: [] } },
+  }))
+}
+
+function renderExtras() {
+  return render(TestDataTableExtrasComponent, {
+    providers: [{ provide: EVENT_MANAGER_PLUGINS, useClass: UiEventManagerPlugin, multi: true }],
+  })
+}
+
+function bodyRows(): HTMLElement[] {
+  const [, body] = screen.getAllByRole('rowgroup')
+  return within(body).getAllByRole('row')
+}
+
+describe('UiDataTable', () => {
+  it('renders headers and the current page of rows', async () => {
+    await renderTable()
+
+    expect(screen.getByRole('columnheader', { name: /name/i })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Age' })).toBeInTheDocument()
+    expect(bodyRows()).toHaveLength(2)
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument()
+  })
+
+  it('moves to the next page', async () => {
+    const user = userEvent.setup()
+    await renderTable()
+
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }))
+
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument()
+    expect(bodyRows()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Go to next page' })).toBeDisabled()
+  })
+
+  it('sorts from the column header menu', async () => {
+    const user = userEvent.setup()
+    await renderTable()
+
+    await user.click(screen.getByRole('button', { name: 'Name' }))
+    await user.click(await screen.findByRole('menuitem', { name: /asc/i }))
+
+    expect(within(bodyRows()[0]).getByText('Ada')).toBeInTheDocument()
+  })
+
+  it('hides a column from the view options', async () => {
+    const user = userEvent.setup()
+    await renderTable()
+
+    await user.click(screen.getByRole('button', { name: 'View' }))
+    await user.click(await screen.findByRole('menuitemcheckbox', { name: /age/i }))
+
+    expect(screen.queryByRole('columnheader', { name: 'Age' })).not.toBeInTheDocument()
+  })
+
+  it('shows the empty state without rows', async () => {
+    const { fixture } = await renderTable()
+
+    fixture.componentInstance.data.set([])
+    fixture.detectChanges()
+
+    expect(screen.getByText('No results.')).toBeInTheDocument()
+  })
+
+  it('shows the selected row count', async () => {
+    await renderTable()
+
+    expect(screen.getByText('0 of 3 row(s) selected.')).toBeInTheDocument()
+  })
+
+  describe('features', () => {
+    it('adds the column meta classes to the th and td', async () => {
+      await renderExtras()
+
+      expect(screen.getByRole('columnheader', { name: 'Age' })).toHaveClass('text-end')
+      expect(screen.getByRole('cell', { name: '35' })).toHaveClass('text-end', 'tabular-nums')
+    })
+
+    it('renders the expanded row template under an expanded row', async () => {
+      const { fixture } = await renderExtras()
+
+      expect(screen.queryByText('Details of Ada')).not.toBeInTheDocument()
+
+      fixture.componentInstance.table.getRow('Ada').toggleExpanded()
+      fixture.detectChanges()
+
+      const detail = screen.getByText('Details of Ada')
+      expect(detail.closest('td')).toHaveAttribute('colspan', '2')
+      expect(screen.getByText('Ada').closest('tr')).toHaveAttribute('data-expanded')
+    })
+
+    it('sticks a pinned column to the start edge', async () => {
+      await renderExtras()
+
+      const cell = screen.getByRole('cell', { name: 'Ada' })
+      expect(cell).toHaveAttribute('data-pinned', 'start')
+      expect(cell).toHaveClass('sticky', 'border-e')
+      expect(cell.style.getPropertyValue('inset-inline-start')).toBe('0px')
+    })
+
+    it('unpins a column from the header menu', async () => {
+      const user = userEvent.setup()
+      await renderExtras()
+
+      await user.click(screen.getByRole('button', { name: 'Name' }))
+      await user.click(await screen.findByRole('menuitem', { name: /unpin/i }))
+
+      expect(screen.getByRole('cell', { name: 'Ada' })).not.toHaveAttribute('data-pinned')
+    })
+
+    it('marks the table busy while loading', async () => {
+      const { fixture } = await renderExtras()
+
+      fixture.componentInstance.loading.set(true)
+      fixture.detectChanges()
+
+      expect(screen.getByRole('table')).toHaveAttribute('aria-busy', 'true')
+    })
+  })
+})

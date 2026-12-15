@@ -9,6 +9,7 @@
     { "path": "./packages/html" },
     { "path": "./packages/lint" },
     { "path": "./packages/react" },
+    { "path": "./packages/ui" },
     { "path": "./packages/ui-basecoat" },
     { "path": "./tools" }
   ]

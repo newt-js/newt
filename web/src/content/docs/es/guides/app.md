@@ -100,7 +100,7 @@ Lee el `code` de una respuesta de error, como `task.not_found`, para decidir qu√
 
 ## Hazla con los paquetes de newt
 
-newt no trae componentes, pero trae el resto de una app de React: instala `@newt-js/client`, `@newt-js/react` y `react-router` junto a los componentes que elijas (shadcn, Reshaped o cualquier otro).
+Para una app de React, newt no trae componentes, pero trae el resto: instala `@newt-js/client`, `@newt-js/react` y `react-router` junto a los componentes que elijas (shadcn, Reshaped o cualquier otro). Para una app de Angular, newt trae sus componentes: mira [Componentes de Angular](/es/guides/ui/).
 
 - `@newt-js/client`, sin framework de UI: el estado de un servicio en signals (`Store`), servicios construidos con `inject`, clientes de la API que extienden `Requester` (JSON, query params, un `ApiError` con los fallos de cada campo), `ListStore` para listas paginadas por cursor, `FormStore` para formularios validados con cualquier Standard Schema, el `EventBus` y `siteOfPage()`, que lee las etiquetas meta `newt:app` y `newt:api`.
 - `@newt-js/react`: `useValue` lee un signal y repinta solo cuando cambia; `Provide` y `useService` dan a cada parte de la pantalla sus propios servicios; `Router`, `useQueryParam` y `Guard` guardan en la direcci√≥n lo que mira la persona; `useFormField` ata un control a su campo.

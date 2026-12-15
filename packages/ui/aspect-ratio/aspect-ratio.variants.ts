@@ -1,0 +1,5 @@
+import type { VariantProps } from 'class-variance-authority'
+import { cva }               from 'class-variance-authority'
+
+export const aspectRatioVariants = cva('cn-aspect-ratio')
+export type UiAspectRatioVariants = VariantProps<typeof aspectRatioVariants>

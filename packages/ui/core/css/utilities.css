@@ -1,0 +1,467 @@
+/* The utilities Tailwind has not got that the components use. */
+
+/* Hides the scrollbar, keeping the scroll. */
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* A thin scrollbar in the theme's colours; the WebKit rules are for engines without `scrollbar-color`. */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-muted-foreground) var(--ui-muted);
+
+  &::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  &::-webkit-scrollbar-thumb {
+    background: var(--ui-muted-foreground);
+    border-radius: 5px;
+  }
+
+  &::-webkit-scrollbar-track {
+    border-radius: 5px;
+    background: var(--ui-muted);
+  }
+}
+
+/* Fades the edges a scroll can still reveal. */
+@property --ui-scroll-fade-t {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ui-scroll-fade-b {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ui-scroll-fade-s {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ui-scroll-fade-e {
+  syntax: '<length-percentage>';
+  inherits: false;
+  initial-value: 0px;
+}
+@property --ui-scroll-fade-mask {
+  syntax: '*';
+  inherits: false;
+}
+
+@theme inline {
+  @keyframes scroll-fade-reveal-t {
+    from {
+      --ui-scroll-fade-t: 0px;
+    }
+    to {
+      --ui-scroll-fade-t: var(--_scroll-fade-size-t, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+    }
+  }
+  @keyframes scroll-fade-reveal-b {
+    from {
+      --ui-scroll-fade-b: var(--_scroll-fade-size-b, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+    }
+    to {
+      --ui-scroll-fade-b: 0px;
+    }
+  }
+  @keyframes scroll-fade-reveal-s {
+    from {
+      --ui-scroll-fade-s: 0px;
+    }
+    to {
+      --ui-scroll-fade-s: var(--_scroll-fade-size-s, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+    }
+  }
+  @keyframes scroll-fade-reveal-e {
+    from {
+      --ui-scroll-fade-e: var(--_scroll-fade-size-e, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+    }
+    to {
+      --ui-scroll-fade-e: 0px;
+    }
+  }
+}
+
+@utility scroll-fade {
+  --_scroll-fade-size-t: var(--ui-scroll-fade-t-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --_scroll-fade-size-b: var(--ui-scroll-fade-b-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-block: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--ui-scroll-fade-t, 0px),
+    #000 calc(100% - var(--ui-scroll-fade-b, 0px)),
+    transparent 100%
+  );
+  -webkit-mask-image: var(--ui-scroll-fade-mask, var(--ui-scroll-fade-block));
+  mask-image: var(--ui-scroll-fade-mask, var(--ui-scroll-fade-block));
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation:
+      scroll-fade-reveal-t 1ms ease-in-out,
+      scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y), scroll(self y);
+    animation-range:
+      0 var(--ui-scroll-fade-reveal, --spacing(24)),
+      calc(100% - var(--ui-scroll-fade-reveal, --spacing(24))) 100%;
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-t: var(--_scroll-fade-size-t);
+    --ui-scroll-fade-b: var(--_scroll-fade-size-b);
+  }
+}
+
+@utility scroll-fade-y {
+  --_scroll-fade-size-t: var(--ui-scroll-fade-t-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --_scroll-fade-size-b: var(--ui-scroll-fade-b-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-block: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--ui-scroll-fade-t, 0px),
+    #000 calc(100% - var(--ui-scroll-fade-b, 0px)),
+    transparent 100%
+  );
+  -webkit-mask-image: var(--ui-scroll-fade-mask, var(--ui-scroll-fade-block));
+  mask-image: var(--ui-scroll-fade-mask, var(--ui-scroll-fade-block));
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation:
+      scroll-fade-reveal-t 1ms ease-in-out,
+      scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y), scroll(self y);
+    animation-range:
+      0 var(--ui-scroll-fade-reveal, --spacing(24)),
+      calc(100% - var(--ui-scroll-fade-reveal, --spacing(24))) 100%;
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-t: var(--_scroll-fade-size-t);
+    --ui-scroll-fade-b: var(--_scroll-fade-size-b);
+  }
+}
+
+@utility scroll-fade-x {
+  --_scroll-fade-size-s: var(--ui-scroll-fade-s-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --_scroll-fade-size-e: var(--ui-scroll-fade-e-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-inline: linear-gradient(
+    to right,
+    transparent 0,
+    #000 var(--ui-scroll-fade-s, 0px),
+    #000 calc(100% - var(--ui-scroll-fade-e, 0px)),
+    transparent 100%
+  );
+  &:where([dir='rtl'], [dir='rtl'] *) {
+    --ui-scroll-fade-inline: linear-gradient(
+      to left,
+      transparent 0,
+      #000 var(--ui-scroll-fade-s, 0px),
+      #000 calc(100% - var(--ui-scroll-fade-e, 0px)),
+      transparent 100%
+    );
+  }
+  -webkit-mask-image: var(--ui-scroll-fade-mask, var(--ui-scroll-fade-inline));
+  mask-image: var(--ui-scroll-fade-mask, var(--ui-scroll-fade-inline));
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation:
+      scroll-fade-reveal-s 1ms ease-in-out,
+      scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self inline), scroll(self inline);
+    animation-range:
+      0 var(--ui-scroll-fade-reveal, --spacing(24)),
+      calc(100% - var(--ui-scroll-fade-reveal, --spacing(24))) 100%;
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-s: var(--_scroll-fade-size-s);
+    --ui-scroll-fade-e: var(--_scroll-fade-size-e);
+  }
+}
+
+@utility scroll-fade-t {
+  --_scroll-fade-size-t: var(--ui-scroll-fade-t-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-mask: linear-gradient(to bottom, transparent 0, #000 var(--ui-scroll-fade-t, 0px), #000 100%);
+  -webkit-mask-image: var(--ui-scroll-fade-mask);
+  mask-image: var(--ui-scroll-fade-mask);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-t 1ms ease-in-out;
+    animation-timeline: scroll(self y);
+    animation-range: 0 var(--ui-scroll-fade-reveal, --spacing(24));
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-t: var(--_scroll-fade-size-t);
+  }
+}
+
+@utility scroll-fade-b {
+  --_scroll-fade-size-b: var(--ui-scroll-fade-b-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-mask: linear-gradient(to bottom, #000 0, #000 calc(100% - var(--ui-scroll-fade-b, 0px)), transparent 100%);
+  -webkit-mask-image: var(--ui-scroll-fade-mask);
+  mask-image: var(--ui-scroll-fade-mask);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-b 1ms ease-in-out;
+    animation-timeline: scroll(self y);
+    animation-range: calc(100% - var(--ui-scroll-fade-reveal, --spacing(24))) 100%;
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-b: var(--_scroll-fade-size-b);
+  }
+}
+
+@utility scroll-fade-l {
+  --_scroll-fade-size-s: var(--ui-scroll-fade-s-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-mask: linear-gradient(to right, transparent 0, #000 var(--ui-scroll-fade-s, 0px), #000 100%);
+  -webkit-mask-image: var(--ui-scroll-fade-mask);
+  mask-image: var(--ui-scroll-fade-mask);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-s 1ms ease-in-out;
+    animation-timeline: scroll(self x);
+    animation-range: 0 var(--ui-scroll-fade-reveal, --spacing(24));
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-s: var(--_scroll-fade-size-s);
+  }
+}
+
+@utility scroll-fade-r {
+  --_scroll-fade-size-e: var(--ui-scroll-fade-e-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-mask: linear-gradient(to right, #000 0, #000 calc(100% - var(--ui-scroll-fade-e, 0px)), transparent 100%);
+  -webkit-mask-image: var(--ui-scroll-fade-mask);
+  mask-image: var(--ui-scroll-fade-mask);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self x);
+    animation-range: calc(100% - var(--ui-scroll-fade-reveal, --spacing(24))) 100%;
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-e: var(--_scroll-fade-size-e);
+  }
+}
+
+@utility scroll-fade-s {
+  --_scroll-fade-size-s: var(--ui-scroll-fade-s-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-mask: linear-gradient(to right, transparent 0, #000 var(--ui-scroll-fade-s, 0px), #000 100%);
+  &:where([dir='rtl'], [dir='rtl'] *) {
+    --ui-scroll-fade-mask: linear-gradient(to left, transparent 0, #000 var(--ui-scroll-fade-s, 0px), #000 100%);
+  }
+  -webkit-mask-image: var(--ui-scroll-fade-mask);
+  mask-image: var(--ui-scroll-fade-mask);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-s 1ms ease-in-out;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--ui-scroll-fade-reveal, --spacing(24));
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-s: var(--_scroll-fade-size-s);
+  }
+}
+
+@utility scroll-fade-e {
+  --_scroll-fade-size-e: var(--ui-scroll-fade-e-size, var(--ui-scroll-fade-size, min(12%, --spacing(10))));
+  --ui-scroll-fade-mask: linear-gradient(to right, #000 0, #000 calc(100% - var(--ui-scroll-fade-e, 0px)), transparent 100%);
+  &:where([dir='rtl'], [dir='rtl'] *) {
+    --ui-scroll-fade-mask: linear-gradient(to left, #000 0, #000 calc(100% - var(--ui-scroll-fade-e, 0px)), transparent 100%);
+  }
+  -webkit-mask-image: var(--ui-scroll-fade-mask);
+  mask-image: var(--ui-scroll-fade-mask);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+
+  @supports (animation-timeline: scroll()) {
+    animation: scroll-fade-reveal-e 1ms ease-in-out;
+    animation-timeline: scroll(self inline);
+    animation-range: calc(100% - var(--ui-scroll-fade-reveal, --spacing(24))) 100%;
+    animation-fill-mode: both;
+  }
+
+  @supports not (animation-timeline: scroll()) {
+    --ui-scroll-fade-e: var(--_scroll-fade-size-e);
+  }
+}
+
+@utility scroll-fade-* {
+  --ui-scroll-fade-size: --spacing(--value(integer));
+  --ui-scroll-fade-size: --value([length], [percentage]);
+}
+
+@utility scroll-fade-t-* {
+  --ui-scroll-fade-t-size: --spacing(--value(integer));
+  --ui-scroll-fade-t-size: --value([length], [percentage]);
+}
+
+@utility scroll-fade-b-* {
+  --ui-scroll-fade-b-size: --spacing(--value(integer));
+  --ui-scroll-fade-b-size: --value([length], [percentage]);
+}
+
+@utility scroll-fade-s-* {
+  --ui-scroll-fade-s-size: --spacing(--value(integer));
+  --ui-scroll-fade-s-size: --value([length], [percentage]);
+}
+
+@utility scroll-fade-e-* {
+  --ui-scroll-fade-e-size: --spacing(--value(integer));
+  --ui-scroll-fade-e-size: --value([length], [percentage]);
+}
+
+@utility scroll-fade-none {
+  --ui-scroll-fade-mask: none;
+}
+
+/* A light sweeping over text, for what is still in progress, as shadcn's `shimmer`. */
+@property --ui-shimmer-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 20deg;
+}
+@property --ui-shimmer-image {
+  syntax: '*';
+  inherits: false;
+}
+@property --ui-shimmer-text-fill {
+  syntax: '*';
+  inherits: false;
+}
+
+@theme inline {
+  @keyframes tw-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: 0 0;
+    }
+  }
+}
+
+@utility shimmer {
+  --_spread: var(--ui-shimmer-spread, calc(3ch + 40px));
+  --_base: currentColor;
+  --_highlight: var(--ui-shimmer-color, oklch(from currentColor l c h / calc(alpha* 0.2)));
+
+  background-image: var(
+    --ui-shimmer-image,
+    linear-gradient(
+      calc(90deg + var(--ui-shimmer-angle)),
+      var(--_base) calc(50% - var(--_spread)),
+      color-mix(in oklch, var(--_highlight), var(--_base) 50%) calc(50% - var(--_spread) * 0.5),
+      var(--_highlight) 50%,
+      color-mix(in oklch, var(--_highlight), var(--_base) 50%) calc(50% + var(--_spread) * 0.5),
+      var(--_base) calc(50% + var(--_spread))
+    )
+  );
+  background-repeat: no-repeat;
+  background-size: calc(200% + var(--_spread) * 2) 100%;
+  background-position: 0 0;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: var(--ui-shimmer-text-fill, transparent);
+  animation: tw-shimmer var(--ui-shimmer-duration, 2s) linear infinite;
+
+  @variant dark {
+    --_highlight: var(--ui-shimmer-color, oklch(from currentColor max(0.8, calc(l + 0.4)) c h / calc(alpha + 0.4)));
+  }
+
+  &:where([dir='rtl'], [dir='rtl'] *) {
+    animation-direction: reverse;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-image: none;
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+@utility shimmer-once {
+  animation-iteration-count: 1;
+}
+
+@utility shimmer-reverse {
+  animation-direction: reverse;
+}
+
+@utility shimmer-none {
+  --ui-shimmer-image: none;
+  --ui-shimmer-text-fill: currentColor;
+}
+
+@utility shimmer-color-* {
+  --ui-shimmer-color: --value(--color, [color]);
+  --ui-shimmer-color: color-mix(in oklch, --value(--color, [color]) calc(--modifier(integer) * 1%), transparent);
+}
+
+@utility shimmer-duration-* {
+  --ui-shimmer-duration: calc(--value(integer) * 1ms);
+}
+
+@utility shimmer-spread-* {
+  --ui-shimmer-spread: --spacing(--value(integer));
+  --ui-shimmer-spread: --value([length], [percentage]);
+}
+
+@utility shimmer-angle-* {
+  --ui-shimmer-angle: calc(--value(integer) * 1deg);
+}

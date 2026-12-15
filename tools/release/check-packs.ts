@@ -1,27 +1,42 @@
 // bun tools/release/check-packs.ts [--keep]: a backend made from the packed packages, as a user gets them, passes its checks.
-import { $ }        from 'bun'
-import { mkdtemp }  from 'node:fs/promises'
-import { rm }       from 'node:fs/promises'
-import { tmpdir }   from 'node:os'
-import { join }     from 'node:path'
+import { $ }          from 'bun'
+import { mkdtemp }    from 'node:fs/promises'
+import { rm }         from 'node:fs/promises'
+import { tmpdir }     from 'node:os'
+import { join }       from 'node:path'
 // --------------------------------------------------------
-import { PACKAGES } from './packages'
-import { ROOT }     from './packages'
+import { STYLES }     from '../../packages/ui/build-styles'
+import { PACKAGES }   from './packages'
+import { ROOT }       from './packages'
+import { packedFrom } from './packages'
 
 /** What only newt's own tests use, which no package ships. */
 const TEST_ONLY = /\.test\.tsx?$|\/contract\/|\/fixtures[^/]*\/|\/database\/[^/]+\/testing\//
 
 type Manifest = { dependencies?: Record<string, string>, devDependencies?: Record<string, string>, overrides?: Record<string, unknown> }
 
+/**
+ * @newt-js/ui ships each style both ways an app imports it: built, `@newt-js/ui/styles/<style>.css`, and as a source for
+ * the app's own Tailwind, `@newt-js/ui/tailwind/<style>.css`, with the components' CSS it imports.
+ */
+function shipsStyles(paths: string[]): void {
+  const expected = [...STYLES.flatMap(style => [`styles/${style}.css`, `tailwind/${style}.css`, `tailwind/css/styles/style-${style}.css`]), 'tailwind/css/ui.css']
+  const missing = expected.filter(path => !paths.includes(`package/${path}`))
+  if (missing.length > 0) throw new Error(`packages/ui ships no ${missing.join(', ')}`)
+}
+
 /** Every package, packed as npm would get it: `workspace:*` turned into its version. */
 async function packed(into: string): Promise<Record<string, string>> {
   const tarballs: Record<string, string> = {}
-  for (const { name, folder } of PACKAGES) {
-    await $`bun pm pack --destination ${into} --quiet`.cwd(join(ROOT, folder))
+  for (const pack of PACKAGES) {
+    const { name, folder } = pack
+    await $`bun pm pack --destination ${into} --quiet`.cwd(await packedFrom(pack))
     const [tarball] = await Array.fromAsync(new Bun.Glob(`${name.replace('@', '').replace('/', '-')}-[0-9]*.tgz`).scan({ cwd: into, absolute: true }))
     if (!tarball) throw new Error(`${folder} packed no tarball`)
-    const shipped = (await $`tar -tzf ${tarball}`.text()).split('\n').filter(path => TEST_ONLY.test(path))
+    const paths = (await $`tar -tzf ${tarball}`.text()).split('\n')
+    const shipped = paths.filter(path => TEST_ONLY.test(path))
     if (shipped.length > 0) throw new Error(`${folder} ships what only its tests use:\n${shipped.join('\n')}`)
+    if (name === '@newt-js/ui') shipsStyles(paths)
     tarballs[name] = `file:${tarball}`
   }
   return tarballs

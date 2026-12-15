@@ -1,0 +1,28 @@
+import { ChangeDetectionStrategy } from '@angular/core'
+import { Component }               from '@angular/core'
+import { ViewEncapsulation }       from '@angular/core'
+import { computed }                from '@angular/core'
+import { input }                   from '@angular/core'
+import { mergeClasses }            from '@newt-js/ui/core'
+import type { ClassValue }         from 'clsx'
+// --------------------------------------------------------
+import { kbdGroupVariants }        from './kbd.variants'
+
+@Component({
+  selector: 'ui-kbd-group, [ui-kbd-group]',
+  template: `
+    <ng-content />
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  host: {
+    '[class]': 'classes()',
+    'data-slot': 'kbd-group',
+  },
+  exportAs: 'uiKbdGroup',
+})
+export class UiKbdGroup {
+  readonly class = input<ClassValue>('')
+
+  protected readonly classes = computed(() => mergeClasses(kbdGroupVariants(), this.class()))
+}

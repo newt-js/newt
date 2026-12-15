@@ -1,0 +1,788 @@
+import { Directionality }                from '@angular/cdk/bidi'
+import type { ConnectedPosition }        from '@angular/cdk/overlay'
+import { OverlayModule }                 from '@angular/cdk/overlay'
+import { ChangeDetectionStrategy }       from '@angular/core'
+import { Component }                     from '@angular/core'
+import type { DebugElement }             from '@angular/core'
+import type { ElementRef }               from '@angular/core'
+import type { TemplateRef }              from '@angular/core'
+import { viewChild }                     from '@angular/core'
+import type { ComponentFixture }         from '@angular/core/testing'
+import { TestBed }                       from '@angular/core/testing'
+import { fakeAsync }                     from '@angular/core/testing'
+import { tick }                          from '@angular/core/testing'
+import { By }                            from '@angular/platform-browser'
+import { EVENT_MANAGER_PLUGINS }         from '@angular/platform-browser'
+import { UiEventManagerPlugin }          from '@newt-js/ui/core'
+import { render }                        from '@testing-library/angular'
+import { screen }                        from '@testing-library/angular'
+import { Subject }                       from 'rxjs'
+// --------------------------------------------------------
+import { UI_POPOVER_ANIMATION_DURATION } from './popover'
+import { UiPopover }                     from './popover'
+import type { UiPopoverAlign }           from './popover'
+import { UiPopoverContent }              from './popover'
+import { UiPopoverDescription }          from './popover'
+import { UiPopoverHeader }               from './popover'
+import type { UiPopoverSide }            from './popover'
+import { UiPopoverTitle }                from './popover'
+
+function queryContent(): HTMLElement | null {
+  return document.querySelector('.cdk-overlay-container #test-content')
+}
+
+function queryPopover(): HTMLElement | null {
+  return document.querySelector('.cdk-overlay-container [data-slot="popover-content"]')
+}
+
+@Component({
+  imports: [UiPopover, UiPopoverContent],
+  template: `
+    <button
+      type="button"
+      [uiPopover]="popoverContent"
+      [trigger]="trigger"
+      [side]="side"
+      [align]="align"
+      [sideOffset]="sideOffset"
+      [alignOffset]="alignOffset"
+    >
+      Trigger
+    </button>
+
+    <ng-template #popoverContent>
+      <ui-popover-content>
+        <div id="test-content">Test content</div>
+      </ui-popover-content>
+    </ng-template>
+  `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class TestComponent {
+  readonly popoverContent = viewChild.required<TemplateRef<unknown>>('popoverContent')
+  trigger: 'click' | 'hover' | null = 'click'
+  side: UiPopoverSide = 'bottom'
+  align: UiPopoverAlign = 'center'
+  sideOffset = 4
+  alignOffset = 0
+}
+
+describe('UiPopoverContent', () => {
+  let component: TestComponent
+  let fixture: ComponentFixture<TestComponent>
+  let buttonElement: DebugElement
+
+  // Kept synchronous on purpose: awaiting inside `beforeEach` detaches the NgZone from the ProxyZone that
+  // `fakeAsync` delegates to, and timers scheduled from DOM listeners would never reach `tick()`.
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [OverlayModule, TestComponent],
+      providers: [
+        {
+          provide: EVENT_MANAGER_PLUGINS,
+          useClass: UiEventManagerPlugin,
+          multi: true,
+        },
+      ],
+    })
+
+    fixture = TestBed.createComponent(TestComponent)
+    component = fixture.componentInstance
+    buttonElement = fixture.debugElement.query(By.css('button'))
+    fixture.detectChanges()
+  })
+
+  it('should create', () => {
+    expect(component).toBeTruthy()
+  })
+
+  it('should show popover on click by default', () => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    const popoverContent = queryContent()
+
+    expect(popoverContent).toBeTruthy()
+    expect(popoverContent?.textContent).toContain('Test content')
+  })
+
+  it('should hide popover on second click', fakeAsync(() => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+    expect(queryContent()).toBeTruthy()
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    fixture.detectChanges()
+
+    expect(queryContent()).toBeFalsy()
+  }))
+
+  it('should support hover trigger', () => {
+    component.trigger = 'hover'
+    fixture.detectChanges()
+
+    expect(component.trigger).toBe('hover')
+  })
+
+  it('should not show popover when trigger is null', () => {
+    component.trigger = null
+    fixture.detectChanges()
+
+    // A fresh fixture, so the directive starts with a null trigger.
+    fixture = TestBed.createComponent(TestComponent)
+    component = fixture.componentInstance
+    component.trigger = null
+    buttonElement = fixture.debugElement.query(By.css('button'))
+    fixture.detectChanges()
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    expect(queryContent()).toBeFalsy()
+  })
+
+  it('should hide popover on outside click', fakeAsync(() => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+    expect(queryContent()).toBeTruthy()
+
+    tick(100)
+    document.body.click()
+    fixture.detectChanges()
+
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    fixture.detectChanges()
+
+    expect(queryContent()).toBeFalsy()
+  }))
+
+  it('should apply correct side class', () => {
+    component.side = 'top'
+    fixture.detectChanges()
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    const overlay = document.querySelector('.cdk-overlay-pane')
+    expect(overlay).toBeTruthy()
+  })
+
+  it('should support all side options', fakeAsync(() => {
+    const sides: UiPopoverSide[] = ['top', 'bottom', 'left', 'right', 'inline-start', 'inline-end']
+
+    sides.forEach(side => {
+      component.side = side
+      fixture.detectChanges()
+
+      buttonElement.nativeElement.click()
+      fixture.detectChanges()
+
+      const overlay = document.querySelector('.cdk-overlay-pane')
+      expect(overlay).toBeTruthy()
+
+      // Let the exit animation finish before the next side.
+      buttonElement.nativeElement.click()
+      fixture.detectChanges()
+      tick(UI_POPOVER_ANIMATION_DURATION)
+      fixture.detectChanges()
+    })
+  }))
+
+  it('should keep popover on scroll', async () => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+    expect(queryContent()).toBeTruthy()
+
+    const scrollEvent = new Event('scroll', { bubbles: true })
+    window.dispatchEvent(scrollEvent)
+    fixture.detectChanges()
+
+    await fixture.whenStable()
+    fixture.detectChanges()
+
+    // The reposition scroll strategy keeps it open.
+    expect(queryContent()).toBeTruthy()
+  })
+
+  it('should have flexible positioning with multiple fallback positions', () => {
+    const directive = buttonElement.injector.get(UiPopover)
+
+    const positions = (directive as any).getPositions()
+
+    expect(positions).toBeDefined()
+    expect(positions.length).toBeGreaterThan(1)
+    expect(positions[0]).toHaveProperty('originX')
+    expect(positions[0]).toHaveProperty('originY')
+    expect(positions[0]).toHaveProperty('overlayX')
+    expect(positions[0]).toHaveProperty('overlayY')
+  })
+
+  it('should have correct fallback positions for each side', () => {
+    const directive = buttonElement.injector.get(UiPopover)
+    const sides: UiPopoverSide[] = ['top', 'bottom', 'left', 'right']
+
+    sides.forEach(side => {
+      component.side = side
+      fixture.detectChanges()
+
+      const positions = (directive as any).getPositions()
+
+      expect(positions.length).toBeGreaterThanOrEqual(2)
+
+      const [primaryPosition] = positions
+
+      if (side === 'bottom') {
+        expect(primaryPosition.originY).toBe('bottom')
+        expect(primaryPosition.overlayY).toBe('top')
+        expect(positions[1].originY).toBe('top')
+        expect(positions[1].overlayY).toBe('bottom')
+      } else if (side === 'top') {
+        expect(primaryPosition.originY).toBe('top')
+        expect(primaryPosition.overlayY).toBe('bottom')
+        expect(positions[1].originY).toBe('bottom')
+        expect(positions[1].overlayY).toBe('top')
+      } else if (side === 'left') {
+        expect(primaryPosition.originX).toBe('start')
+        expect(primaryPosition.overlayX).toBe('end')
+        expect(positions[1].originX).toBe('end')
+        expect(positions[1].overlayX).toBe('start')
+      } else if (side === 'right') {
+        expect(primaryPosition.originX).toBe('end')
+        expect(primaryPosition.overlayX).toBe('start')
+        expect(positions[1].originX).toBe('start')
+        expect(positions[1].overlayX).toBe('end')
+      }
+    })
+  })
+
+  it('should map inline sides onto the logical start/end axis', () => {
+    const directive = buttonElement.injector.get(UiPopover)
+
+    component.side = 'inline-start'
+    fixture.detectChanges()
+    const [inlineStart] = (directive as any).getPositions()
+    expect(inlineStart.originX).toBe('start')
+    expect(inlineStart.overlayX).toBe('end')
+
+    component.side = 'inline-end'
+    fixture.detectChanges()
+    const [inlineEnd] = (directive as any).getPositions()
+    expect(inlineEnd.originX).toBe('end')
+    expect(inlineEnd.overlayX).toBe('start')
+  })
+
+  it('should derive the primary position from align, sideOffset and alignOffset', () => {
+    const directive = buttonElement.injector.get(UiPopover)
+
+    component.align = 'start'
+    component.sideOffset = 12
+    component.alignOffset = 6
+    fixture.detectChanges()
+
+    const [bottomStart] = (directive as any).getPositions()
+    expect(bottomStart).toMatchObject({
+      originX: 'start',
+      originY: 'bottom',
+      overlayX: 'start',
+      overlayY: 'top',
+      offsetX: 6,
+      offsetY: 12,
+    })
+
+    component.side = 'top'
+    component.align = 'end'
+    fixture.detectChanges()
+
+    const [topEnd] = (directive as any).getPositions()
+    expect(topEnd).toMatchObject({
+      originX: 'end',
+      originY: 'top',
+      overlayX: 'end',
+      overlayY: 'bottom',
+      offsetY: -12,
+    })
+
+    component.side = 'right'
+    component.align = 'start'
+    fixture.detectChanges()
+
+    const [rightStart] = (directive as any).getPositions()
+    expect(rightStart).toMatchObject({
+      originX: 'end',
+      originY: 'top',
+      overlayX: 'start',
+      overlayY: 'top',
+      offsetX: 12,
+      offsetY: 6,
+    })
+  })
+
+  it('should default sideOffset to 4', () => {
+    const directive = buttonElement.injector.get(UiPopover)
+    expect(directive.sideOffset()).toBe(4)
+    expect(directive.alignOffset()).toBe(0)
+    expect(directive.align()).toBe('center')
+  })
+
+  it('should expose data-side, data-align and the transform origin on the content', () => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    const popover = queryPopover()
+
+    expect(popover).toHaveAttribute('data-slot', 'popover-content')
+    expect(popover).toHaveAttribute('data-side', 'bottom')
+    expect(popover).toHaveAttribute('data-align', 'center')
+    expect(popover?.style.getPropertyValue('--transform-origin')).toBe('center top')
+  })
+
+  it('should isolate the overlay panel', () => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    const pane = document.querySelector('.cdk-overlay-pane')
+    expect(pane?.classList.contains('isolate')).toBe(true)
+    expect(pane?.classList.contains('z-50')).toBe(true)
+  })
+
+  it('should toggle data-open and data-closed around the exit animation', fakeAsync(() => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    expect(queryPopover()).toHaveAttribute('data-open')
+    expect(queryPopover()).not.toHaveAttribute('data-closed')
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    // Still mounted while the exit animation plays
+    const closing = queryPopover()
+    expect(closing).toBeTruthy()
+    expect(closing).toHaveAttribute('data-closed')
+    expect(closing).not.toHaveAttribute('data-open')
+
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    fixture.detectChanges()
+
+    expect(queryPopover()).toBeFalsy()
+  }))
+
+  it('should emit openChange(false) immediately, before the content is detached', fakeAsync(() => {
+    const directive = buttonElement.injector.get(UiPopover)
+    const emitted: boolean[] = []
+    directive.openChange.subscribe(value => emitted.push(value))
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+    expect(emitted).toEqual([true])
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    expect(emitted).toEqual([true, false])
+    expect(queryPopover()).toBeTruthy()
+
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    fixture.detectChanges()
+  }))
+
+  it('should reuse the attached content when reopened during the exit animation', fakeAsync(() => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+    expect(queryPopover()).toHaveAttribute('data-closed')
+
+    // Reopen while the detach is still pending
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    const contents = document.querySelectorAll('.cdk-overlay-container [data-slot="popover-content"]')
+    expect(contents.length).toBe(1)
+    expect(contents[0]).toHaveAttribute('data-open')
+    expect(contents[0]).not.toHaveAttribute('data-closed')
+
+    // The pending detach must have been cancelled
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    fixture.detectChanges()
+    expect(queryPopover()).toBeTruthy()
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    fixture.detectChanges()
+  }))
+
+  it('should not leak a timer when destroyed while closing', fakeAsync(() => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+
+    fixture.destroy()
+    // No tick() needed: a pending timer would make fakeAsync fail on exit
+  }))
+
+  it('should close on Escape and return focus to the trigger', fakeAsync(() => {
+    buttonElement.nativeElement.click()
+    fixture.detectChanges()
+    expect(queryPopover()).toBeTruthy()
+
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    document.body.dispatchEvent(event)
+    fixture.detectChanges()
+
+    expect(document.activeElement).toBe(buttonElement.nativeElement)
+    expect(queryPopover()).toHaveAttribute('data-closed')
+
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    fixture.detectChanges()
+    expect(queryPopover()).toBeFalsy()
+  }))
+
+  it('should describe the trigger with the popover a11y attributes', fakeAsync(() => {
+    const button = buttonElement.nativeElement as HTMLElement
+
+    expect(button).toHaveAttribute('data-slot', 'popover-trigger')
+    expect(button).toHaveAttribute('aria-haspopup', 'dialog')
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).not.toHaveAttribute('aria-controls')
+
+    button.click()
+    fixture.detectChanges()
+
+    expect(button).toHaveAttribute('aria-expanded', 'true')
+    expect(button).toHaveAttribute('aria-controls', queryPopover()?.getAttribute('id'))
+
+    button.click()
+    fixture.detectChanges()
+    expect(button).toHaveAttribute('aria-expanded', 'false')
+    expect(button).not.toHaveAttribute('aria-controls')
+
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    fixture.detectChanges()
+  }))
+
+  afterEach(() => {
+    const overlayContainer = document.querySelector('.cdk-overlay-container')
+    if (overlayContainer) {
+      overlayContainer.innerHTML = ''
+    }
+  })
+})
+
+describe('UiPopoverContent standalone', () => {
+  let component: UiPopoverContent
+  let fixture: ComponentFixture<UiPopoverContent>
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [UiPopoverContent],
+      providers: [
+        {
+          provide: EVENT_MANAGER_PLUGINS,
+          useClass: UiEventManagerPlugin,
+          multi: true,
+        },
+      ],
+    }).compileComponents()
+
+    fixture = TestBed.createComponent(UiPopoverContent)
+    component = fixture.componentInstance
+    fixture.detectChanges()
+  })
+
+  it('should create', () => {
+    expect(component).toBeTruthy()
+  })
+
+  it('should apply custom classes', () => {
+    fixture.componentRef.setInput('class', 'custom-class')
+    fixture.detectChanges()
+
+    const element = fixture.nativeElement
+    expect(element.classList.contains('custom-class')).toBeTruthy()
+  })
+
+  it('should render as a dialog with the popover-content slot', () => {
+    const element = fixture.nativeElement as HTMLElement
+    expect(element).toHaveAttribute('role', 'dialog')
+    expect(element).toHaveAttribute('data-slot', 'popover-content')
+    expect(element.getAttribute('id')).toBeTruthy()
+  })
+})
+
+describe('Popover composition parts', () => {
+  it('should render header, title and description with their slots', async () => {
+    await render(
+      `<ui-popover-content>
+         <div ui-popover-header>
+           <h4 ui-popover-title>Dimensions</h4>
+           <p ui-popover-description>Set the dimensions for the layer.</p>
+         </div>
+       </ui-popover-content>`,
+      {
+        imports: [
+          UiPopoverContent,
+          UiPopoverHeader,
+          UiPopoverTitle,
+          UiPopoverDescription,
+        ],
+      },
+    )
+
+    const title = screen.getByText('Dimensions')
+    const description = screen.getByText('Set the dimensions for the layer.')
+
+    expect(title).toHaveAttribute('data-slot', 'popover-title')
+    expect(description).toHaveAttribute('data-slot', 'popover-description')
+    expect(title.parentElement).toHaveAttribute('data-slot', 'popover-header')
+  })
+
+  it('should link the content to its title and description', async () => {
+    const { container } = await render(
+      `<ui-popover-content>
+         <div ui-popover-header>
+           <h4 ui-popover-title>Dimensions</h4>
+           <p ui-popover-description>Set the dimensions for the layer.</p>
+         </div>
+       </ui-popover-content>`,
+      {
+        imports: [
+          UiPopoverContent,
+          UiPopoverHeader,
+          UiPopoverTitle,
+          UiPopoverDescription,
+        ],
+      },
+    )
+
+    const content = container.querySelector('[data-slot="popover-content"]') as HTMLElement
+    const title = screen.getByText('Dimensions')
+    const description = screen.getByText('Set the dimensions for the layer.')
+
+    expect(content.getAttribute('aria-labelledby')).toBe(title.getAttribute('id'))
+    expect(content.getAttribute('aria-describedby')).toBe(description.getAttribute('id'))
+  })
+
+  it('should omit aria-labelledby and aria-describedby when there is no title or description', async () => {
+    const { container } = await render(`<ui-popover-content>Plain content</ui-popover-content>`, {
+      imports: [UiPopoverContent],
+    })
+
+    const content = container.querySelector('[data-slot="popover-content"]') as HTMLElement
+    expect(content).not.toHaveAttribute('aria-labelledby')
+    expect(content).not.toHaveAttribute('aria-describedby')
+  })
+})
+
+@Component({
+  imports: [UiPopover, UiPopoverContent],
+  template: `
+    <button type="button" [uiPopover]="popoverContent" trigger="hover">Hover me</button>
+
+    <ng-template #popoverContent>
+      <ui-popover-content>
+        <div>Hover content</div>
+      </ui-popover-content>
+    </ng-template>
+  `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class HoverTestComponent {
+  readonly popoverContent = viewChild.required<TemplateRef<unknown>>('popoverContent')
+}
+
+describe('UiPopoverContent with hover trigger', () => {
+  let fixture: ComponentFixture<HoverTestComponent>
+  let buttonElement: DebugElement
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OverlayModule, HoverTestComponent],
+      providers: [
+        {
+          provide: EVENT_MANAGER_PLUGINS,
+          useClass: UiEventManagerPlugin,
+          multi: true,
+        },
+      ],
+    }).compileComponents()
+
+    fixture = TestBed.createComponent(HoverTestComponent)
+    buttonElement = fixture.debugElement.query(By.css('button'))
+    fixture.detectChanges()
+  })
+
+  it('should be configured with hover trigger', () => {
+    const directive = buttonElement.injector.get(UiPopover)
+    expect(directive.trigger()).toBe('hover')
+  })
+
+  afterEach(() => {
+    const overlayContainer = document.querySelector('.cdk-overlay-container')
+    if (overlayContainer) {
+      overlayContainer.innerHTML = ''
+    }
+  })
+})
+
+describe('UiPopover direction', () => {
+  const change = new Subject<'ltr' | 'rtl'>()
+  let direction: 'ltr' | 'rtl'
+  let fixture: ComponentFixture<TestComponent>
+
+  function setup(initial: 'ltr' | 'rtl', side: UiPopoverSide = 'bottom') {
+    direction = initial
+    TestBed.configureTestingModule({
+      imports: [OverlayModule, TestComponent],
+      providers: [
+        { provide: EVENT_MANAGER_PLUGINS, useClass: UiEventManagerPlugin, multi: true },
+        {
+          provide: Directionality,
+          useValue: {
+            get value() {
+              return direction
+            },
+            change,
+          },
+        },
+      ],
+    })
+    fixture = TestBed.createComponent(TestComponent)
+    fixture.componentInstance.side = side
+    fixture.detectChanges()
+  }
+
+  function open() {
+    fixture.debugElement.query(By.css('button')).nativeElement.click()
+    fixture.detectChanges()
+  }
+
+  function primaryPosition(): ConnectedPosition {
+    const directive = fixture.debugElement.query(By.directive(UiPopover)).injector.get(UiPopover)
+    return (directive as unknown as { getPositions(): ConnectedPosition[] }).getPositions()[0]
+  }
+
+  afterEach(() => {
+    fixture.destroy()
+    document.querySelector('.cdk-overlay-container')?.replaceChildren()
+  })
+
+  it('passes the trigger direction to the overlay', () => {
+    setup('rtl')
+    open()
+    expect(document.querySelector('.cdk-overlay-container [dir="rtl"]')).not.toBeNull()
+    expect(document.querySelector('.cdk-overlay-container [dir="ltr"]')).toBeNull()
+  })
+
+  it('keeps the overlay ltr when the trigger is ltr', () => {
+    setup('ltr')
+    open()
+    expect(document.querySelector('.cdk-overlay-container [dir="ltr"]')).not.toBeNull()
+  })
+
+  it('keeps a physical side on the left in RTL, with the gap pushing left', () => {
+    setup('rtl', 'left')
+    const primary = primaryPosition()
+    // In RTL the physical left is CDK `end`.
+    expect(primary.originX).toBe('end')
+    expect(primary.overlayX).toBe('start')
+    expect(primary.offsetX).toBe(-4)
+  })
+
+  it('places inline-start on the physical right in RTL', () => {
+    setup('rtl', 'inline-start')
+    const primary = primaryPosition()
+    expect(primary.originX).toBe('start')
+    expect(primary.offsetX).toBe(4)
+  })
+
+  it('closes an open panel when the direction changes', fakeAsync(() => {
+    setup('rtl')
+    open()
+    expect(queryPopover()).not.toBeNull()
+
+    direction = 'ltr'
+    change.next('ltr')
+    fixture.detectChanges()
+    tick(UI_POPOVER_ANIMATION_DURATION)
+    expect(queryPopover()).toBeNull()
+  }))
+})
+
+@Component({
+  imports: [UiPopover, UiPopoverContent],
+  template: `
+    <div #anchor id="anchor">Anchor</div>
+    <button type="button" [uiPopover]="popoverContent" [origin]="anchorRef">Trigger</button>
+    <ng-template #popoverContent>
+      <ui-popover-content><div id="test-content">Test content</div></ui-popover-content>
+    </ng-template>
+  `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class OriginTestComponent {
+  readonly anchor = viewChild.required<ElementRef<HTMLElement>>('anchor')
+  get anchorRef(): ElementRef<HTMLElement> {
+    return this.anchor()
+  }
+}
+
+describe('UiPopover with origin', () => {
+  let fixture: ComponentFixture<OriginTestComponent>
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [OverlayModule, OriginTestComponent],
+      providers: [{ provide: EVENT_MANAGER_PLUGINS, useClass: UiEventManagerPlugin, multi: true }],
+    })
+    fixture = TestBed.createComponent(OriginTestComponent)
+    fixture.detectChanges()
+  })
+
+  it('opens from the trigger, not from the anchor', () => {
+    fixture.nativeElement.querySelector('#anchor').click()
+    fixture.detectChanges()
+    expect(queryContent()).toBeFalsy()
+
+    fixture.nativeElement.querySelector('button').click()
+    fixture.detectChanges()
+    expect(queryContent()).toBeTruthy()
+  })
+})
+
+@Component({
+  imports: [UiPopover, UiPopoverContent],
+  template: `
+    <button type="button" [uiPopover]="popoverContent" hasPopup="menu">Trigger</button>
+    <ng-template #popoverContent>
+      <ui-popover-content><div role="menu">Items</div></ui-popover-content>
+    </ng-template>
+  `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class MenuPopupTestComponent {}
+
+describe('UiPopover with a menu', () => {
+  it('announces the kind of popup it opens through hasPopup', () => {
+    TestBed.configureTestingModule({
+      imports: [OverlayModule, MenuPopupTestComponent],
+      providers: [{ provide: EVENT_MANAGER_PLUGINS, useClass: UiEventManagerPlugin, multi: true }],
+    })
+    const fixture = TestBed.createComponent(MenuPopupTestComponent)
+    fixture.detectChanges()
+
+    const trigger = fixture.nativeElement.querySelector('button') as HTMLElement
+    expect(trigger).toHaveAttribute('aria-haspopup', 'menu')
+
+    trigger.click()
+    fixture.detectChanges()
+    expect(document.querySelector('[role="menu"]')).toBeTruthy()
+  })
+})

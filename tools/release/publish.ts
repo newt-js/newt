@@ -4,6 +4,7 @@ import { join }        from 'node:path'
 // --------------------------------------------------------
 import { PACKAGES }    from './packages'
 import { ROOT }        from './packages'
+import { packedFrom }  from './packages'
 import { publishedAt } from './packages'
 import { refuse }      from './packages'
 
@@ -33,14 +34,16 @@ for (const script of ['typecheck', 'test', 'lint', 'check-packs']) {
   if (skipped) refuse(`${skipped[1]} tests were skipped, and in CI every test runs: start the service they wait for, or set the variable they read`)
 }
 const tag = version.includes('-') ? ['--tag', 'next'] : []
-for (const [at, { name, folder }] of PACKAGES.entries()) {
+for (const [at, pack] of PACKAGES.entries()) {
+  const { name } = pack
   // A publish that stopped halfway is run again: the packages it published are left as they are.
   if (published[at]) {
     console.log(`${name}@${version} is published already`)
     continue
   }
   // The dry run packs alone: it needs no npm login.
-  if (publishing) await $`bun publish --access public --tolerate-republish ${tag}`.cwd(join(ROOT, folder))
-  else await $`bun pm pack --dry-run`.cwd(join(ROOT, folder))
+  const from = await packedFrom(pack)
+  if (publishing) await $`bun publish --access public --tolerate-republish ${tag}`.cwd(from)
+  else await $`bun pm pack --dry-run`.cwd(from)
 }
 console.log(publishing ? `Published ${version}` : `Dry run of ${version}: nothing was published. With --publish, it is.`)
