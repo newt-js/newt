@@ -184,6 +184,17 @@
         "rxjs": "^7.8.2",
         "tailwind-merge": "^3.4.0",
       },
+      "optionalPeers": [
+        "@angular/forms",
+        "@angular/router",
+        "@tanstack/angular-table",
+        "embla-carousel",
+        "embla-carousel-angular",
+        "embla-carousel-autoplay",
+        "embla-carousel-class-names",
+        "embla-carousel-wheel-gestures",
+        "ngx-sonner",
+      ],
     },
     "packages/ui-basecoat": {
       "name": "@newt-js/ui-basecoat",

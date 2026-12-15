@@ -8,6 +8,8 @@
 @layer theme {
   :root {
     --ui-radius: 0.625rem;
+    /* The page's radius, larger: a sidebar group sets it as its own `--ui-radius`, which cannot read itself. */
+    --ui-radius-xl: calc(var(--ui-radius) * 1.4);
     --ui-font-sans: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
     --ui-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
     --ui-font-heading: var(--ui-font-sans);
@@ -70,6 +72,11 @@
     --ui-sidebar-border: oklch(1 0 0 / 10%);
     --ui-sidebar-ring: oklch(0.556 0 0);
   }
+}
+
+/* Tailwind's spacing, written into the rules (`p-4`, `--spacing(4)`) and never declared on the page. */
+@theme inline reference {
+  --spacing: 0.25rem;
 }
 
 /* Tailwind's names for them: `bg-primary` reads `--ui-primary` itself. */

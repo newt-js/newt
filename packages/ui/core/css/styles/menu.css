@@ -1,10 +1,6 @@
 /*
- * The menu look, which is not part of any style.
- *
- * `menu-translucent` on <body> (or any ancestor) makes the popup surfaces that carry
- * `cn-menu-translucent` translucent. The inverted look needs the surface to read the
- * dark tokens, which is a `dark` class on the element itself: the host adds it to every
- * `.cn-menu-target` while `menu-inverted` is on.
+ * The translucent menu, which is no style's: `menu-translucent` on <body> (or any ancestor) makes the popups that carry
+ * `cn-menu-translucent` (dropdown, select, combobox) translucent.
  */
 .menu-translucent {
   .cn-menu-translucent {

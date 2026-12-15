@@ -6,6 +6,7 @@ import { describe }      from 'bun:test'
 import { expect }        from 'bun:test'
 import { test }          from 'bun:test'
 import { cp }            from 'node:fs/promises'
+import { mkdir }         from 'node:fs/promises'
 import { mkdtemp }       from 'node:fs/promises'
 import { rename }        from 'node:fs/promises'
 import { rm }            from 'node:fs/promises'
@@ -59,6 +60,10 @@ if (CHROMIUM === '') {
     beforeAll(async () => {
       work = await mkdtemp(join(tmpdir(), 'newt-ui-consumer-'))
       app = join(work, 'app')
+      // What the builds leave in a temporary folder (Node's compile cache…) is left in the work folder, removed with it.
+      const temporary = join(work, 'tmp')
+      await mkdir(temporary)
+      $.env({ ...process.env, TMPDIR: temporary })
       await timed('build and pack @newt-js/ui', async () => {
         await $`bun run build`.cwd(UI).quiet()
         await $`bun pm pack --destination ${work} --quiet`.cwd(join(UI, 'dist')).quiet()
@@ -90,6 +95,7 @@ if (CHROMIUM === '') {
         await server?.stop(true)
         console.log(`run in Chromium: ${Math.round(performance.now() - opened)} ms`)
       } finally {
+        $.env(process.env)
         await rm(work, { recursive: true, force: true })
       }
     }, 15_000)

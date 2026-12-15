@@ -5,6 +5,7 @@ import { rm }         from 'node:fs/promises'
 import { tmpdir }     from 'node:os'
 import { join }       from 'node:path'
 // --------------------------------------------------------
+import { STYLES }     from '../../packages/ui/build-styles'
 import { PACKAGES }   from './packages'
 import { ROOT }       from './packages'
 import { packedFrom } from './packages'
@@ -14,6 +15,12 @@ const TEST_ONLY = /\.test\.tsx?$|\/contract\/|\/fixtures[^/]*\/|\/database\/[^/]
 
 type Manifest = { dependencies?: Record<string, string>, devDependencies?: Record<string, string>, overrides?: Record<string, unknown> }
 
+/** @newt-js/ui ships one built sheet per style, which an app imports as `@newt-js/ui/styles/<style>.css`. */
+function shipsStyles(paths: string[]): void {
+  const missing = STYLES.filter(style => !paths.includes(`package/styles/${style}.css`))
+  if (missing.length > 0) throw new Error(`packages/ui ships no styles/${missing.join('.css, styles/')}.css`)
+}
+
 /** Every package, packed as npm would get it: `workspace:*` turned into its version. */
 async function packed(into: string): Promise<Record<string, string>> {
   const tarballs: Record<string, string> = {}
@@ -22,8 +29,10 @@ async function packed(into: string): Promise<Record<string, string>> {
     await $`bun pm pack --destination ${into} --quiet`.cwd(await packedFrom(pack))
     const [tarball] = await Array.fromAsync(new Bun.Glob(`${name.replace('@', '').replace('/', '-')}-[0-9]*.tgz`).scan({ cwd: into, absolute: true }))
     if (!tarball) throw new Error(`${folder} packed no tarball`)
-    const shipped = (await $`tar -tzf ${tarball}`.text()).split('\n').filter(path => TEST_ONLY.test(path))
+    const paths = (await $`tar -tzf ${tarball}`.text()).split('\n')
+    const shipped = paths.filter(path => TEST_ONLY.test(path))
     if (shipped.length > 0) throw new Error(`${folder} ships what only its tests use:\n${shipped.join('\n')}`)
+    if (name === '@newt-js/ui') shipsStyles(paths)
     tarballs[name] = `file:${tarball}`
   }
   return tarballs

@@ -29,8 +29,9 @@ const ANSWER_MS = 5_000
 type Message = { id?: number, method?: string, params?: Record<string, unknown>, sessionId?: string, result?: Record<string, unknown>, error?: { message: string } }
 
 /**
- * The Chromium at `path`, run headless with a profile of its own, removed as it closes: its DevTools on a port the
- * system gives it, which it says as it starts. Each tab is a target of the browser, driven over one WebSocket.
+ * The Chromium at `path`, run headless with a profile of its own, which holds its temporary files too and is removed as
+ * it closes: its DevTools on a port the system gives it, which it says as it starts. Each tab is a target of the
+ * browser, driven over one WebSocket.
  */
 export async function chromium(path: string): Promise<Chromium> {
   const profile = mkdtempSync(join(tmpdir(), 'chromium-'))
@@ -49,7 +50,7 @@ export async function chromium(path: string): Promise<Chromium> {
     '--remote-debugging-port=0',
     `--user-data-dir=${profile}`,
     'about:blank',
-  ], { stdout: 'ignore', stderr: 'pipe' })
+  ], { stdout: 'ignore', stderr: 'pipe', env: { ...process.env, TMPDIR: profile } })
   let browser: ReturnType<typeof started> | undefined
   // Gone with its profile, as it closes, or as it fails to start.
   const gone = async () => {

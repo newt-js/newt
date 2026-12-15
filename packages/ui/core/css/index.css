@@ -1,10 +1,12 @@
 /*
- * What every style is built on: Tailwind, with the classes the components use, and the theme. A style's sheet goes on
- * top, into the components layer, so a class given to a component, a utility, wins over its style.
+ * The base of every style: Tailwind's reset and the utilities the components use, then the theme. Each style's sheet
+ * is added on top, in the components layer, so a class given to a component, a utility, still wins over the style.
  *
- * The layers are Tailwind's, in Tailwind's order, so an app with Tailwind of its own shares them, and an app's CSS in
- * no layer always wins. Tailwind's theme is inline, written into the rules rather than shared, as variables, with an
- * app's own Tailwind: the `--ui-*` variables are what changes the components' look.
+ * Every rule but the last is in a layer, so the app's own CSS, in none, wins over them. Tailwind's theme is inline: its
+ * values are written into the rules, and only the `--ui-*` variables change how the components look.
+ *
+ * ng-icon colours its icons in a layer of its own, `ng-icon`, which it declares when its first icon shows: named first
+ * here, it comes before the others, so a `text-*` class on an icon wins over it.
  */
 
 @layer ng-icon, theme, base, components, utilities;

@@ -2014,7 +2014,7 @@
 }
 
 .cn-sidebar-header {
-  @apply flex flex-col gap-2 p-2 [--ui-radius:var(--radius-xl)];
+  @apply flex flex-col gap-2 p-2 [--ui-radius:var(--ui-radius-xl)];
 }
 
 .cn-sidebar-footer {
@@ -2026,7 +2026,7 @@
 }
 
 .cn-sidebar-content {
-  @apply flex min-h-0 flex-1 flex-col overflow-auto no-scrollbar gap-2 [--ui-radius:var(--radius-xl)];
+  @apply flex min-h-0 flex-1 flex-col overflow-auto no-scrollbar gap-2 [--ui-radius:var(--ui-radius-xl)];
 }
 
 .cn-sidebar-group {

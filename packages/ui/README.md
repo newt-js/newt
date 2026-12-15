@@ -11,8 +11,12 @@ One line, in the app's global styles, picks one of the eight styles (`nova`, `ve
 @import '@newt-js/ui/styles/nova.css';
 ```
 
-Its rules are in layers, Tailwind's, so the app's own CSS wins. The theme is in `--ui-*` variables, light on `:root`
-and dark under a `dark` class (on `<html>`, say):
+The sheet resets the page, as Tailwind's preflight does (margins, headings, lists, buttons), gives `<body>` the theme's
+background and text colour, and every element its border and outline colour. All of it is in layers, so the app's own
+CSS, in none, wins over it. One rule is in no layer: `ng-icon[class*='size-']`, so that a `size-*` class on an icon
+sizes it, which ng-icon's own unlayered width would otherwise prevent.
+
+The theme is in `--ui-*` variables, light on `:root` and dark under a `dark` class (on `<html>`, say):
 
 ```css
 :root {

@@ -30,7 +30,7 @@ describe('style sheets', async () => {
   const menu = await rules('menu.css')
 
   it.each(STYLES)('style-%s.css has a rule for each marker in use, and none other', async style => {
-    // The menu's markers are no style's: menu.css styles the translucent one, and the host gives the other `dark`.
+    // The menu's markers are no style's: menu.css styles the translucent one, and `cn-menu-target` has no rule.
     const expected = [...markers].filter(marker => !marker.startsWith('cn-menu-')).sort()
     expect([...(await rules(`style-${style}.css`))].sort()).toEqual(expected)
   })

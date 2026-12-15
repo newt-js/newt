@@ -24,6 +24,16 @@ function outermost(css: string): string[] {
   return heads
 }
 
+/**
+ * The custom properties the sheet declares page-wide: in a rule whose selector names no class, attribute or id, as
+ * `:root`, `*` or `html` (a keyframe's `from`, `to` and `50%` aside).
+ */
+function pageWide(css: string): string[] {
+  const rules = css.matchAll(/([^{}]*)\{([^{}]*)\}/g)
+  const global = [...rules].filter(([, selector]) => !/[.[#]|^\s*(from|to|[\d.]+%)\s*$/.test(selector!.split(/[;}]/).pop()!))
+  return [...new Set(global.flatMap(([, , body]) => [...body!.matchAll(/(?:^|;)\s*(--[\w-]+)\s*:/g)].map(([, name]) => name!)))]
+}
+
 describe('the built style sheets', async () => {
   const folder = await mkdtemp(join(tmpdir(), 'newt-ui-styles-'))
   await buildStyles(folder)
@@ -41,5 +51,13 @@ describe('the built style sheets', async () => {
   it.each(STYLES)('%s.css has every rule in a layer but ng-icon\'s size', async style => {
     const rules = outermost(await Bun.file(join(folder, `${style}.css`)).text()).filter(head => !/^@(layer|property|keyframes)\b/.test(head))
     expect(rules).toEqual(['ng-icon[class*=size-]'])
+  })
+
+  // Tailwind's `--tw-*` are its own utilities' state, set to `initial` on every element for the browsers without
+  // `@property`: an app's Tailwind declares the same ones.
+  it.each(STYLES)('%s.css declares no custom property on the page but the theme\'s `--ui-*` and Tailwind\'s `--tw-*`', async style => {
+    const names = pageWide(await Bun.file(join(folder, `${style}.css`)).text())
+    expect(names.filter(name => !/^--(ui|tw)-/.test(name))).toEqual([])
+    expect(names).toContain('--ui-primary')
   })
 })
