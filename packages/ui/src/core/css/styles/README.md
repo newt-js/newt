@@ -67,10 +67,10 @@ variable a preset's Heading font sets. A project without it keeps the inherited 
   turns them back into entries (`DIALOG_BACKDROP_CLASSES`, `ALERT_DIALOG_BACKDROP_CLASSES`, `SHEET_BACKDROP_CLASSES`,
   `DRAWER_BACKDROP_CLASSES`).
 - **Attributes.** The sheets are written for the attributes these components render, not for shadcn's Base UI ones:
-  `data-size` on the select trigger (`zSize`), `data-orientation` for `data-vertical:` / `data-horizontal:` (the
+  `data-size` on the select trigger (`size`), `data-orientation` for `data-vertical:` / `data-horizontal:` (the
   `data-vertical` variant reads `data-orientation`, on the slider thumb as everywhere else),
   `data-slot="radio-group-item"` / `checkbox` / `switch` plus `peer` on the host for the `peer-data-[slot=…]` label rules.
-- **`cn-label`.** The look of a form label (size, weight, case) lives in `cn-label`, which `z-field-label` carries next to
+- **`cn-label`.** The look of a form label (size, weight, case) lives in `cn-label`, which `ui-field-label` carries next to
   `cn-field-label` (layout, state, `leading-*`); nova leaves it empty, because nova's `cn-field-label` keeps the whole
   label look. Keep a `leading-*` out of `cn-label`: the one in `cn-field-label` must win.
 - **Drawer.** `cn-drawer` is the panel itself (shadcn's `cn-drawer-popup`): in maia, mira, luma and rhea it is the inset

@@ -1,13 +1,13 @@
-import { ZardMessageScrollerButtonComponent } from './message-scroller.component'
-import { ZardMessageScrollerComponent }       from './message-scroller.component'
-import { ZardMessageScrollerItemComponent }   from './message-scroller.component'
+import { UiMessageScroller }       from './message-scroller'
+import { UiMessageScrollerButton } from './message-scroller'
+import { UiMessageScrollerItem }   from './message-scroller'
 // --------------------------------------------------------
-export { ZardMessageScrollerButtonComponent } from './message-scroller.component'
-export { ZardMessageScrollerComponent }       from './message-scroller.component'
-export { ZardMessageScrollerItemComponent }   from './message-scroller.component'
+export { UiMessageScroller }       from './message-scroller'
+export { UiMessageScrollerButton } from './message-scroller'
+export { UiMessageScrollerItem }   from './message-scroller'
 
-export const ZardMessageScrollerImports = [
-  ZardMessageScrollerComponent,
-  ZardMessageScrollerItemComponent,
-  ZardMessageScrollerButtonComponent,
-] as const;
+export const UiMessageScrollerImports = [
+  UiMessageScroller,
+  UiMessageScrollerItem,
+  UiMessageScrollerButton,
+] as const

@@ -5,75 +5,53 @@ import type { PromiseData }   from 'ngx-sonner'
 import type { PromiseT }      from 'ngx-sonner'
 import { toast }              from 'ngx-sonner'
 
-/**
- * Type-safe Angular wrapper around the underlying `ngx-sonner` toast API.
- *
- * Use this service from any component / service to dispatch toasts
- * without coupling the consumer code to the third-party library.
- *
- * @example
- * private readonly sonner = inject(ZardSonnerService);
- *
- * this.sonner.success('Saved!');
- * this.sonner.error('Failed', { description: 'Try again later.' });
- * this.sonner.promise(savePromise, {
- *   loading: 'Saving...',
- *   success: 'Saved!',
- *   error: 'Failed.',
- * });
- */
+/** Shows toasts in `ui-sonner` without importing `ngx-sonner` where they are raised. */
 @Injectable({ providedIn: 'root' })
-export class ZardSonnerService {
-  /** Dispatch a default toast. Returns the toast id. */
+export class UiSonnerService {
+  /** Shows a default toast and returns its id. */
+
   show(message: string | Type<unknown>, options?: ExternalToast): string | number {
-    return toast(message, options);
+    return toast(message, options)
   }
 
-  /** Dispatch a success-styled toast (green). */
   success(message: string | Type<unknown>, options?: ExternalToast): string | number {
-    return toast.success(message, options);
+    return toast.success(message, options)
   }
 
-  /** Dispatch an error-styled toast (red). */
   error(message: string | Type<unknown>, options?: ExternalToast): string | number {
-    return toast.error(message, options);
+    return toast.error(message, options)
   }
 
-  /** Dispatch a warning-styled toast (yellow). */
   warning(message: string | Type<unknown>, options?: ExternalToast): string | number {
-    return toast.warning(message, options);
+    return toast.warning(message, options)
   }
 
-  /** Dispatch an info-styled toast (blue). */
   info(message: string | Type<unknown>, options?: ExternalToast): string | number {
-    return toast.info(message, options);
+    return toast.info(message, options)
   }
 
-  /** Dispatch a loading-styled toast (with spinner). */
+  /** A toast with a spinner. */
   loading(message: string | Type<unknown>, options?: ExternalToast): string | number {
-    return toast.loading(message, options);
+    return toast.loading(message, options)
   }
 
-  /** Dispatch a neutral message-styled toast. */
   message(message: string | Type<unknown>, options?: ExternalToast): string | number {
-    return toast.message(message, options);
+    return toast.message(message, options)
   }
 
-  /**
-   * Bind a toast lifecycle to a promise. The toast updates from `loading`
-   * to `success` / `error` based on the promise resolution.
-   */
+  /** A toast that goes from `loading` to `success` or `error` as the promise settles. */
   promise<T>(promise: PromiseT<T>, options?: PromiseData<T>): string | number | undefined {
-    return toast.promise(promise, options);
+    return toast.promise(promise, options)
   }
 
-  /** Dismiss a toast by id, or all toasts when no id is provided. */
+  /** Dismisses a toast by id, or every toast without one. */
   dismiss(id?: string | number): void {
-    toast.dismiss(id);
+    toast.dismiss(id)
   }
 
-  /** Dispatch a toast that renders a custom Angular component. */
+  /** A toast that renders the given component. */
+
   custom<T>(component: Type<T>, options?: ExternalToast): string | number {
-    return toast.custom(component, options);
+    return toast.custom(component, options)
   }
 }

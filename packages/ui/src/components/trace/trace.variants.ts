@@ -5,7 +5,7 @@ import { mergeClasses }      from '../../utils/merge-classes'
 
 /**
  * The list. Besides stacking its rows it styles any trigger or link that directly wraps a
- * `z-trace-line` (an `<a>`, a `<button>`...), so the line itself never has to know what it is wrapped in.
+ * `ui-trace-line` (an `<a>`, a `<button>`...), so the line itself never has to know what it is wrapped in.
  */
 export const traceVariants = cva(
   mergeClasses(
@@ -13,7 +13,7 @@ export const traceVariants = cva(
     '*:has-[>[data-slot=trace-line]]:flex *:has-[>[data-slot=trace-line]]:w-fit *:has-[>[data-slot=trace-line]]:max-w-full *:has-[>[data-slot=trace-line]]:min-w-0',
     '*:has-[>[data-slot=trace-line]]:text-start *:has-[>[data-slot=trace-line]]:outline-none',
   ),
-);
+)
 
 export const traceLineVariants = cva(
   mergeClasses(
@@ -22,7 +22,7 @@ export const traceLineVariants = cva(
   ),
   {
     variants: {
-      zStatus: {
+      status: {
         // `shimmer` comes from utilities.css; the title opts out with `motion-reduce:shimmer-none`.
         running: '*:data-[slot=trace-title]:shimmer',
         error: 'text-destructive in-[a:hover,button:hover]:text-destructive',
@@ -30,7 +30,7 @@ export const traceLineVariants = cva(
       },
     },
   },
-);
+)
 
 export const traceIconVariants = cva(
   mergeClasses(
@@ -38,20 +38,20 @@ export const traceIconVariants = cva(
     // A trailing icon (a chevron, an "opens in a new tab" arrow) tucks in toward the title.
     '[[data-slot=trace-title]~&]:-ms-1',
   ),
-);
+)
 
-export const traceTitleVariants = cva('min-w-0 truncate motion-reduce:shimmer-none');
+export const traceTitleVariants = cva('min-w-0 truncate motion-reduce:shimmer-none')
 
-export const traceDescriptionVariants = cva('shrink-0 text-muted-foreground tabular-nums');
+export const traceDescriptionVariants = cva('shrink-0 text-muted-foreground tabular-nums')
 
-export const traceCollapsibleVariants = cva('flex w-full min-w-0 flex-col');
+export const traceCollapsibleVariants = cva('flex w-full min-w-0 flex-col')
 
 export const traceCollapsibleTriggerVariants = cva(
   mergeClasses(
     'cn-trace-collapsible-trigger group/trace-collapsible-trigger flex w-fit max-w-full min-w-0 cursor-pointer items-center text-start text-muted-foreground transition-colors outline-none',
     'hover:text-foreground has-[[data-status=error]]:text-destructive',
   ),
-);
+)
 
 /** Turns the right-pointing chevron down when open, and mirrors it in RTL so it still points inline-end. */
 export const traceChevronVariants = cva(
@@ -59,10 +59,10 @@ export const traceChevronVariants = cva(
     'transition-transform rtl:-scale-x-100',
     'group-aria-expanded/trace-collapsible-trigger:rotate-90 rtl:group-aria-expanded/trace-collapsible-trigger:-rotate-90',
   ),
-);
+)
 
 export const traceCollapsibleContentVariants = cva(
   'cn-trace-collapsible-content min-w-0 wrap-break-word text-muted-foreground',
-);
+)
 
-export type ZardTraceStatusVariants = NonNullable<VariantProps<typeof traceLineVariants>['zStatus']>;
+export type UiTraceStatus = NonNullable<VariantProps<typeof traceLineVariants>['status']>

@@ -1,39 +1,35 @@
-import type { OverlayRef }                   from '@angular/cdk/overlay'
+import type { OverlayRef }        from '@angular/cdk/overlay'
 // --------------------------------------------------------
-import { ZardOverlayRefBase }                from '../../core'
-import type { ZardDialogContainerComponent } from './dialog-container.component'
-import type { ZardDialogOptions }            from './dialog-container.component'
-import { DIALOG_DURATION }                   from './dialog-panel.component'
+import { UiOverlayRefBase }       from '../../core'
+import type { UiDialogContainer } from './dialog-container'
+import type { UiDialogOptions }   from './dialog-container'
+import { DIALOG_DURATION }        from './dialog-panel'
 
 /**
- * Reference to a dialog opened via {@link ZardDialogService}.
- *
- * Exposes signals for reactive consumption (`isClosing`, `result`,
- * `componentInstance`) and methods for closing the dialog. The lifecycle itself
- * lives in {@link ZardOverlayRefBase}, shared with sheet, drawer and
- * alert-dialog, so Escape closes the topmost overlay of any kind.
+ * Reference to a dialog opened by {@link UiDialogService}. Its lifecycle is {@link UiOverlayRefBase}'s,
+ * shared with sheet, drawer and alert-dialog, so Escape closes only the topmost overlay.
  */
-export class ZardDialogRef<T = unknown, R = unknown, U = unknown> extends ZardOverlayRefBase<T, R> {
+export class UiDialogRef<T = unknown, R = unknown, U = unknown> extends UiOverlayRefBase<T, R> {
   constructor(
     overlayRef: OverlayRef | null,
-    private readonly config: ZardDialogOptions<T, U>,
-    private readonly containerInstance: ZardDialogContainerComponent<T, U> | null,
+    private readonly config: UiDialogOptions<T, U>,
+    private readonly containerInstance: UiDialogContainer<T, U> | null,
     platformId: object,
   ) {
-    super(overlayRef, config, platformId);
-    this.attach(this.containerInstance ? ZardDialogRef.outputsOf(this.containerInstance) : null);
+    super(overlayRef, config, platformId)
+    this.attach(this.containerInstance ? UiDialogRef.outputsOf(this.containerInstance) : null)
   }
 
   protected override get defaultDuration(): number {
-    return DIALOG_DURATION;
+    return DIALOG_DURATION
   }
 
   protected override playLeaveAnimation(): void {
-    this.containerInstance?.leave();
-    this.overlayRef?.detachBackdrop();
+    this.containerInstance?.leave()
+    this.overlayRef?.detachBackdrop()
   }
 
   protected override closesOnOutsidePointer(): boolean {
-    return this.config.zMaskClosable ?? true;
+    return this.config.maskClosable ?? true
   }
 }

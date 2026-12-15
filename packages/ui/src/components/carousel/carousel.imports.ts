@@ -1,9 +1,9 @@
-import { ZardCarouselContentComponent } from './carousel-content.component'
-import { ZardCarouselItemComponent }    from './carousel-item.component'
-import { ZardCarouselComponent }        from './carousel.component'
+import { UiCarousel }        from './carousel'
+import { UiCarouselContent } from './carousel-content'
+import { UiCarouselItem }    from './carousel-item'
 
-export const ZardCarouselImports = [
-  ZardCarouselComponent,
-  ZardCarouselContentComponent,
-  ZardCarouselItemComponent,
-] as const;
+export const UiCarouselImports = [
+  UiCarousel,
+  UiCarouselContent,
+  UiCarouselItem,
+] as const

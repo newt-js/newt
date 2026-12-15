@@ -1,13 +1,13 @@
-import { ZardSelectGroupComponent }     from './select-group.component'
-import { ZardSelectLabelComponent }     from './select-group.component'
-import { ZardSelectSeparatorComponent } from './select-group.component'
-import { ZardSelectItemComponent }      from './select-item.component'
-import { ZardSelectComponent }          from './select.component'
+import { UiSelect }          from './select'
+import { UiSelectGroup }     from './select-group'
+import { UiSelectLabel }     from './select-group'
+import { UiSelectSeparator } from './select-group'
+import { UiSelectItem }      from './select-item'
 
-export const ZardSelectImports = [
-  ZardSelectComponent,
-  ZardSelectGroupComponent,
-  ZardSelectItemComponent,
-  ZardSelectLabelComponent,
-  ZardSelectSeparatorComponent,
-] as const;
+export const UiSelectImports = [
+  UiSelect,
+  UiSelectGroup,
+  UiSelectItem,
+  UiSelectLabel,
+  UiSelectSeparator,
+] as const

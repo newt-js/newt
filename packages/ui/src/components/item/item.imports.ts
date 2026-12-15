@@ -1,34 +1,34 @@
-import { ZardItemActionsComponent }     from './item.component'
-import { ZardItemComponent }            from './item.component'
-import { ZardItemContentComponent }     from './item.component'
-import { ZardItemDescriptionComponent } from './item.component'
-import { ZardItemFooterComponent }      from './item.component'
-import { ZardItemGroupComponent }       from './item.component'
-import { ZardItemHeaderComponent }      from './item.component'
-import { ZardItemMediaComponent }       from './item.component'
-import { ZardItemSeparatorComponent }   from './item.component'
-import { ZardItemTitleComponent }       from './item.component'
+import { UiItem }            from './item'
+import { UiItemActions }     from './item'
+import { UiItemContent }     from './item'
+import { UiItemDescription } from './item'
+import { UiItemFooter }      from './item'
+import { UiItemGroup }       from './item'
+import { UiItemHeader }      from './item'
+import { UiItemMedia }       from './item'
+import { UiItemSeparator }   from './item'
+import { UiItemTitle }       from './item'
 // --------------------------------------------------------
-export { ZardItemActionsComponent }     from './item.component'
-export { ZardItemComponent }            from './item.component'
-export { ZardItemContentComponent }     from './item.component'
-export { ZardItemDescriptionComponent } from './item.component'
-export { ZardItemFooterComponent }      from './item.component'
-export { ZardItemGroupComponent }       from './item.component'
-export { ZardItemHeaderComponent }      from './item.component'
-export { ZardItemMediaComponent }       from './item.component'
-export { ZardItemSeparatorComponent }   from './item.component'
-export { ZardItemTitleComponent }       from './item.component'
+export { UiItem }            from './item'
+export { UiItemActions }     from './item'
+export { UiItemContent }     from './item'
+export { UiItemDescription } from './item'
+export { UiItemFooter }      from './item'
+export { UiItemGroup }       from './item'
+export { UiItemHeader }      from './item'
+export { UiItemMedia }       from './item'
+export { UiItemSeparator }   from './item'
+export { UiItemTitle }       from './item'
 
-export const ZardItemImports = [
-  ZardItemGroupComponent,
-  ZardItemSeparatorComponent,
-  ZardItemComponent,
-  ZardItemMediaComponent,
-  ZardItemContentComponent,
-  ZardItemTitleComponent,
-  ZardItemDescriptionComponent,
-  ZardItemActionsComponent,
-  ZardItemHeaderComponent,
-  ZardItemFooterComponent,
-] as const;
+export const UiItemImports = [
+  UiItemGroup,
+  UiItemSeparator,
+  UiItem,
+  UiItemMedia,
+  UiItemContent,
+  UiItemTitle,
+  UiItemDescription,
+  UiItemActions,
+  UiItemHeader,
+  UiItemFooter,
+] as const

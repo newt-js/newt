@@ -1,17 +1,17 @@
-import { ZardCardActionComponent }      from './card.component'
-import { ZardCardComponent }            from './card.component'
-import { ZardCardContentComponent }     from './card.component'
-import { ZardCardDescriptionComponent } from './card.component'
-import { ZardCardFooterComponent }      from './card.component'
-import { ZardCardHeaderComponent }      from './card.component'
-import { ZardCardTitleComponent }       from './card.component'
+import { UiCard }            from './card'
+import { UiCardAction }      from './card'
+import { UiCardContent }     from './card'
+import { UiCardDescription } from './card'
+import { UiCardFooter }      from './card'
+import { UiCardHeader }      from './card'
+import { UiCardTitle }       from './card'
 
-export const ZardCardImports = [
-  ZardCardComponent,
-  ZardCardHeaderComponent,
-  ZardCardTitleComponent,
-  ZardCardDescriptionComponent,
-  ZardCardActionComponent,
-  ZardCardContentComponent,
-  ZardCardFooterComponent,
-] as const;
+export const UiCardImports = [
+  UiCard,
+  UiCardHeader,
+  UiCardTitle,
+  UiCardDescription,
+  UiCardAction,
+  UiCardContent,
+  UiCardFooter,
+] as const

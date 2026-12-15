@@ -1,7 +1,7 @@
-import { ZardRadioComponent }      from './radio-group.component'
-import { ZardRadioGroupComponent } from './radio-group.component'
+import { UiRadio }      from './radio-group'
+import { UiRadioGroup } from './radio-group'
 // --------------------------------------------------------
-export { ZardRadioComponent }      from './radio-group.component'
-export { ZardRadioGroupComponent } from './radio-group.component'
+export { UiRadio }      from './radio-group'
+export { UiRadioGroup } from './radio-group'
 
-export const ZardRadioGroupImports = [ZardRadioGroupComponent, ZardRadioComponent] as const;
+export const UiRadioGroupImports = [UiRadioGroup, UiRadio] as const

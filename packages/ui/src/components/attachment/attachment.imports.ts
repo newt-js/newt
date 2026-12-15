@@ -1,21 +1,21 @@
-import { ZardAttachmentActionComponent }      from './attachment.component'
-import { ZardAttachmentActionsComponent }     from './attachment.component'
-import { ZardAttachmentComponent }            from './attachment.component'
-import { ZardAttachmentContentComponent }     from './attachment.component'
-import { ZardAttachmentDescriptionComponent } from './attachment.component'
-import { ZardAttachmentGroupComponent }       from './attachment.component'
-import { ZardAttachmentMediaComponent }       from './attachment.component'
-import { ZardAttachmentTitleComponent }       from './attachment.component'
-import { ZardAttachmentTriggerDirective }     from './attachment.component'
+import { UiAttachment }            from './attachment'
+import { UiAttachmentAction }      from './attachment'
+import { UiAttachmentActions }     from './attachment'
+import { UiAttachmentContent }     from './attachment'
+import { UiAttachmentDescription } from './attachment'
+import { UiAttachmentGroup }       from './attachment'
+import { UiAttachmentMedia }       from './attachment'
+import { UiAttachmentTitle }       from './attachment'
+import { UiAttachmentTrigger }     from './attachment'
 
-export const ZardAttachmentImports = [
-  ZardAttachmentComponent,
-  ZardAttachmentMediaComponent,
-  ZardAttachmentContentComponent,
-  ZardAttachmentTitleComponent,
-  ZardAttachmentDescriptionComponent,
-  ZardAttachmentActionsComponent,
-  ZardAttachmentActionComponent,
-  ZardAttachmentTriggerDirective,
-  ZardAttachmentGroupComponent,
-] as const;
+export const UiAttachmentImports = [
+  UiAttachment,
+  UiAttachmentMedia,
+  UiAttachmentContent,
+  UiAttachmentTitle,
+  UiAttachmentDescription,
+  UiAttachmentActions,
+  UiAttachmentAction,
+  UiAttachmentTrigger,
+  UiAttachmentGroup,
+] as const

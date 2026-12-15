@@ -5,77 +5,77 @@ import { signal }                  from '@angular/core'
 // --------------------------------------------------------
 import { DEFAULT_CALENDAR_I18N }   from '../../core/i18n'
 import { DEFAULT_CALENDAR_LABELS } from '../../core/i18n'
-import type { ZardCalendarI18n }   from '../../core/i18n'
-import type { ZardCalendarLabels } from '../../core/i18n'
-import type { ZardDayOfWeek }      from '../../core/i18n'
-import { ZardI18nService }         from '../../core/i18n'
+import type { UiCalendarI18n }     from '../../core/i18n'
+import type { UiCalendarLabels }   from '../../core/i18n'
+import type { UiDayOfWeek }        from '../../core/i18n'
+import { UiI18nService }           from '../../core/i18n'
 import { getPresetLocale }         from '../../core/i18n'
 import { makeSafeDate }            from './calendar.utils'
 
 @Injectable({
   providedIn: 'root',
 })
-export class ZardCalendarI18nService {
-  private readonly i18n = inject(ZardI18nService);
+export class UiCalendarI18nService {
+  private readonly i18n = inject(UiI18nService)
 
-  private readonly globalCalendarData = this.i18n.getLocaleData<ZardCalendarI18n>('calendar', DEFAULT_CALENDAR_I18N);
+  private readonly globalCalendarData = this.i18n.getLocaleData<UiCalendarI18n>('calendar', DEFAULT_CALENDAR_I18N)
 
-  /** Per-calendar locale (`zLocale`). When set it wins over the application-wide ZardI18nService locale. */
-  readonly localeOverride = signal<string | null>(null);
+  /** The calendar's own `locale`; when set it wins over UiI18nService's. */
+  readonly localeOverride = signal<string | null>(null)
 
-  readonly locale = computed(() => this.localeOverride() || this.i18n.locale());
+  readonly locale = computed(() => this.localeOverride() || this.i18n.locale())
 
-  private readonly calendarData = computed<ZardCalendarI18n>(() => {
-    const override = this.localeOverride();
+  private readonly calendarData = computed<UiCalendarI18n>(() => {
+    const override = this.localeOverride()
     if (!override) {
-      return this.globalCalendarData();
+      return this.globalCalendarData()
     }
-    return getPresetLocale(override)?.calendar ?? DEFAULT_CALENDAR_I18N;
-  });
+    return getPresetLocale(override)?.calendar ?? DEFAULT_CALENDAR_I18N
+  })
 
-  readonly weekStartsOn = computed<ZardDayOfWeek>(() => {
-    const data = this.calendarData();
-    return data?.weekStartsOn ?? DEFAULT_CALENDAR_I18N.weekStartsOn ?? 0;
-  });
+  readonly weekStartsOn = computed<UiDayOfWeek>(() => {
+    const data = this.calendarData()
+    return data?.weekStartsOn ?? DEFAULT_CALENDAR_I18N.weekStartsOn ?? 0
+  })
 
-  readonly labels = computed<ZardCalendarLabels>(() => {
-    const data = this.calendarData();
+  readonly labels = computed<UiCalendarLabels>(() => {
+    const data = this.calendarData()
     return {
       ...DEFAULT_CALENDAR_LABELS,
       ...(data?.labels ?? {}),
-    };
-  });
+    }
+  })
 
-  readonly shortMonths = computed(() => this.getMonthNames('short'));
-  readonly longMonths = computed(() => this.getMonthNames('long'));
-  readonly weekdays = computed(() => this.getWeekdayNames());
+  readonly shortMonths = computed(() => this.getMonthNames('short'))
+  readonly longMonths = computed(() => this.getMonthNames('long'))
+  readonly weekdays = computed(() => this.getWeekdayNames())
 
   getMonthNames(format: 'short' | 'long' = 'short', locale: string = this.locale()): string[] {
-    const formatter = new Intl.DateTimeFormat(locale, { month: format });
+    const formatter = new Intl.DateTimeFormat(locale, { month: format })
     return Array.from({ length: 12 }, (_, i) => {
-      const date = makeSafeDate(2024, i, 1);
-      return formatter.format(date);
-    });
+      const date = makeSafeDate(2024, i, 1)
+      return formatter.format(date)
+    })
   }
 
   getWeekdayNames(
     format: 'short' | 'narrow' | 'long' = 'short',
-    weekStartsOn: ZardDayOfWeek = this.weekStartsOn(),
+    weekStartsOn: UiDayOfWeek = this.weekStartsOn(),
     locale: string = this.locale(),
   ): string[] {
-    const formatter = new Intl.DateTimeFormat(locale, { weekday: format });
+    const formatter = new Intl.DateTimeFormat(locale, { weekday: format })
     return Array.from({ length: 7 }, (_, i) => {
-      const dayIndex = (weekStartsOn + i) % 7;
-      const date = makeSafeDate(2024, 0, 7 + dayIndex);
-      return formatter.format(date).replace(/\.$/, '');
-    });
+      const dayIndex = (weekStartsOn + i) % 7
+      const date = makeSafeDate(2024, 0, 7 + dayIndex)
+      return formatter.format(date).replace(/\.$/, '')
+    })
   }
 
-  getWeekStartsOn(): ZardDayOfWeek {
-    return this.weekStartsOn();
+  getWeekStartsOn(): UiDayOfWeek {
+    return this.weekStartsOn()
   }
 
-  getLabels(): ZardCalendarLabels {
-    return this.labels();
+  getLabels(): UiCalendarLabels {
+    return this.labels()
   }
 }

@@ -1,15 +1,15 @@
-import { ZardBreadcrumbComponent }          from './breadcrumb.component'
-import { ZardBreadcrumbEllipsisComponent }  from './breadcrumb.component'
-import { ZardBreadcrumbItemComponent }      from './breadcrumb.component'
-import { ZardBreadcrumbLinkComponent }      from './breadcrumb.component'
-import { ZardBreadcrumbPageComponent }      from './breadcrumb.component'
-import { ZardBreadcrumbSeparatorComponent } from './breadcrumb.component'
+import { UiBreadcrumb }          from './breadcrumb'
+import { UiBreadcrumbEllipsis }  from './breadcrumb'
+import { UiBreadcrumbItem }      from './breadcrumb'
+import { UiBreadcrumbLink }      from './breadcrumb'
+import { UiBreadcrumbPage }      from './breadcrumb'
+import { UiBreadcrumbSeparator } from './breadcrumb'
 
-export const ZardBreadcrumbImports = [
-  ZardBreadcrumbComponent,
-  ZardBreadcrumbItemComponent,
-  ZardBreadcrumbLinkComponent,
-  ZardBreadcrumbPageComponent,
-  ZardBreadcrumbSeparatorComponent,
-  ZardBreadcrumbEllipsisComponent,
-] as const;
+export const UiBreadcrumbImports = [
+  UiBreadcrumb,
+  UiBreadcrumbItem,
+  UiBreadcrumbLink,
+  UiBreadcrumbPage,
+  UiBreadcrumbSeparator,
+  UiBreadcrumbEllipsis,
+] as const

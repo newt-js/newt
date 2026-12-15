@@ -1,215 +1,212 @@
-import { PLATFORM_ID }  from '@angular/core'
-import { TestBed }      from '@angular/core/testing'
+import { PLATFORM_ID } from '@angular/core'
+import { TestBed }     from '@angular/core/testing'
 // --------------------------------------------------------
-import { EDarkModes }   from './dark-mode'
-import { ZardDarkMode } from './dark-mode'
+import { EDarkModes }  from './dark-mode'
+import { UiDarkMode }  from './dark-mode'
 
-describe('ZardDarkMode - System Appearance Change Detection', () => {
-  let darkModeService: ZardDarkMode;
-  let mockMatchMedia: jest.Mock;
+describe('UiDarkMode - System Appearance Change Detection', () => {
+  let darkModeService: UiDarkMode
+  let mockMatchMedia: jest.Mock
   let mockMediaQueryList: {
-    matches: boolean;
-    addEventListener: jest.Mock;
-    removeEventListener: jest.Mock;
-  };
+    matches: boolean
+    addEventListener: jest.Mock
+    removeEventListener: jest.Mock
+  }
 
-  const { matchMedia, localStorage } = Object.getOwnPropertyDescriptors(window);
+  const { matchMedia, localStorage } = Object.getOwnPropertyDescriptors(window)
 
   beforeEach(() => {
-    // Mock matchMedia and localStorage
     mockMediaQueryList = {
       matches: false,
       addEventListener: jest.fn(),
       removeEventListener: jest.fn(),
-    };
+    }
 
-    mockMatchMedia = jest.fn().mockReturnValue(mockMediaQueryList);
+    mockMatchMedia = jest.fn().mockReturnValue(mockMediaQueryList)
 
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       value: mockMatchMedia,
-    });
+    })
 
-    // Mock localStorage
     const localStorageMock = (() => {
-      let store: Record<string, string> = {};
+      let store: Record<string, string> = {}
 
       return {
         getItem: (key: string) => store[key] || null,
         setItem: (key: string, value: string) => {
-          store[key] = value.toString();
+          store[key] = value.toString()
         },
         removeItem: (key: string) => {
-          delete store[key];
+          delete store[key]
         },
         clear: () => {
-          store = {};
+          store = {}
         },
-      };
-    })();
+      }
+    })()
 
     Object.defineProperty(window, 'localStorage', {
       value: localStorageMock,
-    });
+    })
 
     TestBed.configureTestingModule({
-      providers: [ZardDarkMode],
-    });
+      providers: [UiDarkMode],
+    })
 
-    darkModeService = TestBed.inject(ZardDarkMode);
-    darkModeService.init();
-    TestBed.tick();
-  });
+    darkModeService = TestBed.inject(UiDarkMode)
+    darkModeService.init()
+    TestBed.tick()
+  })
 
   afterEach(() => {
-    jest.clearAllMocks();
-    Object.defineProperties(window, { matchMedia: matchMedia!, localStorage: localStorage! });
-  });
+    jest.clearAllMocks()
+    Object.defineProperties(window, { matchMedia: matchMedia!, localStorage: localStorage! })
+  })
 
   it('initializes dark mode query on service creation', () => {
-    expect(mockMatchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)');
-    expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT);
-  });
+    expect(mockMatchMedia).toHaveBeenCalledWith('(prefers-color-scheme: dark)')
+    expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT)
+  })
 
   it('starts listening for system changes when theme set to SYSTEM', () => {
-    darkModeService.toggleTheme(EDarkModes.SYSTEM);
-    TestBed.tick();
+    darkModeService.toggleTheme(EDarkModes.SYSTEM)
+    TestBed.tick()
 
-    expect(mockMediaQueryList.addEventListener).toHaveBeenCalledWith('change', expect.any(Function));
-  });
+    expect(mockMediaQueryList.addEventListener).toHaveBeenCalledWith('change', expect.any(Function))
+  })
 
   it('stops listening for system changes when theme changed from SYSTEM', () => {
-    darkModeService.toggleTheme(EDarkModes.SYSTEM);
-    TestBed.tick();
-    mockMediaQueryList.addEventListener.mockClear();
+    darkModeService.toggleTheme(EDarkModes.SYSTEM)
+    TestBed.tick()
+    mockMediaQueryList.addEventListener.mockClear()
 
-    darkModeService.toggleTheme(EDarkModes.LIGHT);
-    TestBed.tick();
+    darkModeService.toggleTheme(EDarkModes.LIGHT)
+    TestBed.tick()
 
-    expect(mockMediaQueryList.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function));
-    expect(mockMediaQueryList.addEventListener).not.toHaveBeenCalled();
-  });
+    expect(mockMediaQueryList.removeEventListener).toHaveBeenCalledWith('change', expect.any(Function))
+    expect(mockMediaQueryList.addEventListener).not.toHaveBeenCalled()
+  })
 
   it('updates theme when system preference changes to dark mode', () => {
-    darkModeService.toggleTheme(EDarkModes.SYSTEM);
-    TestBed.tick();
+    darkModeService.toggleTheme(EDarkModes.SYSTEM)
+    TestBed.tick()
 
-    const callback = mockMediaQueryList.addEventListener.mock.calls.find(call => call[0] === 'change')?.[1];
+    const callback = mockMediaQueryList.addEventListener.mock.calls.find(call => call[0] === 'change')?.[1]
 
-    expect(callback).toBeDefined();
+    expect(callback).toBeDefined()
 
-    mockMediaQueryList.matches = true;
-    callback({ matches: true });
+    mockMediaQueryList.matches = true
+    callback({ matches: true })
 
-    expect(darkModeService.themeMode()).toBe(EDarkModes.DARK);
-  });
+    expect(darkModeService.themeMode()).toBe(EDarkModes.DARK)
+  })
 
   it('initializes with system dark theme when no stored theme exists', () => {
-    TestBed.resetTestingModule();
-    mockMediaQueryList.matches = true;
+    TestBed.resetTestingModule()
+    mockMediaQueryList.matches = true
 
-    mockMediaQueryList.addEventListener.mockClear();
+    mockMediaQueryList.addEventListener.mockClear()
 
     TestBed.configureTestingModule({
-      providers: [ZardDarkMode],
-    });
+      providers: [UiDarkMode],
+    })
 
-    const newService = TestBed.inject(ZardDarkMode);
-    newService.init();
-    TestBed.tick();
+    const newService = TestBed.inject(UiDarkMode)
+    newService.init()
+    TestBed.tick()
 
-    expect(newService.themeMode()).toBe(EDarkModes.DARK);
-  });
+    expect(newService.themeMode()).toBe(EDarkModes.DARK)
+  })
 
   it('listens for system appearance changes from init when default is SYSTEM', () => {
-    TestBed.resetTestingModule();
+    TestBed.resetTestingModule()
     TestBed.configureTestingModule({
-      providers: [ZardDarkMode],
-    });
+      providers: [UiDarkMode],
+    })
 
-    mockMediaQueryList.matches = false;
-    mockMediaQueryList.addEventListener.mockClear();
+    mockMediaQueryList.matches = false
+    mockMediaQueryList.addEventListener.mockClear()
 
-    const newService = TestBed.inject(ZardDarkMode);
-    newService.init();
-    TestBed.tick();
+    const newService = TestBed.inject(UiDarkMode)
+    newService.init()
+    TestBed.tick()
 
-    expect(newService.themeMode()).toBe(EDarkModes.LIGHT);
-    expect(mockMediaQueryList.addEventListener).toHaveBeenCalled();
-  });
+    expect(newService.themeMode()).toBe(EDarkModes.LIGHT)
+    expect(mockMediaQueryList.addEventListener).toHaveBeenCalled()
+  })
 
   it('degrades gracefully in server-side rendering environments', () => {
-    TestBed.resetTestingModule();
+    TestBed.resetTestingModule()
 
-    // Clear mock call counts before configuring the server environment
-    mockMatchMedia.mockClear();
+    mockMatchMedia.mockClear()
 
     TestBed.configureTestingModule({
-      providers: [ZardDarkMode, { provide: PLATFORM_ID, useValue: {} }],
-    });
+      providers: [UiDarkMode, { provide: PLATFORM_ID, useValue: {} }],
+    })
 
-    const service = TestBed.inject(ZardDarkMode);
-    service.init();
+    const service = TestBed.inject(UiDarkMode)
+    service.init()
 
-    expect(mockMatchMedia).not.toHaveBeenCalled();
+    expect(mockMatchMedia).not.toHaveBeenCalled()
 
-    expect(() => service.toggleTheme()).not.toThrow();
-    expect(() => service.toggleTheme(EDarkModes.DARK)).not.toThrow();
-    expect(() => service.toggleTheme(EDarkModes.LIGHT)).not.toThrow();
-    expect(() => service.toggleTheme(EDarkModes.SYSTEM)).not.toThrow();
-  });
+    expect(() => service.toggleTheme()).not.toThrow()
+    expect(() => service.toggleTheme(EDarkModes.DARK)).not.toThrow()
+    expect(() => service.toggleTheme(EDarkModes.LIGHT)).not.toThrow()
+    expect(() => service.toggleTheme(EDarkModes.SYSTEM)).not.toThrow()
+  })
 
   describe('toggleTheme', () => {
     it('toggles between light and dark modes', () => {
-      darkModeService.toggleTheme(EDarkModes.LIGHT);
-      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT);
+      darkModeService.toggleTheme(EDarkModes.LIGHT)
+      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT)
 
-      darkModeService.toggleTheme();
-      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK);
+      darkModeService.toggleTheme()
+      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK)
 
-      darkModeService.toggleTheme();
-      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT);
-    });
+      darkModeService.toggleTheme()
+      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT)
+    })
 
     it('toggles from system dark to light mode', () => {
-      mockMediaQueryList.matches = true;
+      mockMediaQueryList.matches = true
 
-      darkModeService.toggleTheme(EDarkModes.SYSTEM);
-      TestBed.tick();
-      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK);
+      darkModeService.toggleTheme(EDarkModes.SYSTEM)
+      TestBed.tick()
+      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK)
 
-      darkModeService.toggleTheme();
-      TestBed.tick();
-      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT);
-      expect(mockMediaQueryList.removeEventListener).toHaveBeenCalled();
-    });
+      darkModeService.toggleTheme()
+      TestBed.tick()
+      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT)
+      expect(mockMediaQueryList.removeEventListener).toHaveBeenCalled()
+    })
 
     it('toggles from system light to dark mode', () => {
-      mockMediaQueryList.matches = false;
+      mockMediaQueryList.matches = false
 
-      darkModeService.toggleTheme(EDarkModes.SYSTEM);
-      TestBed.tick();
-      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT);
+      darkModeService.toggleTheme(EDarkModes.SYSTEM)
+      TestBed.tick()
+      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT)
 
-      darkModeService.toggleTheme();
-      TestBed.tick();
-      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK);
-      expect(mockMediaQueryList.removeEventListener).toHaveBeenCalled();
-    });
+      darkModeService.toggleTheme()
+      TestBed.tick()
+      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK)
+      expect(mockMediaQueryList.removeEventListener).toHaveBeenCalled()
+    })
 
     it('sets specific theme mode when targetMode provided', () => {
-      darkModeService.toggleTheme(EDarkModes.LIGHT);
-      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT);
+      darkModeService.toggleTheme(EDarkModes.LIGHT)
+      expect(darkModeService.themeMode()).toBe(EDarkModes.LIGHT)
 
-      darkModeService.toggleTheme(EDarkModes.DARK);
-      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK);
+      darkModeService.toggleTheme(EDarkModes.DARK)
+      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK)
 
-      mockMediaQueryList.matches = true;
+      mockMediaQueryList.matches = true
 
-      darkModeService.toggleTheme(EDarkModes.SYSTEM);
-      TestBed.tick();
-      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK);
-      expect(mockMediaQueryList.addEventListener).toHaveBeenCalled();
-    });
-  });
-});
+      darkModeService.toggleTheme(EDarkModes.SYSTEM)
+      TestBed.tick()
+      expect(darkModeService.themeMode()).toBe(EDarkModes.DARK)
+      expect(mockMediaQueryList.addEventListener).toHaveBeenCalled()
+    })
+  })
+})

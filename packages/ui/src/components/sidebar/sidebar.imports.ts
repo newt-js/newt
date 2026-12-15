@@ -1,49 +1,49 @@
-import { ZardSidebarMenuActionComponent }    from './sidebar-menu.component'
-import { ZardSidebarMenuBadgeComponent }     from './sidebar-menu.component'
-import { ZardSidebarMenuButtonComponent }    from './sidebar-menu.component'
-import { ZardSidebarMenuComponent }          from './sidebar-menu.component'
-import { ZardSidebarMenuItemComponent }      from './sidebar-menu.component'
-import { ZardSidebarMenuSkeletonComponent }  from './sidebar-menu.component'
-import { ZardSidebarMenuSubButtonComponent } from './sidebar-menu.component'
-import { ZardSidebarMenuSubComponent }       from './sidebar-menu.component'
-import { ZardSidebarMenuSubItemComponent }   from './sidebar-menu.component'
-import { ZardSidebarContentComponent }       from './sidebar-primitives.component'
-import { ZardSidebarFooterComponent }        from './sidebar-primitives.component'
-import { ZardSidebarGroupActionComponent }   from './sidebar-primitives.component'
-import { ZardSidebarGroupComponent }         from './sidebar-primitives.component'
-import { ZardSidebarGroupContentComponent }  from './sidebar-primitives.component'
-import { ZardSidebarGroupLabelComponent }    from './sidebar-primitives.component'
-import { ZardSidebarHeaderComponent }        from './sidebar-primitives.component'
-import { ZardSidebarInputDirective }         from './sidebar-primitives.component'
-import { ZardSidebarSeparatorComponent }     from './sidebar-primitives.component'
-import { ZardSidebarComponent }              from './sidebar.component'
-import { ZardSidebarInsetComponent }         from './sidebar.component'
-import { ZardSidebarProviderComponent }      from './sidebar.component'
-import { ZardSidebarRailComponent }          from './sidebar.component'
-import { ZardSidebarTriggerComponent }       from './sidebar.component'
+import { UiSidebar }              from './sidebar'
+import { UiSidebarInset }         from './sidebar'
+import { UiSidebarProvider }      from './sidebar'
+import { UiSidebarRail }          from './sidebar'
+import { UiSidebarTrigger }       from './sidebar'
+import { UiSidebarMenu }          from './sidebar-menu'
+import { UiSidebarMenuAction }    from './sidebar-menu'
+import { UiSidebarMenuBadge }     from './sidebar-menu'
+import { UiSidebarMenuButton }    from './sidebar-menu'
+import { UiSidebarMenuItem }      from './sidebar-menu'
+import { UiSidebarMenuSkeleton }  from './sidebar-menu'
+import { UiSidebarMenuSub }       from './sidebar-menu'
+import { UiSidebarMenuSubButton } from './sidebar-menu'
+import { UiSidebarMenuSubItem }   from './sidebar-menu'
+import { UiSidebarContent }       from './sidebar-primitives'
+import { UiSidebarFooter }        from './sidebar-primitives'
+import { UiSidebarGroup }         from './sidebar-primitives'
+import { UiSidebarGroupAction }   from './sidebar-primitives'
+import { UiSidebarGroupContent }  from './sidebar-primitives'
+import { UiSidebarGroupLabel }    from './sidebar-primitives'
+import { UiSidebarHeader }        from './sidebar-primitives'
+import { UiSidebarInput }         from './sidebar-primitives'
+import { UiSidebarSeparator }     from './sidebar-primitives'
 
-export const ZardSidebarImports = [
-  ZardSidebarProviderComponent,
-  ZardSidebarComponent,
-  ZardSidebarTriggerComponent,
-  ZardSidebarRailComponent,
-  ZardSidebarInsetComponent,
-  ZardSidebarInputDirective,
-  ZardSidebarHeaderComponent,
-  ZardSidebarFooterComponent,
-  ZardSidebarSeparatorComponent,
-  ZardSidebarContentComponent,
-  ZardSidebarGroupComponent,
-  ZardSidebarGroupLabelComponent,
-  ZardSidebarGroupActionComponent,
-  ZardSidebarGroupContentComponent,
-  ZardSidebarMenuComponent,
-  ZardSidebarMenuItemComponent,
-  ZardSidebarMenuButtonComponent,
-  ZardSidebarMenuActionComponent,
-  ZardSidebarMenuBadgeComponent,
-  ZardSidebarMenuSkeletonComponent,
-  ZardSidebarMenuSubComponent,
-  ZardSidebarMenuSubItemComponent,
-  ZardSidebarMenuSubButtonComponent,
-] as const;
+export const UiSidebarImports = [
+  UiSidebarProvider,
+  UiSidebar,
+  UiSidebarTrigger,
+  UiSidebarRail,
+  UiSidebarInset,
+  UiSidebarInput,
+  UiSidebarHeader,
+  UiSidebarFooter,
+  UiSidebarSeparator,
+  UiSidebarContent,
+  UiSidebarGroup,
+  UiSidebarGroupLabel,
+  UiSidebarGroupAction,
+  UiSidebarGroupContent,
+  UiSidebarMenu,
+  UiSidebarMenuItem,
+  UiSidebarMenuButton,
+  UiSidebarMenuAction,
+  UiSidebarMenuBadge,
+  UiSidebarMenuSkeleton,
+  UiSidebarMenuSub,
+  UiSidebarMenuSubItem,
+  UiSidebarMenuSubButton,
+] as const

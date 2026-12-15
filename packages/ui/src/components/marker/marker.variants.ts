@@ -3,19 +3,19 @@ import { cva }               from 'class-variance-authority'
 
 export const markerVariants = cva('cn-marker group/marker', {
   variants: {
-    zVariant: {
+    variant: {
       default: '',
       border: 'cn-marker-variant-border',
       separator: 'cn-marker-variant-separator',
     },
   },
   defaultVariants: {
-    zVariant: 'default',
+    variant: 'default',
   },
-});
+})
 
-export const markerIconVariants = cva('cn-marker-icon');
+export const markerIconVariants = cva('cn-marker-icon')
 
-export const markerContentVariants = cva('cn-marker-content');
+export const markerContentVariants = cva('cn-marker-content')
 
-export type ZardMarkerVariants = NonNullable<VariantProps<typeof markerVariants>['zVariant']>;
+export type UiMarkerVariant = NonNullable<VariantProps<typeof markerVariants>['variant']>

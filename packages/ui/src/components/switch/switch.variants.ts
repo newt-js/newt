@@ -3,14 +3,14 @@ import { cva }               from 'class-variance-authority'
 
 export const switchVariants = cva('cn-switch peer outline-none disabled:opacity-50', {
   variants: {
-    zSize: {
+    size: {
       default: 'cn-switch-size-default',
       sm: 'cn-switch-size-sm',
     },
   },
   defaultVariants: {
-    zSize: 'default',
+    size: 'default',
   },
-});
+})
 
-export type ZardSwitchSizeVariants = NonNullable<VariantProps<typeof switchVariants>['zSize']>;
+export type UiSwitchSize = NonNullable<VariantProps<typeof switchVariants>['size']>

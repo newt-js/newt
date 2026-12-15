@@ -1,2 +1,2 @@
-export * from './switch.component'
+export * from './switch'
 export * from './switch.variants'

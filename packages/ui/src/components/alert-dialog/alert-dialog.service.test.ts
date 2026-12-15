@@ -1,95 +1,91 @@
-import { Overlay }                from '@angular/cdk/overlay'
-import { EventEmitter }           from '@angular/core'
-import { TestBed }                from '@angular/core/testing'
-import { fakeAsync }              from '@angular/core/testing'
-import { tick }                   from '@angular/core/testing'
+import { Overlay }              from '@angular/cdk/overlay'
+import { EventEmitter }         from '@angular/core'
+import { TestBed }              from '@angular/core/testing'
+import { fakeAsync }            from '@angular/core/testing'
+import { tick }                 from '@angular/core/testing'
 // --------------------------------------------------------
-import { ZardAlertDialogService } from './alert-dialog.service'
+import { UiAlertDialogService } from './alert-dialog.service'
 
-describe('ZardAlertDialogService', () => {
-  let service: ZardAlertDialogService;
+describe('UiAlertDialogService', () => {
+  let service: UiAlertDialogService
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [ZardAlertDialogService, Overlay],
-    });
+      providers: [UiAlertDialogService, Overlay],
+    })
 
-    service = TestBed.inject(ZardAlertDialogService);
-  });
+    service = TestBed.inject(UiAlertDialogService)
+  })
 
   afterEach(() => {
-    document.querySelectorAll('.cdk-overlay-container').forEach(overlay => overlay.remove());
-  });
+    document.querySelectorAll('.cdk-overlay-container').forEach(overlay => overlay.remove())
+  })
 
   const click = (testId: string) => {
-    TestBed.tick();
+    TestBed.tick()
     // The newest dialog is the last one in the overlay container.
-    const buttons = document.querySelectorAll<HTMLButtonElement>(`[data-testid="${testId}"]`);
-    buttons[buttons.length - 1].click();
-  };
+    const buttons = document.querySelectorAll<HTMLButtonElement>(`[data-testid="${testId}"]`)
+    buttons[buttons.length - 1].click()
+  }
 
-  /**
-   * An alert dialog has no content component, so the instance the shared overlay
-   * ref hands to the footer callbacks was always null and `zData` reached no one.
-   * The callbacks get the dialog's `zData` instead: it is what tells them which
-   * record the user confirmed (#724).
-   */
+  // An alert dialog has no content component, so the footer callbacks get its `data`: it tells them
+  // which record the user confirmed.
   describe('footer callbacks', () => {
-    it('passes zData to zOnOk', fakeAsync(() => {
-      const zOnOk = jest.fn();
+    it('passes data to onOk', fakeAsync(() => {
+      const onOk = jest.fn()
 
-      service.confirm({ zTitle: 'Delete run?', zData: { runId: 'run-1' }, zOnOk });
-      click('z-alert-ok-button');
-      tick(200);
+      service.confirm({ title: 'Delete run?', data: { runId: 'run-1' }, onOk })
+      click('ui-alert-ok-button')
+      tick(200)
 
-      expect(zOnOk).toHaveBeenCalledWith({ runId: 'run-1' });
-    }));
+      expect(onOk).toHaveBeenCalledWith({ runId: 'run-1' })
+    }))
 
-    it('passes zData to zOnCancel', fakeAsync(() => {
-      const zOnCancel = jest.fn();
+    it('passes data to onCancel', fakeAsync(() => {
+      const onCancel = jest.fn()
 
-      service.confirm({ zTitle: 'Delete run?', zData: { runId: 'run-1' }, zOnCancel });
-      click('z-alert-cancel-button');
-      tick(200);
+      service.confirm({ title: 'Delete run?', data: { runId: 'run-1' }, onCancel })
+      click('ui-alert-cancel-button')
+      tick(200)
 
-      expect(zOnCancel).toHaveBeenCalledWith({ runId: 'run-1' });
-    }));
+      expect(onCancel).toHaveBeenCalledWith({ runId: 'run-1' })
+    }))
 
-    it('emits zData through an EventEmitter callback', fakeAsync(() => {
-      const zOnOk = new EventEmitter<{ runId: string }>();
-      const received: { runId: string }[] = [];
-      zOnOk.subscribe(data => received.push(data));
+    it('emits data through an EventEmitter callback', fakeAsync(() => {
+      const onOk = new EventEmitter<{ runId: string }>()
+      const received: { runId: string }[] = []
+      onOk.subscribe(data => received.push(data))
 
-      service.confirm({ zTitle: 'Delete run?', zData: { runId: 'run-1' }, zOnOk });
-      click('z-alert-ok-button');
-      tick(200);
+      service.confirm({ title: 'Delete run?', data: { runId: 'run-1' }, onOk })
+      click('ui-alert-ok-button')
+      tick(200)
 
-      expect(received).toEqual([{ runId: 'run-1' }]);
-    }));
+      expect(received).toEqual([{ runId: 'run-1' }])
+    }))
 
-    it('passes undefined when no zData is given', fakeAsync(() => {
-      const zOnOk = jest.fn();
+    it('passes undefined when no data is given', fakeAsync(() => {
+      const onOk = jest.fn()
 
-      service.confirm({ zTitle: 'Continue?', zOnOk });
-      click('z-alert-ok-button');
-      tick(200);
+      service.confirm({ title: 'Continue?', onOk })
+      click('ui-alert-ok-button')
+      tick(200)
 
-      expect(zOnOk).toHaveBeenCalledWith(undefined);
-    }));
+      expect(onOk).toHaveBeenCalledWith(undefined)
+    }))
 
-    it('still closes after zOnOk and keeps the dialog open when it returns false', fakeAsync(() => {
-      const closing = service.confirm({ zTitle: 'Continue?', zData: { id: 1 }, zOnOk: () => undefined });
-      click('z-alert-ok-button');
-      tick(200);
-      expect(closing.isClosing()).toBe(true);
+    it('still closes after onOk and keeps the dialog open when it returns false', fakeAsync(() => {
+      const closing = service.confirm({ title: 'Continue?', data: { id: 1 }, onOk: () => undefined })
+      click('ui-alert-ok-button')
+      tick(200)
+      expect(closing.isClosing()).toBe(true)
 
-      const staying = service.confirm({ zTitle: 'Continue?', zData: { id: 2 }, zOnOk: () => false });
-      click('z-alert-ok-button');
-      tick(200);
-      expect(staying.isClosing()).toBe(false);
+      const staying = service.confirm({ title: 'Continue?', data: { id: 2 }, onOk: () => false })
+      click('ui-alert-ok-button')
+      tick(200)
+      expect(staying.isClosing()).toBe(false)
 
-      staying.close();
-      tick(200);
-    }));
-  });
-});
+      staying.close()
+      tick(200)
+    }))
+  })
+})

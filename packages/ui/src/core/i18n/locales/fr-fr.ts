@@ -1,6 +1,6 @@
-import type { ZardI18nInterface } from '../i18n.types'
+import type { UiI18n } from '../i18n.types'
 
-export const fr_FR: ZardI18nInterface = {
+export const fr_FR: UiI18n = {
   locale: 'fr-FR',
   calendar: {
     weekStartsOn: 1,
@@ -20,4 +20,4 @@ export const fr_FR: ZardI18nInterface = {
       disabled: 'Désactivé',
     },
   },
-};
+}

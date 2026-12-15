@@ -10,7 +10,7 @@ import { default as userEvent }         from '@testing-library/user-event'
 import { BehaviorSubject }              from 'rxjs'
 import { Subject }                      from 'rxjs'
 // --------------------------------------------------------
-import { ZardSidebarImports }           from './sidebar.imports'
+import { UiSidebarImports }             from './sidebar.imports'
 import { sidebarGroupActionVariants }   from './sidebar.variants'
 import { sidebarInsetVariants }         from './sidebar.variants'
 import { sidebarMenuActionVariants }    from './sidebar.variants'
@@ -19,30 +19,30 @@ import { sidebarMenuButtonVariants }    from './sidebar.variants'
 import { sidebarMenuSubButtonVariants } from './sidebar.variants'
 import { sidebarMenuSubVariants }       from './sidebar.variants'
 
-const matches = new BehaviorSubject({ matches: false, breakpoints: {} });
-const breakpointObserverMock = { observe: () => matches.asObservable(), isMatched: () => matches.value.matches };
+const matches = new BehaviorSubject({ matches: false, breakpoints: {} })
+const breakpointObserverMock = { observe: () => matches.asObservable(), isMatched: () => matches.value.matches }
 
 @Component({
-  selector: 'z-test-sidebar-direction',
-  imports: [ZardSidebarImports],
+  selector: 'ui-test-sidebar-direction',
+  imports: [UiSidebarImports],
   template: `
-    <z-sidebar-provider [zDefaultOpen]="false">
-      <z-sidebar [zSide]="side()">
-        <z-sidebar-content>
-          <ul z-sidebar-menu>
-            <li z-sidebar-menu-item>
-              <button z-sidebar-menu-button zTooltip="Home">Home</button>
+    <ui-sidebar-provider [defaultOpen]="false">
+      <ui-sidebar [side]="side()">
+        <ui-sidebar-content>
+          <ul ui-sidebar-menu>
+            <li ui-sidebar-menu-item>
+              <button ui-sidebar-menu-button tooltip="Home">Home</button>
             </li>
           </ul>
-        </z-sidebar-content>
-      </z-sidebar>
-      <main z-sidebar-inset></main>
-    </z-sidebar-provider>
+        </ui-sidebar-content>
+      </ui-sidebar>
+      <main ui-sidebar-inset></main>
+    </ui-sidebar-provider>
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class DirectionHostComponent {
-  readonly side = input<'left' | 'right'>('left');
+  readonly side = input<'left' | 'right'>('left')
 }
 
 async function setup(direction: 'ltr' | 'rtl', side: 'left' | 'right') {
@@ -55,75 +55,75 @@ async function setup(direction: 'ltr' | 'rtl', side: 'left' | 'right') {
         useValue: { value: direction, valueSignal: signal(direction), change: new Subject() },
       },
     ],
-  });
-  const button = screen.getByRole('button', { name: 'Home' });
-  await userEvent.hover(button);
-  return document.querySelector('[data-slot="tooltip-content"]') as HTMLElement | null;
+  })
+  const button = screen.getByRole('button', { name: 'Home' })
+  await userEvent.hover(button)
+  return document.querySelector('[data-slot="tooltip-content"]') as HTMLElement | null
 }
 
-describe('ZardSidebar direction', () => {
+describe('UiSidebar direction', () => {
   beforeEach(() => {
-    matches.next({ matches: false, breakpoints: {} });
-    document.cookie = 'sidebar_state=; path=/; max-age=0';
-  });
+    matches.next({ matches: false, breakpoints: {} })
+    document.cookie = 'sidebar_state=; path=/; max-age=0'
+  })
 
   afterEach(() => {
-    document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
-  });
+    document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove())
+  })
 
   it('opens the collapsed-button tooltip towards the content for a left sidebar in LTR', async () => {
-    const tooltip = await setup('ltr', 'left');
+    const tooltip = await setup('ltr', 'left')
 
-    expect(tooltip?.getAttribute('data-side')).toBe('right');
-  });
+    expect(tooltip?.getAttribute('data-side')).toBe('right')
+  })
 
   it('opens the tooltip on the physical left of a right sidebar, the natural RTL layout', async () => {
-    const tooltip = await setup('rtl', 'right');
+    const tooltip = await setup('rtl', 'right')
 
-    expect(tooltip?.getAttribute('data-side')).toBe('left');
-    expect(document.querySelector('.cdk-overlay-container [dir="rtl"]')).not.toBeNull();
-  });
+    expect(tooltip?.getAttribute('data-side')).toBe('left')
+    expect(document.querySelector('.cdk-overlay-container [dir="rtl"]')).not.toBeNull()
+  })
 
   it('gives the tooltip the direction of the button', async () => {
-    await setup('rtl', 'left');
+    await setup('rtl', 'left')
 
-    expect(document.querySelector('.cdk-overlay-container [dir="rtl"]')).not.toBeNull();
-    expect(document.querySelector('.cdk-overlay-container [dir="ltr"]')).toBeNull();
-  });
+    expect(document.querySelector('.cdk-overlay-container [dir="rtl"]')).not.toBeNull()
+    expect(document.querySelector('.cdk-overlay-container [dir="ltr"]')).toBeNull()
+  })
 
   describe('logical classes', () => {
-    const physical = /(^|[\s:])-?(ml|mr|pl|pr|left|right)-|text-(left|right)|border-[lr](\s|$)/;
+    const physical = /(^|[\s:])-?(ml|mr|pl|pr|left|right)-|text-(left|right)|border-[lr](\s|$)/
 
     it('positions the group action, menu action and badge on the inline-end edge', () => {
-      expect(sidebarGroupActionVariants()).toContain('end-3');
-      expect(sidebarMenuActionVariants()).toContain('end-1');
-      expect(sidebarMenuBadgeVariants()).toContain('end-1');
+      expect(sidebarGroupActionVariants()).toContain('end-3')
+      expect(sidebarMenuActionVariants()).toContain('end-1')
+      expect(sidebarMenuBadgeVariants()).toContain('end-1')
       for (const classes of [sidebarGroupActionVariants(), sidebarMenuActionVariants(), sidebarMenuBadgeVariants()]) {
-        expect(classes).not.toMatch(physical);
+        expect(classes).not.toMatch(physical)
       }
-    });
+    })
 
     it('aligns the menu button text and reserves its action space logically', () => {
-      const classes = sidebarMenuButtonVariants();
-      expect(classes).toContain('text-start');
-      expect(classes).toContain('menu-item:pe-8');
-      expect(classes).not.toMatch(physical);
-    });
+      const classes = sidebarMenuButtonVariants()
+      expect(classes).toContain('text-start')
+      expect(classes).toContain('menu-item:pe-8')
+      expect(classes).not.toMatch(physical)
+    })
 
     it('draws the sub menu rule on the inline-start edge and mirrors its optical nudge', () => {
-      const sub = sidebarMenuSubVariants();
-      expect(sub).toContain('border-s');
-      expect(sub).toContain('translate-x-px');
-      expect(sub).toContain('rtl:-translate-x-px');
-      expect(sub).not.toMatch(physical);
-      expect(sidebarMenuSubButtonVariants()).toContain('rtl:translate-x-px');
-    });
+      const sub = sidebarMenuSubVariants()
+      expect(sub).toContain('border-s')
+      expect(sub).toContain('translate-x-px')
+      expect(sub).toContain('rtl:-translate-x-px')
+      expect(sub).not.toMatch(physical)
+      expect(sidebarMenuSubButtonVariants()).toContain('rtl:translate-x-px')
+    })
 
     it('offsets the inset variant from the inline-start edge', () => {
-      const inset = sidebarInsetVariants();
-      expect(inset).toContain('ms-0');
-      expect(inset).toContain('ms-2');
-      expect(inset).not.toMatch(physical);
-    });
-  });
-});
+      const inset = sidebarInsetVariants()
+      expect(inset).toContain('ms-0')
+      expect(inset).toContain('ms-2')
+      expect(inset).not.toMatch(physical)
+    })
+  })
+})

@@ -13,7 +13,7 @@ Object.assign(globalThis, { setTimeout, clearTimeout, setInterval, clearInterval
 const { focus, blur } = Object.getOwnPropertyDescriptors(HTMLElement.prototype)
 beforeEach(() => Object.defineProperties(HTMLElement.prototype, { focus: focus!, blur: blur! }))
 
-// bun prints a node by walking its whole window, which grows as the tests go by: a failing expect in a waitFor took a second
+// bun prints a node by walking its whole window, which grows as the tests go by: a failing expect in a waitFor would take a second
 // to print. A node prints as its HTML.
 Object.defineProperty(Node.prototype, Bun.inspect.custom, {
   value(this: Node) {

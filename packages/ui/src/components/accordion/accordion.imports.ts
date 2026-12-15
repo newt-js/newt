@@ -1,4 +1,4 @@
-import { ZardAccordionItemComponent } from './accordion-item.component'
-import { ZardAccordionComponent }     from './accordion.component'
+import { UiAccordion }     from './accordion'
+import { UiAccordionItem } from './accordion-item'
 
-export const ZardAccordionImports = [ZardAccordionComponent, ZardAccordionItemComponent] as const;
+export const UiAccordionImports = [UiAccordion, UiAccordionItem] as const

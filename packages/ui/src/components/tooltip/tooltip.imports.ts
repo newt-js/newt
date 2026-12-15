@@ -1,6 +1,6 @@
-import { OverlayModule }        from '@angular/cdk/overlay'
+import { OverlayModule }    from '@angular/cdk/overlay'
 // --------------------------------------------------------
-import { ZardTooltipComponent } from './tooltip'
-import { ZardTooltipDirective } from './tooltip'
+import { UiTooltip }        from './tooltip'
+import { UiTooltipContent } from './tooltip'
 
-export const ZardTooltipImports = [ZardTooltipComponent, ZardTooltipDirective, OverlayModule] as const;
+export const UiTooltipImports = [UiTooltipContent, UiTooltip, OverlayModule] as const

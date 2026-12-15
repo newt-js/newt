@@ -2,77 +2,64 @@ import type { VariantProps } from 'class-variance-authority'
 import { cva }               from 'class-variance-authority'
 
 /**
- * Every measurement of the calendar derives from two CSS variables declared on the root:
- *
- * - `--cell-size`: the width/height of a single day cell (default `--spacing(7)`)
- * - `--cell-radius`: the corner radius of a day cell (default `var(--radius-md)`)
- *
- * Overriding them through the `class` input rescales the whole calendar, e.g.
- * `class="[--cell-size:--spacing(12)]"`.
+ * Every size derives from `--cell-size` (a day cell's side) and `--cell-radius`, set on the root: overriding them
+ * through `class`, as `[--cell-size:--spacing(12)]`, rescales the whole calendar.
  */
 export const calendarVariants = cva(
-  // `block` because these classes land on the `<z-calendar>` host, which is inline by default.
   'cn-calendar group/calendar',
-);
+)
 
 /** Wraps every rendered month. Stacks on small screens and sits side by side from `md` up. */
-export const calendarMonthsVariants = cva('cn-calendar-months');
+export const calendarMonthsVariants = cva('cn-calendar-months')
 
-export const calendarMonthVariants = cva('cn-calendar-month');
+export const calendarMonthVariants = cva('cn-calendar-month')
 
-export const calendarNavVariants = cva('cn-calendar-nav');
+export const calendarNavVariants = cva('cn-calendar-nav')
 
-/**
- * Extra classes layered on top of `buttonVariants` — the navigation arrows are rendered with
- * `<button z-button [zType]="zButtonVariant()">`, so the button component supplies the base styling.
- */
-export const calendarNavButtonVariants = cva('cn-calendar-nav-button select-none aria-disabled:opacity-50');
+/** Layered on top of `buttonVariants`: the arrows are `ui-button`s. */
+export const calendarNavButtonVariants = cva('cn-calendar-nav-button select-none aria-disabled:opacity-50')
 
 /** Placeholder that holds an arrow's slot on the months that do not own it. */
-export const calendarNavSpacerVariants = cva('cn-calendar-nav-spacer');
+export const calendarNavSpacerVariants = cva('cn-calendar-nav-spacer')
 
-export const calendarCaptionVariants = cva('cn-calendar-caption');
+export const calendarCaptionVariants = cva('cn-calendar-caption')
 
-export const calendarDropdownsVariants = cva('cn-calendar-dropdowns');
+export const calendarDropdownsVariants = cva('cn-calendar-dropdowns')
 
 export const calendarCaptionLabelVariants = cva('select-none', {
   variants: {
     layout: {
       label: 'cn-calendar-caption-label-layout-label',
-      // In dropdown layout this label is what the user sees of the select underneath it,
-      // so it carries the control's height and padding (`cn-calendar-caption-label`, shadcn's marker for it).
+      // In dropdown layout this label is what the user sees of the select beneath it, so it carries the control's
+      // height and padding.
       dropdown: 'cn-calendar-caption-label cn-calendar-caption-label-layout-dropdown',
     },
   },
   defaultVariants: {
     layout: 'label',
   },
-});
+})
 
 /**
- * Wraps a caption dropdown. A native `<select>` is laid invisible on top of the visible label,
- * so the browser owns the popup while the label owns the looks — the same trick shadcn uses.
- * The focus ring therefore has to come from the select, through `has-[:focus-visible]`.
+ * An invisible native `<select>` lies on top of the visible label: the browser owns the popup, the label the looks.
+ * So the focus ring comes from the select, through `has-[:focus-visible]`.
  */
-export const calendarDropdownRootVariants = cva('cn-calendar-dropdown-root');
+export const calendarDropdownRootVariants = cva('cn-calendar-dropdown-root')
 
 /** The native select itself: invisible, but on top and still clickable. */
-export const calendarDropdownVariants = cva('cn-calendar-dropdown');
+export const calendarDropdownVariants = cva('cn-calendar-dropdown')
 
-export const calendarWeekdaysVariants = cva('cn-calendar-weekdays');
+export const calendarWeekdaysVariants = cva('cn-calendar-weekdays')
 
-export const calendarWeekdayVariants = cva('cn-calendar-weekday select-none');
+export const calendarWeekdayVariants = cva('cn-calendar-weekday select-none')
 
-/** The container for the day rows. */
-export const calendarWeeksVariants = cva('cn-calendar-weeks');
-/** @deprecated Use `calendarWeeksVariants` and `calendarRowVariants`. Kept for backward compatibility. */
-export const calendarWeekVariants = cva('cn-calendar-week');
+export const calendarWeeksVariants = cva('cn-calendar-weeks')
 
-/** The day row: 7 columns for the days of the week. `gap-x-0` keeps the range rail continuous. */
-export const calendarRowVariants = cva('cn-calendar-row');
+export const calendarWeekVariants = cva('cn-calendar-week')
+
+export const calendarRowVariants = cva('cn-calendar-row')
 
 export const calendarDayVariants = cva(
-  // Round the range rail at both ends of every week row (supports both nested rows and flat grid).
   'cn-calendar-day group/day select-none',
   {
     variants: {
@@ -85,7 +72,6 @@ export const calendarDayVariants = cva(
         false: '',
       },
       rangeStart: {
-        // No neighbour to bridge to at the end of a week — do not bleed outside the grid.
         true: 'cn-calendar-day-range-start-true',
         false: '',
       },
@@ -106,7 +92,7 @@ export const calendarDayVariants = cva(
         className: 'rounded-(--cell-radius) bg-transparent after:hidden',
       },
       {
-        // Today + selected outside of a range: the day button owns the highlight.
+        // Today and selected outside a range: the day button owns the highlight.
         today: true,
         selected: true,
         rangeStart: false,
@@ -123,7 +109,7 @@ export const calendarDayVariants = cva(
       rangeEnd: false,
     },
   },
-);
+)
 
 export const calendarDayButtonVariants = cva('cn-calendar-day-button outline-none disabled:pointer-events-none', {
   variants: {
@@ -168,6 +154,6 @@ export const calendarDayButtonVariants = cva('cn-calendar-day-button outline-non
     outside: false,
     disabled: false,
   },
-});
+})
 
-export type ZardCalendarCaptionLabelVariants = NonNullable<VariantProps<typeof calendarCaptionLabelVariants>['layout']>;
+export type UiCalendarCaptionLabelLayout = NonNullable<VariantProps<typeof calendarCaptionLabelVariants>['layout']>

@@ -1,23 +1,23 @@
-import { ZardNavigationMenuContentDirective }   from './navigation-menu-content.directive'
-import { ZardNavigationMenuIndicatorComponent } from './navigation-menu-indicator.component'
-import { ZardNavigationMenuItemDirective }      from './navigation-menu-item.directive'
-import { ZardNavigationMenuLabelComponent }     from './navigation-menu-label.component'
-import { ZardNavigationMenuLinkDirective }      from './navigation-menu-link.directive'
-import { ZardNavigationMenuListDirective }      from './navigation-menu-list.directive'
-import { ZardNavigationMenuShortcutComponent }  from './navigation-menu-shortcut.component'
-import { ZardNavigationMenuTriggerDirective }   from './navigation-menu-trigger.directive'
-import { ZardNavigationMenuViewportComponent }  from './navigation-menu-viewport.component'
-import { ZardNavigationMenuComponent }          from './navigation-menu.component'
+import { UiNavigationMenu }          from './navigation-menu'
+import { UiNavigationMenuContent }   from './navigation-menu-content'
+import { UiNavigationMenuIndicator } from './navigation-menu-indicator'
+import { UiNavigationMenuItem }      from './navigation-menu-item'
+import { UiNavigationMenuLabel }     from './navigation-menu-label'
+import { UiNavigationMenuLink }      from './navigation-menu-link'
+import { UiNavigationMenuList }      from './navigation-menu-list'
+import { UiNavigationMenuShortcut }  from './navigation-menu-shortcut'
+import { UiNavigationMenuTrigger }   from './navigation-menu-trigger'
+import { UiNavigationMenuViewport }  from './navigation-menu-viewport'
 
-export const ZardNavigationMenuImports = [
-  ZardNavigationMenuComponent,
-  ZardNavigationMenuListDirective,
-  ZardNavigationMenuItemDirective,
-  ZardNavigationMenuTriggerDirective,
-  ZardNavigationMenuContentDirective,
-  ZardNavigationMenuLinkDirective,
-  ZardNavigationMenuIndicatorComponent,
-  ZardNavigationMenuViewportComponent,
-  ZardNavigationMenuLabelComponent,
-  ZardNavigationMenuShortcutComponent,
-] as const;
+export const UiNavigationMenuImports = [
+  UiNavigationMenu,
+  UiNavigationMenuList,
+  UiNavigationMenuItem,
+  UiNavigationMenuTrigger,
+  UiNavigationMenuContent,
+  UiNavigationMenuLink,
+  UiNavigationMenuIndicator,
+  UiNavigationMenuViewport,
+  UiNavigationMenuLabel,
+  UiNavigationMenuShortcut,
+] as const

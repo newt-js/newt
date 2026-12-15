@@ -1,17 +1,17 @@
-import { ZardPaginationButtonComponent }   from './pagination.component'
-import { ZardPaginationComponent }         from './pagination.component'
-import { ZardPaginationContentComponent }  from './pagination.component'
-import { ZardPaginationEllipsisComponent } from './pagination.component'
-import { ZardPaginationItemComponent }     from './pagination.component'
-import { ZardPaginationNextComponent }     from './pagination.component'
-import { ZardPaginationPreviousComponent } from './pagination.component'
+import { UiPagination }         from './pagination'
+import { UiPaginationButton }   from './pagination'
+import { UiPaginationContent }  from './pagination'
+import { UiPaginationEllipsis } from './pagination'
+import { UiPaginationItem }     from './pagination'
+import { UiPaginationNext }     from './pagination'
+import { UiPaginationPrevious } from './pagination'
 
-export const ZardPaginationImports = [
-  ZardPaginationContentComponent,
-  ZardPaginationItemComponent,
-  ZardPaginationButtonComponent,
-  ZardPaginationPreviousComponent,
-  ZardPaginationNextComponent,
-  ZardPaginationEllipsisComponent,
-  ZardPaginationComponent,
-] as const;
+export const UiPaginationImports = [
+  UiPaginationContent,
+  UiPaginationItem,
+  UiPaginationButton,
+  UiPaginationPrevious,
+  UiPaginationNext,
+  UiPaginationEllipsis,
+  UiPagination,
+] as const

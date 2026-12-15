@@ -1,40 +1,35 @@
-import type { OverlayRef }                  from '@angular/cdk/overlay'
+import type { OverlayRef }       from '@angular/cdk/overlay'
 // --------------------------------------------------------
-import { ZardOverlayRefBase }               from '../../core'
-import type { ZardSheetContainerComponent } from './sheet-container.component'
-import type { ZardSheetOptions }            from './sheet-container.component'
-import { SHEET_DURATION }                   from './sheet-panel.component'
+import { UiOverlayRefBase }      from '../../core'
+import type { UiSheetContainer } from './sheet-container'
+import type { UiSheetOptions }   from './sheet-container'
+import { SHEET_DURATION }        from './sheet-panel'
 
 /**
- * Reference to a sheet opened via {@link ZardSheetService}.
- *
- * Exposes signals for reactive consumption (`isClosing`, `result`,
- * `componentInstance`) and methods for closing the sheet. The lifecycle itself
- * lives in {@link ZardOverlayRefBase}, shared with dialog, drawer and
- * alert-dialog; only the leave animation and the mask behaviour are the
- * sheet's own.
+ * Reference to a sheet opened by {@link UiSheetService}. Its lifecycle is {@link UiOverlayRefBase}'s,
+ * shared with dialog, drawer and alert-dialog; only the leave animation and the mask are the sheet's.
  */
-export class ZardSheetRef<T = unknown, R = unknown, U = unknown> extends ZardOverlayRefBase<T, R> {
+export class UiSheetRef<T = unknown, R = unknown, U = unknown> extends UiOverlayRefBase<T, R> {
   constructor(
     overlayRef: OverlayRef | null,
-    private readonly config: ZardSheetOptions<T, U>,
-    private readonly containerInstance: ZardSheetContainerComponent<T, U> | null,
+    private readonly config: UiSheetOptions<T, U>,
+    private readonly containerInstance: UiSheetContainer<T, U> | null,
     platformId: object,
   ) {
-    super(overlayRef, config, platformId);
-    this.attach(this.containerInstance ? ZardSheetRef.outputsOf(this.containerInstance) : null);
+    super(overlayRef, config, platformId)
+    this.attach(this.containerInstance ? UiSheetRef.outputsOf(this.containerInstance) : null)
   }
 
   protected override get defaultDuration(): number {
-    return SHEET_DURATION;
+    return SHEET_DURATION
   }
 
   protected override playLeaveAnimation(): void {
-    this.containerInstance?.leave();
-    this.overlayRef?.detachBackdrop();
+    this.containerInstance?.leave()
+    this.overlayRef?.detachBackdrop()
   }
 
   protected override closesOnOutsidePointer(): boolean {
-    return this.config.zMaskClosable ?? true;
+    return this.config.maskClosable ?? true
   }
 }

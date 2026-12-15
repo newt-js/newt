@@ -1,10 +1,10 @@
-import type { ZardCalendarI18n }   from './i18n.types'
-import type { ZardCalendarLabels } from './i18n.types'
-import type { ZardI18nInterface }  from './i18n.types'
+import type { UiCalendarI18n }   from './i18n.types'
+import type { UiCalendarLabels } from './i18n.types'
+import type { UiI18n }           from './i18n.types'
 
-export const DEFAULT_LOCALE = 'en-US';
+export const DEFAULT_LOCALE = 'en-US'
 
-export const DEFAULT_CALENDAR_LABELS: ZardCalendarLabels = {
+export const DEFAULT_CALENDAR_LABELS: UiCalendarLabels = {
   today: 'Today',
   nextMonth: 'Next month',
   previousMonth: 'Previous month',
@@ -18,14 +18,14 @@ export const DEFAULT_CALENDAR_LABELS: ZardCalendarLabels = {
   inRange: 'In range',
   outsideMonth: 'Outside month',
   disabled: 'Disabled',
-};
+}
 
-export const DEFAULT_CALENDAR_I18N: ZardCalendarI18n = {
+export const DEFAULT_CALENDAR_I18N: UiCalendarI18n = {
   weekStartsOn: 0,
   labels: DEFAULT_CALENDAR_LABELS,
-};
+}
 
-export const DEFAULT_ZARD_I18N: ZardI18nInterface = {
+export const DEFAULT_UI_I18N: UiI18n = {
   locale: DEFAULT_LOCALE,
   calendar: DEFAULT_CALENDAR_I18N,
-};
+}

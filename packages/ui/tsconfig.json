@@ -4,7 +4,7 @@
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
     "types": ["bun", "bun-types/test-globals"],
     "experimentalDecorators": true,
-    // zardui's code is written without these two: an index may be missing, and an optional property may be undefined.
+    // The components are written without these two: an index may be missing, and an optional property may be undefined.
     "noUncheckedIndexedAccess": false,
     "exactOptionalPropertyTypes": false
   },

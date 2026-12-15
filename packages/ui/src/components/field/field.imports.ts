@@ -1,34 +1,34 @@
-import { ZardFieldComponent }            from './field.component'
-import { ZardFieldContentComponent }     from './field.component'
-import { ZardFieldDescriptionComponent } from './field.component'
-import { ZardFieldErrorComponent }       from './field.component'
-import { ZardFieldGroupComponent }       from './field.component'
-import { ZardFieldLabelComponent }       from './field.component'
-import { ZardFieldLegendComponent }      from './field.component'
-import { ZardFieldSeparatorComponent }   from './field.component'
-import { ZardFieldSetComponent }         from './field.component'
-import { ZardFieldTitleComponent }       from './field.component'
+import { UiField }            from './field'
+import { UiFieldContent }     from './field'
+import { UiFieldDescription } from './field'
+import { UiFieldError }       from './field'
+import { UiFieldGroup }       from './field'
+import { UiFieldLabel }       from './field'
+import { UiFieldLegend }      from './field'
+import { UiFieldSeparator }   from './field'
+import { UiFieldSet }         from './field'
+import { UiFieldTitle }       from './field'
 // --------------------------------------------------------
-export { ZardFieldComponent }            from './field.component'
-export { ZardFieldContentComponent }     from './field.component'
-export { ZardFieldDescriptionComponent } from './field.component'
-export { ZardFieldErrorComponent }       from './field.component'
-export { ZardFieldGroupComponent }       from './field.component'
-export { ZardFieldLabelComponent }       from './field.component'
-export { ZardFieldLegendComponent }      from './field.component'
-export { ZardFieldSeparatorComponent }   from './field.component'
-export { ZardFieldSetComponent }         from './field.component'
-export { ZardFieldTitleComponent }       from './field.component'
+export { UiField }            from './field'
+export { UiFieldContent }     from './field'
+export { UiFieldDescription } from './field'
+export { UiFieldError }       from './field'
+export { UiFieldGroup }       from './field'
+export { UiFieldLabel }       from './field'
+export { UiFieldLegend }      from './field'
+export { UiFieldSeparator }   from './field'
+export { UiFieldSet }         from './field'
+export { UiFieldTitle }       from './field'
 
-export const ZardFieldImports = [
-  ZardFieldSetComponent,
-  ZardFieldLegendComponent,
-  ZardFieldGroupComponent,
-  ZardFieldComponent,
-  ZardFieldContentComponent,
-  ZardFieldLabelComponent,
-  ZardFieldTitleComponent,
-  ZardFieldDescriptionComponent,
-  ZardFieldSeparatorComponent,
-  ZardFieldErrorComponent,
-] as const;
+export const UiFieldImports = [
+  UiFieldSet,
+  UiFieldLegend,
+  UiFieldGroup,
+  UiField,
+  UiFieldContent,
+  UiFieldLabel,
+  UiFieldTitle,
+  UiFieldDescription,
+  UiFieldSeparator,
+  UiFieldError,
+] as const

@@ -930,11 +930,11 @@
   }
 
   .cn-combobox-content {
-    @apply relative max-h-(--z-combobox-available-height) w-(--z-combobox-anchor-width) max-w-(--z-combobox-available-width) min-w-(--z-combobox-anchor-width) origin-(--z-combobox-transform-origin) overflow-hidden bg-popover text-popover-foreground ring-1 duration-100 ring-foreground/5 rounded-3xl shadow-lg;
+    @apply relative max-h-(--ui-combobox-available-height) w-(--ui-combobox-anchor-width) max-w-(--ui-combobox-available-width) min-w-(--ui-combobox-anchor-width) origin-(--ui-combobox-transform-origin) overflow-hidden bg-popover text-popover-foreground ring-1 duration-100 ring-foreground/5 rounded-3xl shadow-lg;
   }
 
   .cn-combobox-list {
-    @apply no-scrollbar block overflow-y-auto overscroll-contain max-h-[min(calc(--spacing(72)-(--spacing(9))),calc(var(--z-combobox-available-height)-(--spacing(9))))] scroll-py-1.5 p-1.5;
+    @apply no-scrollbar block overflow-y-auto overscroll-contain max-h-[min(calc(--spacing(72)-(--spacing(9))),calc(var(--ui-combobox-available-height)-(--spacing(9))))] scroll-py-1.5 p-1.5;
   }
 
   .cn-combobox-item {
@@ -1320,7 +1320,7 @@
   /* MARK: hover-card */
 
   .cn-hover-card {
-    @apply z-50 origin-(--z-hover-card-transform-origin) ring-foreground/5 bg-popover text-popover-foreground w-72 rounded-3xl p-4 text-sm shadow-lg ring-1 duration-100;
+    @apply z-50 origin-(--ui-hover-card-transform-origin) ring-foreground/5 bg-popover text-popover-foreground w-72 rounded-3xl p-4 text-sm shadow-lg ring-1 duration-100;
   }
 
   /* MARK: input-otp */
@@ -1552,7 +1552,7 @@
   }
 
   .cn-navigation-menu-viewport {
-    @apply relative h-(--zard-navigation-menu-viewport-height) w-(--zard-navigation-menu-viewport-width) origin-top overflow-hidden transition-[opacity,transform,width,height] ease-[cubic-bezier(0.22,1,0.36,1)] bg-popover text-popover-foreground ring-foreground/5 rounded-3xl shadow-lg ring-1 duration-100;
+    @apply relative h-(--ui-navigation-menu-viewport-height) w-(--ui-navigation-menu-viewport-width) origin-top overflow-hidden transition-[opacity,transform,width,height] ease-[cubic-bezier(0.22,1,0.36,1)] bg-popover text-popover-foreground ring-foreground/5 rounded-3xl shadow-lg ring-1 duration-100;
   }
 
   .cn-navigation-menu-link {
@@ -1760,7 +1760,7 @@
   }
 
   .cn-select-content {
-    @apply relative z-50 flex max-h-96 w-full origin-(--z-select-content-transform-origin) flex-col overflow-hidden bg-popover text-popover-foreground ring-foreground/5 min-w-36 rounded-3xl shadow-lg ring-1 duration-100;
+    @apply relative z-50 flex max-h-96 w-full origin-(--ui-select-content-transform-origin) flex-col overflow-hidden bg-popover text-popover-foreground ring-foreground/5 min-w-36 rounded-3xl shadow-lg ring-1 duration-100;
   }
 
   .cn-select-viewport {
@@ -1768,7 +1768,7 @@
   }
 
   .cn-select-viewport-position-popper {
-    @apply w-full min-w-(--z-select-trigger-width) scroll-my-1;
+    @apply w-full min-w-(--ui-select-trigger-width) scroll-my-1;
   }
 
   .cn-select-scroll-button {
@@ -2496,7 +2496,7 @@
   /* MARK: badge */
 
   .cn-badge {
-    @apply [&>svg]:size-3 has-data-[icon=inline-end]:pe-1.5 has-data-[icon=inline-start]:ps-1.5 [&>svg]:size-3! [&>z-spinner>svg]:size-3!;
+    @apply [&>svg]:size-3 has-data-[icon=inline-end]:pe-1.5 has-data-[icon=inline-start]:ps-1.5 [&>svg]:size-3! [&>ui-spinner>svg]:size-3!;
   }
 
   .cn-badge-variant-default {
@@ -3028,7 +3028,7 @@
   /* MARK: input-otp */
 
   .cn-input-otp-group {
-    @apply has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 [&>z-input-otp-slot:first-child_input]:rounded-s-lg [&>z-input-otp-slot:first-child_input]:border-s [&>z-input-otp-slot:last-child_input]:rounded-e-lg dark:has-aria-invalid:ring-destructive/40;
+    @apply has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 [&>ui-input-otp-slot:first-child_input]:rounded-s-lg [&>ui-input-otp-slot:first-child_input]:border-s [&>ui-input-otp-slot:last-child_input]:rounded-e-lg dark:has-aria-invalid:ring-destructive/40;
   }
 
   .cn-input-otp-slot {
@@ -3176,7 +3176,7 @@
   }
 
   .cn-navigation-menu-link {
-    @apply hover:bg-muted focus:bg-muted focus-visible:ring-3 focus-visible:outline-1 [&_svg:not([class*='size-'])]:size-4 [&>i]:me-2 [&>z-icon]:me-2 [&>ng-icon]:shrink-0 data-[active=true]:focus:bg-muted data-[active=true]:hover:bg-muted data-[active=true]:bg-muted/50 focus-visible:ring-ring/30 in-data-[slot=navigation-menu-content]:rounded-2xl;
+    @apply hover:bg-muted focus:bg-muted focus-visible:ring-3 focus-visible:outline-1 [&_svg:not([class*='size-'])]:size-4 [&>i]:me-2 [&>ui-icon]:me-2 [&>ng-icon]:shrink-0 data-[active=true]:focus:bg-muted data-[active=true]:hover:bg-muted data-[active=true]:bg-muted/50 focus-visible:ring-ring/30 in-data-[slot=navigation-menu-content]:rounded-2xl;
   }
 
   .cn-navigation-menu-link-variant-destructive {

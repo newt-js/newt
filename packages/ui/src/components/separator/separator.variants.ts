@@ -3,14 +3,14 @@ import { cva }               from 'class-variance-authority'
 
 export const separatorVariants = cva('cn-separator', {
   variants: {
-    zOrientation: {
+    orientation: {
       horizontal: '',
       vertical: '',
     },
   },
   defaultVariants: {
-    zOrientation: 'horizontal',
+    orientation: 'horizontal',
   },
-});
+})
 
-export type ZardSeparatorVariants = VariantProps<typeof separatorVariants>;
+export type UiSeparatorVariants = VariantProps<typeof separatorVariants>

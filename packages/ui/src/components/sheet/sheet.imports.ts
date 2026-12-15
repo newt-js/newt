@@ -1,16 +1,16 @@
-import { ZardSheetCloseDirective }       from './sheet.component'
-import { ZardSheetComponent }            from './sheet.component'
-import { ZardSheetDescriptionComponent } from './sheet.component'
-import { ZardSheetFooterComponent }      from './sheet.component'
-import { ZardSheetHeaderComponent }      from './sheet.component'
-import { ZardSheetTitleComponent }       from './sheet.component'
+import { UiSheet }            from './sheet'
+import { UiSheetClose }       from './sheet'
+import { UiSheetDescription } from './sheet'
+import { UiSheetFooter }      from './sheet'
+import { UiSheetHeader }      from './sheet'
+import { UiSheetTitle }       from './sheet'
 
 /** Every part of the declarative sheet, for a template that composes one. */
-export const ZardSheetImports = [
-  ZardSheetComponent,
-  ZardSheetHeaderComponent,
-  ZardSheetTitleComponent,
-  ZardSheetDescriptionComponent,
-  ZardSheetFooterComponent,
-  ZardSheetCloseDirective,
-] as const;
+export const UiSheetImports = [
+  UiSheet,
+  UiSheetHeader,
+  UiSheetTitle,
+  UiSheetDescription,
+  UiSheetFooter,
+  UiSheetClose,
+] as const

@@ -929,11 +929,11 @@
 }
 
 .cn-combobox-content:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply bg-popover text-popover-foreground ring-foreground/10 relative max-h-(--z-combobox-available-height) w-(--z-combobox-anchor-width) max-w-(--z-combobox-available-width) min-w-(--z-combobox-anchor-width) origin-(--z-combobox-transform-origin) overflow-hidden rounded-lg shadow-md ring-1 duration-100;
+  @apply bg-popover text-popover-foreground ring-foreground/10 relative max-h-(--ui-combobox-available-height) w-(--ui-combobox-anchor-width) max-w-(--ui-combobox-available-width) min-w-(--ui-combobox-anchor-width) origin-(--ui-combobox-transform-origin) overflow-hidden rounded-lg shadow-md ring-1 duration-100;
 }
 
 .cn-combobox-list:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply no-scrollbar block max-h-[min(calc(--spacing(72)-(--spacing(9))),calc(var(--z-combobox-available-height)-(--spacing(9))))] scroll-py-1 overflow-y-auto overscroll-contain p-1;
+  @apply no-scrollbar block max-h-[min(calc(--spacing(72)-(--spacing(9))),calc(var(--ui-combobox-available-height)-(--spacing(9))))] scroll-py-1 overflow-y-auto overscroll-contain p-1;
 }
 
 .cn-combobox-item:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
@@ -1319,7 +1319,7 @@
 /* MARK: hover-card */
 
 .cn-hover-card:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply ring-foreground/10 bg-popover text-popover-foreground z-50 w-64 origin-(--z-hover-card-transform-origin) rounded-lg p-2.5 text-sm shadow-md ring-1 duration-100;
+  @apply ring-foreground/10 bg-popover text-popover-foreground z-50 w-64 origin-(--ui-hover-card-transform-origin) rounded-lg p-2.5 text-sm shadow-md ring-1 duration-100;
 }
 
 /* MARK: input-otp */
@@ -1551,7 +1551,7 @@
 }
 
 .cn-navigation-menu-viewport:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply bg-popover text-popover-foreground ring-foreground/10 relative h-(--zard-navigation-menu-viewport-height) w-(--zard-navigation-menu-viewport-width) origin-top overflow-hidden rounded-lg shadow ring-1 transition-[opacity,transform,width,height] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)];
+  @apply bg-popover text-popover-foreground ring-foreground/10 relative h-(--ui-navigation-menu-viewport-height) w-(--ui-navigation-menu-viewport-width) origin-top overflow-hidden rounded-lg shadow ring-1 transition-[opacity,transform,width,height] duration-[0.35s] ease-[cubic-bezier(0.22,1,0.36,1)];
 }
 
 .cn-navigation-menu-link:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
@@ -1759,7 +1759,7 @@
 }
 
 .cn-select-content:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply bg-popover text-popover-foreground ring-foreground/10 relative z-50 flex max-h-96 w-full min-w-36 origin-(--z-select-content-transform-origin) flex-col overflow-hidden rounded-lg shadow-md ring-1 duration-100;
+  @apply bg-popover text-popover-foreground ring-foreground/10 relative z-50 flex max-h-96 w-full min-w-36 origin-(--ui-select-content-transform-origin) flex-col overflow-hidden rounded-lg shadow-md ring-1 duration-100;
 }
 
 .cn-select-viewport:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
@@ -1767,7 +1767,7 @@
 }
 
 .cn-select-viewport-position-popper:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply w-full min-w-(--z-select-trigger-width) scroll-my-1;
+  @apply w-full min-w-(--ui-select-trigger-width) scroll-my-1;
 }
 
 .cn-select-scroll-button:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
@@ -2494,7 +2494,7 @@
 /* MARK: badge */
 
 .cn-badge:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply has-data-[icon=inline-end]:pe-1.5 has-data-[icon=inline-start]:ps-1.5 [&>svg]:size-3 [&>svg]:size-3! [&>z-spinner>svg]:size-3!;
+  @apply has-data-[icon=inline-end]:pe-1.5 has-data-[icon=inline-start]:ps-1.5 [&>svg]:size-3 [&>svg]:size-3! [&>ui-spinner>svg]:size-3!;
 }
 
 .cn-badge-variant-default:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
@@ -2590,11 +2590,11 @@
 }
 
 .cn-button-group-orientation-horizontal:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply [&>*:not(:first-child)]:rounded-s-none [&>*:not(:first-child)]:border-s-0 [&>*:not(:last-child)]:rounded-e-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-e-lg! [&>z-select:not(:first-child)>button]:rounded-s-none [&>z-select:not(:first-child)>button]:border-s-0 [&>z-select:not(:last-child)>button]:rounded-e-none;
+  @apply [&>*:not(:first-child)]:rounded-s-none [&>*:not(:first-child)]:border-s-0 [&>*:not(:last-child)]:rounded-e-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-e-lg! [&>ui-select:not(:first-child)>button]:rounded-s-none [&>ui-select:not(:first-child)>button]:border-s-0 [&>ui-select:not(:last-child)>button]:rounded-e-none;
 }
 
 .cn-button-group-orientation-vertical:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply [&>*:not(:first-child)]:rounded-t-none [&>*:not(:first-child)]:border-t-0 [&>*:not(:last-child)]:rounded-b-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-lg! [&>z-select:not(:first-child)>button]:rounded-t-none [&>z-select:not(:first-child)>button]:border-t-0 [&>z-select:not(:last-child)>button]:rounded-b-none;
+  @apply [&>*:not(:first-child)]:rounded-t-none [&>*:not(:first-child)]:border-t-0 [&>*:not(:last-child)]:rounded-b-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-lg! [&>ui-select:not(:first-child)>button]:rounded-t-none [&>ui-select:not(:first-child)>button]:border-t-0 [&>ui-select:not(:last-child)>button]:rounded-b-none;
 }
 
 .cn-button-group-text:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
@@ -3017,7 +3017,7 @@
 }
 
 .cn-input-otp-group:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply has-aria-invalid:border-destructive has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40 has-aria-invalid:ring-3 [&>z-input-otp-slot:first-child_input]:rounded-s-lg [&>z-input-otp-slot:first-child_input]:border-s [&>z-input-otp-slot:last-child_input]:rounded-e-lg;
+  @apply has-aria-invalid:border-destructive has-aria-invalid:ring-destructive/20 dark:has-aria-invalid:ring-destructive/40 has-aria-invalid:ring-3 [&>ui-input-otp-slot:first-child_input]:rounded-s-lg [&>ui-input-otp-slot:first-child_input]:border-s [&>ui-input-otp-slot:last-child_input]:rounded-e-lg;
 }
 
 .cn-input-otp-slot:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
@@ -3161,7 +3161,7 @@
 }
 
 .cn-navigation-menu-link:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {
-  @apply hover:bg-muted focus:bg-muted focus-visible:ring-ring/50 data-active:bg-muted/50 data-active:hover:bg-muted data-active:focus:bg-muted focus-visible:ring-3 focus-visible:outline-1 [&_svg:not([class*='size-'])]:size-4 [&>i]:me-2 [&>ng-icon]:shrink-0 [&>z-icon]:me-2;
+  @apply hover:bg-muted focus:bg-muted focus-visible:ring-ring/50 data-active:bg-muted/50 data-active:hover:bg-muted data-active:focus:bg-muted focus-visible:ring-3 focus-visible:outline-1 [&_svg:not([class*='size-'])]:size-4 [&>i]:me-2 [&>ng-icon]:shrink-0 [&>ui-icon]:me-2;
 }
 
 .cn-navigation-menu-link-variant-destructive:not(:where(.style-vega, .style-maia, .style-lyra, .style-mira, .style-luma, .style-sera, .style-rhea) *) {

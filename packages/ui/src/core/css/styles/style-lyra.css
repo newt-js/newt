@@ -929,11 +929,11 @@
   }
 
   .cn-combobox-content {
-    @apply relative max-h-(--z-combobox-available-height) w-(--z-combobox-anchor-width) max-w-(--z-combobox-available-width) min-w-(--z-combobox-anchor-width) origin-(--z-combobox-transform-origin) overflow-hidden bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 rounded-none;
+    @apply relative max-h-(--ui-combobox-available-height) w-(--ui-combobox-anchor-width) max-w-(--ui-combobox-available-width) min-w-(--ui-combobox-anchor-width) origin-(--ui-combobox-transform-origin) overflow-hidden bg-popover text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 rounded-none;
   }
 
   .cn-combobox-list {
-    @apply no-scrollbar block scroll-py-1 overflow-y-auto overscroll-contain max-h-[min(calc(--spacing(72)-(--spacing(9))),calc(var(--z-combobox-available-height)-(--spacing(9))))];
+    @apply no-scrollbar block scroll-py-1 overflow-y-auto overscroll-contain max-h-[min(calc(--spacing(72)-(--spacing(9))),calc(var(--ui-combobox-available-height)-(--spacing(9))))];
   }
 
   .cn-combobox-item {
@@ -1319,7 +1319,7 @@
   /* MARK: hover-card */
 
   .cn-hover-card {
-    @apply z-50 origin-(--z-hover-card-transform-origin) ring-foreground/10 bg-popover text-popover-foreground w-64 rounded-none p-2.5 text-xs/relaxed shadow-md ring-1 duration-100;
+    @apply z-50 origin-(--ui-hover-card-transform-origin) ring-foreground/10 bg-popover text-popover-foreground w-64 rounded-none p-2.5 text-xs/relaxed shadow-md ring-1 duration-100;
   }
 
   /* MARK: input-otp */
@@ -1551,7 +1551,7 @@
   }
 
   .cn-navigation-menu-viewport {
-    @apply relative h-(--zard-navigation-menu-viewport-height) w-(--zard-navigation-menu-viewport-width) origin-top overflow-hidden transition-[opacity,transform,width,height] ease-[cubic-bezier(0.22,1,0.36,1)] bg-popover text-popover-foreground ring-foreground/10 rounded-none shadow ring-1 duration-100;
+    @apply relative h-(--ui-navigation-menu-viewport-height) w-(--ui-navigation-menu-viewport-width) origin-top overflow-hidden transition-[opacity,transform,width,height] ease-[cubic-bezier(0.22,1,0.36,1)] bg-popover text-popover-foreground ring-foreground/10 rounded-none shadow ring-1 duration-100;
   }
 
   .cn-navigation-menu-link {
@@ -1759,7 +1759,7 @@
   }
 
   .cn-select-content {
-    @apply relative z-50 flex max-h-96 w-full origin-(--z-select-content-transform-origin) flex-col overflow-hidden bg-popover text-popover-foreground ring-foreground/10 min-w-36 rounded-none shadow-md ring-1 duration-100;
+    @apply relative z-50 flex max-h-96 w-full origin-(--ui-select-content-transform-origin) flex-col overflow-hidden bg-popover text-popover-foreground ring-foreground/10 min-w-36 rounded-none shadow-md ring-1 duration-100;
   }
 
   .cn-select-viewport {
@@ -1767,7 +1767,7 @@
   }
 
   .cn-select-viewport-position-popper {
-    @apply w-full min-w-(--z-select-trigger-width) scroll-my-1;
+    @apply w-full min-w-(--ui-select-trigger-width) scroll-my-1;
   }
 
   .cn-select-scroll-button {
@@ -2495,7 +2495,7 @@
   /* MARK: badge */
 
   .cn-badge {
-    @apply [&>svg]:size-3 has-data-[icon=inline-end]:pe-1.5 has-data-[icon=inline-start]:ps-1.5 [&>svg]:size-3! [&>z-spinner>svg]:size-3!;
+    @apply [&>svg]:size-3 has-data-[icon=inline-end]:pe-1.5 has-data-[icon=inline-start]:ps-1.5 [&>svg]:size-3! [&>ui-spinner>svg]:size-3!;
   }
 
   .cn-badge-variant-default {
@@ -2591,11 +2591,11 @@
   }
 
   .cn-button-group-orientation-horizontal {
-    @apply [&>*:not(:first-child)]:rounded-s-none [&>*:not(:first-child)]:border-s-0 [&>z-select:not(:first-child)>button]:rounded-s-none [&>z-select:not(:first-child)>button]:border-s-0 [&>*:not(:last-child)]:rounded-e-none [&>z-select:not(:last-child)>button]:rounded-e-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-e-lg!;
+    @apply [&>*:not(:first-child)]:rounded-s-none [&>*:not(:first-child)]:border-s-0 [&>ui-select:not(:first-child)>button]:rounded-s-none [&>ui-select:not(:first-child)>button]:border-s-0 [&>*:not(:last-child)]:rounded-e-none [&>ui-select:not(:last-child)>button]:rounded-e-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-e-lg!;
   }
 
   .cn-button-group-orientation-vertical {
-    @apply [&>*:not(:first-child)]:rounded-t-none [&>*:not(:first-child)]:border-t-0 [&>z-select:not(:first-child)>button]:rounded-t-none [&>z-select:not(:first-child)>button]:border-t-0 [&>*:not(:last-child)]:rounded-b-none [&>z-select:not(:last-child)>button]:rounded-b-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-lg!;
+    @apply [&>*:not(:first-child)]:rounded-t-none [&>*:not(:first-child)]:border-t-0 [&>ui-select:not(:first-child)>button]:rounded-t-none [&>ui-select:not(:first-child)>button]:border-t-0 [&>*:not(:last-child)]:rounded-b-none [&>ui-select:not(:last-child)>button]:rounded-b-none [&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-lg!;
   }
 
   .cn-button-group-text {
@@ -3019,7 +3019,7 @@
   /* MARK: input-otp */
 
   .cn-input-otp-group {
-    @apply has-aria-invalid:border-destructive has-aria-invalid:ring-destructive/20 [&>z-input-otp-slot:first-child_input]:rounded-s-lg [&>z-input-otp-slot:first-child_input]:border-s [&>z-input-otp-slot:last-child_input]:rounded-e-lg dark:has-aria-invalid:ring-destructive/40 has-aria-invalid:ring-1;
+    @apply has-aria-invalid:border-destructive has-aria-invalid:ring-destructive/20 [&>ui-input-otp-slot:first-child_input]:rounded-s-lg [&>ui-input-otp-slot:first-child_input]:border-s [&>ui-input-otp-slot:last-child_input]:rounded-e-lg dark:has-aria-invalid:ring-destructive/40 has-aria-invalid:ring-1;
   }
 
   .cn-input-otp-slot {
@@ -3166,7 +3166,7 @@
   }
 
   .cn-navigation-menu-link {
-    @apply hover:bg-muted focus:bg-muted focus-visible:ring-ring/50 focus-visible:outline-1 data-active:bg-muted/50 data-active:hover:bg-muted data-active:focus:bg-muted [&_svg:not([class*='size-'])]:size-4 [&>i]:me-2 [&>z-icon]:me-2 [&>ng-icon]:shrink-0 focus-visible:ring-1 in-data-[slot=navigation-menu-content]:rounded-none;
+    @apply hover:bg-muted focus:bg-muted focus-visible:ring-ring/50 focus-visible:outline-1 data-active:bg-muted/50 data-active:hover:bg-muted data-active:focus:bg-muted [&_svg:not([class*='size-'])]:size-4 [&>i]:me-2 [&>ui-icon]:me-2 [&>ng-icon]:shrink-0 focus-visible:ring-1 in-data-[slot=navigation-menu-content]:rounded-none;
   }
 
   .cn-navigation-menu-link-variant-destructive {

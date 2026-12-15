@@ -1,16 +1,16 @@
-import { ZardInputGroupAddonComponent }  from './input-group.component'
-import { ZardInputGroupButtonDirective } from './input-group.component'
-import { ZardInputGroupComponent }       from './input-group.component'
-import { ZardInputGroupTextComponent }   from './input-group.component'
+import { UiInputGroup }       from './input-group'
+import { UiInputGroupAddon }  from './input-group'
+import { UiInputGroupButton } from './input-group'
+import { UiInputGroupText }   from './input-group'
 // --------------------------------------------------------
-export { ZardInputGroupAddonComponent }  from './input-group.component'
-export { ZardInputGroupButtonDirective } from './input-group.component'
-export { ZardInputGroupComponent }       from './input-group.component'
-export { ZardInputGroupTextComponent }   from './input-group.component'
+export { UiInputGroup }       from './input-group'
+export { UiInputGroupAddon }  from './input-group'
+export { UiInputGroupButton } from './input-group'
+export { UiInputGroupText }   from './input-group'
 
-export const ZardInputGroupImports = [
-  ZardInputGroupComponent,
-  ZardInputGroupAddonComponent,
-  ZardInputGroupButtonDirective,
-  ZardInputGroupTextComponent,
-] as const;
+export const UiInputGroupImports = [
+  UiInputGroup,
+  UiInputGroupAddon,
+  UiInputGroupButton,
+  UiInputGroupText,
+] as const

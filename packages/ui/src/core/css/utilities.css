@@ -1,13 +1,4 @@
-/*
- * The optional `@utility` classes — `scroll-fade` and `shimmer`. They are their
- * own registry item (`zard-cli add utilities`), not part of `core`, so a project
- * only gets them when it asks for them or installs a component that uses them.
- *
- * A component that uses one of these classes declares `utilities` in its
- * `registryDependencies`; `add` then installs this file with it and wires its
- * `@import`. `npm run check:registry` enforces the declaration. Utilities every
- * component may rely on without declaring anything live in zard.css instead.
- */
+/* Opt-in utilities, `scroll-fade` and `shimmer`. Those every component relies on are in base.css. */
 
 /* scroll-fade */
 @property --scroll-fade-t {
@@ -348,8 +339,7 @@
   --scroll-fade-mask: none;
 }
 
-/* Shimmer — animated sweep over text, for streaming/in-progress status.
-   Ported from the shadcn package so `class="shimmer"` behaves identically. */
+/* shimmer: an animated sweep over text, for a status still in progress. */
 @property --shimmer-angle {
   syntax: '<angle>';
   inherits: true;

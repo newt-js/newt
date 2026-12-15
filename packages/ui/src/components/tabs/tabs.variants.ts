@@ -3,28 +3,28 @@ import { cva }               from 'class-variance-authority'
 
 export const tabContainerVariants = cva('cn-tabs-tab-container group/tabs', {
   variants: {
-    zOrientation: {
+    orientation: {
       horizontal: 'cn-tabs-tab-container-orientation-horizontal',
       vertical: 'cn-tabs-tab-container-orientation-vertical',
     },
   },
   defaultVariants: {
-    zOrientation: 'horizontal',
+    orientation: 'horizontal',
   },
-});
+})
 
 export const tabNavVariants = cva('cn-tabs-tab-nav group/tabs-list', {
   variants: {
-    zVariant: {
+    variant: {
       default: 'cn-tabs-tab-nav-variant-default',
       line: 'cn-tabs-tab-nav-variant-line',
     },
   },
   defaultVariants: {
-    zVariant: 'default',
+    variant: 'default',
   },
-});
+})
 
-export const tabButtonVariants = cva('cn-tabs-tab-button disabled:pointer-events-none [&_svg]:pointer-events-none');
+export const tabButtonVariants = cva('cn-tabs-tab-button disabled:pointer-events-none [&_svg]:pointer-events-none')
 
-export type ZardTabVariants = VariantProps<typeof tabContainerVariants> & VariantProps<typeof tabNavVariants>;
+export type UiTabVariants = VariantProps<typeof tabContainerVariants> & VariantProps<typeof tabNavVariants>

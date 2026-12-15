@@ -1,16 +1,16 @@
-import { ZardBubbleComponent }          from './bubble.component'
-import { ZardBubbleContentComponent }   from './bubble.component'
-import { ZardBubbleGroupComponent }     from './bubble.component'
-import { ZardBubbleReactionsComponent } from './bubble.component'
+import { UiBubble }          from './bubble'
+import { UiBubbleContent }   from './bubble'
+import { UiBubbleGroup }     from './bubble'
+import { UiBubbleReactions } from './bubble'
 // --------------------------------------------------------
-export { ZardBubbleComponent }          from './bubble.component'
-export { ZardBubbleContentComponent }   from './bubble.component'
-export { ZardBubbleGroupComponent }     from './bubble.component'
-export { ZardBubbleReactionsComponent } from './bubble.component'
+export { UiBubble }          from './bubble'
+export { UiBubbleContent }   from './bubble'
+export { UiBubbleGroup }     from './bubble'
+export { UiBubbleReactions } from './bubble'
 
-export const ZardBubbleImports = [
-  ZardBubbleGroupComponent,
-  ZardBubbleComponent,
-  ZardBubbleContentComponent,
-  ZardBubbleReactionsComponent,
-] as const;
+export const UiBubbleImports = [
+  UiBubbleGroup,
+  UiBubble,
+  UiBubbleContent,
+  UiBubbleReactions,
+] as const

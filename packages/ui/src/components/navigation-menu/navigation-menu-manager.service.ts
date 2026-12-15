@@ -1,35 +1,32 @@
-import { Injectable }                              from '@angular/core'
+import { Injectable }                   from '@angular/core'
 // --------------------------------------------------------
-import type { ZardNavigationMenuTriggerDirective } from './navigation-menu-trigger.directive'
+import type { UiNavigationMenuTrigger } from './navigation-menu-trigger'
 
-/**
- * Global guard for hover triggers running in overlay mode — opening one closes the previous.
- * Triggers sharing a viewport are coordinated by `ZardNavigationMenuService` instead, which is
- * scoped to each root.
- */
+// For hover triggers in overlay mode: opening one closes the previous. Triggers that share a viewport go through
+// `UiNavigationMenuService`, one per root.
 @Injectable({
   providedIn: 'root',
 })
-export class ZardNavigationMenuManagerService {
-  private activeHoverMenu: ZardNavigationMenuTriggerDirective | null = null;
+export class UiNavigationMenuManagerService {
+  private activeHoverMenu: UiNavigationMenuTrigger | null = null
 
-  registerHoverMenu(menu: ZardNavigationMenuTriggerDirective): void {
+  registerHoverMenu(menu: UiNavigationMenuTrigger): void {
     if (this.activeHoverMenu && this.activeHoverMenu !== menu) {
-      this.activeHoverMenu.close();
+      this.activeHoverMenu.close()
     }
-    this.activeHoverMenu = menu;
+    this.activeHoverMenu = menu
   }
 
-  unregisterHoverMenu(menu: ZardNavigationMenuTriggerDirective): void {
+  unregisterHoverMenu(menu: UiNavigationMenuTrigger): void {
     if (this.activeHoverMenu === menu) {
-      this.activeHoverMenu = null;
+      this.activeHoverMenu = null
     }
   }
 
   closeActiveMenu(): void {
     if (this.activeHoverMenu) {
-      this.activeHoverMenu.close();
-      this.activeHoverMenu = null;
+      this.activeHoverMenu.close()
+      this.activeHoverMenu = null
     }
   }
 }

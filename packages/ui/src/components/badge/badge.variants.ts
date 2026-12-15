@@ -3,7 +3,7 @@ import { cva }               from 'class-variance-authority'
 
 export const badgeVariants = cva('cn-badge [&>svg]:pointer-events-none', {
   variants: {
-    zType: {
+    variant: {
       default: 'cn-badge-variant-default',
       secondary: 'cn-badge-variant-secondary',
       destructive: 'cn-badge-variant-destructive',
@@ -13,8 +13,8 @@ export const badgeVariants = cva('cn-badge [&>svg]:pointer-events-none', {
     },
   },
   defaultVariants: {
-    zType: 'default',
+    variant: 'default',
   },
-});
+})
 
-export type ZardBadgeTypeVariants = NonNullable<VariantProps<typeof badgeVariants>['zType']>;
+export type UiBadgeVariant = NonNullable<VariantProps<typeof badgeVariants>['variant']>

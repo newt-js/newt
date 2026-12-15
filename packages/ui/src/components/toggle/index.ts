@@ -1,2 +1,2 @@
-export * from './toggle.component'
+export * from './toggle'
 export * from './toggle.variants'

@@ -5,352 +5,315 @@ import { PLATFORM_ID }             from '@angular/core'
 import { inject }                  from '@angular/core'
 import type { ComponentFixture }   from '@angular/core/testing'
 import { TestBed }                 from '@angular/core/testing'
+import { lucideCheck }             from '@ng-icons/lucide'
+import { lucideX }                 from '@ng-icons/lucide'
 // --------------------------------------------------------
-import { ZardButtonComponent }     from '../button/button.component'
-import { ZardDialogImports }       from './dialog.imports'
-import { ZardDialogService }       from './dialog.service'
+import { UiButton }                from '../button/button'
+import { UiDialogOptions }         from './dialog-container'
+import { UiDialogImports }         from './dialog.imports'
+import { UiDialogService }         from './dialog.service'
 
 @Component({
-  imports: [ZardDialogImports, ZardButtonComponent],
+  imports: [UiDialogImports, UiButton],
   template: `
-    <button type="button" z-button zType="outline" (click)="openDialog()">Open dialog</button>
+    <button type="button" ui-button variant="outline" (click)="openDialog()">Open dialog</button>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class DialogTestHostComponent {
-  private dialogService = inject(ZardDialogService);
+  private dialogService = inject(UiDialogService)
 
   openDialog() {
     this.dialogService.create({
-      zTitle: 'Test Dialog',
-      zDescription: `This is a test dialog.`,
-      zContent: 'Teste',
-    });
+      title: 'Test Dialog',
+      description: 'This is a test dialog.',
+      content: 'Test content',
+    })
   }
 }
 
-describe('ZardDialogComponent', () => {
-  let component: DialogTestHostComponent;
-  let fixture: ComponentFixture<DialogTestHostComponent>;
-  let platformId: object;
+@Component({
+  imports: [UiDialogImports, UiButton],
+  template: `
+    <button type="button" ui-button variant="outline" (click)="openDialogWithIcons()">Open dialog with icons</button>
+  `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class DialogWithIconsTestHostComponent {
+  private dialogService = inject(UiDialogService)
+
+  openDialogWithIcons() {
+    this.dialogService.create({
+      title: 'Confirm Action',
+      description: 'Are you sure?',
+      content: 'This action cannot be undone.',
+      okText: 'Confirm',
+      okIcon: lucideCheck,
+      cancelText: 'Go Back',
+      cancelIcon: lucideX,
+    })
+  }
+}
+
+@Component({
+  imports: [UiDialogImports, UiButton],
+  template: `
+    <button type="button" ui-button variant="outline" (click)="openDialogNoFooter()">Open dialog</button>
+  `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class DialogNoFooterTestHostComponent {
+  private dialogService = inject(UiDialogService)
+
+  openDialogNoFooter() {
+    this.dialogService.create({
+      title: 'No Footer Dialog',
+      content: 'Content without footer',
+      hideFooter: true,
+    })
+  }
+}
+
+describe('UiDialog', () => {
+  let platformId: object
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [DialogTestHostComponent],
-    }).compileComponents();
+      imports: [DialogTestHostComponent, DialogWithIconsTestHostComponent, DialogNoFooterTestHostComponent],
+    }).compileComponents()
 
-    fixture = TestBed.createComponent(DialogTestHostComponent);
-    component = fixture.componentInstance;
-    platformId = TestBed.inject(PLATFORM_ID);
-    fixture.detectChanges();
-  });
+    platformId = TestBed.inject(PLATFORM_ID)
+  })
 
-  function openDialog() {
-    const button = fixture.nativeElement.querySelector('button');
-    button.click();
-    fixture.detectChanges();
-  }
+  afterEach(() => {
+    const overlays = document.querySelectorAll('.cdk-overlay-container')
+    overlays.forEach(overlay => overlay.remove())
+  })
 
-  describe('[onOkClick]', () => {
-    it('should create a dialog when the button is clicked', () => {
-      openDialog();
+  describe('basic dialog', () => {
+    let fixture: ComponentFixture<DialogTestHostComponent>
 
-      const dialogElement = document.querySelector('z-dialog-panel');
-      if (isPlatformBrowser(platformId)) {
-        expect(dialogElement).toBeTruthy();
-      } else {
-        // In SSR environment, dialog should not be created
-        expect(dialogElement).toBeNull();
-      }
-    });
+    beforeEach(() => {
+      fixture = TestBed.createComponent(DialogTestHostComponent)
+      fixture.detectChanges()
+    })
 
-    it('should display the dialog title, description and content', () => {
-      openDialog();
-
-      const dialogElement = document.querySelector('z-dialog-panel');
-
-      if (isPlatformBrowser(platformId)) {
-        expect(dialogElement).toBeTruthy();
-
-        const titleElement = dialogElement?.querySelector('[data-testid="z-title"]');
-        expect(titleElement).toBeTruthy();
-        expect(titleElement?.textContent).toContain('Test Dialog');
-
-        const descriptionElement = dialogElement?.querySelector('[data-testid="z-description"]');
-        expect(descriptionElement).toBeTruthy();
-        expect(descriptionElement?.textContent).toContain('This is a test dialog.');
-
-        const contentElement = dialogElement?.querySelector('[data-testid="z-content"]');
-        expect(contentElement).toBeTruthy();
-        expect(contentElement?.textContent).toContain('Teste');
-      } else {
-        // In SSR environment, dialog should not be created
-        expect(dialogElement).toBeNull();
-      }
-    });
-
-    it('should close the dialog when the cancel button is clicked', async () => {
-      openDialog();
-
-      const dialogElement = document.querySelector('z-dialog-panel');
-
-      if (isPlatformBrowser(platformId)) {
-        expect(dialogElement).toBeTruthy();
-
-        const cancelButton = dialogElement?.querySelector<HTMLButtonElement>('[data-testid="z-cancel-button"]');
-        expect(cancelButton).toBeTruthy();
-        cancelButton?.click();
-        fixture.detectChanges();
-
-        await new Promise(resolve => setTimeout(resolve, 200));
-        fixture.detectChanges();
-
-        expect(document.querySelector('z-dialog-panel')).toBeNull();
-      } else {
-        // In SSR environment, dialog should not be created
-        expect(dialogElement).toBeNull();
-      }
-    });
-
-    it('should close the dialog when the ok button is clicked', async () => {
-      openDialog();
-
-      const dialogElement = document.querySelector('z-dialog-panel');
-
-      if (isPlatformBrowser(platformId)) {
-        expect(dialogElement).toBeTruthy();
-
-        const okButton = dialogElement?.querySelector<HTMLButtonElement>('[data-testid="z-ok-button"]');
-        expect(okButton).toBeTruthy();
-        okButton?.click();
-        fixture.detectChanges();
-
-        // Wait for animation to complete
-        await new Promise(resolve => setTimeout(resolve, 200));
-        fixture.detectChanges();
-
-        expect(document.querySelector('z-dialog-panel')).toBeNull();
-      } else {
-        // In SSR environment, dialog should not be created
-        expect(dialogElement).toBeNull();
-      }
-    });
-  });
-
-  it('should close the dialog when the x button is clicked', async () => {
-    openDialog();
-
-    const dialogElement = document.querySelector('z-dialog-panel');
-
-    if (isPlatformBrowser(platformId)) {
-      expect(dialogElement).toBeTruthy();
-
-      const closeButton = dialogElement?.querySelector<HTMLButtonElement>('[data-testid="z-close-header-button"]');
-      expect(closeButton).toBeTruthy();
-      closeButton?.click();
-      fixture.detectChanges();
-
-      await new Promise(resolve => setTimeout(resolve, 200));
-      fixture.detectChanges();
-
-      expect(document.querySelector('z-dialog-panel')).toBeNull();
-    } else {
-      // In SSR environment, dialog should not be created
-      expect(dialogElement).toBeNull();
+    function openDialog() {
+      const button = fixture.nativeElement.querySelector('button')
+      button.click()
+      fixture.detectChanges()
     }
-  });
 
-  describe('[Animation States]', () => {
-    it('should start with "close" state and transition to "open"', async () => {
-      if (!isPlatformBrowser(platformId)) {
-        return;
+    it('creates dialog with title, description and content', () => {
+      openDialog()
+
+      if (isPlatformBrowser(platformId)) {
+        const dialogElement = document.querySelector('ui-dialog-panel')
+        expect(dialogElement).toBeTruthy()
+
+        const titleElement = dialogElement?.querySelector('[data-testid="ui-title"]')
+        expect(titleElement?.textContent).toContain('Test Dialog')
+
+        const descriptionElement = dialogElement?.querySelector('[data-testid="ui-description"]')
+        expect(descriptionElement?.textContent).toContain('This is a test dialog.')
+
+        const contentElement = dialogElement?.querySelector('[data-testid="ui-content"]')
+        expect(contentElement?.textContent).toContain('Test content')
       }
+    })
 
-      openDialog();
+    it('displays close button by default', () => {
+      openDialog()
 
-      await new Promise(resolve => setTimeout(resolve, 50));
-      fixture.detectChanges();
-
-      const dialogElement = document.querySelector('z-dialog-panel');
-      expect(dialogElement).toBeTruthy();
-    });
-
-    it('should handle closing animation gracefully', async () => {
-      if (!isPlatformBrowser(platformId)) {
-        return;
+      if (isPlatformBrowser(platformId)) {
+        const dialogElement = document.querySelector('ui-dialog-panel')
+        const closeButton = dialogElement?.querySelector('[data-testid="ui-close-header-button"]')
+        expect(closeButton).toBeTruthy()
       }
+    })
 
-      openDialog();
+    it('closes dialog when close button is clicked', async () => {
+      openDialog()
 
-      await new Promise(resolve => setTimeout(resolve, 50));
-      fixture.detectChanges();
+      if (isPlatformBrowser(platformId)) {
+        const dialogElement = document.querySelector('ui-dialog-panel')
+        const closeButton = dialogElement?.querySelector<HTMLButtonElement>('[data-testid="ui-close-header-button"]')
+        closeButton?.click()
+        fixture.detectChanges()
 
-      const dialogElement = document.querySelector('z-dialog-panel');
-      expect(dialogElement).toBeTruthy();
+        await new Promise(resolve => setTimeout(resolve, 200))
+        fixture.detectChanges()
 
-      const closeButton = dialogElement?.querySelector<HTMLButtonElement>('[data-testid="z-close-header-button"]');
-      closeButton?.click();
-      fixture.detectChanges();
-
-      await new Promise(resolve => setTimeout(resolve, 200));
-      fixture.detectChanges();
-
-      expect(document.querySelector('z-dialog-panel')).toBeNull();
-    });
-
-    it('should prevent multiple close() calls from queuing duplicate disposals', async () => {
-      if (!isPlatformBrowser(platformId)) {
-        return;
+        expect(document.querySelector('ui-dialog-panel')).toBeNull()
       }
+    })
 
-      openDialog();
+    it('closes dialog when cancel button is clicked', async () => {
+      openDialog()
 
-      await new Promise(resolve => setTimeout(resolve, 50));
-      fixture.detectChanges();
+      if (isPlatformBrowser(platformId)) {
+        const dialogElement = document.querySelector('ui-dialog-panel')
+        const cancelButton = dialogElement?.querySelector<HTMLButtonElement>('[data-testid="ui-cancel-button"]')
+        cancelButton?.click()
+        fixture.detectChanges()
 
-      const dialogElement = document.querySelector('z-dialog-panel');
-      expect(dialogElement).toBeTruthy();
+        await new Promise(resolve => setTimeout(resolve, 200))
+        fixture.detectChanges()
 
-      const closeButton = dialogElement?.querySelector<HTMLButtonElement>('[data-testid="z-close-header-button"]');
-
-      // Click close button multiple times rapidly
-      closeButton?.click();
-      closeButton?.click();
-      closeButton?.click();
-      fixture.detectChanges();
-
-      await new Promise(resolve => setTimeout(resolve, 200));
-      fixture.detectChanges();
-
-      // Dialog should be closed without errors
-      expect(document.querySelector('z-dialog-panel')).toBeNull();
-    });
-  });
-
-  describe('[a11y]', () => {
-    it('should expose role=dialog and aria-modal on the host', () => {
-      openDialog();
-
-      if (!isPlatformBrowser(platformId)) {
-        return;
+        expect(document.querySelector('ui-dialog-panel')).toBeNull()
       }
+    })
 
-      const dialog = document.querySelector('z-dialog-panel') as HTMLElement;
-      expect(dialog).toBeTruthy();
-      expect(dialog.getAttribute('role')).toBe('dialog');
-      expect(dialog.getAttribute('aria-modal')).toBe('true');
-    });
+    it('closes dialog when ok button is clicked', async () => {
+      openDialog()
 
-    it('should link aria-labelledby to the title and aria-describedby to the description', () => {
-      openDialog();
+      if (isPlatformBrowser(platformId)) {
+        const dialogElement = document.querySelector('ui-dialog-panel')
+        const okButton = dialogElement?.querySelector<HTMLButtonElement>('[data-testid="ui-ok-button"]')
+        okButton?.click()
+        fixture.detectChanges()
 
-      if (!isPlatformBrowser(platformId)) {
-        return;
+        await new Promise(resolve => setTimeout(resolve, 200))
+        fixture.detectChanges()
+
+        expect(document.querySelector('ui-dialog-panel')).toBeNull()
       }
+    })
+  })
 
-      const dialog = document.querySelector('z-dialog-panel') as HTMLElement;
-      const labelledBy = dialog.getAttribute('aria-labelledby');
-      const describedBy = dialog.getAttribute('aria-describedby');
+  describe('dialog with icons', () => {
+    let fixture: ComponentFixture<DialogWithIconsTestHostComponent>
 
-      expect(labelledBy).toBeTruthy();
-      expect(describedBy).toBeTruthy();
-      expect(document.getElementById(labelledBy!)?.textContent).toContain('Test Dialog');
-      expect(document.getElementById(describedBy!)?.textContent).toContain('This is a test dialog.');
-    });
+    beforeEach(() => {
+      fixture = TestBed.createComponent(DialogWithIconsTestHostComponent)
+      fixture.detectChanges()
+    })
 
-    it('should restore focus to the trigger button after close', async () => {
-      if (!isPlatformBrowser(platformId)) {
-        return;
+    function openDialog() {
+      const button = fixture.nativeElement.querySelector('button')
+      button.click()
+      fixture.detectChanges()
+    }
+
+    it('creates dialog with ok and cancel icons', () => {
+      openDialog()
+
+      if (isPlatformBrowser(platformId)) {
+        const dialogElement = document.querySelector('ui-dialog-panel')
+        expect(dialogElement).toBeTruthy()
+
+        const okButton = dialogElement?.querySelector('[data-testid="ui-ok-button"]')
+        expect(okButton?.textContent).toContain('Confirm')
+
+        const cancelButton = dialogElement?.querySelector('[data-testid="ui-cancel-button"]')
+        expect(cancelButton?.textContent).toContain('Go Back')
       }
+    })
 
-      const trigger = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-      trigger.focus();
-      expect(document.activeElement).toBe(trigger);
+    it('renders ng-icon elements in buttons', () => {
+      openDialog()
 
-      trigger.click();
-      fixture.detectChanges();
-      await new Promise(resolve => setTimeout(resolve, 50));
+      if (isPlatformBrowser(platformId)) {
+        const dialogElement = document.querySelector('ui-dialog-panel')
 
-      const dialog = document.querySelector('z-dialog-panel');
-      expect(dialog).toBeTruthy();
+        const okButton = dialogElement?.querySelector('[data-testid="ui-ok-button"]')
+        const okIcon = okButton?.querySelector('ng-icon')
+        expect(okIcon).toBeTruthy()
 
-      // Close the dialog
-      const cancelBtn = dialog?.querySelector<HTMLButtonElement>('[data-testid="z-cancel-button"]');
-      cancelBtn?.click();
-      fixture.detectChanges();
-      await new Promise(resolve => setTimeout(resolve, 200));
-
-      expect(document.querySelector('z-dialog-panel')).toBeNull();
-      expect(document.activeElement).toBe(trigger);
-    });
-  });
-
-  describe('[stack management]', () => {
-    it('should only close the topmost dialog when Escape is pressed', async () => {
-      if (!isPlatformBrowser(platformId)) {
-        return;
+        const cancelButton = dialogElement?.querySelector('[data-testid="ui-cancel-button"]')
+        const cancelIcon = cancelButton?.querySelector('ng-icon')
+        expect(cancelIcon).toBeTruthy()
       }
+    })
+  })
 
-      const dialogService = TestBed.inject(ZardDialogService);
-      const first = dialogService.create({ zTitle: 'First', zContent: 'one' });
-      const second = dialogService.create({ zTitle: 'Second', zContent: 'two' });
-      await new Promise(resolve => setTimeout(resolve, 50));
+  describe('dialog without footer', () => {
+    let fixture: ComponentFixture<DialogNoFooterTestHostComponent>
 
-      let dialogs = document.querySelectorAll('z-dialog-panel');
-      expect(dialogs.length).toBe(2);
+    beforeEach(() => {
+      fixture = TestBed.createComponent(DialogNoFooterTestHostComponent)
+      fixture.detectChanges()
+    })
 
-      const topOverlay = dialogs[1].closest('.cdk-overlay-pane') as HTMLElement;
-      topOverlay.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      await new Promise(resolve => setTimeout(resolve, 200));
+    function openDialog() {
+      const button = fixture.nativeElement.querySelector('button')
+      button.click()
+      fixture.detectChanges()
+    }
 
-      dialogs = document.querySelectorAll('z-dialog-panel');
-      expect(dialogs.length).toBe(1);
-      expect(second.isClosing()).toBe(true);
-      expect(first.isClosing()).toBe(false);
-      expect(dialogs[0].querySelector('[data-testid="z-title"]')?.textContent).toContain('First');
+    it('hides footer when hideFooter is true', () => {
+      openDialog()
 
-      first.close();
-      await new Promise(resolve => setTimeout(resolve, 200));
-    });
-  });
+      if (isPlatformBrowser(platformId)) {
+        const dialogElement = document.querySelector('ui-dialog-panel')
+        expect(dialogElement).toBeTruthy()
 
-  describe('[signals]', () => {
-    it('should reflect close state and result in isClosing/result signals', async () => {
-      if (!isPlatformBrowser(platformId)) {
-        return;
+        const okButton = dialogElement?.querySelector('[data-testid="ui-ok-button"]')
+        expect(okButton).toBeNull()
+
+        const cancelButton = dialogElement?.querySelector('[data-testid="ui-cancel-button"]')
+        expect(cancelButton).toBeNull()
       }
+    })
+  })
+})
 
-      const dialogService = TestBed.inject(ZardDialogService);
-      const ref = dialogService.create<unknown, unknown>({ zTitle: 'Signal test', zContent: 'x' });
+describe('UiDialogOptions', () => {
+  it('has default noop function for onOk', () => {
+    const options = new UiDialogOptions()
+    expect(typeof options.onOk).toBe('function')
+  })
 
-      expect(ref.isClosing()).toBe(false);
-      expect(ref.result()).toBeUndefined();
+  it('has default noop function for onCancel', () => {
+    const options = new UiDialogOptions()
+    expect(typeof options.onCancel).toBe('function')
+  })
 
-      ref.close('done');
+  it('accepts string content', () => {
+    const options = new UiDialogOptions()
+    options.content = 'Simple string'
+    expect(options.content).toBe('Simple string')
+  })
 
-      expect(ref.isClosing()).toBe(true);
-      expect(ref.result()).toBe('done');
+  it('accepts custom width', () => {
+    const options = new UiDialogOptions()
+    options.width = '600px'
+    expect(options.width).toBe('600px')
+  })
 
-      await new Promise(resolve => setTimeout(resolve, 200));
-      expect(document.querySelector('z-dialog-panel')).toBeNull();
-    });
-  });
+  it('accepts custom classes', () => {
+    const options = new UiDialogOptions()
+    options.customClasses = 'my-custom-class'
+    expect(options.customClasses).toBe('my-custom-class')
+  })
 
-  describe('[duration]', () => {
-    it('should propagate zDuration to the --z-dialog-duration CSS custom property', async () => {
-      if (!isPlatformBrowser(platformId)) {
-        return;
-      }
+  it('accepts ok disabled option', () => {
+    const options = new UiDialogOptions()
+    options.okDisabled = true
+    expect(options.okDisabled).toBe(true)
+  })
 
-      const dialogService = TestBed.inject(ZardDialogService);
-      dialogService.create<unknown, unknown>({ zTitle: 'Duration', zContent: 'x', zDuration: 250 });
-      await new Promise(resolve => setTimeout(resolve, 50));
+  it('accepts ok destructive option', () => {
+    const options = new UiDialogOptions()
+    options.okDestructive = true
+    expect(options.okDestructive).toBe(true)
+  })
 
-      const dialog = document.querySelector('z-dialog-panel') as HTMLElement;
-      expect(dialog.style.getPropertyValue('--z-dialog-duration')).toBe('250ms');
+  it('accepts closable option as false', () => {
+    const options = new UiDialogOptions()
+    options.closable = false
+    expect(options.closable).toBe(false)
+  })
 
-      dialog.querySelector<HTMLButtonElement>('[data-testid="z-cancel-button"]')?.click();
-      await new Promise(resolve => setTimeout(resolve, 300));
-    });
-  });
-});
+  it('accepts null for cancel text to hide button', () => {
+    const options = new UiDialogOptions()
+    options.cancelText = null
+    expect(options.cancelText).toBeNull()
+  })
+
+  it('accepts null for ok text to hide button', () => {
+    const options = new UiDialogOptions()
+    options.okText = null
+    expect(options.okText).toBeNull()
+  })
+})

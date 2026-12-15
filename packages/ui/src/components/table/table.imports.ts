@@ -1,19 +1,19 @@
-import { ZardTableBodyComponent }    from './table.component'
-import { ZardTableCaptionComponent } from './table.component'
-import { ZardTableCellComponent }    from './table.component'
-import { ZardTableComponent }        from './table.component'
-import { ZardTableFooterComponent }  from './table.component'
-import { ZardTableHeadComponent }    from './table.component'
-import { ZardTableHeaderComponent }  from './table.component'
-import { ZardTableRowComponent }     from './table.component'
+import { UiTable }        from './table'
+import { UiTableBody }    from './table'
+import { UiTableCaption } from './table'
+import { UiTableCell }    from './table'
+import { UiTableFooter }  from './table'
+import { UiTableHead }    from './table'
+import { UiTableHeader }  from './table'
+import { UiTableRow }     from './table'
 
-export const ZardTableImports = [
-  ZardTableComponent,
-  ZardTableHeaderComponent,
-  ZardTableBodyComponent,
-  ZardTableRowComponent,
-  ZardTableHeadComponent,
-  ZardTableCellComponent,
-  ZardTableCaptionComponent,
-  ZardTableFooterComponent,
-] as const;
+export const UiTableImports = [
+  UiTable,
+  UiTableHeader,
+  UiTableBody,
+  UiTableRow,
+  UiTableHead,
+  UiTableCell,
+  UiTableCaption,
+  UiTableFooter,
+] as const

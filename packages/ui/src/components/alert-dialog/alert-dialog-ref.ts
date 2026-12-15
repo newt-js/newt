@@ -1,48 +1,45 @@
-import type { OverlayRef }                        from '@angular/cdk/overlay'
+import type { OverlayRef }             from '@angular/cdk/overlay'
 // --------------------------------------------------------
-import { ZardOverlayRefBase }                     from '../../core'
-import type { ZardAlertDialogContainerComponent } from './alert-dialog-container.component'
-import type { ZardAlertDialogOptions }            from './alert-dialog-container.component'
-import { ALERT_DIALOG_DURATION }                  from './alert-dialog-panel.component'
+import { UiOverlayRefBase }            from '../../core'
+import type { UiAlertDialogContainer } from './alert-dialog-container'
+import type { UiAlertDialogOptions }   from './alert-dialog-container'
+import { ALERT_DIALOG_DURATION }       from './alert-dialog-panel'
 
 /**
- * Reference to an alert dialog opened via {@link ZardAlertDialogService}.
- *
- * An alert dialog answers yes or no, so it closes with no result: `result()`
- * stays undefined and what the footer callbacks return is not forwarded. The
- * rest of the lifecycle lives in {@link ZardOverlayRefBase}, shared with dialog,
- * sheet and drawer.
+ * Reference to an alert dialog opened by {@link UiAlertDialogService}. It answers yes or no, so it
+ * closes with no result: `result()` stays undefined and what the callbacks return is dropped. The
+ * rest of the lifecycle is {@link UiOverlayRefBase}'s, shared with dialog, sheet and drawer.
  */
-export class ZardAlertDialogRef<T = unknown> extends ZardOverlayRefBase<T, void> {
+export class UiAlertDialogRef<T = unknown> extends UiOverlayRefBase<T, void> {
   constructor(
     overlayRef: OverlayRef | null,
-    private readonly config: ZardAlertDialogOptions<T>,
-    private readonly containerInstance: ZardAlertDialogContainerComponent<T> | null,
+    private readonly config: UiAlertDialogOptions<T>,
+    private readonly containerInstance: UiAlertDialogContainer<T> | null,
     platformId: object,
   ) {
-    super(overlayRef, config, platformId);
-    this.attach(this.containerInstance ? ZardAlertDialogRef.outputsOf(this.containerInstance) : null);
+    super(overlayRef, config, platformId)
+    this.attach(this.containerInstance ? UiAlertDialogRef.outputsOf(this.containerInstance) : null)
   }
 
   protected override get defaultDuration(): number {
-    return ALERT_DIALOG_DURATION;
+    return ALERT_DIALOG_DURATION
   }
 
   protected override playLeaveAnimation(): void {
-    this.containerInstance?.leave();
-    this.overlayRef?.detachBackdrop();
+    this.containerInstance?.leave()
+    this.overlayRef?.detachBackdrop()
   }
 
   protected override closesOnOutsidePointer(): boolean {
-    return this.config.zMaskClosable ?? false;
+    return this.config.maskClosable ?? false
   }
 
   protected override forwardsCallbackResult(): boolean {
-    return false;
+    return false
   }
 
-  /** There is no content component to hand over, so the callbacks get the dialog's `zData`. */
+  /** There is no content component to hand over, so the callbacks get the dialog's `data`. */
   protected override callbackArgument(): T {
-    return this.config.zData as T;
+    return this.config.data as T
   }
 }

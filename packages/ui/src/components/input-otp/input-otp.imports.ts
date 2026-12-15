@@ -1,13 +1,13 @@
-import { ZardInputOtpGroupComponent }     from './input-otp-group.component'
-import { ZardInputOtpSeparatorComponent } from './input-otp-separator.component'
-import { ZardInputOtpSignalComponent }    from './input-otp-signal.component'
-import { ZardInputOtpSlotComponent }      from './input-otp-slot.component'
-import { ZardInputOtpComponent }          from './input-otp.component'
+import { UiInputOtp }          from './input-otp'
+import { UiInputOtpGroup }     from './input-otp-group'
+import { UiInputOtpSeparator } from './input-otp-separator'
+import { UiInputOtpSignal }    from './input-otp-signal'
+import { UiInputOtpSlot }      from './input-otp-slot'
 
-export const ZardInputOtpImports = [
-  ZardInputOtpComponent,
-  ZardInputOtpSignalComponent,
-  ZardInputOtpGroupComponent,
-  ZardInputOtpSlotComponent,
-  ZardInputOtpSeparatorComponent,
-] as const;
+export const UiInputOtpImports = [
+  UiInputOtp,
+  UiInputOtpSignal,
+  UiInputOtpGroup,
+  UiInputOtpSlot,
+  UiInputOtpSeparator,
+] as const

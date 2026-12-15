@@ -1,8 +1,8 @@
 import type { VariantProps } from 'class-variance-authority'
 import { cva }               from 'class-variance-authority'
 
-export const tooltipVariants = cva('cn-tooltip');
-export type ZardTooltipVariants = VariantProps<typeof tooltipVariants>;
+export const tooltipVariants = cva('cn-tooltip')
+export type UiTooltipVariants = VariantProps<typeof tooltipVariants>
 
 export const tooltipPositionVariants = cva('cn-tooltip-position', {
   variants: {
@@ -13,6 +13,6 @@ export const tooltipPositionVariants = cva('cn-tooltip-position', {
       right: 'cn-tooltip-position-position-right',
     },
   },
-});
+})
 
-export type ZardTooltipPositionVariants = NonNullable<VariantProps<typeof tooltipPositionVariants>['position']>;
+export type UiTooltipPosition = NonNullable<VariantProps<typeof tooltipPositionVariants>['position']>

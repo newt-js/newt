@@ -1,46 +1,40 @@
-import type { OverlayRef }                   from '@angular/cdk/overlay'
+import type { OverlayRef }        from '@angular/cdk/overlay'
 // --------------------------------------------------------
-import { ZardOverlayRefBase }                from '../../core'
-import type { ZardDrawerContainerComponent } from './drawer-container.component'
-import type { ZardDrawerOptions }            from './drawer-container.component'
-import { DRAWER_DURATION }                   from './drawer.utils'
+import { UiOverlayRefBase }       from '../../core'
+import type { UiDrawerContainer } from './drawer-container'
+import type { UiDrawerOptions }   from './drawer-container'
+import { DRAWER_DURATION }        from './drawer.utils'
 
 /**
- * Reference to a drawer opened via {@link ZardDrawerService}.
- *
- * The lifecycle lives in {@link ZardOverlayRefBase}, shared with dialog, sheet
- * and alert-dialog — which is what makes Escape close the topmost overlay and
- * nothing else. Before that, two stacked drawers both closed on one press.
+ * Reference to a drawer opened by {@link UiDrawerService}. Its lifecycle is {@link UiOverlayRefBase}'s,
+ * shared with dialog, sheet and alert-dialog, so Escape closes only the topmost overlay.
  */
-export class ZardDrawerRef<T = unknown, R = unknown, U = unknown> extends ZardOverlayRefBase<T, R> {
+export class UiDrawerRef<T = unknown, R = unknown, U = unknown> extends UiOverlayRefBase<T, R> {
   constructor(
     overlayRef: OverlayRef | null,
-    private readonly config: ZardDrawerOptions<T, U>,
-    private readonly containerInstance: ZardDrawerContainerComponent<T, U> | null,
+    private readonly config: UiDrawerOptions<T, U>,
+    private readonly containerInstance: UiDrawerContainer<T, U> | null,
     platformId: object,
   ) {
-    super(overlayRef, config, platformId);
-    this.attach(this.containerInstance ? ZardDrawerRef.outputsOf(this.containerInstance) : null);
+    super(overlayRef, config, platformId)
+    this.attach(this.containerInstance ? UiDrawerRef.outputsOf(this.containerInstance) : null)
   }
 
   protected override get defaultDuration(): number {
-    return DRAWER_DURATION;
+    return DRAWER_DURATION
   }
 
   protected override playLeaveAnimation(): void {
-    this.containerInstance?.leave();
-    this.overlayRef?.detachBackdrop();
+    this.containerInstance?.leave()
+    this.overlayRef?.detachBackdrop()
   }
 
-  /**
-   * A non-modal drawer has no mask, so a press outside it is a press on the page
-   * the drawer deliberately left usable — it must not dismiss.
-   */
+  // A non-modal drawer leaves the page usable, so a press outside it must not dismiss it.
   protected override closesOnOutsidePointer(): boolean {
-    return (this.config.zMask ?? true) && (this.config.zMaskClosable ?? true) && (this.config.zDismissible ?? true);
+    return (this.config.mask ?? true) && (this.config.maskClosable ?? true) && (this.config.dismissible ?? true)
   }
 
   protected override closesOnEscape(): boolean {
-    return this.config.zDismissible ?? true;
+    return this.config.dismissible ?? true
   }
 }

@@ -1,20 +1,20 @@
-import { InjectionToken }             from '@angular/core'
-import type { Signal }                from '@angular/core'
+import { InjectionToken }                 from '@angular/core'
+import type { Signal }                    from '@angular/core'
 // --------------------------------------------------------
-import type { ZardQuestionnaireItem } from './questionnaire.types'
+import type { UiQuestionnaireItemConfig } from './questionnaire.types'
 
 /** What the questionnaire needs from a projected item; the token keeps item and root free of an import cycle. */
-export interface ZardQuestionnaireItemRef {
-  /** The effective settings (the item's own inputs win over `[zItems]`); null until its name is bound. */
-  readonly settings: Signal<ZardQuestionnaireItem | null>;
+export interface UiQuestionnaireItemRef {
+  /** The effective settings (the item's own inputs win over `[items]`); null until its name is bound. */
+  readonly settings: Signal<UiQuestionnaireItemConfig | null>
   /** The enabled choice that the shortcut at `index` selects, if any. */
-  choiceAt(index: number): ZardQuestionnaireChoiceRef | undefined;
+  choiceAt(index: number): UiQuestionnaireChoiceRef | undefined
 }
 
-export interface ZardQuestionnaireChoiceRef {
-  readonly disabledState: Signal<boolean>;
-  select(): void;
+export interface UiQuestionnaireChoiceRef {
+  readonly disabledState: Signal<boolean>
+  select(): void
 }
 
-export const ZARD_QUESTIONNAIRE_ITEM = new InjectionToken<ZardQuestionnaireItemRef>('ZARD_QUESTIONNAIRE_ITEM');
-export const ZARD_QUESTIONNAIRE_CHOICE = new InjectionToken<ZardQuestionnaireChoiceRef>('ZARD_QUESTIONNAIRE_CHOICE');
+export const UI_QUESTIONNAIRE_ITEM = new InjectionToken<UiQuestionnaireItemRef>('UI_QUESTIONNAIRE_ITEM')
+export const UI_QUESTIONNAIRE_CHOICE = new InjectionToken<UiQuestionnaireChoiceRef>('UI_QUESTIONNAIRE_CHOICE')

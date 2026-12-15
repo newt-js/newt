@@ -1,9 +1,9 @@
-import { ZardResizableHandleComponent } from './resizable-handle.component'
-import { ZardResizablePanelComponent }  from './resizable-panel.component'
-import { ZardResizableComponent }       from './resizable.component'
+import { UiResizable }       from './resizable'
+import { UiResizableHandle } from './resizable-handle'
+import { UiResizablePanel }  from './resizable-panel'
 
-export const ZardResizableImports = [
-  ZardResizableComponent,
-  ZardResizableHandleComponent,
-  ZardResizablePanelComponent,
-] as const;
+export const UiResizableImports = [
+  UiResizable,
+  UiResizableHandle,
+  UiResizablePanel,
+] as const

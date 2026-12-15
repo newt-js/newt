@@ -1,19 +1,19 @@
-import { ZardPopoverComponent }            from './popover.component'
-import { ZardPopoverDescriptionComponent } from './popover.component'
-import { ZardPopoverDirective }            from './popover.component'
-import { ZardPopoverHeaderComponent }      from './popover.component'
-import { ZardPopoverTitleComponent }       from './popover.component'
+import { UiPopover }            from './popover'
+import { UiPopoverContent }     from './popover'
+import { UiPopoverDescription } from './popover'
+import { UiPopoverHeader }      from './popover'
+import { UiPopoverTitle }       from './popover'
 // --------------------------------------------------------
-export { ZardPopoverComponent }            from './popover.component'
-export { ZardPopoverDescriptionComponent } from './popover.component'
-export { ZardPopoverDirective }            from './popover.component'
-export { ZardPopoverHeaderComponent }      from './popover.component'
-export { ZardPopoverTitleComponent }       from './popover.component'
+export { UiPopover }            from './popover'
+export { UiPopoverContent }     from './popover'
+export { UiPopoverDescription } from './popover'
+export { UiPopoverHeader }      from './popover'
+export { UiPopoverTitle }       from './popover'
 
-export const ZardPopoverImports = [
-  ZardPopoverDirective,
-  ZardPopoverComponent,
-  ZardPopoverHeaderComponent,
-  ZardPopoverTitleComponent,
-  ZardPopoverDescriptionComponent,
-] as const;
+export const UiPopoverImports = [
+  UiPopover,
+  UiPopoverContent,
+  UiPopoverHeader,
+  UiPopoverTitle,
+  UiPopoverDescription,
+] as const

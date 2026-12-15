@@ -4,11 +4,11 @@ import { cva }               from 'class-variance-authority'
 export const inputGroupVariants = cva(
   // Input/textarea overrides when used as input-group-control
   'cn-input-group group/input-group outline-none',
-);
+)
 
 export const inputGroupAddonVariants = cva('cn-input-group-addon select-none', {
   variants: {
-    zAlign: {
+    align: {
       'inline-start': 'cn-input-group-addon-align-inline-start',
       'inline-end': 'cn-input-group-addon-align-inline-end',
       'block-start': 'cn-input-group-addon-align-block-start',
@@ -16,15 +16,15 @@ export const inputGroupAddonVariants = cva('cn-input-group-addon select-none', {
     },
   },
   defaultVariants: {
-    zAlign: 'inline-start',
+    align: 'inline-start',
   },
-});
+})
 
 export const inputGroupButtonVariants = cva(
   'cn-input-group-button outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
-      zVariant: {
+      variant: {
         default: 'cn-input-group-button-variant-default',
         destructive: 'cn-input-group-button-variant-destructive',
         outline: 'cn-input-group-button-variant-outline',
@@ -32,7 +32,7 @@ export const inputGroupButtonVariants = cva(
         ghost: 'cn-input-group-button-variant-ghost',
         link: 'cn-input-group-button-variant-link',
       },
-      zSize: {
+      size: {
         xs: 'cn-input-group-button-size-xs',
         sm: 'cn-input-group-button-size-sm',
         'icon-xs': 'cn-input-group-button-size-icon-xs',
@@ -40,16 +40,16 @@ export const inputGroupButtonVariants = cva(
       },
     },
     defaultVariants: {
-      zVariant: 'ghost',
-      zSize: 'xs',
+      variant: 'ghost',
+      size: 'xs',
     },
   },
-);
+)
 
-export const inputGroupTextVariants = cva('cn-input-group-text [&_svg]:pointer-events-none');
+export const inputGroupTextVariants = cva('cn-input-group-text [&_svg]:pointer-events-none')
 
-export type ZardInputGroupAddonAlignVariants = NonNullable<VariantProps<typeof inputGroupAddonVariants>['zAlign']>;
-export type ZardInputGroupButtonSizeVariants = NonNullable<VariantProps<typeof inputGroupButtonVariants>['zSize']>;
-export type ZardInputGroupButtonVariantVariants = NonNullable<
-  VariantProps<typeof inputGroupButtonVariants>['zVariant']
->;
+export type UiInputGroupAddonAlign = NonNullable<VariantProps<typeof inputGroupAddonVariants>['align']>
+export type UiInputGroupButtonSize = NonNullable<VariantProps<typeof inputGroupButtonVariants>['size']>
+export type UiInputGroupButtonVariant = NonNullable<
+  VariantProps<typeof inputGroupButtonVariants>['variant']
+>

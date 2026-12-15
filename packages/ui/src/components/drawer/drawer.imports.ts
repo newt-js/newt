@@ -1,15 +1,15 @@
-import { ZardDrawerCloseDirective }       from './drawer.component'
-import { ZardDrawerComponent }            from './drawer.component'
-import { ZardDrawerDescriptionComponent } from './drawer.component'
-import { ZardDrawerFooterComponent }      from './drawer.component'
-import { ZardDrawerHeaderComponent }      from './drawer.component'
-import { ZardDrawerTitleComponent }       from './drawer.component'
+import { UiDrawer }            from './drawer'
+import { UiDrawerClose }       from './drawer'
+import { UiDrawerDescription } from './drawer'
+import { UiDrawerFooter }      from './drawer'
+import { UiDrawerHeader }      from './drawer'
+import { UiDrawerTitle }       from './drawer'
 
-export const ZardDrawerImports = [
-  ZardDrawerComponent,
-  ZardDrawerHeaderComponent,
-  ZardDrawerTitleComponent,
-  ZardDrawerDescriptionComponent,
-  ZardDrawerFooterComponent,
-  ZardDrawerCloseDirective,
-] as const;
+export const UiDrawerImports = [
+  UiDrawer,
+  UiDrawerHeader,
+  UiDrawerTitle,
+  UiDrawerDescription,
+  UiDrawerFooter,
+  UiDrawerClose,
+] as const

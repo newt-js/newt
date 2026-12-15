@@ -3,8 +3,8 @@ import { cva }               from 'class-variance-authority'
 
 export const collapsibleVariants = cva('', {
   variants: {
-    // `z-collapsible` is a custom element and would default to `display: inline`. As an attribute on
-    // an existing element (the `asChild` case) the host's own display has to win instead.
+    // `ui-collapsible` is a custom element and would default to `display: inline`. As an attribute on
+    // another element, that element's own display has to win instead.
     isElement: {
       true: 'cn-collapsible-is-element-true',
       false: '',
@@ -13,7 +13,7 @@ export const collapsibleVariants = cva('', {
   defaultVariants: {
     isElement: false,
   },
-});
+})
 
 export const collapsibleContentVariants = cva('cn-collapsible-content', {
   variants: {
@@ -25,7 +25,7 @@ export const collapsibleContentVariants = cva('cn-collapsible-content', {
   defaultVariants: {
     isOpen: false,
   },
-});
+})
 
-export type ZardCollapsibleVariants = VariantProps<typeof collapsibleVariants>;
-export type ZardCollapsibleContentVariants = VariantProps<typeof collapsibleContentVariants>;
+export type UiCollapsibleVariants = VariantProps<typeof collapsibleVariants>
+export type UiCollapsibleContentVariants = VariantProps<typeof collapsibleContentVariants>

@@ -1,22 +1,22 @@
-import { ZardMessageAvatarComponent }  from './message.component'
-import { ZardMessageComponent }        from './message.component'
-import { ZardMessageContentComponent } from './message.component'
-import { ZardMessageFooterComponent }  from './message.component'
-import { ZardMessageGroupComponent }   from './message.component'
-import { ZardMessageHeaderComponent }  from './message.component'
+import { UiMessage }        from './message'
+import { UiMessageAvatar }  from './message'
+import { UiMessageContent } from './message'
+import { UiMessageFooter }  from './message'
+import { UiMessageGroup }   from './message'
+import { UiMessageHeader }  from './message'
 // --------------------------------------------------------
-export { ZardMessageAvatarComponent }  from './message.component'
-export { ZardMessageComponent }        from './message.component'
-export { ZardMessageContentComponent } from './message.component'
-export { ZardMessageFooterComponent }  from './message.component'
-export { ZardMessageGroupComponent }   from './message.component'
-export { ZardMessageHeaderComponent }  from './message.component'
+export { UiMessage }        from './message'
+export { UiMessageAvatar }  from './message'
+export { UiMessageContent } from './message'
+export { UiMessageFooter }  from './message'
+export { UiMessageGroup }   from './message'
+export { UiMessageHeader }  from './message'
 
-export const ZardMessageImports = [
-  ZardMessageGroupComponent,
-  ZardMessageComponent,
-  ZardMessageAvatarComponent,
-  ZardMessageContentComponent,
-  ZardMessageHeaderComponent,
-  ZardMessageFooterComponent,
-] as const;
+export const UiMessageImports = [
+  UiMessageGroup,
+  UiMessage,
+  UiMessageAvatar,
+  UiMessageContent,
+  UiMessageHeader,
+  UiMessageFooter,
+] as const

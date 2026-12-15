@@ -1,98 +1,86 @@
-import { Directionality }                    from '@angular/cdk/bidi'
-import { Overlay }                           from '@angular/cdk/overlay'
-import { OverlayConfig }                     from '@angular/cdk/overlay'
-import { OverlayRef }                        from '@angular/cdk/overlay'
-import { ComponentPortal }                   from '@angular/cdk/portal'
-import { isPlatformBrowser }                 from '@angular/common'
-import { Injectable }                        from '@angular/core'
-import { InjectionToken }                    from '@angular/core'
-import { Injector }                          from '@angular/core'
-import { PLATFORM_ID }                       from '@angular/core'
-import type { ViewContainerRef }             from '@angular/core'
-import { inject }                            from '@angular/core'
-import { takeUntil }                         from 'rxjs'
+import { Directionality }                from '@angular/cdk/bidi'
+import { Overlay }                       from '@angular/cdk/overlay'
+import { OverlayConfig }                 from '@angular/cdk/overlay'
+import { OverlayRef }                    from '@angular/cdk/overlay'
+import { ComponentPortal }               from '@angular/cdk/portal'
+import { isPlatformBrowser }             from '@angular/common'
+import { Injectable }                    from '@angular/core'
+import { InjectionToken }                from '@angular/core'
+import { Injector }                      from '@angular/core'
+import { PLATFORM_ID }                   from '@angular/core'
+import type { ViewContainerRef }         from '@angular/core'
+import { inject }                        from '@angular/core'
+import { takeUntil }                     from 'rxjs'
 // --------------------------------------------------------
-import { ZardAlertDialogContainerComponent } from './alert-dialog-container.component'
-import { ZardAlertDialogOptions }            from './alert-dialog-container.component'
-import { ZardAlertDialogRef }                from './alert-dialog-ref'
-import { ALERT_DIALOG_BACKDROP_CLASSES }     from './alert-dialog.variants'
+import { UiAlertDialogContainer }        from './alert-dialog-container'
+import { UiAlertDialogOptions }          from './alert-dialog-container'
+import { UiAlertDialogRef }              from './alert-dialog-ref'
+import { ALERT_DIALOG_BACKDROP_CLASSES } from './alert-dialog.variants'
 
-export const Z_ALERT_MODAL_DATA = new InjectionToken<unknown>('Z_ALERT_MODAL_DATA');
+export const UI_ALERT_DIALOG_DATA = new InjectionToken<unknown>('UI_ALERT_DIALOG_DATA')
 
-/**
- * Type-safe accessor for the data passed to an alert dialog via {@link ZardAlertDialogOptions.zData}.
- *
- * Must be called from an injection context (component constructor / field initializer).
- *
- * @example
- * private readonly data = injectAlertDialogData<MyData>();
- */
+/** The {@link UiAlertDialogOptions.data} the alert dialog was opened with. Call it in an injection context. */
 export function injectAlertDialogData<T>(): T {
-  return inject(Z_ALERT_MODAL_DATA) as T;
+  return inject(UI_ALERT_DIALOG_DATA) as T
 }
 
 @Injectable({
   providedIn: 'root',
 })
-export class ZardAlertDialogService {
-  private readonly overlay = inject(Overlay);
-  private readonly injector = inject(Injector);
-  private readonly platformId = inject(PLATFORM_ID);
-  // Optional: the direction of <html>, used when the caller gives no zViewContainerRef to inherit one from.
-  private readonly rootDirectionality = inject(Directionality, { optional: true });
+export class UiAlertDialogService {
+  private readonly overlay = inject(Overlay)
+  private readonly injector = inject(Injector)
+  private readonly platformId = inject(PLATFORM_ID)
+  // Optional: the direction of <html>, used when the caller gives no viewContainerRef to inherit one from.
+  private readonly rootDirectionality = inject(Directionality, { optional: true })
 
-  /**
-   * Opens an alert dialog with the given configuration.
-   *
-   * On non-browser platforms (SSR / build) the returned `ZardAlertDialogRef`
-   * is a no-op that resolves cleanly when calling `close()`.
-   */
-  create<T>(config: ZardAlertDialogOptions<T>): ZardAlertDialogRef<T> {
+  /** Opens an alert dialog. Outside the browser it returns an inert ref. */
+  create<T>(config: UiAlertDialogOptions<T>): UiAlertDialogRef<T> {
     if (!isPlatformBrowser(this.platformId)) {
-      return new ZardAlertDialogRef<T>(null, config, null, this.platformId);
+      return new UiAlertDialogRef<T>(null, config, null, this.platformId)
     }
 
-    const overlayRef = this.createOverlay(config);
-    const alertDialogContainer = this.attachAlertDialogContainer<T>(overlayRef, config);
-    const alertDialogRef = new ZardAlertDialogRef<T>(overlayRef, config, alertDialogContainer, this.platformId);
+    const overlayRef = this.createOverlay(config)
+    const alertDialogContainer = this.attachAlertDialogContainer<T>(overlayRef, config)
+    const alertDialogRef = new UiAlertDialogRef<T>(overlayRef, config, alertDialogContainer, this.platformId)
 
-    alertDialogContainer.alertDialogRef = alertDialogRef;
+    alertDialogContainer.alertDialogRef = alertDialogRef
 
-    return alertDialogRef;
+    return alertDialogRef
   }
 
   confirm<T>(
-    config: Omit<ZardAlertDialogOptions<T>, 'zOkText' | 'zCancelText'> & {
-      zOkText?: string;
-      zCancelText?: string;
+    config: Omit<UiAlertDialogOptions<T>, 'okText' | 'cancelText'> & {
+      okText?: string
+      cancelText?: string
     },
-  ): ZardAlertDialogRef<T> {
+  ): UiAlertDialogRef<T> {
     return this.create({
       ...config,
-      zOkText: config.zOkText ?? 'Confirm',
-      zCancelText: config.zCancelText ?? 'Cancel',
-      zOkDestructive: config.zOkDestructive ?? false,
-    });
+      okText: config.okText ?? 'Confirm',
+      cancelText: config.cancelText ?? 'Cancel',
+      okDestructive: config.okDestructive ?? false,
+    })
   }
 
-  warning<T>(config: Omit<ZardAlertDialogOptions<T>, 'zOkText'> & { zOkText?: string }): ZardAlertDialogRef<T> {
+  warning<T>(config: Omit<UiAlertDialogOptions<T>, 'okText'> & { okText?: string }): UiAlertDialogRef<T> {
     return this.create({
       ...config,
-      zOkText: config.zOkText ?? 'OK',
-      zCancelText: null,
-    });
+      okText: config.okText ?? 'OK',
+      cancelText: null,
+    })
   }
 
-  info<T>(config: Omit<ZardAlertDialogOptions<T>, 'zOkText'> & { zOkText?: string }): ZardAlertDialogRef<T> {
+  info<T>(config: Omit<UiAlertDialogOptions<T>, 'okText'> & { okText?: string }): UiAlertDialogRef<T> {
     return this.create({
       ...config,
-      zOkText: config.zOkText ?? 'OK',
-      zCancelText: null,
-    });
+      okText: config.okText ?? 'OK',
+      cancelText: null,
+    })
   }
 
-  private createOverlay<T>(config: ZardAlertDialogOptions<T>): OverlayRef {
-    const directionality = this.directionalityFor(config.zViewContainerRef);
+  private createOverlay<T>(config: UiAlertDialogOptions<T>): OverlayRef {
+    const directionality = this.directionalityFor(config.viewContainerRef)
     const overlayRef = this.overlay.create(
       new OverlayConfig({
         direction: directionality?.value ?? 'ltr',
@@ -101,37 +89,37 @@ export class ZardAlertDialogService {
         positionStrategy: this.overlay.position().global(),
         scrollStrategy: this.overlay.scrollStrategies.block(),
       }),
-    );
+    )
 
     // A [dir] switch while the overlay is open updates it in place: the panel keeps its content and mirrors.
     directionality?.change
       .pipe(takeUntil(overlayRef.detachments()))
-      .subscribe(() => overlayRef.setDirection(directionality.value));
+      .subscribe(() => overlayRef.setDirection(directionality.value))
 
-    return overlayRef;
+    return overlayRef
   }
 
-  /** The direction of where the overlay was requested from (zViewContainerRef), falling back to <html>. */
+  /** The direction of where the overlay was requested from (viewContainerRef), falling back to <html>. */
   private directionalityFor(viewContainerRef?: ViewContainerRef): Directionality | null {
-    return viewContainerRef?.injector.get(Directionality, null) ?? this.rootDirectionality;
+    return viewContainerRef?.injector.get(Directionality, null) ?? this.rootDirectionality
   }
 
-  private attachAlertDialogContainer<T>(overlayRef: OverlayRef, config: ZardAlertDialogOptions<T>) {
+  private attachAlertDialogContainer<T>(overlayRef: OverlayRef, config: UiAlertDialogOptions<T>) {
     const injector = Injector.create({
       parent: this.injector,
       providers: [
         { provide: OverlayRef, useValue: overlayRef },
-        { provide: ZardAlertDialogOptions, useValue: config },
-        { provide: Z_ALERT_MODAL_DATA, useValue: config.zData },
+        { provide: UiAlertDialogOptions, useValue: config },
+        { provide: UI_ALERT_DIALOG_DATA, useValue: config.data },
       ],
-    });
+    })
 
-    const containerPortal = new ComponentPortal<ZardAlertDialogContainerComponent<T>>(
-      ZardAlertDialogContainerComponent,
-      config.zViewContainerRef,
+    const containerPortal = new ComponentPortal<UiAlertDialogContainer<T>>(
+      UiAlertDialogContainer,
+      config.viewContainerRef,
       injector,
-    );
+    )
 
-    return overlayRef.attach(containerPortal).instance;
+    return overlayRef.attach(containerPortal).instance
   }
 }

@@ -1,11 +1,11 @@
 import type { VariantProps } from 'class-variance-authority'
 import { cva }               from 'class-variance-authority'
 
-export const bubbleGroupVariants = cva('cn-bubble-group');
+export const bubbleGroupVariants = cva('cn-bubble-group')
 
 export const bubbleVariants = cva('cn-bubble group/bubble', {
   variants: {
-    zVariant: {
+    variant: {
       default: 'cn-bubble-variant-default',
       secondary: 'cn-bubble-variant-secondary',
       muted: 'cn-bubble-variant-muted',
@@ -16,30 +16,30 @@ export const bubbleVariants = cva('cn-bubble group/bubble', {
     },
   },
   defaultVariants: {
-    zVariant: 'default',
+    variant: 'default',
   },
-});
+})
 
-export const bubbleContentVariants = cva('cn-bubble-content');
+export const bubbleContentVariants = cva('cn-bubble-content')
 
 export const bubbleReactionsVariants = cva('cn-bubble-reactions', {
   variants: {
-    zSide: {
+    side: {
       top: 'cn-bubble-reactions-side-top',
       bottom: 'cn-bubble-reactions-side-bottom',
     },
-    zAlign: {
+    align: {
       start: 'cn-bubble-reactions-align-start',
       end: 'cn-bubble-reactions-align-end',
     },
   },
   defaultVariants: {
-    zSide: 'bottom',
-    zAlign: 'end',
+    side: 'bottom',
+    align: 'end',
   },
-});
+})
 
-export type ZardBubbleVariantVariants = NonNullable<VariantProps<typeof bubbleVariants>['zVariant']>;
-export type ZardBubbleAlignVariants = 'start' | 'end';
-export type ZardBubbleReactionsSideVariants = NonNullable<VariantProps<typeof bubbleReactionsVariants>['zSide']>;
-export type ZardBubbleReactionsAlignVariants = NonNullable<VariantProps<typeof bubbleReactionsVariants>['zAlign']>;
+export type UiBubbleVariant = NonNullable<VariantProps<typeof bubbleVariants>['variant']>
+export type UiBubbleAlign = 'start' | 'end'
+export type UiBubbleReactionsSide = NonNullable<VariantProps<typeof bubbleReactionsVariants>['side']>
+export type UiBubbleReactionsAlign = NonNullable<VariantProps<typeof bubbleReactionsVariants>['align']>

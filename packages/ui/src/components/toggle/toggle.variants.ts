@@ -5,21 +5,21 @@ export const toggleVariants = cva(
   'cn-toggle group/toggle outline-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
-      zType: {
+      variant: {
         default: 'cn-toggle-variant-default',
         outline: 'cn-toggle-variant-outline',
       },
-      zSize: {
+      size: {
         default: 'cn-toggle-size-default',
         sm: 'cn-toggle-size-sm',
         lg: 'cn-toggle-size-lg',
       },
     },
     defaultVariants: {
-      zType: 'default',
-      zSize: 'default',
+      variant: 'default',
+      size: 'default',
     },
   },
-);
-export type ZardToggleTypeVariants = NonNullable<VariantProps<typeof toggleVariants>['zType']>;
-export type ZardToggleSizeVariants = NonNullable<VariantProps<typeof toggleVariants>['zSize']>;
+)
+export type UiToggleVariant = NonNullable<VariantProps<typeof toggleVariants>['variant']>
+export type UiToggleSize = NonNullable<VariantProps<typeof toggleVariants>['size']>

@@ -1,12 +1,12 @@
 import type { VariantProps } from 'class-variance-authority'
 import { cva }               from 'class-variance-authority'
 
-export const accordionVariants = cva('cn-accordion');
+export const accordionVariants = cva('cn-accordion')
 
 export const accordionItemVariants = cva('cn-accordion-item', {
   variants: {},
   defaultVariants: {},
-});
+})
 
 export const accordionTriggerVariants = cva(
   'cn-accordion-trigger group border border-transparent outline-none disabled:pointer-events-none disabled:opacity-50',
@@ -14,7 +14,7 @@ export const accordionTriggerVariants = cva(
     variants: {},
     defaultVariants: {},
   },
-);
+)
 
 export const accordionContentVariants = cva('cn-accordion-content', {
   variants: {
@@ -26,9 +26,9 @@ export const accordionContentVariants = cva('cn-accordion-content', {
   defaultVariants: {
     isOpen: false,
   },
-});
+})
 
-export type ZardAccordionVariants = VariantProps<typeof accordionVariants>;
-export type ZardAccordionItemVariants = VariantProps<typeof accordionItemVariants>;
-export type ZardAccordionTriggerVariants = VariantProps<typeof accordionTriggerVariants>;
-export type ZardAccordionContentVariants = VariantProps<typeof accordionContentVariants>;
+export type UiAccordionVariants = VariantProps<typeof accordionVariants>
+export type UiAccordionItemVariants = VariantProps<typeof accordionItemVariants>
+export type UiAccordionTriggerVariants = VariantProps<typeof accordionTriggerVariants>
+export type UiAccordionContentVariants = VariantProps<typeof accordionContentVariants>

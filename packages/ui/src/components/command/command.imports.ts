@@ -1,15 +1,15 @@
-import { ZardCommandDividerComponent }     from './command-divider.component'
-import { ZardCommandInputComponent }       from './command-input.component'
-import { ZardCommandListComponent }        from './command-list.component'
-import { ZardCommandOptionGroupComponent } from './command-option-group.component'
-import { ZardCommandOptionComponent }      from './command-option.component'
-import { ZardCommandComponent }            from './command.component'
+import { UiCommand }            from './command'
+import { UiCommandDivider }     from './command-divider'
+import { UiCommandInput }       from './command-input'
+import { UiCommandList }        from './command-list'
+import { UiCommandOption }      from './command-option'
+import { UiCommandOptionGroup } from './command-option-group'
 
-export const ZardCommandImports = [
-  ZardCommandComponent,
-  ZardCommandInputComponent,
-  ZardCommandListComponent,
-  ZardCommandOptionComponent,
-  ZardCommandOptionGroupComponent,
-  ZardCommandDividerComponent,
-] as const;
+export const UiCommandImports = [
+  UiCommand,
+  UiCommandInput,
+  UiCommandList,
+  UiCommandOption,
+  UiCommandOptionGroup,
+  UiCommandDivider,
+] as const

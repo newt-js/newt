@@ -1,11 +1,11 @@
-import { ZardDataTableColumnHeaderComponent } from './data-table-column-header.component'
-import { ZardDataTablePaginationComponent }   from './data-table-pagination.component'
-import { ZardDataTableViewOptionsComponent }  from './data-table-view-options.component'
-import { ZardDataTableComponent }             from './data-table.component'
+import { UiDataTable }             from './data-table'
+import { UiDataTableColumnHeader } from './data-table-column-header'
+import { UiDataTablePagination }   from './data-table-pagination'
+import { UiDataTableViewOptions }  from './data-table-view-options'
 
-export const ZardDataTableImports = [
-  ZardDataTableComponent,
-  ZardDataTableColumnHeaderComponent,
-  ZardDataTablePaginationComponent,
-  ZardDataTableViewOptionsComponent,
-] as const;
+export const UiDataTableImports = [
+  UiDataTable,
+  UiDataTableColumnHeader,
+  UiDataTablePagination,
+  UiDataTableViewOptions,
+] as const

@@ -1,9 +1,9 @@
-import { ZardMarkerComponent }        from './marker.component'
-import { ZardMarkerContentComponent } from './marker.component'
-import { ZardMarkerIconComponent }    from './marker.component'
+import { UiMarker }        from './marker'
+import { UiMarkerContent } from './marker'
+import { UiMarkerIcon }    from './marker'
 // --------------------------------------------------------
-export { ZardMarkerComponent }        from './marker.component'
-export { ZardMarkerContentComponent } from './marker.component'
-export { ZardMarkerIconComponent }    from './marker.component'
+export { UiMarker }        from './marker'
+export { UiMarkerContent } from './marker'
+export { UiMarkerIcon }    from './marker'
 
-export const ZardMarkerImports = [ZardMarkerComponent, ZardMarkerIconComponent, ZardMarkerContentComponent] as const;
+export const UiMarkerImports = [UiMarker, UiMarkerIcon, UiMarkerContent] as const

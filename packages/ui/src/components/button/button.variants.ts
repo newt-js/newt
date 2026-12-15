@@ -5,7 +5,7 @@ export const buttonVariants = cva(
   'cn-button group/button outline-none select-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0',
   {
     variants: {
-      zType: {
+      variant: {
         default: 'cn-button-variant-default',
         destructive: 'cn-button-variant-destructive',
         outline: 'cn-button-variant-outline',
@@ -13,7 +13,7 @@ export const buttonVariants = cva(
         ghost: 'cn-button-variant-ghost',
         link: 'cn-button-variant-link',
       },
-      zSize: {
+      size: {
         default: 'cn-button-size-default',
         xs: 'cn-button-size-xs',
         sm: 'cn-button-size-sm',
@@ -23,25 +23,25 @@ export const buttonVariants = cva(
         'icon-sm': 'cn-button-size-icon-sm',
         'icon-lg': 'cn-button-size-icon-lg',
       },
-      zShape: {
+      shape: {
         default: 'cn-button-shape-default',
         circle: 'cn-button-shape-circle',
         square: 'cn-button-shape-square',
       },
-      zLoading: {
+      loading: {
         true: 'cn-button-loading-true pointer-events-none',
       },
-      zDisabled: {
+      disabled: {
         true: 'cn-button-disabled-true pointer-events-none',
       },
     },
     defaultVariants: {
-      zType: 'default',
-      zSize: 'default',
-      zShape: 'default',
+      variant: 'default',
+      size: 'default',
+      shape: 'default',
     },
   },
-);
-export type ZardButtonShapeVariants = NonNullable<VariantProps<typeof buttonVariants>['zShape']>;
-export type ZardButtonSizeVariants = NonNullable<VariantProps<typeof buttonVariants>['zSize']>;
-export type ZardButtonTypeVariants = NonNullable<VariantProps<typeof buttonVariants>['zType']>;
+)
+export type UiButtonShape = NonNullable<VariantProps<typeof buttonVariants>['shape']>
+export type UiButtonSize = NonNullable<VariantProps<typeof buttonVariants>['size']>
+export type UiButtonVariant = NonNullable<VariantProps<typeof buttonVariants>['variant']>

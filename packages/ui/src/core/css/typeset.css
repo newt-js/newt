@@ -1,7 +1,4 @@
-/*
- * zard/typeset
- * https://zardui.com/docs/typeset
- */
+/* `.typeset`: prose styles for rendered HTML, such as Markdown, that carries no classes of its own. */
 
 @layer components {
   .typeset {

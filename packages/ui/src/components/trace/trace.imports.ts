@@ -1,28 +1,28 @@
-import { ZardTraceCollapsibleComponent }        from './trace.component'
-import { ZardTraceCollapsibleContentComponent } from './trace.component'
-import { ZardTraceCollapsibleTriggerComponent } from './trace.component'
-import { ZardTraceComponent }                   from './trace.component'
-import { ZardTraceDescriptionComponent }        from './trace.component'
-import { ZardTraceIconComponent }               from './trace.component'
-import { ZardTraceLineComponent }               from './trace.component'
-import { ZardTraceTitleComponent }              from './trace.component'
+import { UiTrace }                   from './trace'
+import { UiTraceCollapsible }        from './trace'
+import { UiTraceCollapsibleContent } from './trace'
+import { UiTraceCollapsibleTrigger } from './trace'
+import { UiTraceDescription }        from './trace'
+import { UiTraceIcon }               from './trace'
+import { UiTraceLine }               from './trace'
+import { UiTraceTitle }              from './trace'
 // --------------------------------------------------------
-export { ZardTraceCollapsibleComponent }        from './trace.component'
-export { ZardTraceCollapsibleContentComponent } from './trace.component'
-export { ZardTraceCollapsibleTriggerComponent } from './trace.component'
-export { ZardTraceComponent }                   from './trace.component'
-export { ZardTraceDescriptionComponent }        from './trace.component'
-export { ZardTraceIconComponent }               from './trace.component'
-export { ZardTraceLineComponent }               from './trace.component'
-export { ZardTraceTitleComponent }              from './trace.component'
+export { UiTrace }                   from './trace'
+export { UiTraceCollapsible }        from './trace'
+export { UiTraceCollapsibleContent } from './trace'
+export { UiTraceCollapsibleTrigger } from './trace'
+export { UiTraceDescription }        from './trace'
+export { UiTraceIcon }               from './trace'
+export { UiTraceLine }               from './trace'
+export { UiTraceTitle }              from './trace'
 
-export const ZardTraceImports = [
-  ZardTraceComponent,
-  ZardTraceLineComponent,
-  ZardTraceIconComponent,
-  ZardTraceTitleComponent,
-  ZardTraceDescriptionComponent,
-  ZardTraceCollapsibleComponent,
-  ZardTraceCollapsibleTriggerComponent,
-  ZardTraceCollapsibleContentComponent,
-] as const;
+export const UiTraceImports = [
+  UiTrace,
+  UiTraceLine,
+  UiTraceIcon,
+  UiTraceTitle,
+  UiTraceDescription,
+  UiTraceCollapsible,
+  UiTraceCollapsibleTrigger,
+  UiTraceCollapsibleContent,
+] as const

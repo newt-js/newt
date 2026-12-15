@@ -17,8 +17,8 @@ import { signal }                 from '@angular/core'
 import type { Subscription }      from 'rxjs'
 import { filter }                 from 'rxjs'
 // --------------------------------------------------------
-import type { ZardDropdownAlign } from './dropdown-positions'
-import type { ZardDropdownSide }  from './dropdown-positions'
+import type { UiDropdownAlign }   from './dropdown-positions'
+import type { UiDropdownSide }    from './dropdown-positions'
 import { buildDropdownPositions } from './dropdown-positions'
 import { bindMenuPointer }        from './menu-keyboard'
 import { findMenuItemByChar }     from './menu-keyboard'
@@ -28,253 +28,228 @@ import { isTypeaheadKey }         from './menu-keyboard'
 import { nextMenuIndex }          from './menu-keyboard'
 
 /** A viewport coordinate a menu can be anchored to, instead of an element. */
-export interface ZardMenuOrigin {
-  x: number;
-  y: number;
+export interface UiMenuOrigin {
+  x: number
+  y: number
 }
 
-/** Placement of the menu relative to its trigger, mirroring Radix's `side`/`align`/`sideOffset`. */
-export interface ZardDropdownPlacement {
-  side?: ZardDropdownSide;
-  align?: ZardDropdownAlign;
-  sideOffset?: number;
-  /** Shift along the aligned edge, in pixels — Radix's `alignOffset`. Follows the direction of the trigger. */
-  alignOffset?: number;
+export interface UiDropdownPlacement {
+  side?: UiDropdownSide
+  align?: UiDropdownAlign
+  sideOffset?: number
+  /** Shift along the aligned edge, in pixels; follows the trigger's direction. */
+  alignOffset?: number
 }
 
-/** What a caller may ask for when it opens a menu from an element. */
-export interface ZardDropdownOpenOptions {
-  /**
-   * Row that takes the focus as soon as the menu is on screen — what a keyboard opening needs.
-   * Without it the menu surface itself is focused, which is what a pointer opening wants.
-   */
-  initialFocus?: 'first' | 'last';
-  /**
-   * Which kind of menu this is, published as `data-menu` on the overlay so a style can tell a menubar's rows from a
-   * dropdown's (shadcn puts the check of a checkbox item at the start in a menubar and at the end in a dropdown).
-   */
-  menu?: 'menubar';
+export interface UiDropdownOpenOptions {
+  /** The row focused on opening, for a keyboard opening; without it the menu surface takes the focus. */
+  initialFocus?: 'first' | 'last'
+  /** Published as `data-menu` on the overlay, so a style can tell a menubar's rows from a dropdown's. */
+  menu?: 'menubar'
 }
 
 @Injectable({
   providedIn: 'root',
 })
-export class ZardDropdownService {
-  private readonly overlay = inject(Overlay);
-  private readonly overlayPositionBuilder = inject(OverlayPositionBuilder);
-  private readonly platformId = inject(PLATFORM_ID);
-  private readonly rendererFactory = inject(RendererFactory2);
-  // Optional: the direction of <html>, used when the caller's view container has no closer one.
-  private readonly rootDirectionality = inject(Directionality, { optional: true });
+export class UiDropdownService {
+  private readonly overlay = inject(Overlay)
+  private readonly overlayPositionBuilder = inject(OverlayPositionBuilder)
+  private readonly platformId = inject(PLATFORM_ID)
+  private readonly rendererFactory = inject(RendererFactory2)
+  // The direction of <html>, for a caller whose view container has no closer one.
+  private readonly rootDirectionality = inject(Directionality, { optional: true })
 
-  private overlayRef?: OverlayRef;
-  private portal?: TemplatePortal;
-  private readonly triggerRef = signal<ElementRef | undefined>(undefined);
-  /**
-   * The element whose own clicks must not close the menu. It is the trigger for a dropdown — the
-   * click that toggles it would otherwise register as an outside click and close it right back —
-   * and nothing for a context menu, where a plain click anywhere, the trigger included, closes.
-   */
-  private outsideClickExempt?: ElementRef;
-  /**
-   * A right click ends in an `auxclick`, which the CDK reports as an outside pointer event — so the
-   * very gesture that opens a context menu would close it again on mouse up. Only the first one is
-   * dropped: every later right click is a real dismissal.
-   */
-  private skipFirstAuxClick = false;
-  private renderer!: Renderer2;
-  private readonly focusedIndex = signal<number>(-1);
-  private outsideClickSubscription!: Subscription;
-  private keydownSubscription?: Subscription;
-  private directionSubscription?: Subscription;
-  private unlisten: Array<() => void> = [];
-  /** The deferred keyboard setup of the menu being opened; a menu replaced before it fires must not run it. */
-  private focusTimer?: ReturnType<typeof setTimeout>;
+  private overlayRef?: OverlayRef
+  private portal?: TemplatePortal
+  private readonly triggerRef = signal<ElementRef | undefined>(undefined)
+  // Clicks on it do not count as outside: the trigger for a dropdown, whose toggle click would close the menu right
+  // back; nothing for a context menu, which any click closes.
+  private outsideClickExempt?: ElementRef
+  // The right click that opens a context menu ends in an `auxclick`, which the CDK reports as an outside event. Only
+  // that first one is dropped.
+  private skipFirstAuxClick = false
+  private renderer!: Renderer2
+  private readonly focusedIndex = signal<number>(-1)
+  private outsideClickSubscription!: Subscription
+  private keydownSubscription?: Subscription
+  private directionSubscription?: Subscription
+  private unlisten: Array<() => void> = []
+  // A menu replaced before its deferred keyboard setup fires must not run it.
+  private focusTimer?: ReturnType<typeof setTimeout>
 
-  readonly isOpen = signal(false);
-  private readonly openings = signal(0);
-  /**
-   * Counts the menus opened so far. Switching straight from one menu to another never lets `isOpen`
-   * rest on `false`, so this is how what hangs off the old menu — an open submenu — learns it is gone.
-   */
-  readonly generation = this.openings.asReadonly();
+  readonly isOpen = signal(false)
+  private readonly openings = signal(0)
+  /** Counts openings. Switching menus never sets `isOpen` to false, so this is how a submenu learns its parent went. */
+  readonly generation = this.openings.asReadonly()
 
   constructor() {
-    this.renderer = this.rendererFactory.createRenderer(null, null);
+    this.renderer = this.rendererFactory.createRenderer(null, null)
   }
 
   toggle(
     triggerElement: ElementRef,
     template: TemplateRef<unknown>,
     viewContainerRef: ViewContainerRef,
-    placement?: ZardDropdownPlacement,
-    options?: ZardDropdownOpenOptions,
+    placement?: UiDropdownPlacement,
+    options?: UiDropdownOpenOptions,
   ) {
     if (this.isOpen()) {
-      this.close();
+      this.close()
     } else {
-      this.open(triggerElement, template, viewContainerRef, placement, options);
+      this.open(triggerElement, template, viewContainerRef, placement, options)
     }
   }
 
-  /** Opens the menu below `triggerElement`, closing whichever one was open — what a menubar switch needs. */
+  /**
+   * Opens `template` as the menu of `triggerElement`, after closing any menu already open (a menubar moving between
+   * menus).
+   */
   open(
     triggerElement: ElementRef,
     template: TemplateRef<unknown>,
     viewContainerRef: ViewContainerRef,
-    placement?: ZardDropdownPlacement,
-    options?: ZardDropdownOpenOptions,
+    placement?: UiDropdownPlacement,
+    options?: UiDropdownOpenOptions,
   ) {
     if (this.isOpen()) {
-      this.close();
+      this.close()
     }
 
-    this.triggerRef.set(triggerElement);
-    this.outsideClickExempt = triggerElement;
-    this.skipFirstAuxClick = false;
-    const directionality = this.directionalityOf(viewContainerRef);
-    this.createOverlay(triggerElement, placement, directionality?.value ?? 'ltr');
+    this.triggerRef.set(triggerElement)
+    this.outsideClickExempt = triggerElement
+    this.skipFirstAuxClick = false
+    const directionality = this.directionalityOf(viewContainerRef)
+    this.createOverlay(triggerElement, placement, directionality?.value ?? 'ltr')
     if (options?.menu) {
-      this.renderer.setAttribute(this.overlayRef?.hostElement, 'data-menu', options.menu);
+      this.renderer.setAttribute(this.overlayRef?.hostElement, 'data-menu', options.menu)
     }
-    this.watchDirection(directionality);
-    this.attach(template, viewContainerRef, options?.initialFocus);
+    this.watchDirection(directionality)
+    this.attach(template, viewContainerRef, options?.initialFocus)
   }
 
-  /**
-   * Opens the menu at a viewport coordinate instead of below an element — what a context menu
-   * needs, since it belongs to the pointer and not to an anchor. `focusOrigin` is where `Escape`
-   * and selecting an item hand the focus back to.
-   */
+  /** Opens at a viewport point, for a context menu. `Escape` and selecting a row give the focus to `focusOrigin`. */
   openAt(
-    origin: ZardMenuOrigin,
+    origin: UiMenuOrigin,
     template: TemplateRef<unknown>,
     viewContainerRef: ViewContainerRef,
     focusOrigin?: ElementRef,
   ) {
     if (this.isOpen()) {
-      this.close();
+      this.close()
     }
 
-    this.triggerRef.set(focusOrigin);
-    this.outsideClickExempt = undefined;
-    this.skipFirstAuxClick = true;
-    const directionality = this.directionalityOf(viewContainerRef);
-    this.createPointOverlay(origin, directionality?.value ?? 'ltr');
-    this.watchDirection(directionality);
-    this.attach(template, viewContainerRef);
+    this.triggerRef.set(focusOrigin)
+    this.outsideClickExempt = undefined
+    this.skipFirstAuxClick = true
+    const directionality = this.directionalityOf(viewContainerRef)
+    this.createPointOverlay(origin, directionality?.value ?? 'ltr')
+    this.watchDirection(directionality)
+    this.attach(template, viewContainerRef)
   }
 
-  /** The direction of the place the menu is declared in — the trigger — never the one of `<html>`. */
+  // The direction where the menu is declared, not the one of `<html>`.
   private directionalityOf(viewContainerRef: ViewContainerRef): Directionality | null {
-    return viewContainerRef.injector.get(Directionality, null) ?? this.rootDirectionality;
+    return viewContainerRef.injector.get(Directionality, null) ?? this.rootDirectionality
   }
 
-  /** A `[dir]` switch while the menu is open closes it: it reopens with the new direction. */
+  // A `[dir]` switch closes an open menu: it reopens with the new direction.
   private watchDirection(directionality: Directionality | null) {
-    this.directionSubscription?.unsubscribe();
-    this.directionSubscription = directionality?.change.subscribe(() => this.close());
+    this.directionSubscription?.unsubscribe()
+    this.directionSubscription = directionality?.change.subscribe(() => this.close())
   }
 
   private attach(
     template: TemplateRef<unknown>,
     viewContainerRef: ViewContainerRef,
-    initialFocus?: ZardDropdownOpenOptions['initialFocus'],
+    initialFocus?: UiDropdownOpenOptions['initialFocus'],
   ) {
     if (!this.overlayRef) {
-      return;
+      return
     }
 
-    this.portal = new TemplatePortal(template, viewContainerRef);
-    this.overlayRef.attach(this.portal);
+    this.portal = new TemplatePortal(template, viewContainerRef)
+    this.overlayRef.attach(this.portal)
 
-    // Setup keyboard navigation
-    clearTimeout(this.focusTimer);
+    clearTimeout(this.focusTimer)
     this.focusTimer = setTimeout(() => {
-      this.setupKeyboardNavigation();
+      this.setupKeyboardNavigation()
       if (initialFocus) {
-        this.focusEdgeItem(initialFocus);
+        this.focusEdgeItem(initialFocus)
       }
-    }, 0);
+    }, 0)
 
-    /**
-     * `Escape` is also taken at the overlay level, not only on the surface: the CDK routes it to
-     * the top-most overlay whatever holds the focus, so the menu still closes after a click that
-     * left the focus on the body. The dispatcher only ever feeds the top overlay, so an open
-     * submenu keeps its own `Escape` to itself.
-     */
+    // `Escape` is taken at the overlay too: the CDK routes it to the top-most overlay whatever holds the focus, so the
+    // menu closes even with the focus on the body, and an open submenu keeps its own `Escape`.
     this.keydownSubscription = this.overlayRef.keydownEvents().subscribe(event => {
       if (event.key !== 'Escape' || !this.isOpen()) {
-        return;
+        return
       }
 
-      event.preventDefault();
-      this.closeAndFocusTrigger();
-    });
+      event.preventDefault()
+      this.closeAndFocusTrigger()
+    })
 
-    // Close on outside click
-    const exempt = this.outsideClickExempt;
+    const exempt = this.outsideClickExempt
     this.outsideClickSubscription = this.overlayRef
       .outsidePointerEvents()
       .pipe(filter(event => this.closesOnOutsideEvent(event, exempt)))
       .subscribe(() => {
-        this.close();
-      });
-    this.openings.update(count => count + 1);
-    this.isOpen.set(true);
+        this.close()
+      })
+    this.openings.update(count => count + 1)
+    this.isOpen.set(true)
   }
 
   private closesOnOutsideEvent(event: MouseEvent, exempt: ElementRef | undefined): boolean {
     if (this.skipFirstAuxClick && event.type === 'auxclick') {
-      this.skipFirstAuxClick = false;
-      return false;
+      this.skipFirstAuxClick = false
+      return false
     }
 
-    return !exempt?.nativeElement.contains(event.target);
+    return !exempt?.nativeElement.contains(event.target)
   }
 
   getTriggerElement(): ElementRef | undefined {
-    return this.triggerRef();
+    return this.triggerRef()
   }
 
-  /** Moves the focus to the first or last row of the open menu. */
   focusEdgeItem(position: 'first' | 'last') {
-    const items = this.getDropdownItems();
-    this.focusItemAtIndex(items, position === 'first' ? 0 : items.length - 1);
+    const items = this.getDropdownItems()
+    this.focusItemAtIndex(items, position === 'first' ? 0 : items.length - 1)
   }
 
   close() {
-    clearTimeout(this.focusTimer);
+    clearTimeout(this.focusTimer)
     if (this.overlayRef?.hasAttached()) {
-      this.overlayRef.detach();
+      this.overlayRef.detach()
     }
-    this.focusedIndex.set(-1);
-    this.unlisten.forEach(unlisten => unlisten());
-    this.unlisten = [];
-    this.destroyOverlay();
-    this.isOpen.set(false);
-    this.triggerRef.set(undefined);
-    this.outsideClickExempt = undefined;
+    this.focusedIndex.set(-1)
+    this.unlisten.forEach(unlisten => unlisten())
+    this.unlisten = []
+    this.destroyOverlay()
+    this.isOpen.set(false)
+    this.triggerRef.set(undefined)
+    this.outsideClickExempt = undefined
   }
 
   closeAndReturnTrigger(): ElementRef | undefined {
-    const trigger = this.triggerRef();
-    this.close();
-    return trigger;
+    const trigger = this.triggerRef()
+    this.close()
+    return trigger
   }
 
   closeAndFocusTrigger() {
-    const trigger = this.closeAndReturnTrigger();
-    trigger?.nativeElement.focus();
+    const trigger = this.closeAndReturnTrigger()
+    trigger?.nativeElement.focus()
   }
 
   private createOverlay(
     triggerElement: ElementRef,
-    placement: ZardDropdownPlacement | undefined,
+    placement: UiDropdownPlacement | undefined,
     direction: Direction,
   ) {
     if (this.overlayRef) {
-      this.destroyOverlay();
+      this.destroyOverlay()
     }
 
     const positionStrategy = this.overlayPositionBuilder
@@ -288,7 +263,7 @@ export class ZardDropdownService {
           placement?.alignOffset ?? 0,
         ),
       )
-      .withPush(false);
+      .withPush(false)
 
     this.overlayRef = this.overlay.create({
       positionStrategy,
@@ -296,33 +271,26 @@ export class ZardDropdownService {
       hasBackdrop: false,
       scrollStrategy: this.overlay.scrollStrategies.reposition(),
       maxHeight: 400,
-    });
+    })
 
-    this.publishTriggerWidth(triggerElement);
+    this.publishTriggerWidth(triggerElement)
   }
 
-  /**
-   * Radix exposes the trigger's width to the menu as `--radix-dropdown-menu-trigger-width`, which
-   * shadcn uses to make a menu exactly as wide as the button that opened it. This is the Zard
-   * equivalent, published on the overlay pane so `w-(--z-dropdown-menu-trigger-width)` works inside.
-   */
+  // On the overlay pane, so `w-(--ui-dropdown-menu-trigger-width)` makes a menu as wide as its trigger.
   private publishTriggerWidth(triggerElement: ElementRef) {
     if (!this.overlayRef || !isPlatformBrowser(this.platformId)) {
-      return;
+      return
     }
 
-    const { width } = (triggerElement.nativeElement as HTMLElement).getBoundingClientRect();
-    this.overlayRef.hostElement.style.setProperty('--z-dropdown-menu-trigger-width', `${width}px`);
+    const { width } = (triggerElement.nativeElement as HTMLElement).getBoundingClientRect()
+    this.overlayRef.hostElement.style.setProperty('--ui-dropdown-menu-trigger-width', `${width}px`)
   }
 
-  /**
-   * Anchored to a zero-sized rect at the pointer. The four positions are the four quadrants it can
-   * grow into, so the menu flips instead of spilling out of the viewport, and `close()` as the
-   * scroll strategy matches every native context menu: scrolling dismisses it.
-   */
-  private createPointOverlay(origin: ZardMenuOrigin, direction: Direction) {
+  // Anchored to a zero-sized rect at the pointer: the four positions are the quadrants it can grow into, so it flips
+  // instead of spilling out. Scrolling closes it, as it does a native context menu.
+  private createPointOverlay(origin: UiMenuOrigin, direction: Direction) {
     if (this.overlayRef) {
-      this.destroyOverlay();
+      this.destroyOverlay()
     }
 
     const positionStrategy = this.overlayPositionBuilder
@@ -334,34 +302,34 @@ export class ZardDropdownService {
         { originX: 'end', originY: 'top', overlayX: 'end', overlayY: 'bottom' },
       ])
       .withFlexibleDimensions(false)
-      .withPush(true);
+      .withPush(true)
 
     this.overlayRef = this.overlay.create({
       positionStrategy,
       direction,
       hasBackdrop: false,
       scrollStrategy: this.overlay.scrollStrategies.close(),
-    });
+    })
   }
 
   private destroyOverlay() {
-    this.overlayRef?.dispose();
-    this.overlayRef = undefined;
-    this.outsideClickSubscription?.unsubscribe();
-    this.keydownSubscription?.unsubscribe();
-    this.keydownSubscription = undefined;
-    this.directionSubscription?.unsubscribe();
-    this.directionSubscription = undefined;
+    this.overlayRef?.dispose()
+    this.overlayRef = undefined
+    this.outsideClickSubscription?.unsubscribe()
+    this.keydownSubscription?.unsubscribe()
+    this.keydownSubscription = undefined
+    this.directionSubscription?.unsubscribe()
+    this.directionSubscription = undefined
   }
 
   private setupKeyboardNavigation() {
     if (!this.overlayRef?.hasAttached() || !isPlatformBrowser(this.platformId)) {
-      return;
+      return
     }
 
-    const dropdownElement = this.overlayRef.overlayElement.querySelector('[role="menu"]') as HTMLElement;
+    const dropdownElement = this.overlayRef.overlayElement.querySelector('[role="menu"]') as HTMLElement
     if (!dropdownElement) {
-      return;
+      return
     }
 
     this.unlisten.push(
@@ -369,112 +337,108 @@ export class ZardDropdownService {
         dropdownElement,
         'keydown.{arrowdown,arrowup,enter,space,escape,home,end}.prevent',
         (event: KeyboardEvent) => {
-          const items = this.getDropdownItems();
+          const items = this.getDropdownItems()
 
           switch (event.key) {
             case 'ArrowDown':
-              this.navigateItems(1, items);
-              break;
+              this.navigateItems(1, items)
+              break
             case 'ArrowUp':
-              this.navigateItems(-1, items);
-              break;
+              this.navigateItems(-1, items)
+              break
             case 'Enter':
             case ' ':
-              this.selectFocusedItem(items);
-              break;
+              this.selectFocusedItem(items)
+              break
             case 'Escape': {
-              const triggerToFocus = this.closeAndReturnTrigger();
-              triggerToFocus?.nativeElement.focus();
-              break;
+              const triggerToFocus = this.closeAndReturnTrigger()
+              triggerToFocus?.nativeElement.focus()
+              break
             }
             case 'Home':
-              this.focusItemAtIndex(items, 0);
-              break;
+              this.focusItemAtIndex(items, 0)
+              break
             case 'End':
-              this.focusItemAtIndex(items, items.length - 1);
-              break;
+              this.focusItemAtIndex(items, items.length - 1)
+              break
           }
         },
       ),
-    );
+    )
 
-    // A right click inside the surface must not strand the keyboard: the press blurs the focused
-    // row, so the surface takes the focus back instead of leaving it on the body.
+    // A right click blurs the focused row: the surface takes the focus back, so it does not land on the body.
     this.unlisten.push(
       this.renderer.listen(dropdownElement, 'contextmenu', (event: MouseEvent) => {
-        event.preventDefault();
-        dropdownElement.focus();
+        event.preventDefault()
+        dropdownElement.focus()
       }),
-    );
+    )
 
-    // The highlight follows the pointer and goes away with it; the keyboard continues from there.
     this.unlisten.push(
       bindMenuPointer(dropdownElement, index => {
         if (index === -1) {
-          this.focusedIndex.set(-1);
+          this.focusedIndex.set(-1)
         } else {
-          this.focusItemAtIndex(this.getDropdownItems(), index);
+          this.focusItemAtIndex(this.getDropdownItems(), index)
         }
       }),
-    );
+    )
 
-    // Typeahead: a printable key jumps to the next row whose label starts with it.
     this.unlisten.push(
       this.renderer.listen(dropdownElement, 'keydown', (event: KeyboardEvent) => {
         if (!isTypeaheadKey(event)) {
-          return;
+          return
         }
 
-        const items = this.getDropdownItems();
-        const match = findMenuItemByChar(items, event.key, this.focusedIndex());
+        const items = this.getDropdownItems()
+        const match = findMenuItemByChar(items, event.key, this.focusedIndex())
         if (match === -1) {
-          return;
+          return
         }
 
-        event.preventDefault();
-        this.focusItemAtIndex(items, match);
+        event.preventDefault()
+        this.focusItemAtIndex(items, match)
       }),
-    );
+    )
 
-    // Focus dropdown container
-    dropdownElement.focus();
+    dropdownElement.focus()
   }
 
   private getDropdownItems(): HTMLElement[] {
     if (!this.overlayRef?.hasAttached()) {
-      return [];
+      return []
     }
 
-    return getMenuItems(this.overlayRef.overlayElement);
+    return getMenuItems(this.overlayRef.overlayElement)
   }
 
   private navigateItems(direction: number, items: HTMLElement[]) {
-    this.focusItemAtIndex(items, nextMenuIndex(items, this.focusedIndex(), direction));
+    this.focusItemAtIndex(items, nextMenuIndex(items, this.focusedIndex(), direction))
   }
 
   private focusItemAtIndex(items: HTMLElement[], index: number) {
     if (index >= 0 && index < items.length) {
-      this.focusedIndex.set(index);
-      this.updateItemFocus(items, index);
+      this.focusedIndex.set(index)
+      this.updateItemFocus(items, index)
     }
   }
 
   private focusFirstItem() {
-    const items = this.getDropdownItems();
+    const items = this.getDropdownItems()
     if (items.length > 0) {
-      this.focusItemAtIndex(items, 0);
+      this.focusItemAtIndex(items, 0)
     }
   }
 
   private selectFocusedItem(items: HTMLElement[]) {
-    const currentIndex = this.focusedIndex();
+    const currentIndex = this.focusedIndex()
     if (currentIndex >= 0 && currentIndex < items.length) {
-      const item = items[currentIndex];
-      item.click();
+      const item = items[currentIndex]
+      item.click()
     }
   }
 
   private updateItemFocus(items: HTMLElement[], focusedIndex: number) {
-    highlightMenuItem(items, focusedIndex);
+    highlightMenuItem(items, focusedIndex)
   }
 }

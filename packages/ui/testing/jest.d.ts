@@ -1,4 +1,4 @@
-// The types of jest's mocks that zardui's tests name, over bun's.
+// The types of jest's mocks that the tests name, over bun's.
 import type { Mock as BunMock } from 'bun:test'
 
 declare global {
