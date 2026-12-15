@@ -1,11 +1,11 @@
 ---
 title: Serving an app
-description: Serve a context's web app, built with any tool, from the same backend and origin as its API.
+description: Serve a context's Angular app from the same backend and origin as its API.
 sidebar:
   order: 5
 ---
 
-newt is a backend: it writes no frontend app. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
+newt is a backend: it writes no frontend app. A context's screens are an Angular app you build apart, and newt serves it next to the context's API, at the same origin. newt brings its components, `@newt-js/ui`, and what talks to the backend, `@newt-js/angular`: see [Build it with newt's packages](#build-it-with-newts-packages).
 
 The app is either the folder it was built into, or, while you develop, the address of its dev server.
 
@@ -35,7 +35,7 @@ import { join } from 'node:path'
   }
 ```
 
-- A folder is served as it is. Build the app for its path, such as `vite build --base=/tasks/`, or its assets answer 404.
+- A folder is served as it is. Build the app for its path, with `"baseHref": "/tasks/"` in `angular.json` or `ng build --base-href /tasks/`, or its assets answer 404.
 - An `http://` or `https://` address is a dev server: newt forwards each request under the app's path to it.
 
 The folder cannot be one that holds the backend, since everything in it would be served, `.env` included.
@@ -68,17 +68,17 @@ The app answers at its site's app path, `/tasks` by default, and the API at `/ta
 Run your app's dev server, and give its address as the app:
 
 ```sh
-TASKS_DEV_SERVER=http://localhost:5173 bun run dev
+TASKS_DEV_SERVER=http://localhost:4200 bun run dev
 ```
 
-The page is still opened at the backend, http://localhost:3000/tasks, so the app and the API share the origin. Start the dev server with the same base, such as `vite --base=/tasks/`.
+The page is still opened at the backend, http://localhost:3000/tasks, so the app and the API share the origin. Start the dev server with the same base, such as `ng serve --serve-path /tasks/`.
 
 :::tip
-An app built into a folder reloads too: with the server's `development` on, its pages listen for a new build and reload when its `index.html` changes. Rebuild on every change, such as `bun build ./app/index.html --outdir dist --watch`.
+An app built into a folder reloads too: with the server's `development` on, its pages listen for a new build and reload when its `index.html` changes. Rebuild on every change, such as `ng build --watch`.
 :::
 
 :::note
-Hot reloading talks to the dev server over a WebSocket, which newt does not forward. Point it at the dev server itself, such as Vite's `server.hmr.clientPort: 5173`.
+Hot reloading talks to the dev server over a WebSocket, which newt does not forward. Turn it off, `"hmr": false, "liveReload": false` in `ng serve`'s options, and reload the page yourself.
 :::
 
 ## Call the API
@@ -100,12 +100,25 @@ Read the `code` of an error answer, such as `task.not_found`, to decide what the
 
 ## Build it with newt's packages
 
-For a React app, newt brings no components, but it brings the rest: install `@newt-js/client`, `@newt-js/react` and `react-router` beside the components you choose (shadcn, Reshaped or any other). For an Angular app, newt brings its components: see [Angular components](/guides/ui/).
+An Angular app takes two packages of newt, installed and imported, never copied:
 
-- `@newt-js/client`, with no UI framework: a service's state in signals (`Store`), services built with `inject`, API clients that extend `Requester` (JSON, query params, an `ApiError` with each field's issues), `ListStore` for lists paged by cursor, `FormStore` for forms checked with any Standard Schema, the `EventBus`, and `siteOfPage()`, which reads the `newt:app` and `newt:api` meta tags.
-- `@newt-js/react`: `useValue` reads a signal and repaints only when it changes; `Provide` and `useService` give each part of the screen its own services; `Router`, `useQueryParam` and `Guard` keep what a person looks at in the address; `useFormField` ties a control to its field.
+- [`@newt-js/ui`](/guides/ui/), its components.
+- [`@newt-js/angular`](/reference/angular/), how it talks to its backend: API clients that extend `Requester` (JSON, query params, an `ApiError` with each field's issues), `fieldErrors` to put those issues on a form's fields, the `Page` of a list, and `siteOfPage()`, which reads the `newt:app` and `newt:api` meta tags.
 
-```ts title="src/contexts/tasks/app/features/tasks/tasks.api.ts"
+```ts title="src/contexts/tasks/ng/main.ts"
+import { Requester }  from '@newt-js/angular'
+import { siteOfPage } from '@newt-js/angular'
+
+Requester.baseUrl = siteOfPage().api
+```
+
+```ts title="src/contexts/tasks/ng/features/tasks/tasks.api.ts"
+import { Injectable }    from '@angular/core'
+import type { Page }     from '@newt-js/angular'
+import { Requester }     from '@newt-js/angular'
+import type { TaskDTO }  from '../../../modules/task'
+
+@Injectable({ providedIn: 'root' })
 export class TasksApi extends Requester {
 
   protected readonly path = '/tasks'
@@ -117,4 +130,4 @@ export class TasksApi extends Requester {
 }
 ```
 
-With `contexts`, [newt's lint](/reference/lint/#a-contexts-app) checks every app under `<context>/app/`: each thing in its place, only types from the server, signals read with `useValue`, small pieces, and no styles outside the app's own `components/ui/`. `newt init` writes the guide that explains it, `docs/newt/front.md`.
+`newt init` writes a short guide of it for agents, `docs/newt/front.md`. The CLI makes no app yet.

@@ -21,7 +21,7 @@ tester.run('module-place', asRule(modulePlace), {
     at('sales/modules/order/attributes/order-id.ts'),
     at('sales/modules/order/__tests__/order.test.ts'),
     at('sales/sales.context.ts'),
-    at('sales/app/app.tsx'),
+    at('sales/ng/main.ts'),
     at('contexts.ts'),
     { code: 'export const x = 1', filename: '/repo/src/modules/order/order.module.ts', options },
   ],

@@ -1,13 +1,12 @@
 {
   "files": [],
   "references": [
+    { "path": "./packages/angular" },
     { "path": "./packages/auth" },
     { "path": "./packages/core" },
     { "path": "./packages/cli" },
-    { "path": "./packages/client" },
     { "path": "./packages/create-newt" },
     { "path": "./packages/lint" },
-    { "path": "./packages/react" },
     { "path": "./packages/ui" },
     { "path": "./tools" }
   ]

@@ -5,8 +5,8 @@ import { join }                from 'node:path'
 import { default as manifest } from './package.json'
 
 /**
- * Builds what @newt-js/client publishes into dist: one ES module, its .d.ts and a package.json that points at them, so
- * any bundler takes it, Angular's included, which never compiles another package's TypeScript.
+ * Builds what @newt-js/angular publishes into dist: one ES module, its .d.ts and a package.json that points at them,
+ * since Angular's builder never compiles another package's TypeScript.
  */
 const DIST = join(import.meta.dir, 'dist')
 
@@ -16,12 +16,11 @@ const built = await Bun.build({
   outdir: DIST,
   target: 'browser',
   format: 'esm',
-  external: Object.keys(manifest.dependencies),
 })
 if (!built.success) throw new AggregateError(built.logs, 'The bundle did not build')
 await $`tsc -p tsconfig.build.json`.cwd(import.meta.dir)
 
-const { scripts, devDependencies, files, ...published } = manifest
+const { scripts, files, ...published } = manifest
 await Bun.write(join(DIST, 'package.json'), JSON.stringify({
   ...published,
   exports: { '.': { types: './index.d.ts', default: './index.js' } },

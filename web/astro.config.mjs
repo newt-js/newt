@@ -94,6 +94,7 @@ export default defineConfig({
             { slug: 'reference/core' },
             { slug: 'reference/http' },
             { slug: 'reference/ui' },
+            { slug: 'reference/angular' },
             { slug: 'reference/testing' },
             { slug: 'reference/lint' },
             { slug: 'reference/configuration' },

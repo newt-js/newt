@@ -13,9 +13,9 @@ import { removeJsonKey } from './json-changes'
 describe('completeJson', () => {
   test('sorted: each key it lacks where its order puts it, above the comment of the key after it; appended in an object out of order', async () => {
     const cwd = await folderWith('package.json', '{\n  "dependencies": {\n    "@newt-js/core": "^1.0.0",\n    // the schemas\n    "zod": "4.3.6"\n  }\n}\n')
-    const values = { dependencies: { '@newt-js/react': '^1.0.0', '@newt-js/lint': '^1.0.0', 'zz': '1' } }
+    const values = { dependencies: { '@newt-js/ui': '^1.0.0', '@newt-js/lint': '^1.0.0', 'zz': '1' } }
     await completeJson('package.json', values, diskFiles(cwd), true)
-    expect(await Bun.file(join(cwd, 'package.json')).text()).toBe('{\n  "dependencies": {\n    "@newt-js/core": "^1.0.0",\n    "@newt-js/lint": "^1.0.0",\n    "@newt-js/react": "^1.0.0",\n    // the schemas\n    "zod": "4.3.6",\n    "zz": "1"\n  }\n}\n')
+    expect(await Bun.file(join(cwd, 'package.json')).text()).toBe('{\n  "dependencies": {\n    "@newt-js/core": "^1.0.0",\n    "@newt-js/lint": "^1.0.0",\n    "@newt-js/ui": "^1.0.0",\n    // the schemas\n    "zod": "4.3.6",\n    "zz": "1"\n  }\n}\n')
     const unordered = await folderWith('package.json', '{\n  "dependencies": {\n    "zod": "4.3.6",\n    "@newt-js/core": "^1.0.0"\n  }\n}\n')
     await completeJson('package.json', { dependencies: { '@newt-js/lint': '^1.0.0' } }, diskFiles(unordered), true)
     expect(await Bun.file(join(unordered, 'package.json')).text()).toBe('{\n  "dependencies": {\n    "zod": "4.3.6",\n    "@newt-js/core": "^1.0.0",\n    "@newt-js/lint": "^1.0.0"\n  }\n}\n')

@@ -4,7 +4,7 @@ import { TSESTree } from '@typescript-eslint/utils'
 export const CORE = '@newt-js/core'
 
 /** Whether an import comes from newt: `@newt-js/core`, or one of its entry points (`@newt-js/core/http`). */
-export function fromNewt(source: string): boolean {
+function fromNewt(source: string): boolean {
   return source === CORE || source.startsWith(`${CORE}/`)
 }
 
@@ -105,15 +105,6 @@ export function referenced(node: TSESTree.Node): string | undefined {
   const name = node.typeName
   if (name.type === 'Identifier') return name.name
   return name.type === 'TSQualifiedName' ? name.right.name : undefined
-}
-
-/** A function as the code writes it: declared, an expression, or an arrow. */
-export type FunctionNode = TSESTree.FunctionDeclaration | TSESTree.FunctionExpression | TSESTree.ArrowFunctionExpression
-
-/** The name a function is known by: its own, or the variable it is assigned to. */
-export function functionName(node: FunctionNode): string | null {
-  if (node.type !== 'ArrowFunctionExpression' && node.id) return node.id.name
-  return node.parent.type === 'VariableDeclarator' && node.parent.id.type === 'Identifier' ? node.parent.id.name : null
 }
 
 /** The name of a key in an object or a class, written as a name or as a literal. */

@@ -69,7 +69,7 @@ Consulta [eventos y suscripciones](/es/concepts/events/), [jobs y workers](/es/c
 
 ## Pantallas
 
-Las pantallas de un contexto son una app, hecha con cualquier herramienta, como React, que el backend sirve junto a su API, en el mismo origen. Consulta [servir una app](/es/guides/app/).
+Las pantallas de un contexto son una app de Angular, hecha con `@newt-js/ui` y `@newt-js/angular`, que el backend sirve junto a su API, en el mismo origen. Consulta [servir una app](/es/guides/app/).
 
 ## Una base de datos por contexto
 

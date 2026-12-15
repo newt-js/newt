@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends: there is no command for a frontend app, which [may be built](/guides/app/#build-it-with-newts-packages) on `@newt-js/client` and `@newt-js/react`. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
+`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends: there is no command for a frontend app, an Angular app [built](/guides/app/#build-it-with-newts-packages) on `@newt-js/ui` and `@newt-js/angular`. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
 
 ## How to run it
 

@@ -1,11 +1,11 @@
 ---
 title: Servir una app
-description: Sirve la app web de un contexto, hecha con cualquier herramienta, desde el mismo backend y origen que su API.
+description: Sirve la app de Angular de un contexto desde el mismo backend y origen que su API.
 sidebar:
   order: 5
 ---
 
-newt es un backend: no escribe ninguna app de frontend. La app de un contexto la haces con lo que quieras, Vite, Bun o cualquier otra cosa, y newt la sirve junto a la API del contexto, en el mismo origen. Para una app de React, newt ofrece aquello con lo que piensa, `@newt-js/client` y `@newt-js/react`, y las reglas de lint que la mantienen en forma: mira [Hazla con los paquetes de newt](#hazla-con-los-paquetes-de-newt). Los componentes los eliges tú.
+newt es un backend: no escribe ninguna app de frontend. Las pantallas de un contexto son una app de Angular que construyes aparte, y newt la sirve junto a la API del contexto, en el mismo origen. newt trae sus componentes, `@newt-js/ui`, y lo que habla con el backend, `@newt-js/angular`: mira [Hazla con los paquetes de newt](#hazla-con-los-paquetes-de-newt).
 
 La app es o la carpeta donde se construyó o, mientras desarrollas, la dirección de su servidor de desarrollo.
 
@@ -35,7 +35,7 @@ import { join } from 'node:path'
   }
 ```
 
-- Una carpeta se sirve tal cual. Construye la app para su camino, como `vite build --base=/tasks/`, o sus ficheros darán 404.
+- Una carpeta se sirve tal cual. Construye la app para su camino, con `"baseHref": "/tasks/"` en `angular.json` o `ng build --base-href /tasks/`, o sus ficheros darán 404.
 - Una dirección `http://` o `https://` es un servidor de desarrollo: newt le reenvía cada petición bajo el camino de la app.
 
 La carpeta no puede ser una que contenga el backend, porque se serviría todo lo que hay en ella, `.env` incluido.
@@ -68,17 +68,17 @@ La app responde en el camino de app de su sitio, `/tasks` por defecto, y la API 
 Arranca el servidor de desarrollo de tu app y da su dirección como app:
 
 ```sh
-TASKS_DEV_SERVER=http://localhost:5173 bun run dev
+TASKS_DEV_SERVER=http://localhost:4200 bun run dev
 ```
 
-La página se sigue abriendo en el backend, http://localhost:3000/tasks, así que la app y la API comparten origen. Arranca el servidor de desarrollo con la misma base, como `vite --base=/tasks/`.
+La página se sigue abriendo en el backend, http://localhost:3000/tasks, así que la app y la API comparten origen. Arranca el servidor de desarrollo con la misma base, como `ng serve --serve-path /tasks/`.
 
 :::tip
-Una app construida en una carpeta también se recarga: con `development` activado en el servidor, sus páginas esperan una nueva construcción y se recargan cuando cambia su `index.html`. Vuelve a construirla en cada cambio, como `bun build ./app/index.html --outdir dist --watch`.
+Una app construida en una carpeta también se recarga: con `development` activado en el servidor, sus páginas esperan una nueva construcción y se recargan cuando cambia su `index.html`. Vuelve a construirla en cada cambio, como `ng build --watch`.
 :::
 
 :::note
-La recarga en caliente habla con el servidor de desarrollo por un WebSocket, que newt no reenvía. Apúntala al propio servidor de desarrollo, como `server.hmr.clientPort: 5173` en Vite.
+La recarga en caliente habla con el servidor de desarrollo por un WebSocket, que newt no reenvía. Apágala, `"hmr": false, "liveReload": false` en las opciones de `ng serve`, y recarga tú la página.
 :::
 
 ## Llama a la API
@@ -100,12 +100,25 @@ Lee el `code` de una respuesta de error, como `task.not_found`, para decidir qu�
 
 ## Hazla con los paquetes de newt
 
-Para una app de React, newt no trae componentes, pero trae el resto: instala `@newt-js/client`, `@newt-js/react` y `react-router` junto a los componentes que elijas (shadcn, Reshaped o cualquier otro). Para una app de Angular, newt trae sus componentes: mira [Componentes de Angular](/es/guides/ui/).
+Una app de Angular toma dos paquetes de newt, instalados e importados, nunca copiados:
 
-- `@newt-js/client`, sin framework de UI: el estado de un servicio en signals (`Store`), servicios construidos con `inject`, clientes de la API que extienden `Requester` (JSON, query params, un `ApiError` con los fallos de cada campo), `ListStore` para listas paginadas por cursor, `FormStore` para formularios validados con cualquier Standard Schema, el `EventBus` y `siteOfPage()`, que lee las etiquetas meta `newt:app` y `newt:api`.
-- `@newt-js/react`: `useValue` lee un signal y repinta solo cuando cambia; `Provide` y `useService` dan a cada parte de la pantalla sus propios servicios; `Router`, `useQueryParam` y `Guard` guardan en la dirección lo que mira la persona; `useFormField` ata un control a su campo.
+- [`@newt-js/ui`](/es/guides/ui/), sus componentes.
+- [`@newt-js/angular`](/es/reference/angular/), cómo habla con su backend: clientes de la API que extienden `Requester` (JSON, query params, un `ApiError` con los fallos de cada campo), `fieldErrors` para poner esos fallos en los campos de un formulario, la `Page` de una lista y `siteOfPage()`, que lee las etiquetas meta `newt:app` y `newt:api`.
 
-```ts title="src/contexts/tasks/app/features/tasks/tasks.api.ts"
+```ts title="src/contexts/tasks/ng/main.ts"
+import { Requester }  from '@newt-js/angular'
+import { siteOfPage } from '@newt-js/angular'
+
+Requester.baseUrl = siteOfPage().api
+```
+
+```ts title="src/contexts/tasks/ng/features/tasks/tasks.api.ts"
+import { Injectable }    from '@angular/core'
+import type { Page }     from '@newt-js/angular'
+import { Requester }     from '@newt-js/angular'
+import type { TaskDTO }  from '../../../modules/task'
+
+@Injectable({ providedIn: 'root' })
 export class TasksApi extends Requester {
 
   protected readonly path = '/tasks'
@@ -117,4 +130,4 @@ export class TasksApi extends Requester {
 }
 ```
 
-Con `contexts`, [el lint de newt](/es/reference/lint/#la-app-de-un-contexto) revisa cada app bajo `<context>/app/`: cada cosa en su sitio, solo tipos del servidor, signals leídos con `useValue`, piezas pequeñas y ningún estilo fuera de los `components/ui/` de la propia app. `newt init` escribe la guía que lo explica, `docs/newt/front.md`.
+`newt init` escribe una guía corta de esto para los agentes, `docs/newt/front.md`. La CLI aún no hace ninguna app.
