@@ -59,8 +59,6 @@ export type ServedSite = {
   apps?: { prefix: string, app: string }[]
   /** Its folders of files, each at its full prefix, served as they are. */
   files?: { prefix: string, folder: string }[]
-  /** Its pages, at its app's prefix: asked beside its API. */
-  pages?: HttpRouter
 }
 
 type Handler = (request: Request, server: Bun.Server<undefined>) => Response | Promise<Response>
@@ -87,7 +85,7 @@ export function serve(options: ServeOptions): Bun.Server<undefined> {
 export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.Server<undefined> {
   const development = options.development ?? false
   const own = options.routers ?? []
-  const routersOf = ({ router, pages }: ServedSite) => [...router ? [router] : [], ...pages ? [pages] : []]
+  const routersOf = ({ router }: ServedSite) => router ? [router] : []
   const routers = [...own, ...sites.flatMap(routersOf)]
   const headers = securityHeadersOf(options.securityHeaders, options.hsts)
   const trustProxy = options.trustProxy ?? 0
@@ -135,9 +133,9 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (options.health && (path === HEALTH_PATH || here.some(({ name, router }) => router && path === `/${name}${HEALTH_PATH}`))) {
       return Response.json({ status: stopping ? 'stopping' : 'ok' }, { status: stopping ? 503 : 200 })
     }
-    // A route of their APIs or of their pages; else, of the routers' prefixes and their apps and files, the longest the
-    // path is under owns it: an app under another context's pages answers in its place. An app or files answer a GET
-    // or a HEAD, its bare path with a 301 to it with its /, and any other method a 404.
+    // A route of their APIs; else, of the routers' prefixes and their apps and files, the longest the path is under
+    // owns it: an app under another context's API answers in its place. An app or files answer a GET or a HEAD, its
+    // bare path with a 301 to it with its /, and any other method a 404.
     const routers = here.flatMap(routersOf)
     const routed = answerOf(routers, request, { routesOnly: true })
     if (routed) return routed
@@ -154,8 +152,6 @@ export function serveContexts(options: ServeOptions, sites: ServedSite[]): Bun.S
     if (mount && reads) return mount.answer(request, server)
     if (owned) return notFound()
     const frontend = frontends.find(({ prefix }) => under(path, prefix))
-    // Pages at the root hold what no route takes, but for serve's own routes and a frontend at a longer path.
-    if (here.some(({ pages }) => pages?.prefix === '')) return answerOf(own, request) ?? (frontend?.prefix ? frontend.answer(request, server) : notFound())
     return answerOf(own, request) ?? (frontend ? frontend.answer(request, server) : new Response('Not found', { status: 404 }))
   }
   const secured = (response: Response) => {

@@ -1,15 +1,11 @@
 /** docs/newt/front.md: how a context's app is built, on @newt-js/client and @newt-js/react, with the components the project chose. */
 export const FRONT_MD = `# Front: a context's app
 
-A context's screens are pages its backend paints, [pages.md](pages.md), or an app built apart, this guide. Its site's
-app path serves one thing: its pages, or an app or files there. An app at a path of its own sits beside its pages.
-
-newt makes no app: build it apart, and give its context's open the folder it is built into, or the address of its dev
-server, in \`ContextBase.open\`'s \`apps\`, at a path under its site's app path: \`apps: [{ path: '/', app }]\` for that
-path itself, \`{ path: '/spa', app }\` for one of its own. newt tells its pages where it is and where its context's API
-is, \`<meta name="newt:app">\` and \`<meta name="newt:api">\`, which \`siteOfPage()\` reads. With an app at its site's
-app path, \`newt add page\` refuses the context. Files served as they are, with no app around them, go in \`files:
-[{ path: '/docs', folder }]\`.
+A context's screens are an app built apart: newt makes none. Give its context's open the folder it is built into, or
+the address of its dev server, in \`ContextBase.open\`'s \`apps\`, at a path under its site's app path: \`apps: [{ path:
+'/', app }]\` for that path itself, \`{ path: '/spa', app }\` for one of its own. newt tells the app where it is and
+where its context's API is, \`<meta name="newt:app">\` and \`<meta name="newt:api">\`, which \`siteOfPage()\` reads.
+Files served as they are, with no app around them, go in \`files: [{ path: '/docs', folder }]\`.
 
 How an app (\`src/contexts/<context>/app/\`) is built: React, with \`@newt-js/client\` (what the app thinks with),
 \`@newt-js/react\` (signals, services and the router in React) and the components the project chose (its kit).

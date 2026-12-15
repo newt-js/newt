@@ -361,9 +361,7 @@ clearSessionCookie(request, 'session', { secure: true })
 
 ## Arrancar el servidor
 
-Las pantallas de un contexto pueden ser páginas que pinta su backend: su router es un `HttpRouter` más, hecho con `pagesAt`, en el que se registran páginas y regiones con `get` y acciones con `post`. Consulta [páginas](/es/concepts/pages/).
-
-`runContexts` abre un servidor de Bun para los routers de todos los contextos, y el de sus páginas si su base tiene `pages` (un `HttpRouter` en el camino de app de su sitio, donde no tiene app), arranca sus workers y lo para todo limpiamente con `SIGINT` o `SIGTERM`:
+`runContexts` abre un servidor de Bun para los routers de todos los contextos, arranca sus workers y lo para todo limpiamente con `SIGINT` o `SIGTERM`:
 
 ```ts title="src/index.ts"
 return runContexts(contexts, {

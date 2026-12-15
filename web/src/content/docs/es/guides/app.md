@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-newt es un backend: no escribe ninguna app de frontend. Si tus pantallas son sobre todo datos y formularios, las [páginas que pinta el backend](/es/guides/pages/) no necesitan ninguna app. Las pantallas de un contexto son una app o páginas que pinta su backend (`newt add page`), y el camino de app de su sitio sirve una de ellas: un contexto con una app ahí no tiene páginas, y `newt add page` lo rechaza. Una app en un camino propio, como `/spa`, convive con sus páginas. La app de un contexto la haces con lo que quieras, Vite, Bun o cualquier otra cosa, y newt la sirve junto a la API del contexto, en el mismo origen. Para una app de React, newt ofrece aquello con lo que piensa, `@newt-js/client` y `@newt-js/react`, y las reglas de lint que la mantienen en forma: mira [Hazla con los paquetes de newt](#hazla-con-los-paquetes-de-newt). Los componentes los eliges tú.
+newt es un backend: no escribe ninguna app de frontend. La app de un contexto la haces con lo que quieras, Vite, Bun o cualquier otra cosa, y newt la sirve junto a la API del contexto, en el mismo origen. Para una app de React, newt ofrece aquello con lo que piensa, `@newt-js/client` y `@newt-js/react`, y las reglas de lint que la mantienen en forma: mira [Hazla con los paquetes de newt](#hazla-con-los-paquetes-de-newt). Los componentes los eliges tú.
 
 La app es o la carpeta donde se construyó o, mientras desarrollas, la dirección de su servidor de desarrollo.
 
@@ -40,7 +40,7 @@ import { join } from 'node:path'
 
 La carpeta no puede ser una que contenga el backend, porque se serviría todo lo que hay en ella, `.env` incluido.
 
-Una app en un camino propio, `{ path: '/spa', app }`, responde en `/tasks/spa/`, y sus páginas lo saben; `/tasks/spa` sin su `/` recibe un 301 a él, así funcionan los enlaces relativos de su página. Un camino es `/` o segmentos de letras, dígitos y `- _ ~ . @ + ( ) ! $ & ' , ; =`, nunca `.` ni `..`, ni nada que haya que codificar, `:` o `*`: cualquier otra cosa lanza un error al arrancar. Bajo una app o unos ficheros, un método que no sea `GET` ni `HEAD` da 404. Una ruta de las páginas sigue respondiendo primero: unas páginas en la raíz con `/:slug` se quedan con `/tasks/spa` mismo, nunca con lo que hay debajo. Dos cosas en un mismo camino de un mismo host, apps, ficheros, páginas o APIs, de un contexto o de dos, lanzan un error antes de arrancar nada; una bajo otra está bien, porque responde primero el camino más largo.
+Una app en un camino propio, `{ path: '/spa', app }`, responde en `/tasks/spa/`, y sus páginas lo saben; `/tasks/spa` sin su `/` recibe un 301 a él, así funcionan los enlaces relativos de su página. Un camino es `/` o segmentos de letras, dígitos y `- _ ~ . @ + ( ) ! $ & ' , ; =`, nunca `.` ni `..`, ni nada que haya que codificar, `:` o `*`: cualquier otra cosa lanza un error al arrancar. Bajo una app o unos ficheros, un método que no sea `GET` ni `HEAD` da 404. Dos cosas en un mismo camino de un mismo host, apps, ficheros o APIs, de un contexto o de dos, lanzan un error antes de arrancar nada; una bajo otra está bien, porque responde primero el camino más largo.
 
 ### Ficheros tal cual
 
@@ -50,7 +50,7 @@ Los ficheros sin una app alrededor, como un sitio de documentación ya construid
 files: [{ path: '/docs', folder: join(import.meta.dir, '../../../docs/dist') }],
 ```
 
-Un fichero que existe se sirve tal cual, con las mismas cabeceras que los de una app; un camino que acaba en `/` recibe el `index.html` de su carpeta, y una carpeta pedida sin su `/` un 301 a él. Los ficheros que empiezan por punto nunca se sirven, salvo los de un `.well-known/` en la raíz de la carpeta. Todo lo demás da 404, nunca una página. Unos ficheros en el camino de app del sitio tampoco dejan sitio para páginas.
+Un fichero que existe se sirve tal cual, con las mismas cabeceras que los de una app; un camino que acaba en `/` recibe el `index.html` de su carpeta, y una carpeta pedida sin su `/` un 301 a él. Los ficheros que empiezan por punto nunca se sirven, salvo los de un `.well-known/` en la raíz de la carpeta. Todo lo demás da 404, nunca una página.
 
 ## Cómo se sirve
 

@@ -5,7 +5,7 @@ sidebar:
   order: 5
 ---
 
-newt is a backend: it writes no frontend app. If your screens are mostly data and forms, [pages the backend paints](/guides/pages/) need no app at all. A context's screens are an app or pages its backend paints (`newt add page`), and its site's app path serves one of them: a context with an app there has no pages, and `newt add page` refuses it. An app at a path of its own, such as `/spa`, sits beside its pages. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
+newt is a backend: it writes no frontend app. You build a context's app with whatever you like, Vite, Bun or anything else, and newt serves it next to the context's API, at the same origin. For a React app, newt offers what it thinks with, `@newt-js/client` and `@newt-js/react`, and the lint rules that keep it in shape: see [Build it with newt's packages](#build-it-with-newts-packages). Its components are yours to choose.
 
 The app is either the folder it was built into, or, while you develop, the address of its dev server.
 
@@ -40,7 +40,7 @@ import { join } from 'node:path'
 
 The folder cannot be one that holds the backend, since everything in it would be served, `.env` included.
 
-An app at a path of its own, `{ path: '/spa', app }`, answers at `/tasks/spa/`, and its pages are told so; `/tasks/spa` without its `/` gets a 301 to it, so relative links in its page work. A path is `/` or segments of letters, digits and `- _ ~ . @ + ( ) ! $ & ' , ; =`, never `.` or `..`, nor anything to encode, `:` or `*`: anything else throws as it starts. Under an app or files, a method other than `GET` or `HEAD` is a 404. A route of the pages still answers first: pages at the root with `/:slug` take `/tasks/spa` itself, never what is under it. Two things at one path of one host, apps, files, pages or APIs, of one context or of two, throw before anything starts; one under another is fine, as the longer path answers first.
+An app at a path of its own, `{ path: '/spa', app }`, answers at `/tasks/spa/`, and its pages are told so; `/tasks/spa` without its `/` gets a 301 to it, so relative links in its page work. A path is `/` or segments of letters, digits and `- _ ~ . @ + ( ) ! $ & ' , ; =`, never `.` or `..`, nor anything to encode, `:` or `*`: anything else throws as it starts. Under an app or files, a method other than `GET` or `HEAD` is a 404. Two things at one path of one host, apps, files or APIs, of one context or of two, throw before anything starts; one under another is fine, as the longer path answers first.
 
 ### Files as they are
 
@@ -50,7 +50,7 @@ Files with no app around them, such as a documentation site already built, go in
 files: [{ path: '/docs', folder: join(import.meta.dir, '../../../docs/dist') }],
 ```
 
-A file that exists is served as it is, with the same headers as an app's; a path that ends in `/` gets its folder's `index.html`, and a folder asked for without its `/` a 301 to it. Dotfiles are never served, but those in a `.well-known/` at the folder's root. Anything else is a 404, never a page. Files at the site's app path leave no room for pages either.
+A file that exists is served as it is, with the same headers as an app's; a path that ends in `/` gets its folder's `index.html`, and a folder asked for without its `/` a 301 to it. Dotfiles are never served, but those in a `.well-known/` at the folder's root. Anything else is a 404, never a page.
 
 ## How it is served
 

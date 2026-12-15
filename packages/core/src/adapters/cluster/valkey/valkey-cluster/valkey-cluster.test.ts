@@ -5,9 +5,6 @@ import { expect }                  from 'bun:test'
 import { test }                    from 'bun:test'
 // --------------------------------------------------------
 import { describeClusterContract } from '../../../../application/cluster/contract/describe-cluster-contract/describe-cluster-contract'
-import { ContextBase }             from '../../../../application/context/context-base/context-base'
-import { Platform }                from '../../../../application/platform/platform/platform'
-import { MemoryDatabase }          from '../../../database/memory/memory-database/memory-database'
 import { ValkeyCluster }           from './valkey-cluster'
 
 const url = process.env.VALKEY_URL
@@ -37,34 +34,15 @@ if (!url) {
       const there = open()
       const key = `test:${crypto.randomUUID()}`
       const heard: string[] = []
-      there.subscribe(key, message => void heard.push(message))
+      there.subscribe(key, () => void heard.push('there'))
       await Bun.sleep(50)
 
       await here.increment(key, 2, 60_000)
-      await here.publish(key, '{"from":"here"}')
+      await here.publish(key)
       await Bun.sleep(50)
 
       expect(await there.count(key)).toBe(2)
-      expect(heard).toEqual(['{"from":"here"}'])
-    })
-
-    test("a context's broadcast subscriptions run once on each of its instances", async () => {
-      const context = `shop${crypto.randomUUID().replaceAll('-', '')}`
-      const [here, there] = [open(), open()].map(cluster => new ContextBase({ name: context, platform: new Platform({ cluster }), database: new MemoryDatabase() }))
-      const seen: string[] = []
-      here!.bus.subscribe('order.placed', each => void seen.push(`here ${each.id}`), { strategy: 'broadcast' })
-      there!.bus.subscribe('order.placed', each => void seen.push(`there ${each.id}`), { strategy: 'broadcast' })
-      await Bun.sleep(50)
-
-      await here!.bus.publish({ id: 'e1', name: 'order.placed', payload: {}, occurredAt: '' })
-      const since = Date.now()
-      while (seen.length < 2 && Date.now() - since < 3000) {
-        await Bun.sleep(10)
-      }
-      await Promise.all([here!.close(), there!.close()])
-      await Bun.sleep(50)
-
-      expect(seen.sort()).toEqual(['here e1', 'there e1'])
+      expect(heard).toEqual(['there'])
     })
 
     test('hears the clusters on its database only, though Valkey shares its channels across them', async () => {
@@ -78,16 +56,16 @@ if (!url) {
       const [first, second, again, zero] = [on(11), on(12), on(11), on(0)]
       const channel = `test:${crypto.randomUUID()}`
       const heard: string[] = []
-      second.subscribe(channel, message => void heard.push(`12 ${message}`))
-      again.subscribe(channel, message => void heard.push(`11 ${message}`))
-      zero.subscribe(channel, message => void heard.push(`0 ${message}`))
+      second.subscribe(channel, () => void heard.push('12'))
+      again.subscribe(channel, () => void heard.push('11'))
+      zero.subscribe(channel, () => void heard.push('0'))
       await Bun.sleep(50)
 
-      await first.publish(channel, 'from 11')
-      await zero.publish(channel, 'from 0')
+      await first.publish(channel)
+      await zero.publish(channel)
       await Bun.sleep(50)
 
-      expect(heard.sort()).toEqual(['0 from 0', '11 from 11'])
+      expect(heard.sort()).toEqual(['0', '11'])
     })
 
     test('a channel heard before its connection drops is heard again once it reconnects', async () => {
@@ -124,10 +102,10 @@ if (!url) {
       const heard: string[] = []
       const pubsubIds = async () => [...String(await admin.send('CLIENT', ['LIST', 'TYPE', 'pubsub'])).matchAll(/id=(\d+)/g)].map(found => found[1]!)
       const before = await pubsubIds()
-      cluster.subscribe(channel, message => void heard.push(message), () => void missed.push('told'))
+      cluster.subscribe(channel, () => void heard.push('heard'), () => void missed.push('told'))
       const quiet = cluster.subscribe(channel, () => {})
       const gone = cluster.subscribe(channel, () => {}, () => void missed.push('gone'))
-      await cluster.publish(channel, 'first')
+      await cluster.publish(channel)
       await Bun.sleep(50)
       gone()
       expect(missed).toEqual([])
@@ -139,13 +117,13 @@ if (!url) {
       while (missed.length === 0 && Date.now() - since < 3000) {
         await Bun.sleep(20)
       }
-      await cluster.publish(channel, 'after')
+      await cluster.publish(channel)
       await Bun.sleep(50)
       quiet()
       admin.close()
 
       expect(missed).toEqual(['told'])
-      expect(heard).toEqual(['first', 'after'])
+      expect(heard).toEqual(['heard', 'heard'])
     })
 
     test('counts and hears again after its connections give up reconnecting', async () => {

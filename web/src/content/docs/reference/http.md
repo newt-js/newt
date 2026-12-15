@@ -42,7 +42,6 @@ base.router.authenticateWith(authenticate)
 | `host` | `string` | none | The context's own host, when it answers at one: `publicUrl()` is there, not at `PUBLIC_URL`. |
 | `database` | `Pick<Database, 'records'>` | none | Keeps the answers of idempotent routes (table `newt_idempotency_key`). Required if any route is idempotent. A context's base gives its router its own database. |
 | `clock` | `Clock` | system clock | The time idempotency keys expire by. |
-| `around` | `(route: HttpRoute) => HttpRoute` | none | A layer of its own around each of its routes, outside its groups' middleware: what `pagesAt` gives its pages with. |
 
 ### Methods
 
@@ -53,7 +52,7 @@ base.router.authenticateWith(authenticate)
 | `publicUrl` | `() => string` | Where its routes answer from outside, prefix included: at its `host`, with `PUBLIC_URL`'s scheme, or else at `PUBLIC_URL`. Read on each call. |
 | `authenticateWith` | `(authenticator: Authenticator) => void` | Sets who signs requests in. Without it, every private route answers 401. |
 | `guard` | `(path, guard: RouteGuard<Path>) => void` | Says who may go on at a path and under it: `guard` throws to refuse. Throws if no route is there, or if the path has a `*`. Given in the context's `initialize`, after its modules registered their routes. See [Guards](/concepts/http/#guards). |
-| `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path> \| Routable, options?: RouteOptions) => void` | Registers a route: a function, or what makes one once it knows where, as a page, a region or an action, `[TO_ROUTE](at)`. Throws if the same method and path are registered twice. |
+| `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registers a route. Throws if the same method and path are registered twice. |
 | `group` | `(prefix, options?: GroupOptions<Prefix>) => HttpGroup<Prefix>` | Routes under a common path that share a middleware and options. |
 | `answer` | `(request: Request) => Promise<Response> \| null` | Answers a request. `null` when no route matches and the path is outside the prefix. |
 | `match` | `(request: Request) => PathPattern \| null` | The pattern of the route a request would reach. |
@@ -368,8 +367,7 @@ return runContexts(contexts, {
 | `base.router` | Its routes, served by the shared server (`options.serve`), at its site's API path. |
 | `base.apps` | Its apps, built elsewhere, each `{ path, app }` served at `path` under its site's app path: the folder it was built into, or the address of its dev server. Their pages get `<meta name="newt:app">` with the app's whole path and `<meta name="newt:api">` with its API's, so the frontend never guesses them. |
 | `base.files` | Its folders served as they are, each `{ path, folder }` at `path` under its site's app path: a file that exists, a folder's `index.html` for a path that ends in `/` and a 301 to it without, and else a JSON 404. Dotfiles are never served, but in a `.well-known/` at the folder's root. |
-| `base.pages` | Its pages, painted on the server: the `HttpRouter` that `pagesAt` makes once the context is, its pages registered on it with `get` and `post`, set on its base. Its prefix must be its site's app path. A context answers there with its pages, or an app or files, never two: with two, `runContexts` throws before anything starts. |
-| `base.site` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one given, `/<context>` and `/<context>/api` at any host. Two things at one path of one host throw, APIs, pages, apps or files, of one context or of two: a path under another is fine, and the longest answers. A host given to a context answers before another's subdomains of its parent, `*.<host>`: `admin.x.com` before `x.com`'s. |
+| `base.site` | Where it answers: its host, its app path and its API path (see [Sites](#sites)). Without one given, `/<context>` and `/<context>/api` at any host. Two things at one path of one host throw, APIs, apps or files, of one context or of two: a path under another is fine, and the longest answers. A host given to a context answers before another's subdomains of its parent, `*.<host>`: `admin.x.com` before `x.com`'s. |
 
 `RunContextsOptions`:
 
@@ -410,7 +408,7 @@ type Site = {
 |---|---|
 | `host` | Its own host, lower-case. Without one, it answers at any host. |
 | `subdomains` | It answers at every subdomain of its host too. |
-| `app` | The path of its app, or its pages' router's prefix, `''` for the root. |
+| `app` | The path of its app, `''` for the root. |
 | `api` | The path of its API, its router's prefix. |
 
 Without a `site`, a context's base takes `{ app: '/<context>', api: '/<context>/api' }`, at any host.
@@ -468,7 +466,7 @@ Each app of a context (see [runContexts](#runcontexts)) is served as a `Frontend
 
 Paths start with `/`; two frontends at the same path throw, and the longest path that holds a request answers it. Routes of the routers win over frontends, and a path under a router's prefix that no route takes is a 404. See [Serving an app](/guides/app/).
 
-A context's apps and files take part in the same longest-path rule beside its routers' prefixes. Their paths are `/` or segments of letters, digits and `- _ ~ . @ + ( ) ! $ & ' , ; =`, never `.` or `..`, nor anything to encode, `:` or `*`, or `runContexts` throws. An app or files at a path of its own answer its bare path with a 301 to it with its `/`, and a method other than `GET` or `HEAD` under it with a JSON 404, at any host. A route of the pages still wins, so pages at the root with `/:slug` take `/spa` itself, never what is under it.
+A context's apps and files take part in the same longest-path rule beside its routers' prefixes. Their paths are `/` or segments of letters, digits and `- _ ~ . @ + ( ) ! $ & ' , ; =`, never `.` or `..`, nor anything to encode, `:` or `*`, or `runContexts` throws. An app or files at a path of its own answer its bare path with a 301 to it with its `/`, and a method other than `GET` or `HEAD` under it with a JSON 404, at any host.
 
 HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-Policy. Its default (`CONTENT_SECURITY_POLICY`), to which `csp` adds or replaces directives (`null` removes one); hashes of inline scripts are added to `script-src`:
 

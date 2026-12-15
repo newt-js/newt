@@ -13,7 +13,6 @@ import { MemoryCluster }      from '../../application/cluster/memory-cluster/mem
 import type { ContextApp }    from '../../application/context/context-base/context-base'
 import { ContextBase }        from '../../application/context/context-base/context-base'
 import type { ContextFiles }  from '../../application/context/context-base/context-base'
-import { HttpRouter }         from '../../application/http/router/http-router'
 import type { Site }          from '../../application/http/router/route-options'
 import type { CapturedLines } from '../../application/platform/log/log'
 import { captureLines }       from '../../application/platform/log/log'
@@ -38,17 +37,12 @@ afterEach(() => {
 })
 
 /**
- * A context, at its site if it has one, its router answering its name at `path` when it is given one, its pages
- * `<name>'s page` at `page`, under `pagesAt` or its site's app path, its `app` at its site's app path and its other
- * `apps` and `files`.
+ * A context, at its site if it has one, its router answering its name at `path` when it is given one, its `app` at its
+ * site's app path and its other `apps` and `files`.
  */
-function context(name: string, log: string[], { of = platform, site, app, apps = [], files, path, page, pagesAt }: { of?: Platform, site?: Site, app?: string, apps?: ContextApp[], files?: ContextFiles[], path?: string, page?: string, pagesAt?: string } = {}): ContextToRun {
+function context(name: string, log: string[], { of = platform, site, app, apps = [], files, path }: { of?: Platform, site?: Site, app?: string, apps?: ContextApp[], files?: ContextFiles[], path?: string } = {}): ContextToRun {
   const base = new ContextBase({ name, platform: of, database: new MemoryDatabase(), site, apps: [...app ? [{ path: '/', app }] : [], ...apps], files })
   if (path) base.router.get(path, () => Response.json(name), { public: true })
-  if (page) {
-    base.pages = new HttpRouter({ prefix: pagesAt ?? base.site.app })
-    base.pages.get(page, () => new Response(`${name}'s page`, { headers: { 'content-type': 'text/html' } }), { public: true })
-  }
   return {
     name,
     base,
@@ -343,121 +337,30 @@ describe('runContexts, one server for every context', () => {
     await rm(built, { recursive: true })
   })
 
-  test('a context with a host answers its pages there alone, beside its API', async () => {
-    const log: string[] = []
+  test('the longest path owns what is under it: an app under another context\'s app', async () => {
     const app = runContexts([
-      context('notes', log, { path: '/folders', page: '/folders/:id', site: { host: 'notes.test', app: '', api: '/api' } }),
-      context('boards', log, { path: '/boards' }),
-    ], { signals: false, serve: { port: 0, health: true } })
-    const at = (path: string, host?: string) => fetch(new URL(path, app.server!.url), { headers: host ? { host } : {} })
+      context('shop', [], { app: BUILT, path: '/who', site: { app: '/shop', api: '/shop/api' } }),
+      context('admin', [], { app: BUILT, path: '/who', site: { app: '/shop/admin', api: '/admin/api' } }),
+    ], { signals: false, serve: { port: 0 } })
+    const at = async (path: string) => (await fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })).text()
 
-    expect(await (await at('/folders/12', 'notes.test')).text()).toBe('notes\'s page')
-    expect(await (await at('/api/folders', 'notes.test')).json()).toBe('notes')
-    expect((await at('/folders/12')).status).toBe(404)
-    expect(await (await at('/boards/api/boards')).json()).toBe('boards')
-
+    expect(await at('/shop/hello')).toContain('<meta name="newt:app" content="/shop">')
+    for (const path of ['/shop/admin', '/shop/admin/hello', '/shop/admin/users/12']) {
+      expect(await at(path)).toContain('<meta name="newt:app" content="/shop/admin">')
+    }
+    expect(await at('/shop/admin/main.js')).toContain('ready')
+    expect(JSON.parse(await at('/shop/api/who'))).toBe('shop')
+    expect(JSON.parse(await at('/admin/api/who'))).toBe('admin')
     await app.stop()
   })
 
-  test('serves each context\'s pages at its app\'s path beside its API, one under another at the root: what none answers is a 404', async () => {
-    const log: string[] = []
-    const app = runContexts([
-      context('panel', log, { path: '/who', page: '/hello', site: { app: '', api: '/api' } }),
-      context('auth', log, { path: '/who', page: '/hello', site: { app: '/auth', api: '/auth/api' } }),
-    ], { signals: false, serve: { port: 0, health: true } })
-    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
-
-    expect(await (await at('/hello')).text()).toBe('panel\'s page')
-    expect(await (await at('/auth/hello')).text()).toBe('auth\'s page')
-    expect(await (await at('/api/who')).json()).toBe('panel')
-    expect(await (await at('/auth/api/who')).json()).toBe('auth')
-    for (const path of ['/nothing', '/auth/nothing', '/api/nothing']) {
-      const missing = await at(path)
-      expect([missing.status, missing.headers.get('content-type')]).toEqual([404, expect.stringContaining('application/json')])
-      expect(JSON.stringify(await missing.json())).toMatch(/"(route_)?not_found"/)
-    }
-    expect((await at('/health-check')).status).toBe(200)
-
-    await app.stop()
-  })
-
-  test('a context answers at its site\'s app path with its pages or its app: both stop it before anything starts, served or not', () => {
-    const log: string[] = []
-
-    for (const serve of [{ port: 0 }, undefined]) {
-      expect(() => runContexts([
-        context('notes', log, { path: '/folders', page: '/folders/:id', app: BUILT }),
-      ], { signals: false, ...serve ? { serve } : {} })).toThrow('notes has both pages and an app at its site\'s app path: it takes one')
-    }
-    expect(log).toEqual([])
-  })
-
-  test('the longest path owns what is under it: an app under pages, pages under an app, an app under an app', async () => {
-    const log: string[] = []
-    for (const [outer, inner] of [[{ page: '/hello' }, { app: BUILT }], [{ app: BUILT }, { page: '/hello' }], [{ app: BUILT }, { app: BUILT }]] as const) {
-      const app = runContexts([
-        context('shop', log, { ...outer, path: '/who', site: { app: '/shop', api: '/shop/api' } }),
-        context('admin', log, { ...inner, path: '/who', site: { app: '/shop/admin', api: '/admin/api' } }),
-      ], { signals: false, serve: { port: 0 } })
-      const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
-      const paints = async (path: string, owner: Record<string, unknown>, name: string) =>
-        expect(await (await at(path)).text()).toContain('page' in owner ? `${name}'s page` : 'A frontend for serve\'s test')
-
-      await paints('/shop/hello', outer, 'shop')
-      await paints('/shop/admin/hello', inner, 'admin')
-      if ('app' in inner) {
-        await paints('/shop/admin', inner, 'admin')
-        await paints('/shop/admin/users/12', inner, 'admin')
-        expect(await (await at('/shop/admin/main.js')).text()).toContain('ready')
-      }
-      expect(await (await at('/shop/api/who')).json()).toBe('shop')
-      expect(await (await at('/admin/api/who')).json()).toBe('admin')
-      await app.stop()
-    }
-  })
-
-  test('a route of any router answers before an app at a longer path: pages at the root keep their route under another\'s app', async () => {
-    const panel = context('panel', [], { page: '/notes/special', site: { app: '', api: '/api' } })
+  test('a route of any router answers before an app at a longer path: an API at the root keeps its route under another\'s app', async () => {
+    const panel = context('panel', [], { path: '/notes/special', site: { app: '/panel', api: '' } })
     const app = runContexts([panel, context('notes', [], { app: BUILT })], { signals: false, serve: { port: 0 } })
     const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
 
-    expect(await (await at('/notes/special')).text()).toBe('panel\'s page')
+    expect(await (await at('/notes/special')).json()).toBe('panel')
     expect(await (await at('/notes/folders/12')).text()).toContain('A frontend for serve\'s test')
-
-    await app.stop()
-  })
-
-  test('pages at the root answer a JSON 404 for what nothing takes; serve\'s frontend at a longer path takes its own', async () => {
-    const docs = await mkdtemp(join(tmpdir(), 'newt-docs-'))
-    await Bun.write(join(docs, 'index.html'), '<p>the docs</p>')
-    const app = runContexts([
-      context('panel', [], { page: '/hello', site: { app: '', api: '/api' } }),
-    ], { signals: false, serve: { port: 0, frontend: [{ path: '/', app: BUILT }, { path: '/docs', app: docs }] } })
-    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
-
-    const missing = await at('/nothing')
-    expect([missing.status, missing.headers.get('content-type')]).toEqual([404, expect.stringContaining('application/json')])
-    expect(await missing.json()).toEqual({ error: { code: 'not_found', message: 'Not found' } })
-    expect(await (await at('/docs/intro')).text()).toBe('<p>the docs</p>')
-    expect(await (await at('/hello')).text()).toBe('panel\'s page')
-
-    await app.stop()
-    await rm(docs, { recursive: true })
-  })
-
-  test('one context with pages and another with an app run side by side, each at its own app path', async () => {
-    const log: string[] = []
-    const app = runContexts([
-      context('panel', log, { path: '/who', page: '/hello', site: { app: '', api: '/api' } }),
-      context('notes', log, { path: '/folders', app: BUILT }),
-    ], { signals: false, serve: { port: 0 } })
-    const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
-
-    expect(await (await at('/hello')).text()).toBe('panel\'s page')
-    expect(await (await at('/notes/folders/12')).text()).toContain('A frontend for serve\'s test')
-    expect(await (await at('/api/who')).json()).toBe('panel')
-    expect(await (await at('/notes/api/folders')).json()).toBe('notes')
-    expect((await at('/nothing')).status).toBe(404)
 
     await app.stop()
   })
@@ -475,10 +378,10 @@ describe('runContexts, one server for every context', () => {
     })
     afterAll(() => rm(docs, { recursive: true }))
 
-    test('an app at /spa beside its pages at /: the SPA for every path under it, told it is at /spa; the pages and the API as they are', async () => {
+    test('an app at /spa beside its API: the SPA for every path under it, told it is at /spa; the API as it is', async () => {
       for (const host of [undefined, 'panel.test']) {
         const app = runContexts([
-          context('panel', [], { path: '/who', page: '/hello', apps: [{ path: '/spa', app: BUILT }], site: { ...host ? { host } : {}, app: '', api: '/api' } }),
+          context('panel', [], { path: '/who', apps: [{ path: '/spa', app: BUILT }], site: { ...host ? { host } : {}, app: '', api: '/api' } }),
         ], { signals: false, serve: { port: 0 } })
         const at = (path: string, init: RequestInit = {}) => fetch(new URL(path, app.server!.url), { ...init, headers: { 'accept': 'text/html', ...host ? { host } : {} } })
 
@@ -490,12 +393,10 @@ describe('runContexts, one server for every context', () => {
           expect(page).toContain('<meta name="newt:app" content="/spa"><meta name="newt:api" content="/api">')
         }
         expect(await (await at('/spa/main.js')).text()).toContain('ready')
-        expect(await (await at('/hello')).text()).toBe('panel\'s page')
         expect(await (await at('/api/who')).json()).toBe('panel')
         const posted = await at('/spa/contacts', { method: 'POST' })
         expect([posted.status, posted.headers.get('content-type')]).toEqual([404, expect.stringContaining('application/json')])
-        const missing = await at('/nothing')
-        expect([missing.status, missing.headers.get('content-type')]).toEqual([404, expect.stringContaining('application/json')])
+        expect((await at('/nothing')).status).toBe(404)
         expect(await (await at('/spar')).text()).not.toContain('A frontend for serve\'s test')
         await app.stop()
       }
@@ -514,7 +415,7 @@ describe('runContexts, one server for every context', () => {
 
     test('files as they are: a file, a folder\'s index.html by its path with /, a 301 to it without; else a JSON 404, never a dotfile but in .well-known, never to a POST', async () => {
       const app = runContexts([
-        context('panel', [], { page: '/hello', files: [{ path: '/docs', folder: docs }], site: { app: '', api: '/api' } }),
+        context('panel', [], { files: [{ path: '/docs', folder: docs }], site: { app: '', api: '/api' } }),
       ], { signals: false, serve: { port: 0 } })
       const at = (path: string, init: RequestInit = {}) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' }, redirect: 'manual', ...init })
 
@@ -531,19 +432,20 @@ describe('runContexts, one server for every context', () => {
       const head = await at('/docs/guide.txt', { method: 'HEAD' })
       expect([head.status, await head.text(), head.headers.get('etag')]).toEqual([200, '', expect.any(String)])
       expect((await at('/docs/nothing', { method: 'HEAD' })).status).toBe(404)
-      for (const path of ['/docs/nothing', '/docs/.env', '/docs/.hidden/a.txt', '/docs/intro/.well-known/x', '/docs/%2e%2e/secret', '/docs/guide.txt/']) {
+      for (const path of ['/docs/nothing', '/docs/.env', '/docs/.hidden/a.txt', '/docs/intro/.well-known/x', '/docs/guide.txt/']) {
         const missing = await at(path)
         expect([path, missing.status, missing.headers.get('content-type')]).toEqual([path, 404, expect.stringContaining('application/json')])
       }
+      // %2e%2e takes the path out of /docs, where nothing answers it.
+      expect((await at('/docs/%2e%2e/secret')).status).toBe(404)
       expect((await at('/docs/guide.txt', { method: 'POST' })).status).toBe(404)
-      expect(await (await at('/hello')).text()).toBe('panel\'s page')
       await app.stop()
     })
 
-    test('the longest path owns what is under it: files under an app, files under the API, an app under pages', async () => {
+    test('the longest path owns what is under it: files under an app, files under the API, an app under another context\'s app', async () => {
       const app = runContexts([
         context('panel', [], { path: '/who', apps: [{ path: '/', app: BUILT }], files: [{ path: '/static', folder: docs }, { path: '/api/docs', folder: docs }], site: { app: '', api: '/api' } }),
-        context('notes', [], { page: '/hello', apps: [{ path: '/spa', app: BUILT }], site: { app: '/notes', api: '/notes/api' } }),
+        context('notes', [], { apps: [{ path: '/spa', app: BUILT }], site: { app: '/notes', api: '/notes/api' } }),
       ], { signals: false, serve: { port: 0 } })
       const at = (path: string) => fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' } })
 
@@ -553,7 +455,6 @@ describe('runContexts, one server for every context', () => {
       expect(await (await at('/api/who')).json()).toBe('panel')
       expect((await at('/api/nothing')).status).toBe(404)
       expect(await (await at('/anything')).text()).toContain('A frontend for serve\'s test')
-      expect(await (await at('/notes/hello')).text()).toBe('notes\'s page')
       expect(await (await at('/notes/spa/x')).text()).toContain('<meta name="newt:app" content="/notes/spa">')
       await app.stop()
     })
@@ -561,7 +462,7 @@ describe('runContexts, one server for every context', () => {
     test('an app at a dev server\'s address, at its path: asked for the whole path, told where it is', async () => {
       const dev = Bun.serve({ port: 0, fetch: request => new Response(`<html><head></head><body>${new URL(request.url).pathname}</body></html>`, { headers: { 'content-type': 'text/html' } }) })
       const app = runContexts([
-        context('panel', [], { page: '/hello', apps: [{ path: '/spa', app: dev.url.href }], site: { app: '', api: '/api' } }),
+        context('panel', [], { apps: [{ path: '/spa', app: dev.url.href }], site: { app: '', api: '/api' } }),
       ], { signals: false, serve: { port: 0 } })
 
       const page = await (await fetch(new URL('/spa/contacts', app.server!.url), { headers: { accept: 'text/html' } })).text()
@@ -574,11 +475,10 @@ describe('runContexts, one server for every context', () => {
     test('two at one path of one host stop it before anything starts, and so does a path that does not start with /', async () => {
       const refused = (contexts: ContextToRun[]) => () => runContexts(contexts, { signals: false, serve: { port: 0 } })
       const site = { app: '', api: '/api' }
-      expect(refused([context('panel', [], { page: '/', files: [{ path: '/', folder: docs }], site })])).toThrow('panel has both pages and files at its site\'s app path: it takes one')
       expect(refused([context('panel', [], { app: BUILT, apps: [{ path: '/', app: BUILT }], site })])).toThrow('panel\'s app at / and its app at / both answer at /')
       expect(refused([context('panel', [], { apps: [{ path: '/spa', app: BUILT }], files: [{ path: '/spa/', folder: docs }], site })])).toThrow('panel\'s app at /spa and its files at /spa/ both answer at /spa')
       expect(refused([context('panel', [], { apps: [{ path: '/api', app: BUILT }], site })])).toThrow('panel\'s app at /api and its API both answer at /api')
-      expect(refused([context('panel', [], { files: [{ path: '/notes', folder: docs }], site }), context('notes', [], { page: '/' })])).toThrow('panel and notes both answer at /notes')
+      expect(refused([context('panel', [], { files: [{ path: '/notes', folder: docs }], site }), context('notes', [], { app: BUILT })])).toThrow('panel and notes both answer at /notes')
       for (const path of ['spa', '', '//', '/a//b', '/..', '/a/./b', '/.', '/ayuda/canción', '/ayuda/canci%C3%B3n', '/a b', '/a?b', '/a#b', '/*', '/:id', '/a\\b', '/a%2fb']) {
         expect(refused([context('panel', [], { apps: [{ path, app: BUILT }], site })])).toThrow(`panel's app path is ${path}: write / or its segments, each of letters, digits and - _ ~ . @ + ( ) ! $ & ' , ; =, never . or .., as /spa or /help/guides`)
       }
@@ -648,18 +548,6 @@ describe('runContexts, one server for every context', () => {
       await app.stop()
     })
 
-    test('a page\'s route answers first: pages at the root with /:slug take an app\'s bare path, never what is under it', async () => {
-      const app = runContexts([
-        context('panel', [], { page: '/:slug', apps: [{ path: '/spa', app: BUILT }], site: { app: '', api: '/api' } }),
-      ], { signals: false, serve: { port: 0 } })
-      const at = async (path: string) => (await fetch(new URL(path, app.server!.url), { headers: { accept: 'text/html' }, redirect: 'manual' })).text()
-
-      expect(await at('/spa')).toBe('panel\'s page')
-      expect(await at('/spa/')).toContain('A frontend for serve\'s test')
-      expect(await at('/spa/contacts')).toContain('A frontend for serve\'s test')
-      await app.stop()
-    })
-
     test('under an app or files at no host, any method but a GET or a HEAD is a JSON 404, never serve\'s own frontend', async () => {
       const app = runContexts([
         context('panel', [], { apps: [{ path: '/spa', app: BUILT }], files: [{ path: '/docs', folder: docs }], site: { app: '/panel', api: '/panel/api' } }),
@@ -673,11 +561,6 @@ describe('runContexts, one server for every context', () => {
       expect(await (await at('/elsewhere', 'GET')).text()).toContain('A frontend for serve\'s test')
       await app.stop()
     })
-  })
-
-  test('refuses pages that are not where its site has its app', () => {
-    expect(() => runContexts([context('sales', [], { page: '/hello', pagesAt: '' })], { signals: false, serve: { port: 0 } }))
-      .toThrow('sales\'s pages are at /: its site has its app at /sales')
   })
 
   test('a context with subdomains answers at each of them as at its host, and only one level down', async () => {
@@ -717,18 +600,14 @@ describe('runContexts, one server for every context', () => {
       context('auth', [], { app: 'dist', site: { host: 'studio.test', app: '/auth', api: '/auth' } }),
     ], { signals: false, serve: { port: 0 } })).toThrow('auth\'s app at / and its API both answer at studio.test/auth')
     expect(() => runContexts([
-      context('panel', [], { page: '/', site: { host: 'studio.test', app: '', api: '/api' } }),
-      context('auth', [], { page: '/', site: { host: 'studio.test', app: '/auth', api: '/auth' } }),
-    ], { signals: false, serve: { port: 0 } })).toThrow('auth\'s pages and its API both answer at studio.test/auth')
-    expect(() => runContexts([
       context('panel', [], { site: { app: '', api: '/api' } }),
       context('shop', [], { site: { app: '/shop', api: '/api' } }),
     ], { signals: false, serve: { port: 0 } })).toThrow('panel and shop both answer at /api')
 
     for (const contexts of [
       [context('panel', [], { app: 'dist', site: { app: '', api: '/api' } }), context('auth', [], { site: { app: '/auth/app', api: '/auth' } })],
-      [context('panel', [], { page: '/', site: { app: '', api: '/api' } }), context('auth', [], { page: '/', site: { app: '/auth/app', api: '/auth' } })],
-      [context('panel', [], { page: '/', site: { host: 'a.test', app: '', api: '/api' } }), context('shop', [], { page: '/', site: { host: 'b.test', app: '', api: '/api' } }), context('home', [], { page: '/', site: { app: '', api: '/api' } })],
+      [context('panel', [], { app: 'dist', site: { app: '', api: '/api' } }), context('auth', [], { app: 'dist', site: { app: '/auth/app', api: '/auth' } })],
+      [context('panel', [], { app: 'dist', site: { host: 'a.test', app: '', api: '/api' } }), context('shop', [], { app: 'dist', site: { host: 'b.test', app: '', api: '/api' } }), context('home', [], { app: 'dist', site: { app: '', api: '/api' } })],
       [context('panel', [], { app: 'dist', site: { host: 'a.test', app: '', api: '/api' } }), context('shop', [], { app: 'dist', site: { host: 'b.test', app: '', api: '/shop/api' } })],
     ]) {
       await runContexts(contexts, { signals: false, serve: { port: 0 } }).stop()
