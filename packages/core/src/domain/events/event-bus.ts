@@ -25,11 +25,6 @@ export type Subscription<TPayload = unknown, TSeen extends TPayload = TPayload> 
       queue: HandlerQueue
       attempts?: number
     }
-  | {
-      strategy: 'broadcast'
-      /** Called when this instance may have missed some of the events: its connection to the others dropped and came back. */
-      missed?: () => void
-    }
 ) & {
   when?: ((payload: TPayload) => payload is TSeen) | ((payload: TPayload) => boolean)
 }

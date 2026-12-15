@@ -28,10 +28,8 @@ import type { HttpMethod }        from './route-options'
 import type { HttpRoute }         from './route-options'
 import type { HttpRouterOptions } from './route-options'
 import type { Middleware }        from './route-options'
-import type { Routable }          from './route-options'
 import type { RouteGuard }        from './route-options'
 import type { RouteOptions }      from './route-options'
-import { TO_ROUTE }               from './route-options'
 
 /** The most bytes a body may have, unless its route says. */
 export const MAX_BODY_BYTES = 1024 * 1024
@@ -45,8 +43,8 @@ type Registered = { route: HttpRoute, options: RouteOptions, pattern: PathPatter
 
 type Entry = { pattern: PathPattern, byMethod: Map<HttpMethod, Registered> }
 
-/** How a group registers a route on its router: with its options, and behind its middleware. */
-type Register = (method: HttpMethod, path: string, route: HttpRoute<any> | Routable, options: OwnOptions, around?: (route: HttpRoute) => HttpRoute) => void
+/** How a group registers a route on its router, with its options. */
+type Register = (method: HttpMethod, path: string, route: HttpRoute<any>, options: OwnOptions) => void
 
 /** The routes of a context's API, under its prefix, each inside the layers every route goes through. */
 export class HttpRouter {
@@ -59,15 +57,13 @@ export class HttpRouter {
   private readonly guards: { pattern: PathPattern, guard: RouteGuard }[] = []
   private readonly database: Pick<Database, 'records'> | undefined
   private readonly clock: Clock
-  private readonly around: ((route: HttpRoute) => HttpRoute) | undefined
 
-  constructor({ prefix, host, database, clock, around, ...defaults }: HttpRouterOptions = {}) {
+  constructor({ prefix, host, database, clock, ...defaults }: HttpRouterOptions = {}) {
     this.prefix = prefix ?? '/api'
     this.host = host
     this.defaults = defaults
     this.database = database
     this.clock = clock ?? systemClock
-    this.around = around
   }
 
   /**
@@ -100,28 +96,28 @@ export class HttpRouter {
     this.guards.push({ pattern, guard: guard as RouteGuard })
   }
 
-  get<Path extends string>(path: Path, route: HttpRoute<Path> | Routable, options?: RouteOptions): void {
+  get<Path extends string>(path: Path, route: HttpRoute<Path>, options?: RouteOptions): void {
     this.add('GET', path, route, options)
   }
 
-  post<Path extends string>(path: Path, route: HttpRoute<Path> | Routable, options?: RouteOptions): void {
+  post<Path extends string>(path: Path, route: HttpRoute<Path>, options?: RouteOptions): void {
     this.add('POST', path, route, options)
   }
 
-  put<Path extends string>(path: Path, route: HttpRoute<Path> | Routable, options?: RouteOptions): void {
+  put<Path extends string>(path: Path, route: HttpRoute<Path>, options?: RouteOptions): void {
     this.add('PUT', path, route, options)
   }
 
-  patch<Path extends string>(path: Path, route: HttpRoute<Path> | Routable, options?: RouteOptions): void {
+  patch<Path extends string>(path: Path, route: HttpRoute<Path>, options?: RouteOptions): void {
     this.add('PATCH', path, route, options)
   }
 
-  delete<Path extends string>(path: Path, route: HttpRoute<Path> | Routable, options?: RouteOptions): void {
+  delete<Path extends string>(path: Path, route: HttpRoute<Path>, options?: RouteOptions): void {
     this.add('DELETE', path, route, options)
   }
 
   group<Prefix extends string>(prefix: Prefix, { middleware, ...options }: GroupOptions<Prefix> = {}): HttpGroup<Prefix> {
-    const register: Register = (method, path, route, own, around) => this.register(method, path, route, own, around)
+    const register: Register = (method, path, route, own) => this.register(method, path, route, own)
     return new HttpGroup(register, prefix, middleware, { ...options, rateLimit: addLimits(this.defaults.rateLimit, options.rateLimit) })
   }
 
@@ -160,15 +156,11 @@ export class HttpRouter {
     return Math.max(0, ...all)
   }
 
-  private add(method: HttpMethod, path: string, route: HttpRoute<any> | Routable, own?: RouteOptions): void {
+  private add(method: HttpMethod, path: string, route: HttpRoute<any>, own?: RouteOptions): void {
     this.register(method, path, route, { ...own, rateLimit: addLimits(this.defaults.rateLimit, own?.rateLimit) })
   }
 
-  /**
-   * A route at its path: made, if what is given makes it, once it knows where; behind its group's middleware, then
-   * inside the router's own layer, then inside those every route goes through.
-   */
-  private register(method: HttpMethod, path: string, given: HttpRoute<any> | Routable, own: OwnOptions, middleware?: (route: HttpRoute) => HttpRoute): void {
+  private register(method: HttpMethod, path: string, route: HttpRoute<any>, own: OwnOptions): void {
     // With no prefix, '' is the root: a group at '' and its route at '' answer '/'.
     const pattern = new PathPattern(`${this.prefix}${path}` || '/')
     const entry = this.table.get(pattern.shape) ?? { pattern, byMethod: new Map<HttpMethod, Registered>() }
@@ -176,9 +168,7 @@ export class HttpRouter {
       throw new Error(`Route ${method} ${pattern.path} is registered twice`)
     }
     const options = { ...this.defaults, ...own }
-    const made = TO_ROUTE in given ? given[TO_ROUTE]({ method, path: pattern.path, router: this }) : given as HttpRoute
-    const behind = middleware ? middleware(made) : made
-    entry.byMethod.set(method, { route: this.layered(method, pattern, options, this.around ? this.around(behind) : behind), options, pattern })
+    entry.byMethod.set(method, { route: this.layered(method, pattern, options, route as HttpRoute), options, pattern })
     this.table.set(pattern.shape, entry)
   }
 
@@ -259,23 +249,23 @@ export class HttpGroup<Prefix extends string> {
     private readonly options: RouteOptions = {},
   ) {}
 
-  get<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`> | Routable, options?: RouteOptions): void {
+  get<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`>, options?: RouteOptions): void {
     this.add('GET', path, route, options)
   }
 
-  post<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`> | Routable, options?: RouteOptions): void {
+  post<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`>, options?: RouteOptions): void {
     this.add('POST', path, route, options)
   }
 
-  put<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`> | Routable, options?: RouteOptions): void {
+  put<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`>, options?: RouteOptions): void {
     this.add('PUT', path, route, options)
   }
 
-  patch<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`> | Routable, options?: RouteOptions): void {
+  patch<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`>, options?: RouteOptions): void {
     this.add('PATCH', path, route, options)
   }
 
-  delete<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`> | Routable, options?: RouteOptions): void {
+  delete<Path extends string>(path: Path, route: HttpRoute<`${Prefix}${Path}`>, options?: RouteOptions): void {
     this.add('DELETE', path, route, options)
   }
 
@@ -287,8 +277,8 @@ export class HttpGroup<Prefix extends string> {
     return new HttpGroup(this.register, `${this.prefix}${prefix}`, both, this.with(options))
   }
 
-  private add<Path extends string>(method: HttpMethod, path: Path, route: HttpRoute<`${Prefix}${Path}`> | Routable, options?: RouteOptions): void {
-    this.register(method, `${this.prefix}${path}`, route, this.with(options), this.middleware ? made => this.around(made as HttpRoute<`${Prefix}${Path}`>) as HttpRoute : undefined)
+  private add<Path extends string>(method: HttpMethod, path: Path, route: HttpRoute<`${Prefix}${Path}`>, options?: RouteOptions): void {
+    this.register(method, `${this.prefix}${path}`, this.around(route), this.with(options))
   }
 
   private with(options: RouteOptions = {}): OwnOptions {

@@ -55,9 +55,6 @@
     "packages/core": {
       "name": "@newt-js/core",
       "version": "0.0.0",
-      "dependencies": {
-        "@newt-js/html": "workspace:*",
-      },
       "devDependencies": {
         "@anthropic-ai/sdk": "1.14.0",
         "nodemailer": "10.6.1",
@@ -193,17 +190,6 @@
         "embla-carousel-wheel-gestures",
         "ngx-sonner",
       ],
-    },
-    "packages/ui-basecoat": {
-      "name": "@newt-js/ui-basecoat",
-      "version": "0.0.0",
-      "dependencies": {
-        "basecoat-css": "1.4.5",
-      },
-      "peerDependencies": {
-        "@newt-js/core": "*",
-        "@newt-js/html": "*",
-      },
     },
     "web": {
       "name": "@newt-js/web",
@@ -629,8 +615,6 @@
 
     "@newt-js/ui": ["@newt-js/ui@workspace:packages/ui"],
 
-    "@newt-js/ui-basecoat": ["@newt-js/ui-basecoat@workspace:packages/ui-basecoat"],
-
     "@newt-js/web": ["@newt-js/web@workspace:web"],
 
     "@ng-icons/core": ["@ng-icons/core@36.1.0", "", { "dependencies": { "tslib": "^2.3.0" }, "peerDependencies": { "@angular-devkit/schematics": ">=22.0.0", "@angular/common": ">=22.0.0", "@angular/core": ">=22.0.0", "@schematics/angular": ">=22.0.0", "rxjs": "^6.5.3 || ^7.4.0" } }, "sha512-2o6M/K29lPN3wGq/nOxqVjzDV25HHIh6PXm2/ISwKa0eFbbDYwYkg7g9msjPS40OmQpqBgSVLIwinEifEOQNjg=="],
@@ -1016,8 +1000,6 @@
     "bail": ["bail@2.0.2", "", {}, "sha512-0xO6mYd7JB2YesxDKplafRpsiOzPt9V02ddPCLbY1xYGPOX24NTyN50qnUxgCPcSoYMhKpAuBTjQoRZCAkUDRw=="],
 
     "balanced-match": ["balanced-match@4.0.4", "", {}, "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="],
-
-    "basecoat-css": ["basecoat-css@1.4.5", "", {}, "sha512-rbW0yzbU1Um0vxqrCgJo6feazqbh6NIWZDXo+sjIMBzYkZVLVHcBeaaa8WwKFx+nqEH9dlBw3hcPsCFz58uRHw=="],
 
     "baseline-browser-mapping": ["baseline-browser-mapping@2.11.44", "", { "bin": { "baseline-browser-mapping": "dist/cli.cjs" } }, "sha512-PLpJYAY52EQ4M5wQLvf3P4xUN5YkMKgvSj4blxNwUphH7AqgHzXSscLg1xGVHJp0Q7bWAONvTQ8NjUo3R5ERIw=="],
 

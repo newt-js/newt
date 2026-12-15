@@ -1,7 +1,0 @@
-export type { ActionAnswer }       from '../pages/testing/pages-tester'
-export type { LivePage }           from '../pages/testing/pages-tester'
-export type { PagesTester }        from '../pages/testing/pages-tester'
-export type { PagesTesterOptions } from '../pages/testing/pages-tester'
-export type { SentEvent }          from '../pages/testing/pages-tester'
-export { eventsOf }                from '../pages/testing/pages-tester'
-export { pagesTester }             from '../pages/testing/pages-tester'

@@ -19,7 +19,7 @@ export type RunContextsOptions = {
   platformWithoutContexts?: Platform
 }
 
-/** A context to run: its base says where it answers, its router, its pages, its apps and its files. */
+/** A context to run: its base says where it answers, its router, its apps and its files. */
 export type ContextToRun = Pick<BoundedContext, 'name' | 'base' | 'start' | 'stopWorker' | 'close'>
 
 /** Contexts that run: their server, when served, each of them by its name, and their stop. */
@@ -58,19 +58,11 @@ export function runContexts(contexts: ContextToRun[], options: RunContextsOption
   if (withoutContexts && withoutContexts !== platform) {
     throw new Error(`platformWithoutContexts is not the platform of ${contexts.map(context => context.name).join(', ')}: give them the same, or none`)
   }
-  // Its site's app path takes its pages, or an app or files: what each serves is where it says.
+  // What each context serves is where it says.
   const served = new Map(contexts.map(context => [context.name, servedOf(context)]))
-  for (const context of contexts) {
-    const { site, pages } = context.base
+  for (const { name, base: { site } } of contexts) {
     for (const [what, path] of [['app', site.app], ['API', site.api]] as const) {
-      servedPathOf(path || '/', `${context.name}'s site's ${what} path`)
-    }
-    const atSite = served.get(context.name)!.find(each => each.prefix === site.app)
-    if (pages && atSite) {
-      throw new Error(`${context.name} has both pages and ${'app' in atSite ? 'an app' : 'files'} at its site's app path: it takes one`)
-    }
-    if (pages && pages.prefix !== site.app) {
-      throw new Error(`${context.name}'s pages are at ${pages.prefix || '/'}: its site has its app at ${site.app || '/'}`)
+      servedPathOf(path || '/', `${name}'s site's ${what} path`)
     }
   }
   let server: Bun.Server<undefined> | undefined
@@ -181,16 +173,16 @@ function servedOf({ name, base }: ContextToRun): Served[] {
 
 /**
  * Where serve answers each context. Two that answer at one path of one host stop it before anything starts, be they
- * its API, its pages, an app or files, of one context or of two; one under the other is fine, as the longer path answers
+ * its API, an app or files, of one context or of two; one under the other is fine, as the longer path answers
  * first. A host and a subdomain another context takes, `*.<host>`, do not meet: at that host, the one given it answers first.
  */
 function sitesOf(contexts: ContextToRun[], served: Map<string, Served[]>): ServedSite[] {
   const taken = new Map<string, { context: string, what: string }>()
   return contexts.map(context => {
-    const { site, router, pages } = context.base
+    const { site, router } = context.base
     const mine = served.get(context.name)!
     const hosts = site.host ? (site.subdomains ? [site.host, `*.${site.host}`] : [site.host]) : []
-    const paths = [...pages ? [{ what: 'pages', prefix: site.app }] : [], ...mine, { what: 'API', prefix: site.api }]
+    const paths = [...mine, { what: 'API', prefix: site.api }]
     for (const host of hosts.length > 0 ? hosts : ['']) {
       for (const { what, prefix } of paths) {
         const where = `${host}${prefix || '/'}`
@@ -205,7 +197,6 @@ function sitesOf(contexts: ContextToRun[], served: Map<string, Served[]>): Serve
       name: context.name, hosts, app: site.app, api: site.api, router,
       apps: mine.flatMap(each => 'app' in each ? [{ prefix: each.prefix, app: each.app }] : []),
       files: mine.flatMap(each => 'folder' in each ? [{ prefix: each.prefix, folder: each.folder }] : []),
-      ...pages ? { pages } : {},
     }
   })
 }

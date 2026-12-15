@@ -106,7 +106,7 @@ export function serveFrontend(folder: string, csp?: ContentSecurityPolicy | fals
 }
 
 /** Whether an Accept-Encoding takes gzip: named, and not with q=0. */
-export function takesGzip(header: string | null): boolean {
+function takesGzip(header: string | null): boolean {
   return (header ?? '').split(',').some((each) => {
     const [coding, ...parameters] = each.split(';').map(part => part.trim().toLowerCase())
     const q = parameters.find(part => part.startsWith('q='))

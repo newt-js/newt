@@ -10,8 +10,7 @@ return value`
 const RECONNECT_FIRST_MS = 50
 const RECONNECT_MOST_MS = 2000
 
-type Listener = (message: string) => void
-type Channel = { listeners: Set<Listener>, missed: Set<() => void>, hear: Listener, dispatch: Listener, subscribed: Promise<unknown> }
+type Channel = { listeners: Set<() => void>, missed: Set<() => void>, hear: () => void, dispatch: () => void, subscribed: Promise<unknown> }
 
 export class ValkeyCluster implements Cluster {
 
@@ -40,13 +39,13 @@ export class ValkeyCluster implements Cluster {
     await this.client.del(key)
   }
 
-  async publish(channel: string, message = ''): Promise<void> {
+  async publish(channel: string): Promise<void> {
     await this.channels.get(channel)?.subscribed
-    await this.client.publish(this.wire + channel, message)
+    await this.client.publish(this.wire + channel, '')
   }
 
-  subscribe(channel: string, listener: (message: string) => void, missed?: () => void): () => void {
-    const each = (message: string) => listener(message)
+  subscribe(channel: string, listener: () => void, missed?: () => void): () => void {
+    const each = () => listener()
     const lost = () => missed?.()
     const known = this.channels.get(channel) ?? this.listen(channel)
     known.listeners.add(each)
@@ -80,16 +79,16 @@ export class ValkeyCluster implements Cluster {
     const known: Channel = {
       listeners: new Set(),
       missed: new Set(),
-      hear: (message: string) => {
+      hear: () => {
         for (const listener of [...known.listeners]) {
           try {
-            listener(message)
+            listener()
           } catch (error) {
             log.error(`[ValkeyCluster] a listener of ${channel} failed`, { channel, error })
           }
         }
       },
-      dispatch: (message: string) => known.hear(message),
+      dispatch: () => known.hear(),
       subscribed: Promise.resolve(),
     }
     known.subscribed = this.subscriber().then(subscriber => subscriber.subscribe(this.wire + channel, known.dispatch)).catch((error: unknown) => {
@@ -131,7 +130,7 @@ export class ValkeyCluster implements Cluster {
           return
         }
         const before = known.dispatch
-        const dispatch = (message: string) => known.hear(message)
+        const dispatch = () => known.hear()
         await subscriber.subscribe(this.wire + channel, dispatch)
         known.dispatch = dispatch
         await subscriber.unsubscribe(this.wire + channel, before)
