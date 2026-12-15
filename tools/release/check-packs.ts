@@ -15,10 +15,14 @@ const TEST_ONLY = /\.test\.tsx?$|\/contract\/|\/fixtures[^/]*\/|\/database\/[^/]
 
 type Manifest = { dependencies?: Record<string, string>, devDependencies?: Record<string, string>, overrides?: Record<string, unknown> }
 
-/** @newt-js/ui ships one built sheet per style, which an app imports as `@newt-js/ui/styles/<style>.css`. */
+/**
+ * @newt-js/ui ships each style both ways an app imports it: built, `@newt-js/ui/styles/<style>.css`, and as a source for
+ * the app's own Tailwind, `@newt-js/ui/tailwind/<style>.css`, with the components' CSS it imports.
+ */
 function shipsStyles(paths: string[]): void {
-  const missing = STYLES.filter(style => !paths.includes(`package/styles/${style}.css`))
-  if (missing.length > 0) throw new Error(`packages/ui ships no styles/${missing.join('.css, styles/')}.css`)
+  const expected = [...STYLES.flatMap(style => [`styles/${style}.css`, `tailwind/${style}.css`, `tailwind/css/styles/style-${style}.css`]), 'tailwind/css/ui.css']
+  const missing = expected.filter(path => !paths.includes(`package/${path}`))
+  if (missing.length > 0) throw new Error(`packages/ui ships no ${missing.join(', ')}`)
 }
 
 /** Every package, packed as npm would get it: `workspace:*` turned into its version. */

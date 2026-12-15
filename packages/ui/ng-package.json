@@ -6,5 +6,8 @@
   },
   "assets": [
     "LICENSE.md"
+  ],
+  "allowedNonPeerDependencies": [
+    "tw-animate-css"
   ]
 }

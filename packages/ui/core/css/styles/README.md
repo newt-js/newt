@@ -28,9 +28,11 @@ A marker a style has nothing to say about is an empty rule (`.cn-x { }`), never 
 
 ## Where the sheets are used
 
-- **An app** — links one style, built: `@newt-js/ui/styles/<id>.css` is Tailwind with the classes the components use, the
-  theme (`../index.css`) and the style's sheet in the `components` layer, so a `class` on a component (a utility) always
-  wins over its style, the same as `mergeClasses` guarantees. `bun run build` writes the eight, with `build-styles.ts`.
+- **An app** — takes one style, in the `components` layer, so a `class` on a component (a utility) always wins over its
+  style, the same as `mergeClasses` guarantees. Built, `@newt-js/ui/styles/<id>.css` is Tailwind with the classes the
+  components use, the components' CSS (`../ui.css`) and the style's sheet (`../index.css` is what it is built on); as a
+  source, `@newt-js/ui/tailwind/<id>.css` brings the same to an app's own Tailwind. `bun run build` writes both, with
+  `build-styles.ts`.
 - **Unit tests** — `testing/nova.ts` resolves the markers with `style-nova.css` before the specs run, so a spec that
   asserts `toHaveClass('h-8')` keeps asserting what a user ends up with.
 

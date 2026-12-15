@@ -22,6 +22,9 @@ import { chromium }      from './chromium'
 // builder builds it, under Bun, with styles/nova.css; it is served, and driven in a headless Chromium over its DevTools.
 // The app installs only what it uses: bun installs a package's required peers, never its optional ones.
 //
+// The same app, with ./tailwind-app laid over it, has a Tailwind of its own, which takes tailwind/nova.css in place of
+// the built sheet: it is built and served beside the first, and checked for the theme it shares with the components.
+//
 // Chromium is the one CHROMIUM names, else the one on the PATH; CHROMIUM= runs none, and every test here is skipped.
 
 const CHROMIUM = Bun.env.CHROMIUM ?? Bun.which('chromium') ?? Bun.which('chromium-browser') ?? ''
@@ -31,6 +34,9 @@ const UI = join(import.meta.dir, '../..')
 /** nova's primary colours, light and dark, as the browser computes them. */
 const PRIMARY = { light: 'oklch(0.205 0 0)', dark: 'oklch(0.922 0 0)' }
 const PRIMARY_FOREGROUND = { light: 'oklch(0.985 0 0)', dark: 'oklch(0.205 0 0)' }
+
+/** nova's border colour, light. */
+const BORDER = 'oklch(0.922 0 0)'
 
 const TRANSPARENT = 'rgba(0, 0, 0, 0)'
 
@@ -54,12 +60,16 @@ if (CHROMIUM === '') {
     let server: ReturnType<typeof Bun.serve>
     let browser: Chromium
     let tab: Tab
+    /** The app with its own Tailwind: its tab is opened by its test, as a tab in the background is not painted. */
+    let tailwindApp: string
+    let tailwindServer: ReturnType<typeof Bun.serve>
     /** When Chromium was asked to start: the run in it is timed from there to its close. */
     let opened: number
 
     beforeAll(async () => {
       work = await mkdtemp(join(tmpdir(), 'newt-ui-consumer-'))
       app = join(work, 'app')
+      tailwindApp = join(work, 'tailwind-app')
       // What the builds leave in a temporary folder (Node's compile cache…) is left in the work folder, removed with it.
       const temporary = join(work, 'tmp')
       await mkdir(temporary)
@@ -72,16 +82,13 @@ if (CHROMIUM === '') {
         await rename(tarball!, join(work, 'newt-js-ui.tgz'))
       })
       await cp(join(import.meta.dir, 'app'), app, { recursive: true })
-      await timed('install the app', () => $`bun install`.cwd(app).quiet())
-      await timed('build the app', () => $`bun --bun run build`.cwd(app).quiet())
-      const served = join(app, 'dist/browser')
-      server = Bun.serve({
-        port: 0,
-        async fetch(request) {
-          const file = Bun.file(join(served, new URL(request.url).pathname))
-          return new Response(await file.exists() ? file : Bun.file(join(served, 'index.html')))
-        },
-      })
+      await cp(join(import.meta.dir, 'app'), tailwindApp, { recursive: true })
+      await cp(join(import.meta.dir, 'tailwind-app'), tailwindApp, { recursive: true })
+      const apps = [app, tailwindApp]
+      await timed('install the apps', () => Promise.all(apps.map(folder => $`bun install`.cwd(folder).quiet())))
+      await timed('build the apps', () => Promise.all(apps.map(folder => $`bun --bun run build`.cwd(folder).quiet())))
+      server = served(app)
+      tailwindServer = served(tailwindApp)
       opened = performance.now()
       browser = await chromium(CHROMIUM)
       tab = await browser.tab()
@@ -93,6 +100,7 @@ if (CHROMIUM === '') {
       try {
         await browser?.close()
         await server?.stop(true)
+        await tailwindServer?.stop(true)
         console.log(`run in Chromium: ${Math.round(performance.now() - opened)} ms`)
       } finally {
         $.env(process.env)
@@ -102,10 +110,22 @@ if (CHROMIUM === '') {
 
     afterEach(() => expect(tab.thrown).toEqual([]))
 
-    /** Waits until `expression` is true in the page: fails saying what it waited for. */
-    async function until(expression: string, what: string): Promise<void> {
+    /** The app built in `folder`, served on a port the system gives. */
+    function served(folder: string): ReturnType<typeof Bun.serve> {
+      const built = join(folder, 'dist/browser')
+      return Bun.serve({
+        port: 0,
+        async fetch(request) {
+          const file = Bun.file(join(built, new URL(request.url).pathname))
+          return new Response(await file.exists() ? file : Bun.file(join(built, 'index.html')))
+        },
+      })
+    }
+
+    /** Waits until `expression` is true in the page (the first app's, unless told): fails saying what it waited for. */
+    async function until(expression: string, what: string, on: Tab = tab): Promise<void> {
       const deadline = Date.now() + SETTLE_MS
-      while (!await tab.evaluate<boolean>(expression)) {
+      while (!await on.evaluate<boolean>(expression)) {
         if (Date.now() > deadline) throw new Error(`Waited ${SETTLE_MS} ms for ${what}: ${expression}`)
         await Bun.sleep(20)
       }
@@ -226,6 +246,27 @@ if (CHROMIUM === '') {
       await buttonIs('dark')
       await tab.evaluate('document.documentElement.classList.remove("dark")')
       await buttonIs('light')
+    })
+
+    test('an app with its own Tailwind and tailwind/nova.css shares one theme with the components', async () => {
+      const tailwind = await browser.tab()
+      await tailwind.navigate(tailwindServer.url.href)
+      await until('document.querySelector("app-root #clicks") !== null', 'the app with Tailwind to start', tailwind)
+      const style = (selector: string, properties: string[]) => tailwind.evaluate<string[]>(`(() => {
+        const style = getComputedStyle(document.querySelector(${JSON.stringify(selector)}))
+        return ${JSON.stringify(properties)}.map(property => style[property])
+      })()`)
+      // `bg-primary` is the same colour on the app's element and on the button, whose style and utilities, found in the
+      // package's code, the app's Tailwind built (`select-none` is the button's own).
+      expect(await style('#own', ['backgroundColor'])).toEqual([PRIMARY.light])
+      // Once the button's transition to its colour has ended.
+      const button = 'getComputedStyle(document.querySelector("#count")).backgroundColor'
+      await until(`${button} === ${JSON.stringify(PRIMARY.light)}`, 'the button to be primary', tailwind)
+      expect(await style('#count', ['userSelect'])).toEqual(['none'])
+      // The app's own utility, and a border in the theme's colour: Tailwind's reset came once, before the theme's.
+      expect(await style('#own', ['paddingTop', 'borderTopWidth', 'borderTopStyle', 'borderTopColor'])).toEqual(['13px', '1px', 'solid', BORDER])
+      expect(tailwind.thrown).toEqual([])
+      await tailwind.close()
     })
 
     test('the optional peers the app does not use are not installed', async () => {

@@ -1,9 +1,10 @@
 /*
- * The base of every style: Tailwind's reset and the utilities the components use, then the theme. Each style's sheet
- * is added on top, in the components layer, so a class given to a component, a utility, still wins over the style.
+ * The base of every prebuilt style: Tailwind's reset and the utilities the components use, then the components' CSS.
+ * Each style's sheet is added on top, in the components layer, so a class given to a component, a utility, still wins
+ * over the style.
  *
- * Every rule but the last is in a layer, so the app's own CSS, in none, wins over them. Tailwind's theme is inline: its
- * values are written into the rules, and only the `--ui-*` variables change how the components look.
+ * Every rule but ng-icon's size is in a layer, so the app's own CSS, in none, wins over them. Tailwind's theme is
+ * inline: its values are written into the rules, and only the `--ui-*` variables change how the components look.
  *
  * ng-icon colours its icons in a layer of its own, `ng-icon`, which it declares when its first icon shows: named first
  * here, it comes before the others, so a `text-*` class on an icon wins over it.
@@ -17,17 +18,10 @@
 @source not '../../testing';
 @source not '../../node_modules';
 @source not '../../dist';
-@plugin 'tailwindcss-animate';
 
-@import './theme.css';
-@import './variants.css';
-@import './utilities.css';
-
-/*
- * The one rule in no layer. ng-icon sizes itself in no layer either (`width: var(--ng-icon__size, 1em)`), which
- * beats every utility, so `<ng-icon class="size-5">` kept the inherited size: `revert-layer` hands it back to the layers.
- */
-ng-icon[class*='size-'] {
-  width: revert-layer;
-  height: revert-layer;
+/* Tailwind's spacing, written into the rules (`p-4`, `--spacing(4)`) and never declared on the page. */
+@theme inline reference {
+  --spacing: 0.25rem;
 }
+
+@import './ui.css';

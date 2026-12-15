@@ -1,12 +1,13 @@
 // Each style's built sheet is plain CSS an app links as it is: the markers' rules, the utilities the components use and
-// the theme, all of it in layers.
-import { mkdtemp }     from 'node:fs/promises'
-import { rm }          from 'node:fs/promises'
-import { tmpdir }      from 'node:os'
-import { join }        from 'node:path'
+// the theme, all of it in layers. Its Tailwind source leaves Tailwind to the app that imports it.
+import { mkdtemp }              from 'node:fs/promises'
+import { rm }                   from 'node:fs/promises'
+import { tmpdir }               from 'node:os'
+import { join }                 from 'node:path'
 // --------------------------------------------------------
-import { STYLES }      from '../build-styles'
-import { buildStyles } from '../build-styles'
+import { STYLES }               from '../build-styles'
+import { buildStyles }          from '../build-styles'
+import { writeTailwindSources } from '../build-styles'
 
 const MARKERS = ['cn-button', 'cn-card', 'cn-input', 'cn-select-trigger', 'cn-dropdown-menu-item', 'cn-sidebar-menu-button']
 const UTILITIES = ['flex', 'items-center', 'size-4', 'sr-only', 'animate-spin', 'scroll-fade-b', 'shimmer']
@@ -59,5 +60,20 @@ describe('the built style sheets', async () => {
     const names = pageWide(await Bun.file(join(folder, `${style}.css`)).text())
     expect(names.filter(name => !/^--(ui|tw)-/.test(name))).toEqual([])
     expect(names).toContain('--ui-primary')
+  })
+})
+
+describe('the Tailwind sources', async () => {
+  const folder = await mkdtemp(join(tmpdir(), 'newt-ui-tailwind-'))
+  await writeTailwindSources(folder)
+  afterAll(() => rm(folder, { recursive: true, force: true }))
+
+  it.each(STYLES)('%s.css brings the components\' CSS and the style to the app\'s Tailwind, never a Tailwind of its own', async style => {
+    const entry = await Bun.file(join(folder, `${style}.css`)).text()
+    expect(entry).toContain(`@import './css/styles/style-${style}.css' layer(components);`)
+    expect(entry).toContain(`@source '../fesm2022';`)
+    for await (const path of new Bun.Glob('**/*.css').scan(folder)) {
+      expect(await Bun.file(join(folder, path)).text()).not.toMatch(/^@import ['"]tailwindcss/m)
+    }
   })
 })
