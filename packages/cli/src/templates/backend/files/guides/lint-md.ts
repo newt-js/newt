@@ -65,19 +65,6 @@ In \`src/contexts/<context>/app/\`. How an app is built is in [front.md](front.m
 | \`app-size\` | Split a component past 100 lines, 4 levels of JSX, 1 \`useService\` or 3 \`useValue\`; a service past 150 lines, 7 public methods or 3 \`inject()\`. |
 | \`app-components\` | A component in \`components/ui/\` says on a line \`Why: …\` why nothing of the kit composes it. |
 
-## A context's pages
-
-In \`src/contexts/<context>/pages/\`, its \`.tsx\` too. How pages are written is in [pages.md](pages.md).
-
-| Rule | What it wants |
-|---|---|
-| \`page-files\` | Each file by its name: \`<context>.pages.ts\` (its \`register<Context>Pages\`); a page a folder, its \`<page>.page.tsx\` (its \`…Page\`) and \`<page>.page.routes.ts\` (its \`register<Page>Page\`); each piece a folder named as it, its pieces inside: \`<name>.region.tsx\` (one \`…Region\`, named as its file), \`<name>.dialog.tsx\` (its \`…Dialog\`), \`<name>.form.tsx\` (its \`…Form\`), \`<name>.tsx\`; \`<name>.action.ts\` (one \`…Action\`, named as its file) beside what sends it; in \`components/\`, \`ui/<name>/<name>.tsx\`, \`blocks/<name>.tsx\`, \`layouts/<name>.tsx\`. A file imports what is below it, what a folder above it holds and \`components/\`, never what is inside another branch. Each \`.tsx\` starts with \`/** @jsxImportSource @newt-js/html */\`: \`--fix\` writes it. |
-| \`page-composition\` | A page is composed of the kit's components and the context's own: no HTML nor style of its own. |
-| \`page-pieces\` | A component reads no data, an action calls one use case, a page and a region change nothing. |
-| \`page-signals\` | Signals named from their schema, with \`set()\`, \`signal()\` and \`field()\`, never by hand. |
-| \`page-attributes\` | HTML and Datastar, not React: HTML's attributes, \`on()\` for events, kebab-case keys. |
-| \`ui-why\` | A component in \`components/ui/<name>/\` says on a line \`Why: …\` why the kit is not enough, and its \`.css\` reads only the kit's \`--ui-*\` variables. |
-
 ## Style
 
 | Rule | What it wants |

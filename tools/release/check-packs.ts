@@ -69,10 +69,7 @@ try {
   const app = join(work, 'shop')
   await fromTarballs(app, tarballs)
   await $`bun install`.cwd(app).quiet()
-  for (const args of [['add', 'context', 'sales'], ['add', 'module', 'sales/order'], ['add', 'use-case', 'sales/order', 'mark-paid'], ['add', 'page', 'sales/orders']]) await $`bunx newt ${args}`.cwd(app).quiet()
-  // The kit and the JSX its first page added, from their tarballs too.
-  await fromTarballs(app, tarballs)
-  await $`bun install`.cwd(app).quiet()
+  for (const args of [['add', 'context', 'sales'], ['add', 'module', 'sales/order'], ['add', 'use-case', 'sales/order', 'mark-paid']]) await $`bunx newt ${args}`.cwd(app).quiet()
   await topTypescriptIs7(app)
   for (const script of ['typecheck', 'test', 'lint']) await $`bun run ${script}`.cwd(app)
   // A monorepo, hoisted as an older lockfile or linker = "hoisted" leaves it.
@@ -84,7 +81,7 @@ try {
   await topTypescriptIs7(mono)
   await $`bunx newt add context sales`.cwd(join(mono, 'apps/api')).quiet()
   for (const script of ['typecheck', 'test', 'lint']) await $`bun run ${script}`.cwd(mono)
-  console.log(`The packed packages make a backend, with a page, and a monorepo that pass their checks, with TypeScript 7 too${keep ? `: ${work}` : ''}`)
+  console.log(`The packed packages make a backend and a monorepo that pass their checks, with TypeScript 7 too${keep ? `: ${work}` : ''}`)
 } finally {
   if (!keep) await rm(work, { recursive: true, force: true })
 }

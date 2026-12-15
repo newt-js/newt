@@ -39,7 +39,6 @@ describe('backendTemplate', () => {
       'create apps/shop/docs/newt/data.md',
       'create apps/shop/docs/newt/modules-together.md',
       'create apps/shop/docs/newt/http.md',
-      'create apps/shop/docs/newt/pages.md',
       'create apps/shop/docs/newt/testing.md',
       'create apps/shop/docs/newt/contexts.md',
       'create apps/shop/docs/newt/lint.md',

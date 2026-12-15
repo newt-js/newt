@@ -1,15 +1,10 @@
-import { ADD_ACTION }       from './add-action/add-action'
 import { ADD_AUTH }         from './add-auth/add-auth'
 import { ADD_BACKEND }      from './add-backend/add-backend'
 import { ADD_CONTEXT }      from './add-context/add-context'
 import { ADD_DEPS }         from './add-deps/add-deps'
-import { ADD_DIALOG }       from './add-dialog/add-dialog'
 import { ADD_ERROR }        from './add-error/add-error'
 import { ADD_EVENT }        from './add-event/add-event'
-import { ADD_FORM }         from './add-form/add-form'
 import { ADD_MODULE }       from './add-module/add-module'
-import { ADD_PAGE }         from './add-page/add-page'
-import { ADD_REGION }       from './add-region/add-region'
 import { ADD_ROUTE }        from './add-route/add-route'
 import { ADD_SERVICE }      from './add-service/add-service'
 import { ADD_TASK }         from './add-task/add-task'
@@ -20,4 +15,4 @@ import type { Command }     from './command'
 import { INIT }             from './init/init'
 import { PUBLISH }          from './publish/publish'
 
-export const COMMANDS: Command[] = [INIT, ADD_BACKEND, ADD_CONTEXT, ADD_AUTH, ADD_MODULE, PUBLISH, ADD_EVENT, ADD_ERROR, ADD_VALUE_OBJECT, ADD_SERVICE, ADD_USE_CASE, ADD_WORKER, ADD_DEPS, ADD_TASK, ADD_ROUTE, ADD_PAGE, ADD_REGION, ADD_ACTION, ADD_DIALOG, ADD_FORM]
+export const COMMANDS: Command[] = [INIT, ADD_BACKEND, ADD_CONTEXT, ADD_AUTH, ADD_MODULE, PUBLISH, ADD_EVENT, ADD_ERROR, ADD_VALUE_OBJECT, ADD_SERVICE, ADD_USE_CASE, ADD_WORKER, ADD_DEPS, ADD_TASK, ADD_ROUTE]

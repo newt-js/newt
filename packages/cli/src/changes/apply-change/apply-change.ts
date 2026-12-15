@@ -43,8 +43,6 @@ import type { VirtualFiles }            from '../virtual-files/virtual-files'
 import { virtualFiles }                 from '../virtual-files/virtual-files'
 import type { WireModuleChange }        from '../wire-module/wire-module'
 import { wireModule }                   from '../wire-module/wire-module'
-import type { WirePagesChange }         from '../wire-pages/wire-pages'
-import { wirePages }                    from '../wire-pages/wire-pages'
 import { writeFiles }                   from '../write-files/write-files'
 
 export type FileChange =
@@ -65,7 +63,6 @@ export type FileChange =
   | AddTypePropertyChange
   | AddReturnedItemChange
   | OpenUsedContextsChange
-  | WirePagesChange
 
 export function applyChange(change: FileChange, files: VirtualFiles): Promise<ChangeOutcome> {
   switch (change.action) {
@@ -86,7 +83,6 @@ export function applyChange(change: FileChange, files: VirtualFiles): Promise<Ch
     case 'add-type-property': return addTypeProperty(change, files)
     case 'add-returned-item': return addReturnedItem(change, files)
     case 'open-used-contexts': return openUsedContexts(change, files)
-    case 'wire-pages': return wirePages(change, files)
   }
 }
 
