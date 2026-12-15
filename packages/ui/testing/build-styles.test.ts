@@ -10,6 +10,8 @@ import { buildStyles }          from '../build-styles'
 import { writeTailwindSources } from '../build-styles'
 
 const MARKERS = ['cn-button', 'cn-card', 'cn-input', 'cn-select-trigger', 'cn-dropdown-menu-item', 'cn-sidebar-menu-button']
+/** The custom properties the components set on their own elements: popover, sidebar, toggle group, skeleton. */
+const SET_BY_COMPONENTS = ['--transform-origin', '--sidebar-width', '--sidebar-width-icon', '--gap', '--skeleton-width']
 const UTILITIES = ['flex', 'items-center', 'size-4', 'sr-only', 'animate-spin', 'scroll-fade-b', 'shimmer']
 
 /** The heads of the sheet's outermost rules: its at-rules and the selectors of the rules in no layer. */
@@ -60,6 +62,16 @@ describe('the built style sheets', async () => {
     const names = pageWide(await Bun.file(join(folder, `${style}.css`)).text())
     expect(names.filter(name => !/^--(ui|tw)-/.test(name))).toEqual([])
     expect(names).toContain('--ui-primary')
+  })
+
+  // A variable read and never declared falls back to nothing: tw-animate-css's `var(--spacing)` once left every slide
+  // at 0. Those the components set on their elements, in their code, are declared there.
+  it.each(STYLES)('%s.css reads no custom property it never declares', async style => {
+    const css = await Bun.file(join(folder, `${style}.css`)).text()
+    const declared = new Set([...css.matchAll(/(?:[{;]|@property )\s*(--[\w-]+)\s*[:{]/g)].map(([, name]) => name!))
+    const read = new Set([...css.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name!))
+    const undeclared = [...read].filter(name => !declared.has(name) && !/^--(ui|tw)(-|$)/.test(name) && !SET_BY_COMPONENTS.includes(name))
+    expect(undeclared).toEqual([])
   })
 })
 

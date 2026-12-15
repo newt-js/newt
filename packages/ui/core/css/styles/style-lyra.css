@@ -487,7 +487,7 @@
 /* MARK: calendar */
 
 .cn-calendar {
-  @apply block w-fit bg-background p-2 [--cell-size:--spacing(7)];
+  @apply block w-fit bg-background p-2 [--cell-radius:0] [--cell-size:--spacing(7)];
 }
 
 .cn-calendar-months {

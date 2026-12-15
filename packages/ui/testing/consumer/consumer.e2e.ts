@@ -85,6 +85,7 @@ if (CHROMIUM === '') {
       await cp(join(import.meta.dir, 'app'), tailwindApp, { recursive: true })
       await cp(join(import.meta.dir, 'tailwind-app'), tailwindApp, { recursive: true })
       const apps = [app, tailwindApp]
+      await Promise.all(apps.map(forgetPackage))
       await timed('install the apps', () => Promise.all(apps.map(folder => $`bun install`.cwd(folder).quiet())))
       await timed('build the apps', () => Promise.all(apps.map(folder => $`bun --bun run build`.cwd(folder).quiet())))
       server = served(app)
@@ -109,6 +110,22 @@ if (CHROMIUM === '') {
     }, 15_000)
 
     afterEach(() => expect(tab.thrown).toEqual([]))
+
+    /**
+     * Drops @newt-js/ui from the lockfile of the app in `folder`, keeping every other pin: the lockfile holds the hash
+     * of the tarball it was written with, and bun, given that hash, installs the tarball it kept from then, not the one
+     * just packed.
+     */
+    async function forgetPackage(folder: string): Promise<void> {
+      const lockfile = Bun.file(join(folder, 'bun.lock'))
+      await Bun.write(lockfile, (await lockfile.text()).replace(/^ {4}"@newt-js\/ui": \[.*\n/m, ''))
+    }
+
+    /** The package's code in `folder`, a dist or an install of it: each file's hash, by its path. */
+    async function code(folder: string): Promise<Record<string, string>> {
+      const files = await Array.fromAsync(new Bun.Glob('fesm2022/*.mjs').scan(folder))
+      return Object.fromEntries(await Promise.all(files.sort().map(async file => [file, Bun.hash(await Bun.file(join(folder, file)).bytes()).toString()])))
+    }
 
     /** The app built in `folder`, served on a port the system gives. */
     function served(folder: string): ReturnType<typeof Bun.serve> {
@@ -267,6 +284,12 @@ if (CHROMIUM === '') {
       expect(await style('#own', ['paddingTop', 'borderTopWidth', 'borderTopStyle', 'borderTopColor'])).toEqual(['13px', '1px', 'solid', BORDER])
       expect(tailwind.thrown).toEqual([])
       await tailwind.close()
+    })
+
+    test('both apps have the package just built, not one bun kept from an earlier run', async () => {
+      const built = await code(join(UI, 'dist'))
+      expect(await code(join(app, 'node_modules/@newt-js/ui'))).toEqual(built)
+      expect(await code(join(tailwindApp, 'node_modules/@newt-js/ui'))).toEqual(built)
     })
 
     test('the optional peers the app does not use are not installed', async () => {

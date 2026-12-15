@@ -25,6 +25,8 @@ The `@layer` line puts ng-icon's colour first, so a `text-*` class on an icon wi
 
 Importing the built sheet into an app with Tailwind would bring a second Tailwind, with its own reset and utilities.
 
+In an app with its own Tailwind, its `dark:` variant follows the `dark` class too, as the components' does.
+
 Either way the page gets Tailwind's reset, its preflight (margins, headings, lists, buttons), `<body>` the theme's
 background and text colour, and every element its border and outline colour. All of it is in layers, so the app's own
 CSS, in none, wins over it. One rule is in no layer: `ng-icon[class*='size-']`, so that a `size-*` class on an icon

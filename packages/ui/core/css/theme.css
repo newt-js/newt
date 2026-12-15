@@ -1,9 +1,9 @@
 /*
- * The theme: colours, radius and fonts, in `--ui-*` variables an app overrides with its own, light on `:root` and dark
- * under a `dark` class on any ancestor. Prefixed, so they never meet an app's or another kit's `--primary`.
+ * The theme: colours, radius and fonts, in `--ui-*` variables an app overrides with its own, light on `:root` and
+ * dark under a `dark` class, on the element or an ancestor. Prefixed, so they never meet another kit's `--primary`.
  */
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer theme {
   :root {

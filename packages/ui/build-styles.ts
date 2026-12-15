@@ -8,6 +8,18 @@ export const STYLES = ['luma', 'lyra', 'maia', 'mira', 'nova', 'rhea', 'sera', '
 
 const CSS = join(import.meta.dir, 'core/css')
 
+/**
+ * Tailwind's spacing, in rem, as index.css gives it. A built sheet never declares `--spacing`, so where tw-animate-css
+ * reads it, `calc(2 * var(--spacing) * -1)`, which Tailwind leaves as it is, the length is written in: `-0.5rem`.
+ */
+const SPACING_REM = 0.25
+
+/** `css` with each `calc(<n> * var(--spacing)[ * -1])` worked out. */
+function spaced(css: string): string {
+  return css.replace(/calc\((-?[\d.]+) \* var\(--spacing\)( \* -1)?\)/g, (_, times: string, negative?: string) =>
+    `${Number(times) * SPACING_REM * (negative ? -1 : 1)}rem`)
+}
+
 /** Writes each style's sheet, minified, into `folder`: what every style is built on, and the style on top. */
 export async function buildStyles(folder: string): Promise<void> {
   await Promise.all(STYLES.map(async style => {
@@ -16,7 +28,8 @@ export async function buildStyles(folder: string): Promise<void> {
       `@import './core/css/styles/style-${style}.css' layer(components);`,
       `@import './core/css/styles/menu.css' layer(components);`,
     ].join('\n'))
-    await $`bun --bun tailwindcss --input - --output ${join(folder, `${style}.css`)} --minify --silent < ${input}`.cwd(import.meta.dir)
+    const built = await $`bun --bun tailwindcss --input - --minify --silent < ${input}`.cwd(import.meta.dir).text()
+    await Bun.write(join(folder, `${style}.css`), spaced(built))
   }))
 }
 
