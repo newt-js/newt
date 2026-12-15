@@ -4,3 +4,5 @@ exact = true
 
 [test]
 preload = ["./tools/testing/temporary-folder.ts"]
+# packages/ui's tests run in a DOM of their own, from its folder: bun run test runs both.
+pathIgnorePatterns = ["packages/ui/**"]

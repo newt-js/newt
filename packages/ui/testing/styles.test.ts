@@ -1,0 +1,38 @@
+// The style sheets and the sources agree: each sheet has a rule for every marker the components use, and no rule for one
+// they do not.
+import { join } from 'node:path'
+
+const SRC = join(import.meta.dir, '../src')
+const STYLES = join(SRC, 'core/css/styles')
+const MARKER = /(?<![\w-])cn-[a-z0-9]+(?:-[a-z0-9]+)*(?![\w-])/g
+const RULE = /^\s*\.(cn-[a-z0-9-]+)/gm
+const SHEETS = ['luma', 'lyra', 'maia', 'mira', 'nova', 'rhea', 'sera', 'vega']
+
+async function used(): Promise<Set<string>> {
+  const markers = new Set<string>()
+  for await (const path of new Bun.Glob('**/*.ts').scan(SRC)) {
+    if (!path.endsWith('.test.ts')) for (const [marker] of (await Bun.file(join(SRC, path)).text()).matchAll(MARKER)) markers.add(marker)
+  }
+  return markers
+}
+
+async function rules(sheet: string): Promise<Set<string>> {
+  return new Set([...(await Bun.file(join(STYLES, sheet)).text()).matchAll(RULE)].map(([, marker]) => marker!))
+}
+
+describe('style sheets', async () => {
+  const markers = await used()
+  const menu = await rules('menu.css')
+
+  it.each(SHEETS)('style-%s.css has a rule for each marker in use, and none other', async style => {
+    // The menu's markers are no style's: menu.css styles the translucent one, and the host gives the other `dark`.
+    const expected = [...markers].filter(marker => !marker.startsWith('cn-menu-')).sort()
+    expect([...(await rules(`style-${style}.css`))].sort()).toEqual(expected)
+  })
+
+  it('menu.css has a rule for the translucent menu, which is in use', () => {
+    expect([...menu]).toEqual(['cn-menu-translucent'])
+    expect(markers).toContain('cn-menu-translucent')
+    expect(markers).toContain('cn-menu-target')
+  })
+})

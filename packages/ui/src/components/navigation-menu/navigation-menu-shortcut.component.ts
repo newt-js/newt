@@ -1,0 +1,27 @@
+import { navigationMenuShortcutVariants } from '@/components/navigation-menu/navigation-menu.variants'
+import { mergeClasses }                   from '@/utils/merge-classes'
+import { ChangeDetectionStrategy }        from '@angular/core'
+import { Component }                      from '@angular/core'
+import { ViewEncapsulation }              from '@angular/core'
+import { computed }                       from '@angular/core'
+import { input }                          from '@angular/core'
+import type { ClassValue }                from 'clsx'
+
+@Component({
+  selector: 'z-navigation-menu-shortcut, [z-navigation-menu-shortcut]',
+  template: `
+    <ng-content />
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  host: {
+    '[class]': 'classes()',
+    'data-slot': 'navigation-menu-shortcut',
+  },
+  exportAs: 'zNavigationMenuShortcut',
+})
+export class ZardNavigationMenuShortcutComponent {
+  readonly class = input<ClassValue>('');
+
+  protected readonly classes = computed(() => mergeClasses(navigationMenuShortcutVariants(), this.class()));
+}

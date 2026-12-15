@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "typecheck": "bun check",
-    "test": "bun test",
+    "test": "bun test && bun run --cwd packages/ui test",
     "lint": "bun --bun eslint",
     "check-packs": "bun tools/release/check-packs.ts",
     "release:version": "bun tools/release/version.ts",

@@ -1,0 +1,7 @@
+export * from '@/components/sidebar/sidebar-menu.component'
+export * from '@/components/sidebar/sidebar-primitives.component'
+export * from '@/components/sidebar/sidebar.component'
+export * from '@/components/sidebar/sidebar.constants'
+export * from '@/components/sidebar/sidebar.imports'
+export * from '@/components/sidebar/sidebar.service'
+export * from '@/components/sidebar/sidebar.variants'
