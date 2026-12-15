@@ -17,13 +17,13 @@ Los pasos se están escribiendo. Mientras tanto, [tu primer proyecto](/es/start/
 2. **Casos de uso y entidades**: qué es una tarea y qué puedes hacer con ella.
 3. **Base de datos con SQLite**: tablas, migraciones, filtros y paginación.
 4. **HTTP y rutas**: llama a los casos de uso desde fuera.
-5. **Pantallas**: la lista de tareas, su búsqueda y su diálogo, pintados por el backend y en vivo en cada navegador.
+5. **Pantallas**: la lista de tareas, su búsqueda y su diálogo, en una app que sirve el backend.
 6. **Proyectos**: un segundo módulo, al que pertenecen las tareas.
 7. **Eventos entre módulos**: reacciona cuando se completa una tarea.
 8. **Chat**: un segundo contexto, con su propia base de datos.
 9. **Documentos**: sube y sirve ficheros.
 10. **Tareas programadas**: envía recordatorios cada mañana.
-11. **Testing**: prueba casos de uso, rutas, páginas y eventos.
+11. **Testing**: prueba casos de uso, rutas y eventos.
 12. **Despliegue**: pon Newthub en producción.
 
 ## Lo que necesitas

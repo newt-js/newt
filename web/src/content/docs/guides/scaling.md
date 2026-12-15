@@ -55,12 +55,10 @@ newt init newthub --db postgres --files s3 --cluster valkey
 
 ## The cluster
 
-The cluster is what the instances of one backend share outside the database. newt uses it for four things:
+The cluster is what the instances of one backend share outside the database. newt uses it for two things:
 
 1. Waking workers. When a use case saves new jobs, the instance tells the others through the cluster, and their workers look for work at once.
 2. Rate limits. Each [rate limit](/concepts/http/) counts requests in the cluster, so the limit holds across all instances.
-3. Broadcast subscriptions. Once a transaction commits, its instance runs its `{ strategy: 'broadcast' }` handlers at once and tells every event to the others, and each runs the ones it has for it once. Valkey keeps no message: an instance whose connection is down when the event is told never hears it, and its subscription's `missed()` is called once it connects again; an event its instance cannot send is lost for the others, and their `missed()` is not called: it is logged.
-4. Live pages. The regions of [pages](/concepts/pages/) are broadcast subscriptions: the instance where a change is saved repaints the pages open on it, and every other instance repaints the ones open on it. After an instance reconnects, every live region (those with `on`) of every page open on it is repainted whole.
 
 newt offers two clusters:
 
@@ -75,8 +73,6 @@ With `MemoryCluster` on several instances, nothing breaks, but:
 
 - Each instance counts its own rate limits: with 3 instances, a limit of 10 lets up to 30 requests through.
 - The instance that saves new jobs still runs them at once, but the other instances only notice them at their next look, every 5 seconds.
-- A broadcast subscription runs only on the instance that published the event.
-- A page open on one instance is not repainted by what another instance does.
 
 ### Use Valkey
 
@@ -115,7 +111,7 @@ VALKEY_URL=redis://localhost:6379
 To add Valkey to an existing backend, change `src/index.ts` as shown and add `VALKEY_URL` to `.env` and `.env.example`.
 
 :::note
-The cluster holds no data you need to keep: counters that expire and messages. Losing the Valkey server does not lose any of your data. While it is away, each instance still runs its own broadcast handlers, so a single instance keeps its pages live; once it reconnects, its live regions repaint whole. Events sent while Valkey is away may be lost, or arrive late.
+The cluster holds no data you need to keep: counters that expire and wake-up messages. Losing the Valkey server does not lose any of your data.
 :::
 
 ## What newt keeps right across instances
@@ -126,8 +122,6 @@ These work without anything extra, as long as the instances share the database:
 - Each scheduled task runs once per due time. Before it fires, an instance records the due time in the context's database; the other instances see it is taken and skip it.
 - Migrations run once. Every instance runs them on start, but newt holds a lock while it migrates, so only the first applies them.
 - Idempotency keys are kept in the database, so a repeated request is recognised whichever instance gets it.
-
-With `ValkeyCluster` too, live pages: a page repaints what changes on any instance, and if its instance may have missed changes, it repaints its live regions (those with `on`) whole. A change its instance could not send to the others is not repainted there; it is logged.
 
 This is how two instances agree on a schedule due at 9:00:
 

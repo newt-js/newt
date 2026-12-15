@@ -42,7 +42,6 @@ base.router.authenticateWith(authenticate)
 | `host` | `string` | ninguno | El host propio del contexto, si responde en uno: `publicUrl()` está ahí, no en `PUBLIC_URL`. |
 | `database` | `Pick<Database, 'records'>` | ninguna | Guarda las respuestas de las rutas idempotentes (tabla `newt_idempotency_key`). Obligatoria si alguna ruta es idempotente. La base de un contexto le da a su router su propia base de datos. |
 | `clock` | `Clock` | reloj del sistema | La hora con la que caducan las claves de idempotencia. |
-| `around` | `(route: HttpRoute) => HttpRoute` | ninguna | Una capa propia alrededor de cada una de sus rutas, por fuera del middleware de sus grupos: con ella da `pagesAt` sus páginas. |
 
 ### Métodos
 
@@ -53,7 +52,7 @@ base.router.authenticateWith(authenticate)
 | `publicUrl` | `() => string` | Dónde responden sus rutas desde fuera, prefijo incluido: en su `host`, con el esquema de `PUBLIC_URL`, o si no en `PUBLIC_URL`. Se lee en cada llamada. |
 | `authenticateWith` | `(authenticator: Authenticator) => void` | Indica quién identifica las peticiones. Sin él, toda ruta privada responde 401. |
 | `guard` | `(path, guard: RouteGuard<Path>) => void` | Indica quién puede seguir en un camino y en lo que cuelga de él: `guard` lanza un error para rechazar. Lanza un error si no hay ninguna ruta ahí, o si el camino lleva `*`. Se da en el `initialize` del contexto, después de que sus módulos registren sus rutas. Consulta [Guards](/es/concepts/http/#guards). |
-| `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path> \| Routable, options?: RouteOptions) => void` | Registra una ruta: una función, o algo que la hace cuando sabe dónde, como una página, una región o una acción, `[TO_ROUTE](at)`. Lanza un error si el mismo método y ruta se registran dos veces. |
+| `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registra una ruta. Lanza un error si el mismo método y ruta se registran dos veces. |
 | `group` | `(prefix, options?: GroupOptions<Prefix>) => HttpGroup<Prefix>` | Rutas bajo un mismo camino que comparten middleware y opciones. |
 | `answer` | `(request: Request) => Promise<Response> \| null` | Responde a una petición. `null` si ninguna ruta coincide y el camino está fuera del prefijo. |
 | `match` | `(request: Request) => PathPattern \| null` | El patrón de la ruta a la que llegaría una petición. |
@@ -368,8 +367,7 @@ return runContexts(contexts, {
 | `base.router` | Sus rutas, servidas por el servidor compartido (`options.serve`), en el camino de API de su sitio. |
 | `base.apps` | Sus apps, construidas aparte, cada una `{ path, app }` servida en `path` bajo el camino de app de su sitio: la carpeta donde se construyó, o la dirección de su servidor de desarrollo. Sus páginas reciben `<meta name="newt:app">` con el camino entero de la app y `<meta name="newt:api">` con el de su API, para que el frontend nunca los adivine. |
 | `base.files` | Sus carpetas servidas tal cual, cada una `{ path, folder }` en `path` bajo el camino de app de su sitio: un fichero que existe, el `index.html` de una carpeta para un camino que acaba en `/` y un 301 a él sin ella, y si no un 404 JSON. Los ficheros que empiezan por punto nunca se sirven, salvo en un `.well-known/` en la raíz de la carpeta. |
-| `base.pages` | Sus páginas, pintadas en el servidor: el `HttpRouter` que hace `pagesAt` una vez hecho el contexto, con sus páginas registradas con `get` y `post`, puesto en su base. Su prefijo tiene que ser el camino de app de su sitio. Un contexto responde ahí con sus páginas, o con una app o unos ficheros, nunca con dos: con dos, `runContexts` lanza un error antes de arrancar nada. |
-| `base.site` | Dónde responde: su host, su camino de app y su camino de API (mira [Sitios](#sitios)). Si no se le da, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos cosas en el mismo camino de un host lanzan un error, APIs, páginas, apps o ficheros, de un contexto o de dos: un camino bajo otro está bien, y responde el más largo. Un host dado a un contexto responde antes que los subdominios de su padre que tenga otro, `*.<host>`: `admin.x.com` antes que los de `x.com`. |
+| `base.site` | Dónde responde: su host, su camino de app y su camino de API (mira [Sitios](#sitios)). Si no se le da, `/<contexto>` y `/<contexto>/api` en cualquier host. Dos cosas en el mismo camino de un host lanzan un error, APIs, apps o ficheros, de un contexto o de dos: un camino bajo otro está bien, y responde el más largo. Un host dado a un contexto responde antes que los subdominios de su padre que tenga otro, `*.<host>`: `admin.x.com` antes que los de `x.com`. |
 
 `RunContextsOptions`:
 
@@ -410,7 +408,7 @@ type Site = {
 |---|---|
 | `host` | Su host propio, en minúsculas. Sin él, responde en cualquier host. |
 | `subdomains` | Responde también en cada subdominio de su host. |
-| `app` | El camino de su app, o el prefijo del router de sus páginas, `''` para la raíz. |
+| `app` | El camino de su app, `''` para la raíz. |
 | `api` | El camino de su API, el prefijo de su router. |
 
 Sin `site`, la base de un contexto toma `{ app: '/<contexto>', api: '/<contexto>/api' }`, en cualquier host.
@@ -468,7 +466,7 @@ Cada app de un contexto (mira [runContexts](#runcontexts)) se sirve como un `Fro
 
 Los caminos empiezan por `/`; dos frontends en el mismo camino lanzan un error, y responde el camino más largo que contiene la petición. Las rutas de los routers ganan a los frontends, y un camino bajo el prefijo de un router que no coge ninguna ruta da 404. Mira [Servir una app](/es/guides/app/).
 
-Las apps y los ficheros de un contexto entran en la misma regla del camino más largo junto a los prefijos de sus routers. Sus caminos son `/` o segmentos de letras, dígitos y `- _ ~ . @ + ( ) ! $ & ' , ; =`, nunca `.` ni `..`, ni nada que haya que codificar, `:` o `*`, o `runContexts` lanza un error. Una app o unos ficheros en un camino propio responden a su camino pelado con un 301 a él con su `/`, y a un método que no sea `GET` ni `HEAD` bajo él con un 404 JSON, en cualquier host. Una ruta de las páginas sigue ganando, así que unas páginas en la raíz con `/:slug` se quedan con `/spa` mismo, nunca con lo que hay debajo.
+Las apps y los ficheros de un contexto entran en la misma regla del camino más largo junto a los prefijos de sus routers. Sus caminos son `/` o segmentos de letras, dígitos y `- _ ~ . @ + ( ) ! $ & ' , ; =`, nunca `.` ni `..`, ni nada que haya que codificar, `:` o `*`, o `runContexts` lanza un error. Una app o unos ficheros en un camino propio responden a su camino pelado con un 301 a él con su `/`, y a un método que no sea `GET` ni `HEAD` bajo él con un 404 JSON, en cualquier host.
 
 Las páginas HTML de una carpeta compilada llevan `x-frame-options: DENY` y una Content-Security-Policy. Esta es la de por defecto (`CONTENT_SECURITY_POLICY`); `csp` añade o reemplaza directivas (`null` quita una), y los hashes de los scripts en línea se añaden a `script-src`:
 

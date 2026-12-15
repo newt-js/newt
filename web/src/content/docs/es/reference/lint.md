@@ -61,7 +61,6 @@ Si pasas `uses`, lista todos los contextos, también los que no usan ninguno (`[
 | Los ficheros de un módulo (`**/modules/<módulo>/**`) | `module-entity`, `module-files`, `module-imports`, `module-index`, `module-names`, `entity-method-params`, `reaction-own-events`, `reaction-queue`, `route-parent`, `contract-imports`, `use-case-files`, `module-transactions` |
 | Ficheros en la carpeta de contextos (con `contexts`) | `context-imports`, `published-modules`, `module-place`, `route-context`; `module-imports` para los ficheros fuera de los módulos |
 | La app de un contexto (`<context>/app/**/*.{ts,tsx}`, con `contexts`) | `app-files`, `app-imports`, `app-styles`, `app-html`, `app-signal-reads`, `app-size`, `app-components`, `imports-and-exports`, `no-disable` |
-| Las páginas de un contexto (`<context>/pages/**/*.{ts,tsx}`, con `contexts`) | `page-files`, `page-composition`, `page-pieces`, `page-signals`, `page-attributes`, `ui-why` y las reglas de todo fichero revisado |
 
 Sin `contexts`, `route-context` se sigue aplicando a los ficheros de los módulos.
 
@@ -616,19 +615,6 @@ export function SessionsMap() { … }
 ```
 
 Por qué: un componente con aspecto propio es el último recurso, hecho con la aprobación de una persona, y el motivo queda donde lo lee la siguiente persona. `blocks/` y `layouts/` solo componen, y no lo necesitan.
-
-## Las páginas de un contexto
-
-Con `contexts`, estas reglas revisan las páginas que un contexto pinta en el servidor, bajo `<context>/pages/` (`.ts` y `.tsx`), hechas con `newt add page`, `newt add region`, `newt add action`, `newt add dialog` y `newt add form`. El camino de app del sitio de un contexto tiene sus páginas o una app, nunca las dos cosas.
-
-| Regla | Qué pide |
-|---|---|
-| `newt/page-files` | Cada fichero por su nombre: `<context>.pages.ts` (su `register<Context>Pages`); una página es una carpeta, con su `<página>.page.tsx` (su `…Page`) y `<página>.page.routes.ts` (su `register<Page>Page`); cada pieza, una carpeta con su nombre y sus piezas dentro: `<nombre>.region.tsx` (una `…Region`, con el nombre de su fichero), `<nombre>.dialog.tsx` (su `…Dialog`), `<nombre>.form.tsx` (su `…Form`) y `<nombre>.tsx`; `<nombre>.action.ts` (una `…Action`, con el nombre de su fichero) junto a lo que la envía; en `components/`, `ui/<nombre>/<nombre>.tsx`, `blocks/<nombre>.tsx` y `layouts/<nombre>.tsx`. Cada uno importa lo que tiene debajo, lo que tiene una carpeta por encima y `components/`, nunca lo de dentro de otra rama. Cada `.tsx` empieza con `/** @jsxImportSource @newt-js/html */`, así que su JSX es HTML sean como sean los demás `.tsx` del backend (`--fix` lo escribe). |
-| `newt/page-composition` | Una página se compone de los componentes del kit y de los del propio contexto: sin HTML ni estilos propios. |
-| `newt/page-pieces` | Un componente no lee datos, una acción llama a un caso de uso, una página y una región no cambian nada. |
-| `newt/page-signals` | Las señales se nombran desde su esquema, con `set()`, `signal()` y `field()`, nunca a mano. |
-| `newt/page-attributes` | HTML y Datastar, no React: los atributos de HTML, `on()` para los eventos, claves en kebab-case. |
-| `newt/ui-why` | Un componente de `components/ui/<nombre>/` dice en una línea `Why: …` por qué no basta el kit, y su `.css` solo lee las variables `--ui-*` del kit. |
 
 ## Estilo
 

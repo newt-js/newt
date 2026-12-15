@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt crea backends, y las páginas que un contexto pinta en el servidor (`newt add page`, `newt add region`, `newt add action`, `newt add dialog`, `newt add form`); no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. El camino de app del sitio de un contexto sirve sus páginas o una app, una cosa o la otra: `newt add page` rechaza un contexto con una app ahí. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
+`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt crea backends: no hay comando para una app de frontend, que [puede hacerse](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/client` y `@newt-js/react`. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
 
 ## Cómo ejecutarlo
 
@@ -43,11 +43,6 @@ Estas páginas escriben `newt <comando>` para abreviar.
 | [`newt add service`](/es/reference/cli/add-service/) | Añade una función que comparten los casos de uso |
 | [`newt add deps`](/es/reference/cli/add-deps/) | Deja que un módulo use otro módulo de su contexto, u otro contexto |
 | [`newt publish`](/es/reference/cli/publish/) | Deja que otros contextos lleguen a un módulo |
-| [`newt add page`](/es/reference/cli/add-page/) | Añade una página a las páginas de un contexto, registrada en su camino; la primera prepara el backend para tener páginas |
-| [`newt add region`](/es/reference/cli/add-region/) | Añade una región a una página, que se vuelve a pintar sola en su GET |
-| [`newt add action`](/es/reference/cli/add-action/) | Añade una acción a una página, su POST, que llama a un caso de uso |
-| [`newt add dialog`](/es/reference/cli/add-dialog/) | Añade un diálogo a una página, y lo que lo abre |
-| [`newt add form`](/es/reference/cli/add-form/) | Añade un formulario a una página, que envía una de sus acciones |
 
 ### Qué necesita cada comando antes
 

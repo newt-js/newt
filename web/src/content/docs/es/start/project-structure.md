@@ -29,7 +29,6 @@ newthub/
 │   ├── http.md
 │   ├── testing.md
 │   ├── contexts.md
-│   ├── pages.md
 │   ├── front.md
 │   └── lint.md
 ├── data/                              se crea en el primer arranque
@@ -43,14 +42,6 @@ newthub/
         ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
-            ├── pages/                     las pantallas que pinta el backend, si las tiene
-            │   ├── tasks.pages.ts
-            │   ├── signed-in.ts
-            │   ├── task-list/
-            │   │   ├── task-list.page.tsx
-            │   │   ├── task-list.page.routes.ts
-            │   │   └── task-rows/task-rows.region.tsx
-            │   └── components/
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
@@ -166,11 +157,10 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 | `<contexto>.context.ts` | abre el contexto: dónde responde, base de datos, router y ficheros en `open`, módulos en `initialize` |
 | `migrations/` | ficheros SQL que crean y cambian las tablas |
 | `modules/` | una carpeta por módulo |
-| `pages/` | las pantallas que pinta el backend: una carpeta por página, con sus regiones, acciones y componentes dentro; `<context>.pages.ts` registra cada página en su camino. Consulta [construir páginas](/es/guides/pages/) |
 | `scopes/` | los [scopes](/es/concepts/actor-and-scope/#scope) del contexto, como el espacio de trabajo actual; ningún comando la escribe |
 
 - Las migraciones van por parejas: `<número>_<tabla>_up.sql` hace el cambio y `<número>_<tabla>_down.sql` lo deshace. El backend ejecuta las pendientes al abrir la base de datos. Consulta [base de datos y migraciones](/es/concepts/database/).
-- Las rutas del contexto viven bajo `/<contexto>/api/`, y su app, si [le das una](/es/guides/app/), o sus páginas, si su base tiene `pages` (un `HttpRouter`), en `/<contexto>`: una cosa o la otra ahí, y otras apps o ficheros en caminos propios bajo él.
+- Las rutas del contexto viven bajo `/<contexto>/api/`, y su app, si [le das una](/es/guides/app/), en `/<contexto>`, y otras apps o ficheros en caminos propios bajo él.
 
 ## Un módulo: `modules/<módulo>/`
 

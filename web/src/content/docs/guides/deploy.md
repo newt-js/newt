@@ -208,4 +208,3 @@ Where it answers is in its code, so its agent sees it: the `open` of its generat
 
 A backend serves its contexts' apps from the same process. You build each one with your own tools; how newt serves it is in [Serving an app](/guides/app/). Its HTML pages get newt's Content-Security-Policy and `X-Frame-Options: DENY`: if the app loads scripts, styles or fonts from another origin, add them with the server's `csp` option.
 
-A context may give pages instead of an app: painted on the server by an `HttpRouter` at its site's app path, its base's `pages`. Its site's app path takes its pages, or an app or files, never two; an app or files at a path of their own, such as `/spa`, sit beside its pages.

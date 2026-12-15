@@ -396,8 +396,6 @@ Lo habitual es suscribirse con `Module.on`; mira [Módulos](#módulos).
 |---|---|
 | `strategy: 'fire-and-forget'` | Se ejecuta en memoria tras el commit. Se pierde si el proceso se para. |
 | `strategy: 'handler'` | Un job en el outbox, la cola de jobs que vive en tu base de datos. Necesita `queue`. |
-| `strategy: 'broadcast'` | Se ejecuta en memoria tras el commit, una vez en cada instancia del contexto: al momento en la que publicó, a través de su clúster en las demás. Como mucho una vez: una instancia desconectada del clúster en ese momento no lo ejecuta nunca. |
-| `missed()` | De una suscripción broadcast: se llama cuando su instancia puede haberse perdido eventos: al volver a conectar su clúster, o cuando oye un mensaje que no puede leer. |
 | `queue` | `<módulo>.<caso de uso>_on_<nombre del evento>` (tipo `HandlerQueue`). Otra forma, o el nombre de otro evento, lanza un error. |
 | `attempts` | Intentos antes de que el job quede muerto. Por defecto `5`. |
 | `when(payload)` | Solo los eventos para los que devuelve `true`. |
@@ -734,7 +732,7 @@ Lo que comparten todos los módulos de un contexto.
 | `files` | `[]` | `ContextFiles[]`: sus carpetas servidas tal cual, cada una `{ path, folder }` bajo el camino de app de su sitio; un camino sin fichero da 404. Mira [Ficheros tal cual](/es/guides/app/#ficheros-tal-cual). |
 | `routes` | — | `RouteOptions`: las opciones de todas sus rutas (`cors`, `public`…). Mira [opciones de ruta](/es/reference/http/#opciones-de-ruta). |
 
-Miembros: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `site`, `apps`, `files`, `router`, `pages`, `close()`.
+Miembros: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `site`, `apps`, `files`, `router`, `close()`.
 
 `router` es su `HttpRouter`: la base lo hace en el camino de API y el host de su sitio, con sus opciones `routes`, su base de datos (que guarda las respuestas de las rutas idempotentes) y su reloj. Sus módulos registran en él sus rutas, y su contexto le da sus guards.
 
@@ -786,7 +784,7 @@ La clase base de `<Nombre>_Context`. El contexto construye sus módulos en un `s
 
 ### `ContextBus`
 
-El `EventBus` del contexto. `publish(event)` mete un job en el outbox por cada handler, en la misma transacción, y ejecuta los handlers fire-and-forget tras el commit. Tras el commit, también, ejecuta los handlers broadcast de esta instancia, y envía cada evento a las demás instancias por el canal del clúster `newt:events:<context>`, los de un mismo commit juntos, en mensajes de hasta 256 KB, o un evento solo si es mayor, cada uno con un id del bus que lo envía; cada una de las demás instancias ejecuta sus handlers broadcast al oírlos, y un bus se salta lo que envió él mismo. Un mensaje que no se puede enviar se escribe en el log: solo lo pierden las demás instancias. `close()` deja de oírlos. `ContextBusParts` es lo que recibe su constructor.
+El `EventBus` del contexto. `publish(event)` mete un job en el outbox por cada handler, en la misma transacción, y ejecuta los handlers fire-and-forget tras el commit. `ContextBusParts` es lo que recibe su constructor.
 
 ## Dónde guarda un contexto sus datos
 
@@ -860,15 +858,15 @@ Miembros: `cluster`, `logger`, `observability`, `useLogger(logger)`, `useObserva
 
 Mira [Varias instancias](/es/guides/scaling/).
 
-`Cluster` es lo que comparten las instancias de una app: los contadores de límites de peticiones, el aviso de que hay jobs nuevos y los eventos que oyen las suscripciones broadcast. Un mensaje es texto UTF-8, `''` si no se da ninguno. Cada oyente de un canal lo oye como mucho una vez, tal cual se envió; un oyente cuya instancia está desconectada, o aún sin suscribir, cuando se publica no lo oye nunca. `missed` se llama cuando un oyente puede haberse perdido alguno: `ValkeyCluster` lo llama al volver a suscribirse tras caerse su conexión, `MemoryCluster` nunca. Valkey separa las claves por base de datos pero comparte los canales entre ellas: `ValkeyCluster` empieza sus canales por el número de la base de datos de su URL, salvo si es 0, así que apps en bases de datos distintas de un mismo Valkey nunca se oyen.
+`Cluster` es lo que comparten las instancias de una app: los contadores de límites de peticiones y el aviso de que hay jobs nuevos. Un oyente cuya instancia está desconectada cuando se publica un aviso no lo oye nunca: `missed` se llama cuando puede haberse perdido alguno, como hace `ValkeyCluster` al volver a suscribirse tras caerse su conexión, y `MemoryCluster` nunca. Valkey separa las claves por base de datos pero comparte los canales entre ellas: `ValkeyCluster` empieza sus canales por el número de la base de datos de su URL, salvo si es 0, así que apps en bases de datos distintas de un mismo Valkey nunca se oyen.
 
 | Miembro | Firma |
 |---|---|
 | `count` | `(key) => Promise<number>` |
 | `increment` | `(key, by, ttlMs) => Promise<number>` |
 | `forget` | `(key) => Promise<void>` |
-| `publish` | `(channel, message?) => Promise<void>` |
-| `subscribe` | `(channel, listener: (message) => void, missed?: () => void) => () => void` |
+| `publish` | `(channel) => Promise<void>` |
+| `subscribe` | `(channel, listener, missed?) => () => void` |
 
 ## Runtime
 

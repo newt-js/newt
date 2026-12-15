@@ -361,9 +361,7 @@ clearSessionCookie(request, 'session', { secure: true })
 
 ## Running the server
 
-A context's screens can be pages its backend paints: their router is one more `HttpRouter`, made by `pagesAt`, on which pages and regions are registered with `get` and actions with `post`. See [pages](/concepts/pages/).
-
-`runContexts` opens one Bun server for every context's router, and its pages' if its base has `pages` (an `HttpRouter` at its site's app path, where it has no app), starts their workers, and stops it all cleanly on `SIGINT` or `SIGTERM`:
+`runContexts` opens one Bun server for every context's router, starts their workers, and stops it all cleanly on `SIGINT` or `SIGTERM`:
 
 ```ts title="src/index.ts"
 return runContexts(contexts, {

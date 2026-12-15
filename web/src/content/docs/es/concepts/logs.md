@@ -314,10 +314,10 @@ Una dependencia tiene un `name` y un `kind`:
 | Campo | Significado |
 |---|---|
 | `event` | El id del evento |
-| `strategy` | `'handler'` (un caso de uso ejecutado a través de una cola, como lo prepara un worker o una tarea programada), `'fire-and-forget'` (una función llamada a través de `base.bus.subscribe`) o `'broadcast'` (una llamada así en cada instancia) |
+| `strategy` | `'handler'` (un caso de uso ejecutado a través de una cola, como lo prepara un worker o una tarea programada) o `'fire-and-forget'` (una función llamada a través de `base.bus.subscribe`) |
 | `queue` | La cola a la que van sus jobs |
 | `handler` | El caso de uso que ejecuta |
 | `attempts` | Su propio número de intentos, o `null` para el valor por defecto |
 | `filtered` | Si solo se ejecuta para algunos eventos |
 
-En una suscripción `'fire-and-forget'` o `'broadcast'`, `queue`, `handler`, `attempts` y `filtered` son `null`.
+En una suscripción `'fire-and-forget'`, `queue`, `handler`, `attempts` y `filtered` son `null`.
