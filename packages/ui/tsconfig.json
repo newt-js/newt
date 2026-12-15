@@ -11,5 +11,6 @@
     "paths": { "@newt-js/ui/*": ["./*"] }
   },
   "include": ["**/*.ts"],
-  "exclude": ["node_modules", "dist"]
+  // The consumer app is checked by its own build, against the packed package.
+  "exclude": ["node_modules", "dist", "testing/consumer/app"]
 }

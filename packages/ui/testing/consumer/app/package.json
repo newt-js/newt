@@ -1,0 +1,24 @@
+{
+  "name": "consumer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "ng build"
+  },
+  "dependencies": {
+    "@angular/common": "22.2.6",
+    "@angular/core": "22.2.6",
+    "@angular/forms": "22.2.6",
+    "@angular/platform-browser": "22.2.6",
+    "@newt-js/ui": "file:../newt-js-ui.tgz",
+    "embla-carousel": "8.6.0",
+    "embla-carousel-angular": "22.0.0",
+    "rxjs": "7.8.2"
+  },
+  "devDependencies": {
+    "@angular/build": "22.2.6",
+    "@angular/cli": "22.2.6",
+    "@angular/compiler-cli": "22.2.6",
+    "typescript": "npm:@typescript/typescript6@6.0.2"
+  }
+}

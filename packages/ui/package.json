@@ -27,7 +27,8 @@
   "scripts": {
     "build": "bun --bun ng-packagr -p ng-package.json -c tsconfig.build.json && bun build-styles.ts",
     "prepublishOnly": "echo 'Not from here: bun run release:publish publishes @newt-js/ui from its dist.' && exit 1",
-    "test": "bun test"
+    "test": "bun test",
+    "test:consumer": "cd testing/consumer && bun test ./consumer.e2e.ts"
   },
   "peerDependencies": {
     "@angular/cdk": "^22.0.0",

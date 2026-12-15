@@ -10,6 +10,7 @@
     "typecheck": "bun check",
     "test": "bun test && bun run --cwd packages/ui test",
     "lint": "bun --bun eslint",
+    "test:ui-consumer": "bun run --cwd packages/ui test:consumer",
     "check-packs": "bun tools/release/check-packs.ts",
     "release:version": "bun tools/release/version.ts",
     "release:publish": "bun tools/release/publish.ts"
