@@ -2,16 +2,20 @@
 // they do not.
 import { join } from 'node:path'
 
-const SRC = join(import.meta.dir, '../src')
-const STYLES = join(SRC, 'core/css/styles')
+const PACKAGE = join(import.meta.dir, '..')
+const STYLES = join(PACKAGE, 'core/css/styles')
 const MARKER = /(?<![\w-])cn-[a-z0-9]+(?:-[a-z0-9]+)*(?![\w-])/g
 const RULE = /^\s*\.(cn-[a-z0-9-]+)/gm
 const SHEETS = ['luma', 'lyra', 'maia', 'mira', 'nova', 'rhea', 'sera', 'vega']
 
 async function used(): Promise<Set<string>> {
   const markers = new Set<string>()
-  for await (const path of new Bun.Glob('**/*.ts').scan(SRC)) {
-    if (!path.endsWith('.test.ts')) for (const [marker] of (await Bun.file(join(SRC, path)).text()).matchAll(MARKER)) markers.add(marker)
+  // The sources are the entries' folders, each with its ng-package.json.
+  for await (const entry of new Bun.Glob('*/ng-package.json').scan(PACKAGE)) {
+    const folder = join(PACKAGE, entry, '..')
+    for await (const path of new Bun.Glob('**/*.ts').scan(folder)) {
+      if (!path.endsWith('.test.ts')) for (const [marker] of (await Bun.file(join(folder, path)).text()).matchAll(MARKER)) markers.add(marker)
+    }
   }
   return markers
 }

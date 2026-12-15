@@ -45,6 +45,35 @@
     "rxjs": "^7.8.2",
     "tailwind-merge": "^3.4.0"
   },
+  "peerDependenciesMeta": {
+    "@angular/forms": {
+      "optional": true
+    },
+    "@angular/router": {
+      "optional": true
+    },
+    "@tanstack/angular-table": {
+      "optional": true
+    },
+    "embla-carousel": {
+      "optional": true
+    },
+    "embla-carousel-angular": {
+      "optional": true
+    },
+    "embla-carousel-autoplay": {
+      "optional": true
+    },
+    "embla-carousel-class-names": {
+      "optional": true
+    },
+    "embla-carousel-wheel-gestures": {
+      "optional": true
+    },
+    "ngx-sonner": {
+      "optional": true
+    }
+  },
   "devDependencies": {
     "@angular/cdk": "22.2.7",
     "@angular/common": "22.2.6",

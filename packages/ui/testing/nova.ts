@@ -3,7 +3,7 @@ import { join }          from 'node:path'
 import { default as ts } from 'typescript'
 
 // The classes nova, the default style, gives each marker: `.cn-x… { @apply …; }` in its sheet, a marker's rules joined.
-const SHEET = readFileSync(join(import.meta.dir, '../src/core/css/styles/style-nova.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+const SHEET = readFileSync(join(import.meta.dir, '../core/css/styles/style-nova.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
 const RULE = /(?:^|[}\s,])\.(cn-[a-z0-9-]+)(?![\w-])[^{};]*\{([^{}]*)\}/g
 const NOVA = new Map<string, string>()
 for (const [, marker, body] of SHEET.matchAll(RULE)) {

@@ -28,7 +28,8 @@ const ZONED = join(import.meta.dir, 'zoned.ts')
 plugin({
   name: 'angular-jit',
   setup(build) {
-    build.onLoad({ filter: /\/packages\/ui\/src\/.+\.ts$/ }, async ({ path }) => {
+    // The sources, in their entries' folders: not these helpers, nor what is installed or built.
+    build.onLoad({ filter: /\/packages\/ui\/(?!testing\/|node_modules\/|dist\/)[^/]+\/.+\.ts$/ }, async ({ path }) => {
       const source = compile(path, await Bun.file(path).text())
       // On the test's first line, so that its source map still points at its lines.
       const zoned = path.endsWith('.test.ts') ? `import { afterEach, beforeEach, it, test } from '${ZONED}'; ` : ''

@@ -6,7 +6,10 @@
     "experimentalDecorators": true,
     // The components are written without these two: an index may be missing, and an optional property may be undefined.
     "noUncheckedIndexedAccess": false,
-    "exactOptionalPropertyTypes": false
+    "exactOptionalPropertyTypes": false,
+    // An entry imports another by its name, as an app does; ng-packagr maps each name to its build when it builds them.
+    "paths": { "@newt-js/ui/*": ["./*"] }
   },
-  "include": ["src/**/*.ts", "testing/**/*.ts"]
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules", "dist"]
 }

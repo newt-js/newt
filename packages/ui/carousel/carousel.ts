@@ -1,0 +1,217 @@
+import { Directionality }                 from '@angular/cdk/bidi'
+import { ChangeDetectionStrategy }        from '@angular/core'
+import { Component }                      from '@angular/core'
+import type { InputSignal }               from '@angular/core'
+import type { Signal }                    from '@angular/core'
+import { ViewEncapsulation }              from '@angular/core'
+import { computed }                       from '@angular/core'
+import { inject }                         from '@angular/core'
+import { input }                          from '@angular/core'
+import { output }                         from '@angular/core'
+import { signal }                         from '@angular/core'
+import { viewChild }                      from '@angular/core'
+import { UiButton }                       from '@newt-js/ui/button'
+import { mergeClasses }                   from '@newt-js/ui/core'
+import { NgIcon }                         from '@ng-icons/core'
+import { provideIcons }                   from '@ng-icons/core'
+import { lucideChevronLeft }              from '@ng-icons/lucide'
+import { lucideChevronRight }             from '@ng-icons/lucide'
+import { lucideCircleSmall }              from '@ng-icons/lucide'
+import type { ClassValue }                from 'clsx'
+import type { EmblaCarouselType }         from 'embla-carousel'
+import type { EmblaEventType }            from 'embla-carousel'
+import type { EmblaOptionsType }          from 'embla-carousel'
+import type { EmblaPluginType }           from 'embla-carousel'
+import { EmblaCarouselDirective }         from 'embla-carousel-angular'
+// --------------------------------------------------------
+import type { UiCarouselControls }        from './carousel.variants'
+import type { UiCarouselOrientation }     from './carousel.variants'
+import { carouselNextButtonVariants }     from './carousel.variants'
+import { carouselPreviousButtonVariants } from './carousel.variants'
+import { carouselVariants }               from './carousel.variants'
+
+@Component({
+  selector: 'ui-carousel',
+  imports: [EmblaCarouselDirective, UiButton, NgIcon],
+  template: `
+    <div class="relative">
+      <div
+        emblaCarousel
+        #emblaRef="emblaCarousel"
+        [class]="classes()"
+        [options]="emblaOptions()"
+        [plugins]="plugins()"
+        [subscribeToEvents]="subscribeToEvents"
+        (emblaChange)="onEmblaChange($event, emblaRef.emblaApi!)"
+        aria-roledescription="carousel"
+        role="region"
+        tabindex="0"
+      >
+        <ng-content />
+
+        @if (controls() === 'button') {
+          <button
+            type="button"
+            ui-button
+            variant="outline"
+            [class]="prevBtnClasses()"
+            [disabled]="!canScrollPrev()"
+            (click)="slidePrevious()"
+            aria-label="Previous slide"
+          >
+            <ng-icon name="lucideChevronLeft" class="size-4!" />
+          </button>
+          <button
+            type="button"
+            ui-button
+            variant="outline"
+            [class]="nextBtnClasses()"
+            [disabled]="!canScrollNext()"
+            (click)="slideNext()"
+            aria-label="Next slide"
+          >
+            <ng-icon name="lucideChevronRight" class="size-4!" />
+          </button>
+        } @else if (controls() === 'dot') {
+          <div class="mt-2 flex justify-center gap-1">
+            @for (dot of dots(); track $index) {
+              <button
+                type="button"
+                [class]="
+                  'block size-4 border-0 bg-transparent p-0 ' +
+                  ($index === selectedIndex() ? 'cursor-default' : 'cursor-pointer')
+                "
+                (click)="goTo($index)"
+                [attr.aria-current]="$index === selectedIndex() ? 'true' : null"
+                [aria-label]="'Go to slide ' + ($index + 1)"
+              >
+                <ng-icon
+                  name="lucideCircleSmall"
+                  [strokeWidth]="0"
+                  [class]="$index === selectedIndex() ? '[&_svg]:fill-primary' : '[&_svg]:fill-border'"
+                />
+              </button>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  `,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  encapsulation: ViewEncapsulation.None,
+  viewProviders: [
+    provideIcons({
+      lucideChevronLeft,
+      lucideChevronRight,
+      lucideCircleSmall,
+    }),
+  ],
+  host: {
+    'data-slot': 'carousel',
+    '(keydown.arrowleft.prevent)': 'onArrowLeft()',
+    '(keydown.arrowright.prevent)': 'onArrowRight()',
+  },
+  exportAs: 'uiCarousel',
+})
+export class UiCarousel {
+  protected readonly emblaRef = viewChild(EmblaCarouselDirective)
+  // Directionality instead of getComputedStyle: it is a signal, so Embla follows a change of `dir`,
+  // and it exists during SSR, where reading computed styles throws.
+  private readonly directionality = inject(Directionality)
+
+  readonly class = input<ClassValue>('')
+  readonly options: InputSignal<EmblaOptionsType> = input<EmblaOptionsType>({ loop: false })
+  readonly plugins: InputSignal<EmblaPluginType[]> = input<EmblaPluginType[]>([])
+  readonly orientation = input<UiCarouselOrientation>('horizontal')
+  readonly controls = input<UiCarouselControls>('button')
+  readonly inited = output<EmblaCarouselType>()
+  readonly selected = output<void>()
+
+  protected readonly selectedIndex = signal<number>(0)
+  protected readonly canScrollPrev = signal<boolean>(false)
+  protected readonly canScrollNext = signal<boolean>(false)
+  protected readonly scrollSnaps = signal<number[]>([])
+  protected readonly subscribeToEvents: EmblaEventType[] = ['init', 'select', 'reInit']
+  protected readonly emblaOptions: Signal<EmblaOptionsType> = computed(() => ({
+    ...this.options(),
+    axis: this.orientation() === 'horizontal' ? 'x' : 'y',
+    direction: this.directionality.valueSignal(),
+  }))
+
+  protected readonly dots = computed(() => new Array<string>(this.scrollSnaps().length).fill('.'))
+
+  #index = -1
+
+  onEmblaChange(type: EmblaEventType, emblaApi: EmblaCarouselType): void {
+    if (type === 'init' || type === 'reInit') {
+      this.scrollSnaps.set(emblaApi.scrollSnapList())
+      this.checkNavigation(emblaApi)
+      if (type === 'init') {
+        this.inited.emit(emblaApi)
+      }
+      return
+    }
+
+    if (type === 'select' && emblaApi.selectedScrollSnap() !== this.#index) {
+      this.checkNavigation(emblaApi)
+      this.selected.emit()
+    }
+  }
+
+  /** Horizontal arrow keys follow the visual order: in RTL the next slide is on the left. */
+  protected onArrowLeft(): void {
+    if (this.directionality.value === 'rtl') {
+      this.slideNext()
+    } else {
+      this.slidePrevious()
+    }
+  }
+
+  protected onArrowRight(): void {
+    if (this.directionality.value === 'rtl') {
+      this.slidePrevious()
+    } else {
+      this.slideNext()
+    }
+  }
+
+  slidePrevious(): void {
+    const emblaRef = this.emblaRef()
+    if (emblaRef) {
+      emblaRef.scrollPrev()
+    }
+  }
+
+  slideNext(): void {
+    const emblaRef = this.emblaRef()
+    if (emblaRef) {
+      emblaRef.scrollNext()
+    }
+  }
+
+  goTo(index: number): void {
+    const emblaRef = this.emblaRef()
+    if (emblaRef) {
+      emblaRef.scrollTo(index)
+    }
+  }
+
+  private checkNavigation(emblaApi: EmblaCarouselType): void {
+    this.#index = emblaApi.selectedScrollSnap()
+    this.selectedIndex.set(emblaApi.selectedScrollSnap())
+    this.canScrollPrev.set(emblaApi.canScrollPrev())
+    this.canScrollNext.set(emblaApi.canScrollNext())
+  }
+
+  protected readonly classes = computed(() =>
+    mergeClasses(carouselVariants({ orientation: this.orientation() }), this.class()),
+  )
+
+  protected readonly prevBtnClasses = computed(() =>
+    mergeClasses(carouselPreviousButtonVariants({ orientation: this.orientation() })),
+  )
+
+  protected readonly nextBtnClasses = computed(() =>
+    mergeClasses(carouselNextButtonVariants({ orientation: this.orientation() })),
+  )
+}
