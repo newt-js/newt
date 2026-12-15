@@ -17,6 +17,10 @@
     "signals"
   ],
   "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "prepublishOnly": "echo 'Not from here: bun run release:publish publishes @newt-js/client from its dist.' && exit 1"
+  },
   "files": [
     "src",
     "!**/*.test.ts",
