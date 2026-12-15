@@ -18,9 +18,14 @@
     "components"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    "./styles/*.css": "./styles/*.css"
+  },
   "scripts": {
-    "build": "bun --bun ng-packagr -p ng-package.json -c tsconfig.build.json",
+    "build": "bun --bun ng-packagr -p ng-package.json -c tsconfig.build.json && bun build-styles.ts",
     "prepublishOnly": "echo 'Not from here: bun run release:publish publishes @newt-js/ui from its dist.' && exit 1",
     "test": "bun test"
   },
@@ -86,6 +91,7 @@
     "@happy-dom/global-registrator": "20.9.0",
     "@ng-icons/core": "36.1.0",
     "@ng-icons/lucide": "36.1.0",
+    "@tailwindcss/cli": "4.3.5",
     "@tanstack/angular-table": "9.3.1",
     "@testing-library/angular": "19.5.0",
     "@testing-library/jest-dom": "6.9.1",
@@ -102,6 +108,8 @@
     "ngx-sonner": "3.1.0",
     "rxjs": "7.8.2",
     "tailwind-merge": "3.7.0",
+    "tailwindcss": "4.3.5",
+    "tailwindcss-animate": "1.0.7",
     "typescript": "npm:@typescript/typescript6@6.0.2",
     "zone.js": "0.16.3"
   }

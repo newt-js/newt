@@ -22,8 +22,8 @@ const pinnedVariants = {
   pinned: {
     none: '',
     start:
-      'sticky z-10 bg-background group-hover/row:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-background))] group-data-[state=selected]/row:bg-muted',
-    end: 'sticky z-10 bg-background group-hover/row:bg-[color-mix(in_oklab,var(--color-muted)_50%,var(--color-background))] group-data-[state=selected]/row:bg-muted',
+      'sticky z-10 bg-background group-hover/row:bg-[color-mix(in_oklab,var(--ui-muted)_50%,var(--ui-background))] group-data-[state=selected]/row:bg-muted',
+    end: 'sticky z-10 bg-background group-hover/row:bg-[color-mix(in_oklab,var(--ui-muted)_50%,var(--ui-background))] group-data-[state=selected]/row:bg-muted',
   },
   edge: {
     true: '',

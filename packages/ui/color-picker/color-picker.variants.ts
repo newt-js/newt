@@ -7,7 +7,7 @@ import { cva }               from 'class-variance-authority'
  * Sits under every color fill that can carry alpha (trigger swatch, alpha track, presets).
  */
 const checkerboard =
-  'bg-[repeating-conic-gradient(var(--color-muted)_0_25%,var(--color-background)_0_50%)] bg-size-[8px_8px]'
+  'bg-[repeating-conic-gradient(var(--ui-muted)_0_25%,var(--ui-background)_0_50%)] bg-size-[8px_8px]'
 
 /**
  * Host wrapper. With the value text the trigger is a full-width field, like `ui-date-picker`;

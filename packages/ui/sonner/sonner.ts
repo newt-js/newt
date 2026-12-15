@@ -29,10 +29,10 @@ export type UiSonnerPosition =
   'top-left' | 'top-center' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right'
 
 const DEFAULT_STYLE: Record<string, string> = {
-  '--normal-bg': 'var(--popover)',
-  '--normal-text': 'var(--popover-foreground)',
-  '--normal-border': 'var(--border)',
-  '--border-radius': 'var(--radius)',
+  '--normal-bg': 'var(--ui-popover)',
+  '--normal-text': 'var(--ui-popover-foreground)',
+  '--normal-border': 'var(--ui-border)',
+  '--border-radius': 'var(--ui-radius)',
   // Sonner's own 24px viewport offset (ngx-sonner defaults to 32px).
   '--offset': '24px',
 }

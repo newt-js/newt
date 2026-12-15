@@ -68,7 +68,7 @@ describe('UiCalendar', () => {
       expect(host.className).toContain('p-2')
       expect(host.className).toContain('w-fit')
       expect(host.className).toContain('[--cell-size:--spacing(7)]')
-      expect(host.className).toContain('[--cell-radius:var(--radius-md)]')
+      expect(host.className).toContain('[--cell-radius:--theme(--radius-md)]')
       expect(host.className).not.toContain('border')
     })
 

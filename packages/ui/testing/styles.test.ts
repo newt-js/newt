@@ -1,12 +1,13 @@
 // The style sheets and the sources agree: each sheet has a rule for every marker the components use, and no rule for one
 // they do not.
-import { join } from 'node:path'
+import { join }   from 'node:path'
+// --------------------------------------------------------
+import { STYLES } from '../build-styles'
 
 const PACKAGE = join(import.meta.dir, '..')
-const STYLES = join(PACKAGE, 'core/css/styles')
+const SHEETS = join(PACKAGE, 'core/css/styles')
 const MARKER = /(?<![\w-])cn-[a-z0-9]+(?:-[a-z0-9]+)*(?![\w-])/g
 const RULE = /^\s*\.(cn-[a-z0-9-]+)/gm
-const SHEETS = ['luma', 'lyra', 'maia', 'mira', 'nova', 'rhea', 'sera', 'vega']
 
 async function used(): Promise<Set<string>> {
   const markers = new Set<string>()
@@ -21,14 +22,14 @@ async function used(): Promise<Set<string>> {
 }
 
 async function rules(sheet: string): Promise<Set<string>> {
-  return new Set([...(await Bun.file(join(STYLES, sheet)).text()).matchAll(RULE)].map(([, marker]) => marker!))
+  return new Set([...(await Bun.file(join(SHEETS, sheet)).text()).matchAll(RULE)].map(([, marker]) => marker!))
 }
 
 describe('style sheets', async () => {
   const markers = await used()
   const menu = await rules('menu.css')
 
-  it.each(SHEETS)('style-%s.css has a rule for each marker in use, and none other', async style => {
+  it.each(STYLES)('style-%s.css has a rule for each marker in use, and none other', async style => {
     // The menu's markers are no style's: menu.css styles the translucent one, and the host gives the other `dark`.
     const expected = [...markers].filter(marker => !marker.startsWith('cn-menu-')).sort()
     expect([...(await rules(`style-${style}.css`))].sort()).toEqual(expected)

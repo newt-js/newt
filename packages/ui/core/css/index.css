@@ -1,0 +1,31 @@
+/*
+ * What every style is built on: Tailwind, with the classes the components use, and the theme. A style's sheet goes on
+ * top, into the components layer, so a class given to a component, a utility, wins over its style.
+ *
+ * The layers are Tailwind's, in Tailwind's order, so an app with Tailwind of its own shares them, and an app's CSS in
+ * no layer always wins. Tailwind's theme is inline, written into the rules rather than shared, as variables, with an
+ * app's own Tailwind: the `--ui-*` variables are what changes the components' look.
+ */
+
+@layer ng-icon, theme, base, components, utilities;
+
+@import 'tailwindcss' source(none) theme(inline);
+@source '../../**/*.ts';
+@source not '../../**/*.test.ts';
+@source not '../../testing';
+@source not '../../node_modules';
+@source not '../../dist';
+@plugin 'tailwindcss-animate';
+
+@import './theme.css';
+@import './variants.css';
+@import './utilities.css';
+
+/*
+ * The one rule in no layer. ng-icon sizes itself in no layer either (`width: var(--ng-icon__size, 1em)`), which
+ * beats every utility, so `<ng-icon class="size-5">` kept the inherited size: `revert-layer` hands it back to the layers.
+ */
+ng-icon[class*='size-'] {
+  width: revert-layer;
+  height: revert-layer;
+}

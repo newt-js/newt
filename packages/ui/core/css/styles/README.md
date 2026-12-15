@@ -19,10 +19,8 @@ gap, radius, font size, colors, shadows, ring widths…) lives in the marker.
 A **style sheet** (`style-<id>.css`) says what each marker stands for. One rule per marker, one `@apply` per rule:
 
 ```css
-.style-lyra {
-  .cn-card-header {
-    @apply gap-1 rounded-none px-(--card-spacing) [.border-b]:pb-(--card-spacing);
-  }
+.cn-card-header {
+  @apply gap-1 rounded-none px-(--card-spacing) [.border-b]:pb-(--card-spacing);
 }
 ```
 
@@ -30,10 +28,9 @@ A marker a style has nothing to say about is an empty rule (`.cn-x { }`), never 
 
 ## Where the sheets are used
 
-- **An app** — imports all eight into the `components` layer. A `style-<id>` class on `<body>` (or any ancestor) selects
-  one; no class is the default, nova (its rules are written with `:not(.style-… *)` so they are exclusive). Switching is
-  CSS only: no reload, no component re-created. Because the rules sit in the `components` layer, a `class` on a component
-  (a utility) always wins over its style, the same as `mergeClasses` guarantees.
+- **An app** — links one style, built: `@newt-js/ui/styles/<id>.css` is Tailwind with the classes the components use, the
+  theme (`../index.css`) and the style's sheet in the `components` layer, so a `class` on a component (a utility) always
+  wins over its style, the same as `mergeClasses` guarantees. `bun run build` writes the eight, with `build-styles.ts`.
 - **Unit tests** — `testing/nova.ts` resolves the markers with `style-nova.css` before the specs run, so a spec that
   asserts `toHaveClass('h-8')` keeps asserting what a user ends up with.
 
@@ -81,4 +78,4 @@ variable a preset's Heading font sets. A project without it keeps the inherited 
 
 - Only class strings in `*.variants.ts` and the marked spots of a few component files are style-aware. An icon size or
   radius written inline as `class="size-4"` in a template is not, unless it is a marker (see above).
-- Styles are not meant to nest. A `style-*` class inside another `style-*` class resolves to whichever sheet comes later.
+- One style per page: two built sheets on a page do not switch with a class, the later one wins.
