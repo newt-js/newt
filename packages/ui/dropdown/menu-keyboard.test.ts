@@ -28,7 +28,7 @@ describe('bindMenuPointer', () => {
     rows = [
       row('ui-dropdown-menu-item'),
       row('ui-dropdown-menu-item', { 'data-disabled': '' }),
-      row('ui-dropdown-menu-sub-trigger'),
+      row('ui-dropdown-menu-sub-trigger', { 'data-slot': 'dropdown-menu-sub-trigger' }),
       row('ui-dropdown-menu-item'),
     ]
     outside = document.createElement('button')

@@ -49,7 +49,7 @@ export class UiDialogOptions<T, U> {
   hideFooter?: boolean
   /** Keeps the title and description for screen readers but out of the layout, for content with its own header. */
   hideHeader?: boolean
-  maskClosable?: boolean
+  closeOnOutsideClick?: boolean
   okDestructive?: boolean
   okDisabled?: boolean
   okIcon?: string
@@ -85,8 +85,8 @@ export class UiDialogOptions<T, U> {
       [width]="config.width"
       [duration]="duration()"
       [state]="state()"
-      [labelledBy]="titleId()"
-      [describedBy]="descriptionId()"
+      [ariaLabelledBy]="titleId()"
+      [ariaDescribedBy]="descriptionId()"
       [class]="config.customClasses"
       (closeRequested)="cancelTriggered.emit()"
     >

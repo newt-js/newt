@@ -10,7 +10,7 @@ import { UiDialogImports }         from './dialog.imports'
 @Component({
   imports: [UiDialogImports],
   template: `
-    <ui-dialog [(visible)]="visible">
+    <ui-dialog [(open)]="open">
       <ui-dialog-title>Title</ui-dialog-title>
       <ui-dialog-footer>
         <button type="button" data-testid="first">First</button>
@@ -21,7 +21,7 @@ import { UiDialogImports }         from './dialog.imports'
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class DialogDirectionHostComponent {
-  readonly visible = signal(false)
+  readonly open = signal(false)
 }
 
 describe('UiDialog direction', () => {
@@ -51,7 +51,7 @@ describe('UiDialog direction', () => {
     }).compileComponents()
     const fixture = TestBed.createComponent(DialogDirectionHostComponent)
     fixture.detectChanges()
-    fixture.componentInstance.visible.set(true)
+    fixture.componentInstance.open.set(true)
     fixture.detectChanges()
     await fixture.whenStable()
     return fixture

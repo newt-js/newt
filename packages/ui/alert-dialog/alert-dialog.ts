@@ -55,8 +55,8 @@ const ESCAPE_KEYS = ['Escape', 'Esc']
         [width]="width()"
         [duration]="duration()"
         [state]="state()"
-        [labelledBy]="titleId()"
-        [describedBy]="descriptionId()"
+        [ariaLabelledBy]="titleId()"
+        [ariaDescribedBy]="descriptionId()"
         [class]="class()"
       >
         <ng-content />
@@ -81,13 +81,13 @@ export class UiAlertDialog extends UiAlertDialogHost {
   private readonly panel = viewChild.required<TemplateRef<void>>('panel')
 
   /** Open state, two-way bound. */
-  readonly visible = model(false)
+  readonly open = model(false)
   /** Visual size. `default` widens on sm+ and lays media and title side by side; `sm` stays compact and centered. */
   readonly size = input<UiAlertDialogSize>('default')
   /** Explicit width; leave unset for the size preset. */
   readonly width = input<string | undefined>(undefined)
   /** Whether a click on the mask closes the alert dialog. Off by default: the user has to decide. */
-  readonly maskClosable = input(false, { transform: booleanAttribute })
+  readonly closeOnOutsideClick = input(false, { transform: booleanAttribute })
   /** How long the enter and leave transitions run, in ms. */
   readonly duration = input(ALERT_DIALOG_DURATION)
   /** Custom classes applied to the panel. */
@@ -112,8 +112,8 @@ export class UiAlertDialog extends UiAlertDialogHost {
     super()
 
     effect(() => {
-      const visible = this.visible()
-      untracked(() => (visible ? this.open() : this.startClose()))
+      const open = this.open()
+      untracked(() => (open ? this.openOverlay() : this.startClose()))
     })
 
     this.destroyRef.onDestroy(() => {
@@ -123,10 +123,10 @@ export class UiAlertDialog extends UiAlertDialogHost {
   }
 
   requestClose(): void {
-    this.visible.set(false)
+    this.open.set(false)
   }
 
-  private open(): void {
+  private openOverlay(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return
     }
@@ -161,7 +161,7 @@ export class UiAlertDialog extends UiAlertDialogHost {
     overlayRef.attach(new TemplatePortal(this.panel(), this.viewContainerRef))
 
     overlayRef.backdropClick().subscribe(() => {
-      if (this.maskClosable()) {
+      if (this.closeOnOutsideClick()) {
         this.requestClose()
       }
     })
@@ -358,7 +358,7 @@ export class UiAlertDialogFooter {
 
 /** Closes the alert dialog it is projected into, declarative or opened by the service. */
 @Directive({
-  selector: '[ui-alert-dialog-close]',
+  selector: '[uiAlertDialogClose]',
   host: {
     'data-slot': 'alert-dialog-close',
     '(click)': 'onClick()',

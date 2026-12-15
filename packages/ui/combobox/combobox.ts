@@ -17,7 +17,6 @@ import { signal }                     from '@angular/core'
 import { untracked }                  from '@angular/core'
 import type { ControlValueAccessor }  from '@angular/forms'
 import { NG_VALUE_ACCESSOR }          from '@angular/forms'
-import type { UiButtonVariant }       from '@newt-js/ui/button'
 import { mergeClasses }               from '@newt-js/ui/core'
 import { noopFn }                     from '@newt-js/ui/core'
 import { NgIcon }                     from '@ng-icons/core'
@@ -49,6 +48,15 @@ type OnChangeType = (value: string | string[] | null) => void
 type OnTouchedType = () => void
 
 let nextComboboxId = 0
+
+/** A list when `multiple`, a single value or null otherwise, whatever the binding or the form gave. */
+function normalizeComboboxValue(value: string | string[] | null, multiple: boolean): string | string[] | null {
+  if (multiple) {
+    return Array.isArray(value) ? value : value ? [value] : []
+  }
+
+  return Array.isArray(value) ? (value[0] ?? null) : value
+}
 
 @Component({
   selector: 'ui-combobox, [ui-combobox]',
@@ -140,7 +148,10 @@ export class UiCombobox implements ControlValueAccessor, UiComboboxRoot {
   readonly ariaLabel = input<string>('')
   readonly ariaDescribedBy = input<string>('')
 
-  readonly value = model<string | string[] | null>(null)
+  readonly value = input<string | string[] | null>(null)
+  readonly valueChange = output<string | string[] | null>()
+  /** Follows `value`, a list when `multiple`; a form writes here, so its writes emit nothing. */
+  private readonly current = linkedSignal(() => normalizeComboboxValue(this.value(), this.multiple()))
   readonly open = model(false)
   readonly multiple = input(false, { transform: booleanAttribute })
   readonly filter = input<UiComboboxFilter>('contains')
@@ -152,7 +163,7 @@ export class UiCombobox implements ControlValueAccessor, UiComboboxRoot {
   readonly autoHighlight = input(false, { transform: booleanAttribute })
   readonly invalid = input(false, { transform: booleanAttribute })
 
-  readonly comboSelected = output<UiComboboxOption>()
+  readonly selected = output<UiComboboxOption>()
   readonly queryChange = output<string>()
 
   readonly inputId = `ui-combobox-input-${nextComboboxId}`
@@ -160,7 +171,8 @@ export class UiCombobox implements ControlValueAccessor, UiComboboxRoot {
 
   protected readonly projectedContent = contentChild(UiComboboxContent)
 
-  readonly isDisabled = linkedSignal(() => this.disabled())
+  private readonly disabledByForm = signal(false)
+  readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
   readonly query = signal('')
 
   private readonly items = signal<readonly UiComboboxItemRef[]>([])
@@ -177,7 +189,7 @@ export class UiCombobox implements ControlValueAccessor, UiComboboxRoot {
   )
 
   readonly selectedValues = computed<readonly string[]>(() => {
-    const value = this.value()
+    const value = this.current()
     if (value === null || value === undefined) {
       return []
     }
@@ -524,12 +536,13 @@ export class UiCombobox implements ControlValueAccessor, UiComboboxRoot {
   }
 
   private commit(value: string | string[] | null): void {
-    this.value.set(value)
+    this.current.set(value)
+    this.valueChange.emit(value)
     this.onChange(value)
   }
 
   private emitSelected(value: string, item: UiComboboxItemRef): void {
-    this.comboSelected.emit(this.findOption(value) ?? { value, label: item.displayLabel(), disabled: item.disabled() })
+    this.selected.emit(this.findOption(value) ?? { value, label: item.displayLabel(), disabled: item.disabled() })
   }
 
   private findOption(value: string): UiComboboxOption | undefined {
@@ -544,12 +557,7 @@ export class UiCombobox implements ControlValueAccessor, UiComboboxRoot {
   }
 
   writeValue(value: string | string[] | null): void {
-    if (this.multiple()) {
-      this.value.set(Array.isArray(value) ? value : value ? [value] : [])
-      return
-    }
-
-    this.value.set(Array.isArray(value) ? (value[0] ?? null) : (value ?? null))
+    this.current.set(normalizeComboboxValue(value ?? null, this.multiple()))
   }
 
   registerOnChange(fn: OnChangeType): void {
@@ -561,7 +569,7 @@ export class UiCombobox implements ControlValueAccessor, UiComboboxRoot {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.isDisabled.set(isDisabled)
+    this.disabledByForm.set(isDisabled)
     if (isDisabled) {
       this.closePanel()
     }

@@ -22,7 +22,7 @@ export class UiNavigationMenuService {
   private closeTimeout: ReturnType<typeof setTimeout> | null = null
 
   readonly viewport = signal(true)
-  readonly hoverDelay = signal(100)
+  readonly closeDelay = signal(100)
   /** The root's host, which the indicator positions itself against. */
   readonly rootElement = signal<HTMLElement | null>(null)
 
@@ -85,7 +85,7 @@ export class UiNavigationMenuService {
     this.closeTimeout = setTimeout(() => {
       this.closeTimeout = null
       this.close(index)
-    }, this.hoverDelay())
+    }, this.closeDelay())
   }
 
   cancelScheduledClose(): void {

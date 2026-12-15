@@ -8,13 +8,13 @@ import { UiAccordionItem }         from './accordion-item'
 
 const getHostComponent = (
   defValue: string | string[] = '',
-  mode: 'single' | 'multiple' = 'single',
+  isMultiple = false,
   isCollapsible = true,
 ) => {
   @Component({
     imports: [UiAccordion, UiAccordionItem],
     template: `
-      <ui-accordion [mode]="type" [collapsible]="collapsible" [defaultValue]="defaultValue" class="w-full">
+      <ui-accordion [multiple]="multiple" [collapsible]="collapsible" [defaultValue]="defaultValue" class="w-full">
         <ui-accordion-item value="item-1">Text 1</ui-accordion-item>
         <ui-accordion-item value="item-2">Text 2</ui-accordion-item>
         <ui-accordion-item value="item-3">Text 3</ui-accordion-item>
@@ -23,7 +23,7 @@ const getHostComponent = (
     changeDetection: ChangeDetectionStrategy.Eager,
   })
   class TestHostComponent {
-    type: 'single' | 'multiple' = mode
+    multiple = isMultiple
     collapsible = isCollapsible
     defaultValue: string | string[] = defValue
   }
@@ -71,13 +71,13 @@ describe('UiAccordion', () => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {})
 
     await expect(render(getHostComponent(['item-1', 'item-3']))).rejects.toThrow(
-      new Error('Array of default values is supported only for multiple mode'),
+      new Error('An array of default values needs multiple'),
     )
-    expect(error).toHaveBeenCalledWith(new Error('Array of default values is supported only for multiple mode'))
+    expect(error).toHaveBeenCalledWith(new Error('An array of default values needs multiple'))
   })
 
-  it('should open multiple default items on init when type is multiple', async () => {
-    const { fixture } = await render(getHostComponent(['item-1', 'item-3'], 'multiple'))
+  it('should open multiple default items on init when multiple', async () => {
+    const { fixture } = await render(getHostComponent(['item-1', 'item-3'], true))
     fixture.detectChanges()
 
     const itemDebugElements = fixture.debugElement.queryAll(By.directive(UiAccordionItem))
@@ -129,7 +129,7 @@ describe('UiAccordion', () => {
   })
 
   it('should toggle items open and closed in multiple mode', async () => {
-    const { fixture } = await render(getHostComponent([], 'multiple'))
+    const { fixture } = await render(getHostComponent([], true))
     fixture.detectChanges()
 
     const itemDebugElements = fixture.debugElement.queryAll(By.directive(UiAccordionItem))
@@ -152,7 +152,7 @@ describe('UiAccordion', () => {
   })
 
   it('should prevent closing the last open item in multiple mode if collapsible is false', async () => {
-    const { fixture } = await render(getHostComponent([], 'multiple', false))
+    const { fixture } = await render(getHostComponent([], true, false))
     fixture.detectChanges()
 
     const itemDebugElements = fixture.debugElement.queryAll(By.directive(UiAccordionItem))

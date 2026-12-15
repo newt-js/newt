@@ -9,7 +9,7 @@ export function nextDialogId(suffix: string): string {
 
 /**
  * Contract shared by the declarative `ui-dialog` and the container the service opens,
- * so projected content (`ui-dialog-title`, `[ui-dialog-close]`, …) works the same in both.
+ * so projected content (`ui-dialog-title`, `[uiDialogClose]`, …) works the same in both.
  */
 export abstract class UiDialogHost {
   abstract readonly titleId: WritableSignal<string | null>

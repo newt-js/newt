@@ -5,7 +5,8 @@ import { booleanAttribute }          from '@angular/core'
 import { computed }                  from '@angular/core'
 import { forwardRef }                from '@angular/core'
 import { input }                     from '@angular/core'
-import { model }                     from '@angular/core'
+import { linkedSignal }              from '@angular/core'
+import { output }                    from '@angular/core'
 import { signal }                    from '@angular/core'
 import type { ControlValueAccessor } from '@angular/forms'
 import { NG_VALUE_ACCESSOR }         from '@angular/forms'
@@ -24,17 +25,18 @@ type OnChangeType = (value: boolean) => void
   selector: 'ui-switch',
   imports: [UiId],
   template: `
-    <span class="flex items-center" uiId="switch" #z="uiId" [attr.data-checked]="checked() ? '' : null">
+    <span class="flex items-center" uiId="switch" #z="uiId" [attr.data-checked]="isChecked() ? '' : null">
       <button
         [id]="inputId() || z.id()"
         type="button"
         role="switch"
         [attr.data-state]="status()"
-        [attr.aria-checked]="checked()"
+        [attr.aria-checked]="isChecked()"
         [attr.aria-invalid]="invalid() ? 'true' : null"
         [class]="classes()"
-        [disabled]="disabled() || formDisabled()"
+        [disabled]="isDisabled()"
         (click)="onSwitchChange()"
+        (blur)="onSwitchBlur()"
       >
         <span
           [attr.data-size]="size()"
@@ -68,7 +70,8 @@ type OnChangeType = (value: boolean) => void
 })
 export class UiSwitch implements ControlValueAccessor {
   readonly class = input<ClassValue>('')
-  readonly checked = model<boolean>(false)
+  readonly checked = input(false, { transform: booleanAttribute })
+  readonly checkedChange = output<boolean>()
   readonly inputId = input<string>('')
   readonly size = input<UiSwitchSize>('default')
   readonly disabled = input(false, { transform: booleanAttribute })
@@ -77,13 +80,16 @@ export class UiSwitch implements ControlValueAccessor {
   private onChange: OnChangeType = noopFn
   private onTouched: OnTouchedType = noopFn
 
-  protected readonly status = computed(() => (this.checked() ? 'checked' : 'unchecked'))
+  /** Follows `checked`; a form writes here, so its writes emit nothing. */
+  protected readonly isChecked = linkedSignal(() => this.checked())
+  protected readonly status = computed(() => (this.isChecked() ? 'checked' : 'unchecked'))
   protected readonly classes = computed(() => mergeClasses(switchVariants({ size: this.size() }), this.class()))
 
-  protected readonly formDisabled = signal(false)
+  private readonly disabledByForm = signal(false)
+  protected readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
 
   writeValue(val: boolean): void {
-    this.checked.set(val)
+    this.isChecked.set(val)
   }
 
   registerOnChange(fn: OnChangeType): void {
@@ -95,16 +101,21 @@ export class UiSwitch implements ControlValueAccessor {
   }
 
   onSwitchChange(): void {
-    if (this.disabled() || this.formDisabled()) {
+    if (this.isDisabled()) {
       return
     }
 
-    this.checked.update(checked => !checked)
+    const checked = !this.isChecked()
+    this.isChecked.set(checked)
+    this.checkedChange.emit(checked)
+    this.onChange(checked)
+  }
+
+  onSwitchBlur(): void {
     this.onTouched()
-    this.onChange(this.checked())
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.formDisabled.set(isDisabled)
+    this.disabledByForm.set(isDisabled)
   }
 }

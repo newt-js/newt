@@ -53,7 +53,7 @@ describe('UiColorPicker', () => {
     component = fixture.componentInstance
     emitted = []
     committed = []
-    component.colorChange.subscribe(value => emitted.push(value))
+    component.valueChange.subscribe(value => emitted.push(value))
     component.colorCommit.subscribe(value => committed.push(value))
     fixture.detectChanges()
   }
@@ -150,7 +150,7 @@ describe('UiColorPicker', () => {
       pointer(hue, 'pointerdown', 120)
       pointer(hue, 'pointerup', 120)
 
-      expect(component.value()).toBe('#00ff00')
+      expect(component['current']()).toBe('#00ff00')
     })
 
     it('should show the alpha slider with alpha', async () => {
@@ -216,7 +216,7 @@ describe('UiColorPicker', () => {
 
       press(hue, 'Home')
       fixture.detectChanges()
-      expect(component.value()).toBe('#ff0000')
+      expect(component['current']()).toBe('#ff0000')
       expect(emitted.length).toBe(3)
     })
 
@@ -230,7 +230,7 @@ describe('UiColorPicker', () => {
       press(area, 'ArrowLeft', true)
       fixture.detectChanges()
       expect(area.getAttribute('aria-valuetext')).toBe('Saturation 90%, brightness 90%')
-      expect(component.value()).toBe('#e61717')
+      expect(component['current']()).toBe('#e61717')
     })
 
     it('should move brightness by 10 with PageUp / PageDown', () => {
@@ -288,7 +288,7 @@ describe('UiColorPicker', () => {
       press(alpha, 'ArrowLeft', true)
       fixture.detectChanges()
 
-      expect(component.value()).toBe('#ff0000e6')
+      expect(component['current']()).toBe('#ff0000e6')
     })
   })
 
@@ -327,7 +327,7 @@ describe('UiColorPicker', () => {
       pointer(track, 'pointermove', 0)
       pointer(track, 'pointerup', 0)
 
-      expect(component.value()).toBe('#ff0000')
+      expect(component['current']()).toBe('#ff0000')
       expect(committed).toEqual([])
     })
 
@@ -342,7 +342,7 @@ describe('UiColorPicker', () => {
       pointer(track, 'pointermove', 360)
       pointer(track, 'pointerup', 360)
 
-      expect(component.value()).toBe('#0000ff')
+      expect(component['current']()).toBe('#0000ff')
     })
 
     it('should mark the panel as dragging and the dragged thumb as active until release', () => {
@@ -381,7 +381,7 @@ describe('UiColorPicker', () => {
     it('should commit a valid color in format', () => {
       type('rgb(0, 128, 0)')
 
-      expect(component.value()).toBe('#008000')
+      expect(component['current']()).toBe('#008000')
       expect(field().value).toBe('#008000')
       expect(emitted).toEqual(['#008000'])
     })
@@ -389,7 +389,7 @@ describe('UiColorPicker', () => {
     it('should revert invalid input', () => {
       type('banana!')
 
-      expect(component.value()).toBe('#ff0000')
+      expect(component['current']()).toBe('#ff0000')
       expect(field().value).toBe('#ff0000')
       expect(emitted).toEqual([])
     })
@@ -405,7 +405,7 @@ describe('UiColorPicker', () => {
       fixture.detectChanges()
 
       expect(field().value).toBe('hsl(210, 65%, 20%)')
-      expect(component.value()).toBe('#123456')
+      expect(component['current']()).toBe('#123456')
       expect(emitted).toEqual(['#123456'])
     })
 
@@ -458,7 +458,7 @@ describe('UiColorPicker', () => {
       expect(emitted).toEqual([])
 
       type('hsl(120, 100%, 50%)')
-      expect(component.value()).toBe('#00ff00')
+      expect(component['current']()).toBe('#00ff00')
       expect(field().value).toBe('hsl(120, 100%, 50%)')
     })
 
@@ -476,7 +476,7 @@ describe('UiColorPicker', () => {
       setInput('format', 'oklch')
       type('#0000ff')
 
-      expect(component.value()).toBe('oklch(0.452 0.31321 264.05)')
+      expect(component['current']()).toBe('oklch(0.452 0.31321 264.05)')
       expect(field().value).toBe('oklch(0.452 0.31321 264.05)')
     })
 
@@ -508,7 +508,7 @@ describe('UiColorPicker', () => {
       overlay('[data-slot="color-picker-eyedropper"]')?.click()
       await fixture.whenStable()
 
-      expect(component.value()).toBe('#123456')
+      expect(component['current']()).toBe('#123456')
       expect(committed).toEqual(['#123456'])
     })
 
@@ -526,7 +526,7 @@ describe('UiColorPicker', () => {
       overlay('[data-slot="color-picker-eyedropper"]')?.click()
       await fixture.whenStable()
 
-      expect(component.value()).toBe('#ff0000')
+      expect(component['current']()).toBe('#ff0000')
       expect(emitted).toEqual([])
     })
   })
@@ -571,7 +571,7 @@ describe('UiColorPicker', () => {
       presets()[0].click()
       fixture.detectChanges()
 
-      expect(component.value()).toBe('#0f172a')
+      expect(component['current']()).toBe('#0f172a')
       expect(emitted).toEqual(['#0f172a'])
       expect(isOpen()).toBe(true)
     })
@@ -581,12 +581,18 @@ describe('UiColorPicker', () => {
 @Component({
   imports: [UiColorPicker, ReactiveFormsModule],
   template: `
-    <ui-color-picker [formControl]="control" format="hsl" [presets]="presets()" />
+    <ui-color-picker
+      [formControl]="control"
+      format="hsl"
+      [presets]="presets()"
+      (valueChange)="changes.push($event)"
+    />
   `,
 })
 class FormHostComponent {
   readonly control = new FormControl<string | null>('#ff0000')
   readonly presets = signal(['#0000ff'])
+  readonly changes: string[] = []
 }
 
 describe('UiColorPicker with forms', () => {
@@ -649,6 +655,22 @@ describe('UiColorPicker with forms', () => {
     fixture.detectChanges()
 
     expect(trigger().getAttribute('aria-label')).toBe('Choose color, hsl(240, 100%, 50%)')
+  })
+
+  it('should emit nothing on a form write, and valueChange once on a pick', async () => {
+    fixture.componentInstance.control.setValue('#00ff00')
+    fixture.detectChanges()
+    expect(fixture.componentInstance.changes).toEqual([])
+
+    trigger().click()
+    fixture.detectChanges()
+    await fixture.whenStable()
+    document
+      .querySelector<HTMLButtonElement>('.cdk-overlay-container [data-slot="color-picker-presets"] button')
+      ?.click()
+    fixture.detectChanges()
+
+    expect(fixture.componentInstance.changes).toEqual(['hsl(240, 100%, 50%)'])
   })
 
   it('should disable the trigger with the control', () => {
@@ -745,7 +767,7 @@ describe('UiColorPicker in RTL', () => {
     pointer(hue, 'pointerdown', 240)
     pointer(hue, 'pointerup', 240)
 
-    expect(component.value()).toBe('#00ff00')
+    expect(component['current']()).toBe('#00ff00')
   })
 
   it('should mirror the thumbs and the gradients', () => {

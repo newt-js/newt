@@ -30,6 +30,6 @@ export class UiDialogRef<T = unknown, R = unknown, U = unknown> extends UiOverla
   }
 
   protected override closesOnOutsidePointer(): boolean {
-    return this.config.maskClosable ?? true
+    return this.config.closeOnOutsideClick ?? true
   }
 }

@@ -37,7 +37,7 @@ import { hasOpenDrawer }             from './drawer-stack'
 import { DRAWER_DURATION }           from './drawer.utils'
 import type { UiDrawerSnapPoint }    from './drawer.utils'
 import { DRAWER_BACKDROP_CLASSES }   from './drawer.variants'
-import type { UiDrawerPlacement }    from './drawer.variants'
+import type { UiDrawerSide }         from './drawer.variants'
 import { drawerDescriptionVariants } from './drawer.variants'
 import { drawerFooterVariants }      from './drawer.variants'
 import { drawerHeaderVariants }      from './drawer.variants'
@@ -55,7 +55,7 @@ const ESCAPE_KEYS = ['Escape', 'Esc']
   template: `
     <ng-template #panel>
       <ui-drawer-panel
-        [placement]="placement()"
+        [side]="side()"
         [snapPoints]="snapPoints()"
         [snapPoint]="snapPoint()"
         (snapPointChange)="snapPoint.set($event)"
@@ -64,8 +64,8 @@ const ESCAPE_KEYS = ['Escape', 'Esc']
         [modal]="modal()"
         [state]="state()"
         [duration]="duration"
-        [labelledBy]="titleId()"
-        [describedBy]="descriptionId()"
+        [ariaLabelledBy]="titleId()"
+        [ariaDescribedBy]="descriptionId()"
         [class]="class()"
         (closeRequested)="requestClose()"
       >
@@ -92,15 +92,17 @@ export class UiDrawer extends UiDrawerHost {
   private readonly panel = viewChild.required<TemplateRef<void>>('panel')
 
   /** Open state, two-way bound. */
-  readonly visible = model(false)
+  readonly open = model(false)
   /** Edge of the screen the drawer slides from. */
-  readonly placement = input<UiDrawerPlacement>('bottom')
+  readonly side = input<UiDrawerSide>('bottom')
   /** Snap sizes: `0–1` is a viewport fraction, above that pixels, strings keep their unit. */
   readonly snapPoints = input<readonly UiDrawerSnapPoint[] | undefined>(undefined)
   /** Active snap point, two-way bound. Defaults to the first one. */
   readonly snapPoint = model<UiDrawerSnapPoint | undefined>(undefined)
   /** Whether swiping, the mask and Escape can close the drawer. */
   readonly dismissible = input(true, { transform: booleanAttribute })
+  /** Whether a click on the mask closes the drawer, while it is dismissible. */
+  readonly closeOnOutsideClick = input(true, { transform: booleanAttribute })
   /** Renders the swipe handle. */
   readonly handle = input(false, { transform: booleanAttribute })
   /** Renders the mask and blocks the page behind. Set false for a non-modal drawer. */
@@ -127,8 +129,8 @@ export class UiDrawer extends UiDrawerHost {
     super()
 
     effect(() => {
-      const visible = this.visible()
-      untracked(() => (visible ? this.open() : this.startClose()))
+      const open = this.open()
+      untracked(() => (open ? this.openOverlay() : this.startClose()))
     })
 
     this.destroyRef.onDestroy(() => {
@@ -141,10 +143,10 @@ export class UiDrawer extends UiDrawerHost {
     if (!this.dismissible()) {
       return
     }
-    this.visible.set(false)
+    this.open.set(false)
   }
 
-  private open(): void {
+  private openOverlay(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return
     }
@@ -183,7 +185,11 @@ export class UiDrawer extends UiDrawerHost {
 
     overlayRef.attach(new TemplatePortal(this.panel(), this.viewContainerRef))
 
-    overlayRef.backdropClick().subscribe(() => this.requestClose())
+    overlayRef.backdropClick().subscribe(() => {
+      if (this.closeOnOutsideClick()) {
+        this.requestClose()
+      }
+    })
     overlayRef
       .keydownEvents()
       .pipe(filter(event => ESCAPE_KEYS.includes(event.key)))
@@ -355,7 +361,7 @@ export class UiDrawerFooter {
 
 /** Closes the drawer it is projected into, declarative or opened by the service. */
 @Directive({
-  selector: '[ui-drawer-close]',
+  selector: '[uiDrawerClose]',
   host: {
     'data-slot': 'drawer-close',
     '(click)': 'onClick()',

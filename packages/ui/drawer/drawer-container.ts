@@ -34,7 +34,7 @@ import { UiDrawerHost }            from './drawer-host'
 import { UiDrawerPanel }           from './drawer-panel'
 import { DRAWER_DURATION }         from './drawer.utils'
 import type { UiDrawerSnapPoint }  from './drawer.utils'
-import type { UiDrawerPlacement }  from './drawer.variants'
+import type { UiDrawerSide }       from './drawer.variants'
 
 export type OnClickCallback<T> = (instance: T) => false | void | object
 
@@ -57,14 +57,14 @@ export class UiDrawerOptions<T, U> {
   hideFooter?: boolean
   /** Renders the backdrop and traps the page behind the drawer. Set false for a non-modal drawer. */
   mask?: boolean
-  maskClosable?: boolean
+  closeOnOutsideClick?: boolean
   okDestructive?: boolean
   okDisabled?: boolean
   okIcon?: string
   okText?: string | null
   onCancel?: EventEmitter<T> | OnClickCallback<T> = noopFn
   onOk?: EventEmitter<T> | OnClickCallback<T> = noopFn
-  placement?: UiDrawerPlacement = 'bottom'
+  side?: UiDrawerSide = 'bottom'
   snapPoint?: UiDrawerSnapPoint
   snapPoints?: readonly UiDrawerSnapPoint[]
   title?: string | TemplateRef<void>
@@ -91,7 +91,7 @@ export class UiDrawerOptions<T, U> {
   ],
   template: `
     <ui-drawer-panel
-      [placement]="placement()"
+      [side]="side()"
       [snapPoints]="config.snapPoints"
       [snapPoint]="snapPoint()"
       (snapPointChange)="snapPoint.set($event)"
@@ -100,8 +100,8 @@ export class UiDrawerOptions<T, U> {
       [modal]="config.mask ?? true"
       [state]="state()"
       [duration]="duration()"
-      [labelledBy]="titleId()"
-      [describedBy]="descriptionId()"
+      [ariaLabelledBy]="titleId()"
+      [ariaDescribedBy]="descriptionId()"
       [class]="config.customClasses"
       (closeRequested)="requestClose()"
     >
@@ -214,7 +214,7 @@ export class UiDrawerContainer<T, U> extends BasePortalOutlet implements UiDrawe
   protected readonly state = signal<'open' | 'closed'>('open')
   protected readonly snapPoint = signal<UiDrawerSnapPoint | undefined>(this.config.snapPoint)
 
-  protected readonly placement = computed(() => this.config.placement ?? 'bottom')
+  protected readonly side = computed(() => this.config.side ?? 'bottom')
   protected readonly dismissible = computed(() => this.config.dismissible ?? true)
   protected readonly duration = computed(() => this.config.duration ?? DRAWER_DURATION)
   protected readonly isStringContent = computed(() => typeof this.config.content === 'string')

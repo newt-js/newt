@@ -12,19 +12,16 @@ import { inject }                          from '@angular/core'
 import { input }                           from '@angular/core'
 import { isDevMode }                       from '@angular/core'
 import { linkedSignal }                    from '@angular/core'
-import { model }                           from '@angular/core'
 import { numberAttribute }                 from '@angular/core'
+import { output }                          from '@angular/core'
+import { signal }                          from '@angular/core'
 import { viewChildren }                    from '@angular/core'
-import { outputFromObservable }            from '@angular/core/rxjs-interop'
-import { outputToObservable }              from '@angular/core/rxjs-interop'
 import type { ControlValueAccessor }       from '@angular/forms'
 import { NG_VALUE_ACCESSOR }               from '@angular/forms'
 import type { UiButtonVariant }            from '@newt-js/ui/button'
 import { mergeClasses }                    from '@newt-js/ui/core'
 import { noopFn }                          from '@newt-js/ui/core'
 import type { ClassValue }                 from 'clsx'
-import { filter }                          from 'rxjs'
-import { map }                             from 'rxjs'
 // --------------------------------------------------------
 import { UiCalendarGrid }                  from './calendar-grid'
 import { UiCalendarI18nService }           from './calendar-i18n.service'
@@ -54,7 +51,7 @@ import { calendarVariants }                from './calendar.variants'
             [currentYear]="month.year.toString()"
             [minDate]="minDate()"
             [maxDate]="maxDate()"
-            [disabled]="disabled()"
+            [disabled]="isDisabled()"
             [captionLayout]="captionLayout()"
             [buttonVariant]="buttonVariant()"
             [showPreviousButton]="i === 0"
@@ -67,7 +64,7 @@ import { calendarVariants }                from './calendar.variants'
 
           <ui-calendar-grid
             [calendarDays]="month.days"
-            [disabled]="disabled()"
+            [disabled]="isDisabled()"
             [showOutsideDays]="showOutsideDays()"
             [showWeekNumbers]="showWeekNumbers()"
             [monthIndex]="i"
@@ -96,6 +93,7 @@ import { calendarVariants }                from './calendar.variants'
     'data-slot': 'calendar',
     '[class]': 'classes()',
     '[attr.tabindex]': '0',
+    '(focusout)': 'onFocusOut($event)',
   },
   exportAs: 'uiCalendar',
 })
@@ -129,10 +127,11 @@ export class UiCalendar implements ControlValueAccessor {
 
   readonly class = input<ClassValue>('')
   readonly mode = input<CalendarMode>('single')
-  readonly value = model<CalendarValue>(null)
+  readonly value = input<CalendarValue>(null)
+  readonly valueChange = output<CalendarValue>()
   readonly minDate = input<Date | null>(null)
   readonly maxDate = input<Date | null>(null)
-  readonly disabled = model<boolean>(false)
+  readonly disabled = input(false, { transform: booleanAttribute })
   readonly captionLayout = input<UiCalendarCaptionLayout>('label')
   readonly buttonVariant = input<UiButtonVariant>('ghost')
   readonly showOutsideDays = input(true, { transform: booleanAttribute })
@@ -147,17 +146,15 @@ export class UiCalendar implements ControlValueAccessor {
   /** Each day button's content; gets the `CalendarDay` as `let-day`. */
   readonly dayTemplate = input<TemplateRef<CalendarDayTemplateContext> | null>(null)
 
-  readonly dateChange = outputFromObservable(
-    outputToObservable(this.value).pipe(
-      map(v => normalizeCalendarValue(v)),
-      filter((v): v is NonNullable<CalendarValue> => v !== null),
-    ),
-  )
 
   private onChange: (value: CalendarValue) => void = noopFn
   private onTouched: () => void = noopFn
+  private readonly disabledByForm = signal(false)
+  protected readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
 
-  private readonly normalizedValue = computed(() => normalizeCalendarValue(this.value()))
+  /** Follows `value`; a form writes here, so its writes emit nothing. */
+  private readonly current = linkedSignal(() => this.value())
+  private readonly normalizedValue = computed(() => normalizeCalendarValue(this.current()))
   private readonly currentDate = computed(() => {
     const val = this.normalizedValue()
     const mode = this.mode()
@@ -221,7 +218,7 @@ export class UiCalendar implements ControlValueAccessor {
           selectedDates,
           minDate: this.minDate(),
           maxDate: this.maxDate(),
-          disabled: this.disabled(),
+          disabled: this.isDisabled(),
           disabledDates: this.disabledDates(),
           weekStartsOn,
           fixedWeeks: this.fixedWeeks(),
@@ -341,7 +338,7 @@ export class UiCalendar implements ControlValueAccessor {
   }
 
   private selectDate(date: Date): void {
-    if (this.disabled()) {
+    if (this.isDisabled()) {
       return
     }
 
@@ -349,7 +346,7 @@ export class UiCalendar implements ControlValueAccessor {
     const currentValue = this.normalizedValue()
 
     if (mode === 'single') {
-      this.value.set(date)
+      this.current.set(date)
     } else if (mode === 'multiple') {
       const selectedDates = Array.isArray(currentValue) ? [...currentValue] : []
       const existingIndex = selectedDates.findIndex(d => isSameDay(d, date))
@@ -360,28 +357,37 @@ export class UiCalendar implements ControlValueAccessor {
         selectedDates.push(date)
       }
 
-      this.value.set(selectedDates.length > 0 ? selectedDates : null)
+      this.current.set(selectedDates.length > 0 ? selectedDates : null)
     } else if (mode === 'range') {
       const selectedDates = Array.isArray(currentValue) ? [...currentValue] : []
 
       if (selectedDates.length === 0) {
-        this.value.set([date])
+        this.current.set([date])
       } else if (selectedDates.length === 1) {
         const start = selectedDates[0]
         if (date.getTime() < start.getTime()) {
-          this.value.set([date, start])
+          this.current.set([date, start])
         } else if (isSameDay(date, start)) {
-          this.value.set(null)
+          this.current.set(null)
         } else {
-          this.value.set([start, date])
+          this.current.set([start, date])
         }
       } else {
-        this.value.set([date])
+        this.current.set([date])
       }
     }
 
-    this.onChange(this.normalizedValue())
-    this.onTouched()
+    const value = this.normalizedValue()
+    this.valueChange.emit(value)
+    this.onChange(value)
+  }
+
+  /** Touched once focus leaves the calendar, not while it moves between its days. */
+  protected onFocusOut(event: FocusEvent): void {
+    const host = event.currentTarget as HTMLElement
+    if (!host.contains(event.relatedTarget as Node | null)) {
+      this.onTouched()
+    }
   }
 
   private resetFocusAfterNavigation(position = 'default', dayOfWeek = -1): void {
@@ -447,7 +453,7 @@ export class UiCalendar implements ControlValueAccessor {
   }
 
   writeValue(value: CalendarValue): void {
-    this.value.set(value)
+    this.current.set(value)
   }
 
   registerOnChange(fn: (value: CalendarValue) => void): void {
@@ -459,6 +465,6 @@ export class UiCalendar implements ControlValueAccessor {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.disabled.set(isDisabled)
+    this.disabledByForm.set(isDisabled)
   }
 }

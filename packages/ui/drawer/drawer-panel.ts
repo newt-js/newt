@@ -33,11 +33,11 @@ import type { UiDrawerSnapPoint }    from './drawer.utils'
 import { closingDirection }          from './drawer.utils'
 import { isInteractiveTarget }       from './drawer.utils'
 import { isScrollableAway }          from './drawer.utils'
-import { isVerticalPlacement }       from './drawer.utils'
+import { isVerticalSide }            from './drawer.utils'
 import { nearestSnapIndex }          from './drawer.utils'
 import { resolveSnapPoints }         from './drawer.utils'
 import { rubberband }                from './drawer.utils'
-import type { UiDrawerPlacement }    from './drawer.variants'
+import type { UiDrawerSide }         from './drawer.variants'
 import { drawerBodyVariants }        from './drawer.variants'
 import { drawerHandleVariants }      from './drawer.variants'
 import { drawerVariants }            from './drawer.variants'
@@ -85,30 +85,30 @@ const SWIPE_START_THRESHOLD = 3
     /* translate carries the enter/exit slide and transform the swipe offset and the nested
        stacking, so the inline styles never overwrite the animation (and vice versa). */
     @starting-style {
-      ui-drawer-panel[data-placement='top'] {
+      ui-drawer-panel[data-side='top'] {
         translate: 0 calc(-1 * var(--ui-drawer-exit));
       }
-      ui-drawer-panel[data-placement='bottom'] {
+      ui-drawer-panel[data-side='bottom'] {
         translate: 0 var(--ui-drawer-exit);
       }
-      ui-drawer-panel[data-placement='left'] {
+      ui-drawer-panel[data-side='left'] {
         translate: calc(-1 * var(--ui-drawer-exit)) 0;
       }
-      ui-drawer-panel[data-placement='right'] {
+      ui-drawer-panel[data-side='right'] {
         translate: var(--ui-drawer-exit) 0;
       }
     }
 
-    ui-drawer-panel[data-state='closed'][data-placement='top'] {
+    ui-drawer-panel[data-state='closed'][data-side='top'] {
       translate: 0 calc(-1 * var(--ui-drawer-exit));
     }
-    ui-drawer-panel[data-state='closed'][data-placement='bottom'] {
+    ui-drawer-panel[data-state='closed'][data-side='bottom'] {
       translate: 0 var(--ui-drawer-exit);
     }
-    ui-drawer-panel[data-state='closed'][data-placement='left'] {
+    ui-drawer-panel[data-state='closed'][data-side='left'] {
       translate: calc(-1 * var(--ui-drawer-exit)) 0;
     }
-    ui-drawer-panel[data-state='closed'][data-placement='right'] {
+    ui-drawer-panel[data-state='closed'][data-side='right'] {
       translate: var(--ui-drawer-exit) 0;
     }
 
@@ -139,16 +139,16 @@ const SWIPE_START_THRESHOLD = 3
       width: 3rem;
     }
 
-    ui-drawer-panel[data-placement='bottom']::after {
+    ui-drawer-panel[data-side='bottom']::after {
       top: 100%;
     }
-    ui-drawer-panel[data-placement='top']::after {
+    ui-drawer-panel[data-side='top']::after {
       bottom: 100%;
     }
-    ui-drawer-panel[data-placement='right']::after {
+    ui-drawer-panel[data-side='right']::after {
       left: 100%;
     }
-    ui-drawer-panel[data-placement='left']::after {
+    ui-drawer-panel[data-side='left']::after {
       right: 100%;
     }
 
@@ -164,7 +164,7 @@ const SWIPE_START_THRESHOLD = 3
     'data-slot': 'drawer-popup',
     role: 'dialog',
     tabindex: '-1',
-    '[attr.data-placement]': 'placement()',
+    '[attr.data-side]': 'side()',
     '[attr.data-axis]': 'axis()',
     '[attr.data-state]': 'state()',
     '[attr.data-swiping]': 'isSwiping() ? "" : null',
@@ -172,8 +172,8 @@ const SWIPE_START_THRESHOLD = 3
     '[attr.data-expanded]': 'isExpanded() ? "" : null',
     '[attr.data-nested-open]': 'depth() ? "" : null',
     '[attr.aria-modal]': 'modal() ? "true" : null',
-    '[attr.aria-labelledby]': 'labelledBy()',
-    '[attr.aria-describedby]': 'describedBy()',
+    '[attr.aria-labelledby]': 'ariaLabelledBy()',
+    '[attr.aria-describedby]': 'ariaDescribedBy()',
     '[class]': 'classes()',
     '[style.transform]': 'transform()',
     '[style.touch-action]': 'swipeable() ? "none" : null',
@@ -190,7 +190,7 @@ export class UiDrawerPanel {
   private readonly focusTrapFactory = inject(FocusTrapFactory)
   private readonly destroyRef = inject(DestroyRef)
 
-  readonly placement = input<UiDrawerPlacement>('bottom')
+  readonly side = input<UiDrawerSide>('bottom')
   readonly snapPoints = input<readonly UiDrawerSnapPoint[] | undefined>(undefined)
   readonly snapPoint = model<UiDrawerSnapPoint | undefined>(undefined)
   readonly dismissible = input(true, { transform: booleanAttribute })
@@ -199,8 +199,8 @@ export class UiDrawerPanel {
   readonly duration = input(DRAWER_DURATION)
   /** Drives the enter/exit slide. The owner flips it to `closed` before disposing the overlay. */
   readonly state = input<'open' | 'closed'>('open')
-  readonly labelledBy = input<string | null>(null)
-  readonly describedBy = input<string | null>(null)
+  readonly ariaLabelledBy = input<string | null>(null)
+  readonly ariaDescribedBy = input<string | null>(null)
   readonly class = input<ClassValue>('')
 
   /** Emitted when a gesture asks for the drawer to close. */
@@ -220,7 +220,7 @@ export class UiDrawerPanel {
   /** How many drawers are stacked on top of this one. */
   protected readonly depth = drawerDepth(this)
 
-  protected readonly axis = computed(() => (isVerticalPlacement(this.placement()) ? 'y' : 'x'))
+  protected readonly axis = computed(() => (isVerticalSide(this.side()) ? 'y' : 'x'))
 
   protected readonly hasSnapPoints = computed(() => (this.snapPoints()?.length ?? 0) > 0)
 
@@ -229,14 +229,14 @@ export class UiDrawerPanel {
   protected readonly showHandle = computed(() => this.handle())
 
   protected readonly classes = computed(() =>
-    mergeClasses(drawerVariants({ placement: this.placement(), snapping: this.hasSnapPoints() }), this.class()),
+    mergeClasses(drawerVariants({ side: this.side(), snapping: this.hasSnapPoints() }), this.class()),
   )
 
-  protected readonly handleClasses = computed(() => drawerHandleVariants({ placement: this.placement() }))
+  protected readonly handleClasses = computed(() => drawerHandleVariants({ side: this.side() }))
   protected readonly bodyClasses = computed(() => drawerBodyVariants())
 
   private readonly viewportSize = computed(() =>
-    isVerticalPlacement(this.placement()) ? this.viewportHeight() : this.viewportWidth(),
+    isVerticalSide(this.side()) ? this.viewportHeight() : this.viewportWidth(),
   )
 
   /**
@@ -313,8 +313,8 @@ export class UiDrawerPanel {
     // peek, or it hides completely behind the drawer in front.
     const stack = depth * DRAWER_STACK_PEEK + (1 - scale) * this.panelSize()
     // Positive moves towards the closing edge; the stack offset pulls it back inwards.
-    const axis = closingDirection(this.placement()) * (offset - stack)
-    const translate = isVerticalPlacement(this.placement())
+    const axis = closingDirection(this.side()) * (offset - stack)
+    const translate = isVerticalSide(this.side())
       ? `translate3d(0, ${axis}px, 0)`
       : `translate3d(${axis}px, 0, 0)`
 
@@ -372,7 +372,7 @@ export class UiDrawerPanel {
     // the swipe maths needs its layout size, not the size it happens to be painted at.
     const element = this.host.nativeElement
 
-    this.measuredSize.set(isVerticalPlacement(this.placement()) ? element.offsetHeight : element.offsetWidth)
+    this.measuredSize.set(isVerticalSide(this.side()) ? element.offsetHeight : element.offsetWidth)
     // The panel is `position: fixed`, so it is the offsetParent of its own children.
     this.bodyOffset.set(this.body().nativeElement.offsetTop)
     this.readViewport()
@@ -427,7 +427,7 @@ export class UiDrawerPanel {
     }
 
     const position = this.axisPosition(event)
-    const delta = (position - this.startPosition) * closingDirection(this.placement())
+    const delta = (position - this.startPosition) * closingDirection(this.side())
 
     if (!this.isSwiping()) {
       if (Math.abs(delta) < SWIPE_START_THRESHOLD) {
@@ -435,7 +435,7 @@ export class UiDrawerPanel {
       }
 
       // A gesture that starts inside a scrollable area belongs to that area first.
-      if (isScrollableAway(this.startTarget, this.host.nativeElement, this.placement(), delta)) {
+      if (isScrollableAway(this.startTarget, this.host.nativeElement, this.side(), delta)) {
         this.gestureCancelled = true
         this.endGesture()
         return
@@ -460,7 +460,7 @@ export class UiDrawerPanel {
 
     const wasSwiping = this.isSwiping()
     const elapsed = Math.max(1, event.timeStamp - this.startTime)
-    const velocity = ((this.lastPosition - this.startPosition) * closingDirection(this.placement())) / elapsed
+    const velocity = ((this.lastPosition - this.startPosition) * closingDirection(this.side())) / elapsed
 
     this.endGesture()
     if (!wasSwiping) {
@@ -553,6 +553,6 @@ export class UiDrawerPanel {
   }
 
   private axisPosition(event: PointerEvent): number {
-    return isVerticalPlacement(this.placement()) ? event.clientY : event.clientX
+    return isVerticalSide(this.side()) ? event.clientY : event.clientX
   }
 }

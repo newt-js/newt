@@ -12,11 +12,10 @@ import { UiNavigationMenuTrigger }           from './navigation-menu-trigger'
   template: `
     <button
       type="button"
-      ui-navigation-menu-trigger
-      [navigationMenuTriggerFor]="menuPanel"
+      [uiNavigationMenuTrigger]="menuPanel"
       [disabled]="disabled"
       [trigger]="trigger"
-      [hoverDelay]="hoverDelay"
+      [closeDelay]="closeDelay"
     >
       Trigger
     </button>
@@ -27,7 +26,7 @@ import { UiNavigationMenuTrigger }           from './navigation-menu-trigger'
 class TestComponent {
   disabled = false
   trigger: 'click' | 'hover' = 'click'
-  hoverDelay = 100
+  closeDelay = 100
 }
 
 describe('UiNavigationMenuTrigger', () => {
@@ -92,10 +91,10 @@ describe('UiNavigationMenuTrigger', () => {
   })
 
   it('should set hover delay', () => {
-    component.hoverDelay = 200
+    component.closeDelay = 200
     fixture.detectChanges()
 
-    expect(directive['hoverDelay']()).toBe(200)
+    expect(directive['closeDelay']()).toBe(200)
   })
 
   it('should open menu on mouseenter when hover trigger is enabled', () => {
@@ -133,7 +132,7 @@ describe('UiNavigationMenuTrigger', () => {
 
   it('should schedule close on mouseleave when hover trigger is enabled', done => {
     component.trigger = 'hover'
-    component.hoverDelay = 50
+    component.closeDelay = 50
     fixture.detectChanges()
 
     const cdkTrigger = directive['cdkTrigger']
@@ -224,7 +223,7 @@ describe('UiNavigationMenuTrigger', () => {
   })
 
   it('should hand the template to the CDK trigger when used standalone', () => {
-    expect(directive['cdkTrigger'].menuTemplateRef).toBe(directive.navigationMenuTriggerFor())
+    expect(directive['cdkTrigger'].menuTemplateRef).toBe(directive.uiNavigationMenuTrigger())
   })
 
   it('should stay visually neutral and chevron-free when used standalone', () => {

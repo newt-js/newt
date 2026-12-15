@@ -19,8 +19,7 @@ import { UiDropdownService }       from './dropdown.service'
   template: `
     <button
       type="button"
-      ui-dropdown
-      [dropdownMenu]="menuContent"
+      [uiDropdown]="menuContent"
       [trigger]="triggerMode"
       [disabled]="disabled"
       aria-label="Open menu"
@@ -255,11 +254,11 @@ describe('UiDropdown', () => {
   })
 
   describe('Input bindings', () => {
-    it('receives dropdownMenu input correctly', () => {
+    it('receives the menu through its own input', () => {
       const directiveElement = fixture.debugElement.children[0]
       const directiveInstance = directiveElement.injector.get(UiDropdown)
 
-      expect(directiveInstance.dropdownMenu()).toBeTruthy()
+      expect(directiveInstance.uiDropdown()).toBeTruthy()
     })
 
     it('accepts click and hover trigger modes', () => {
@@ -295,8 +294,7 @@ describe('UiDropdown', () => {
   template: `
     <button
       type="button"
-      ui-dropdown
-      [dropdownMenu]="menuContent1"
+      [uiDropdown]="menuContent1"
       aria-label="First menu"
       data-testid="dropdown-trigger-1"
     >
@@ -309,8 +307,7 @@ describe('UiDropdown', () => {
 
     <button
       type="button"
-      ui-dropdown
-      [dropdownMenu]="menuContent2"
+      [uiDropdown]="menuContent2"
       aria-label="Second menu"
       data-testid="dropdown-trigger-2"
     >

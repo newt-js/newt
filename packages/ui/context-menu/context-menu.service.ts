@@ -15,7 +15,7 @@ export interface UiContextMenuOptions {
 }
 
 /**
- * Opens a menu at a pointer event or a point, for what `[ui-context-menu]` cannot do: one menu shared by many rows,
+ * Opens a menu at a pointer event or a point, for what `[uiContextMenu]` cannot do: one menu shared by many rows,
  * or an anchor that is a point on a canvas. The overlay is the dropdown's and closes on the same terms.
  */
 @Injectable({ providedIn: 'root' })

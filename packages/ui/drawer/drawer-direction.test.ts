@@ -11,14 +11,14 @@ import { closingDirection }        from './drawer.utils'
 @Component({
   imports: [UiDrawerImports],
   template: `
-    <ui-drawer [(visible)]="visible" placement="right">
+    <ui-drawer [(open)]="open" side="right">
       <ui-drawer-title>Title</ui-drawer-title>
     </ui-drawer>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class DrawerDirectionHostComponent {
-  readonly visible = signal(false)
+  readonly open = signal(false)
 }
 
 describe('UiDrawer direction', () => {
@@ -48,7 +48,7 @@ describe('UiDrawer direction', () => {
     }).compileComponents()
     const fixture = TestBed.createComponent(DrawerDirectionHostComponent)
     fixture.detectChanges()
-    fixture.componentInstance.visible.set(true)
+    fixture.componentInstance.open.set(true)
     fixture.detectChanges()
     await fixture.whenStable()
     return fixture
@@ -79,10 +79,10 @@ describe('UiDrawer direction', () => {
     expect(document.querySelector('ui-drawer-panel')).toBeTruthy()
   })
 
-  it('keeps the placement physical: a right drawer stays on the right in rtl', async () => {
+  it('keeps the side physical: a right drawer stays on the right in rtl', async () => {
     await openIn('rtl')
 
-    expect(document.querySelector('ui-drawer-panel')?.getAttribute('data-placement')).toBe('right')
+    expect(document.querySelector('ui-drawer-panel')?.getAttribute('data-side')).toBe('right')
   })
 
   it('keeps the swipe axis physical: a right drawer closes towards +X, a left one towards -X', () => {

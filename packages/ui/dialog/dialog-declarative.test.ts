@@ -15,24 +15,24 @@ const panel = () => document.querySelector('ui-dialog-panel')
 @Component({
   imports: [UiDialogImports],
   template: `
-    <button type="button" data-testid="open" (click)="visible.set(true)">Open</button>
-    <ui-dialog [(visible)]="visible" [closable]="closable()" [maskClosable]="maskClosable()">
+    <button type="button" data-testid="open" (click)="open.set(true)">Open</button>
+    <ui-dialog [(open)]="open" [closable]="closable()" [closeOnOutsideClick]="closeOnOutsideClick()">
       <ui-dialog-header>
         <ui-dialog-title>Edit profile</ui-dialog-title>
         <ui-dialog-description>Make changes to your profile here.</ui-dialog-description>
       </ui-dialog-header>
       <p data-testid="content">Content</p>
       <ui-dialog-footer>
-        <button type="button" data-testid="close" ui-dialog-close>Cancel</button>
+        <button type="button" data-testid="close" uiDialogClose>Cancel</button>
       </ui-dialog-footer>
     </ui-dialog>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class DialogHostComponent {
-  readonly visible = signal(false)
+  readonly open = signal(false)
   readonly closable = signal(true)
-  readonly maskClosable = signal(true)
+  readonly closeOnOutsideClick = signal(true)
 }
 
 describe('UiDialog', () => {
@@ -57,11 +57,11 @@ describe('UiDialog', () => {
   }
 
   async function open() {
-    host.visible.set(true)
+    host.open.set(true)
     await settle()
   }
 
-  it('stays closed until visible turns true', () => {
+  it('stays closed until open turns true', () => {
     expect(panel()).toBeNull()
   })
 
@@ -94,14 +94,14 @@ describe('UiDialog', () => {
     expect(panel()?.querySelector('[data-testid="ui-close-header-button"]')).toBeNull()
   })
 
-  it('closes from a [ui-dialog-close] control and disposes after the transition', async () => {
+  it('closes from a [uiDialogClose] control and disposes after the transition', async () => {
     await open()
 
     panel()?.querySelector<HTMLButtonElement>('[data-testid="close"]')!.click()
     // No whenStable here: it would wait for the dispose timer and skip the transition state.
     fixture.detectChanges()
 
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
     expect(panel()?.getAttribute('data-state')).toBe('closed')
 
     await wait(CLOSE_DELAY)
@@ -114,7 +114,7 @@ describe('UiDialog', () => {
     panel()?.querySelector<HTMLButtonElement>('[data-testid="ui-close-header-button"]')!.click()
     await settle()
 
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
   })
 
   it('closes on Escape', async () => {
@@ -123,33 +123,33 @@ describe('UiDialog', () => {
     panel()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await settle()
 
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
   })
 
-  it('closes on a mask click only while maskClosable is true', async () => {
+  it('closes on a mask click only while closeOnOutsideClick is true', async () => {
     await open()
     const backdrop = () => document.querySelector('.cdk-overlay-backdrop') as HTMLElement
 
-    host.maskClosable.set(false)
+    host.closeOnOutsideClick.set(false)
     await settle()
     backdrop().click()
     await settle()
-    expect(host.visible()).toBe(true)
+    expect(host.open()).toBe(true)
 
-    host.maskClosable.set(true)
+    host.closeOnOutsideClick.set(true)
     await settle()
     backdrop().click()
     await settle()
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
   })
 
   it('reopens mid-exit without recreating the panel', async () => {
     await open()
     const first = panel()
 
-    host.visible.set(false)
+    host.open.set(false)
     fixture.detectChanges()
-    host.visible.set(true)
+    host.open.set(true)
     fixture.detectChanges()
 
     expect(panel() === first).toBe(true)

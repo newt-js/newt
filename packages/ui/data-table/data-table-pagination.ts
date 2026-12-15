@@ -34,7 +34,7 @@ import { dataTablePaginationVariants } from './data-table.variants'
       <div class="cn-data-table-pagination-controls flex items-center">
         <div class="flex items-center gap-2">
           <p class="cn-data-table-pagination-label hidden whitespace-nowrap @xl:block">Rows per page</p>
-          <ui-select class="w-20" [value]="pageSize()" (selectionChange)="setPageSize($event)">
+          <ui-select class="w-20" [value]="pageSize()" (valueChange)="setPageSize($event)">
             @for (size of pageSizeOptions(); track size) {
               <ui-select-item [value]="size.toString()">{{ size }}</ui-select-item>
             }

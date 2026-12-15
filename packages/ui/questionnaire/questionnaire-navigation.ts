@@ -38,8 +38,8 @@ const NAVIGATION_BUTTON_TEMPLATE = `
   viewProviders: [provideIcons({ lucideLoaderCircle })],
   host: {
     '[hidden]': '!available()',
-    '[attr.disabled]': 'disabledState() ? "" : null',
-    '[attr.aria-disabled]': 'disabledState() ? "true" : null',
+    '[attr.disabled]': 'isDisabled() ? "" : null',
+    '[attr.aria-disabled]': 'isDisabled() ? "true" : null',
     '[attr.aria-busy]': 'loading() ? "true" : null',
     '(click)': 'handleClick()',
   },
@@ -55,7 +55,7 @@ export abstract class UiQuestionnaireNavigationButton extends UiButton {
   protected abstract readonly available: Signal<boolean>
   protected abstract readonly slotVariants: () => string
 
-  readonly disabledState = computed(
+  readonly isDisabled = computed(
     () => this.disabled() || this.loading() || this.questionnaire.disabled() || !this.available(),
   )
 
@@ -66,7 +66,7 @@ export abstract class UiQuestionnaireNavigationButton extends UiButton {
         size: this.size(),
         shape: this.shape(),
         loading: this.loading(),
-        disabled: this.disabledState(),
+        disabled: this.isDisabled(),
       }),
       this.slotVariants(),
       this.class(),
@@ -77,7 +77,7 @@ export abstract class UiQuestionnaireNavigationButton extends UiButton {
   protected abstract act(): void
 
   protected handleClick(): void {
-    if (!this.disabledState()) {
+    if (!this.isDisabled()) {
       this.act()
     }
   }

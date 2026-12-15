@@ -23,7 +23,7 @@ const CARD_CONTENT = 'The web framework that empowers developers - created and m
 @Component({
   imports: [OverlayModule, UiHoverCard, UiHoverCardContent],
   template: `
-    <button type="button" [uiHoverCard]="content" [visible]="visible()">Hover Here</button>
+    <button type="button" [uiHoverCard]="content" [open]="open()">Hover Here</button>
 
     <ng-template #content>
       <ui-hover-card-content>{{ cardContent }}</ui-hover-card-content>
@@ -33,10 +33,10 @@ const CARD_CONTENT = 'The web framework that empowers developers - created and m
 })
 class AfterViewInitVisibleHost implements AfterViewInit {
   protected readonly cardContent = CARD_CONTENT
-  readonly visible = signal(false)
+  readonly open = signal(false)
 
   ngAfterViewInit(): void {
-    this.visible.set(true)
+    this.open.set(true)
   }
 }
 
@@ -45,10 +45,10 @@ interface SetupOptions {
   contentOnly?: boolean
   contentClass?: string
   openDelay?: number
-  placement?: 'top' | 'bottom' | 'left' | 'right'
+  side?: 'top' | 'bottom' | 'left' | 'right'
   platformId?: string
-  visible?: WritableSignal<boolean>
-  visibleChange?: jest.Mock<void, [boolean]>
+  open?: WritableSignal<boolean>
+  openChange?: jest.Mock<void, [boolean]>
 }
 
 async function setup({
@@ -56,10 +56,10 @@ async function setup({
   contentClass = '',
   contentOnly = false,
   openDelay = 700,
-  placement = 'bottom',
+  side = 'bottom',
   platformId,
-  visible = signal(false),
-  visibleChange = jest.fn(),
+  open = signal(false),
+  openChange = jest.fn(),
 }: SetupOptions = {}) {
   if (contentOnly) {
     return render(`<ui-hover-card-content [class]="contentClass">${CARD_CONTENT}</ui-hover-card-content>`, {
@@ -75,9 +75,9 @@ async function setup({
         [uiHoverCard]="content"
         [openDelay]="openDelay"
         [closeDelay]="closeDelay"
-        [placement]="placement"
-        [visible]="visible()"
-        (visibleChange)="visibleChange($event)"
+        [side]="side"
+        [open]="open()"
+        (openChange)="openChange($event)"
       >
         Hover Here
       </button>
@@ -90,7 +90,7 @@ async function setup({
     `,
     {
       imports: [OverlayModule, UiHoverCard, UiHoverCardContent],
-      componentProperties: { closeDelay, contentClass, openDelay, placement, visible, visibleChange },
+      componentProperties: { closeDelay, contentClass, openDelay, side, open, openChange },
       providers: platformId === undefined ? [] : [{ provide: PLATFORM_ID, useValue: platformId }],
     },
   )
@@ -268,15 +268,15 @@ describe('UiHoverCard', () => {
   })
 
   it('responds to programmatic visibility changes', async () => {
-    const visible = signal(false)
-    const { fixture } = await setup({ visible })
+    const open = signal(false)
+    const { fixture } = await setup({ open })
 
-    visible.set(true)
+    open.set(true)
     fixture.detectChanges()
 
     expect(screen.getByText(CARD_CONTENT)).toBeVisible()
 
-    visible.set(false)
+    open.set(false)
     fixture.detectChanges()
 
     expect(screen.queryByText(CARD_CONTENT)).not.toBeInTheDocument()
@@ -288,9 +288,9 @@ describe('UiHoverCard', () => {
     expect(screen.getByText(CARD_CONTENT)).toBeVisible()
   })
 
-  it('stays open on mouseleave when visibility is controlled as open', async () => {
-    const visible = signal(true)
-    await setup({ closeDelay: 300, visible })
+  it('stays open on mouseleave while `open` holds it open', async () => {
+    const open = signal(true)
+    await setup({ closeDelay: 300, open })
 
     fireEvent.mouseLeave(trigger())
     jest.advanceTimersByTime(300)
@@ -299,8 +299,8 @@ describe('UiHoverCard', () => {
   })
 
   it('emits visibility changes once per actual transition', async () => {
-    const visibleChange = jest.fn<(visible: boolean) => void>()
-    await setup({ openDelay: 0, closeDelay: 0, visibleChange })
+    const openChange = jest.fn<(open: boolean) => void>()
+    await setup({ openDelay: 0, closeDelay: 0, openChange })
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
 
     await user.hover(trigger())
@@ -310,12 +310,12 @@ describe('UiHoverCard', () => {
     jest.advanceTimersByTime(0)
     await user.unhover(trigger())
 
-    expect(visibleChange.mock.calls).toEqual([[true], [false]])
+    expect(openChange.mock.calls).toEqual([[true], [false]])
   })
 
   it('cleans pending timers and trigger listeners on destroy', async () => {
-    const visibleChange = jest.fn<(visible: boolean) => void>()
-    const { fixture } = await setup({ openDelay: 500, visibleChange })
+    const openChange = jest.fn<(open: boolean) => void>()
+    const { fixture } = await setup({ openDelay: 500, openChange })
     const hoverCardTrigger = trigger()
     const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime })
     await user.hover(hoverCardTrigger)
@@ -326,7 +326,7 @@ describe('UiHoverCard', () => {
     fireEvent.keyDown(document, { key: 'Escape' })
 
     expect(screen.queryByText(CARD_CONTENT)).not.toBeInTheDocument()
-    expect(visibleChange).not.toHaveBeenCalled()
+    expect(openChange).not.toHaveBeenCalled()
   })
 
   it('disposes attached overlay content on destroy', async () => {
@@ -341,27 +341,27 @@ describe('UiHoverCard', () => {
 
   it.each([
     {
-      placement: 'top',
+      side: 'top',
       primary: { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom' },
       fallback: { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top' },
     },
     {
-      placement: 'bottom',
+      side: 'bottom',
       primary: { originX: 'center', originY: 'bottom', overlayX: 'center', overlayY: 'top' },
       fallback: { originX: 'center', originY: 'top', overlayX: 'center', overlayY: 'bottom' },
     },
     {
-      placement: 'left',
+      side: 'left',
       primary: { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center' },
       fallback: { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center' },
     },
     {
-      placement: 'right',
+      side: 'right',
       primary: { originX: 'end', originY: 'center', overlayX: 'start', overlayY: 'center' },
       fallback: { originX: 'start', originY: 'center', overlayX: 'end', overlayY: 'center' },
     },
-  ] as const)('places $placement first and provides a fallback position', async ({ placement, primary, fallback }) => {
-    const { fixture } = await setup({ openDelay: 0, placement })
+  ] as const)('places $side first and provides a fallback position', async ({ side, primary, fallback }) => {
+    const { fixture } = await setup({ openDelay: 0, side })
     const directive = fixture.debugElement
       .query(By.directive(UiHoverCard))
       .injector.get(UiHoverCard)
@@ -419,16 +419,16 @@ describe('UiHoverCard direction', () => {
     jest.useRealTimers()
   })
 
-  async function setupDirection(initial: 'ltr' | 'rtl', placement: 'top' | 'bottom' | 'left' | 'right' = 'bottom') {
+  async function setupDirection(initial: 'ltr' | 'rtl', side: 'top' | 'bottom' | 'left' | 'right' = 'bottom') {
     direction = initial
     const result = await render(
       `
-        <button type="button" [uiHoverCard]="content" [openDelay]="0" [placement]="placement">Hover Here</button>
+        <button type="button" [uiHoverCard]="content" [openDelay]="0" [side]="side">Hover Here</button>
         <ng-template #content><ui-hover-card-content>${CARD_CONTENT}</ui-hover-card-content></ng-template>
       `,
       {
         imports: [OverlayModule, UiHoverCard, UiHoverCardContent],
-        componentProperties: { placement },
+        componentProperties: { side },
         providers: [
           {
             provide: Directionality,
@@ -464,12 +464,12 @@ describe('UiHoverCard direction', () => {
   })
 
   it.each([
-    { placement: 'left', originX: 'end', overlayX: 'start', offsetX: -8 },
-    { placement: 'right', originX: 'start', overlayX: 'end', offsetX: 8 },
+    { side: 'left', originX: 'end', overlayX: 'start', offsetX: -8 },
+    { side: 'right', originX: 'start', overlayX: 'end', offsetX: 8 },
   ] as const)(
-    'mirrors the physical $placement side in RTL and keeps the offset physical',
-    async ({ placement, originX, overlayX, offsetX }) => {
-      const { directive } = await setupDirection('rtl', placement)
+    'mirrors the physical $side side in RTL and keeps the offset physical',
+    async ({ side, originX, overlayX, offsetX }) => {
+      const { directive } = await setupDirection('rtl', side)
       await hoverTrigger(0)
 
       const strategy = directive.overlayRef.getConfig().positionStrategy as FlexibleConnectedPositionStrategy

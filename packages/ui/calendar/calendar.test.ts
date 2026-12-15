@@ -1,3 +1,4 @@
+import { reflectComponentType }  from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed }               from '@angular/core/testing'
 import { EVENT_MANAGER_PLUGINS } from '@angular/platform-browser'
@@ -7,6 +8,7 @@ import { provideUiI18n }         from '@newt-js/ui/core'
 // --------------------------------------------------------
 import { UiCalendar }            from './calendar'
 import type { CalendarDay }      from './calendar.types'
+import type { CalendarValue }    from './calendar.types'
 import { generateCalendarDays }  from './calendar.utils'
 import { getDayAriaLabel }       from './calendar.utils'
 import { isDateDisabled }        from './calendar.utils'
@@ -270,11 +272,11 @@ describe('UiCalendar', () => {
   })
 
   describe('Date Selection', () => {
-    it('should emit dateChange when a date is selected', () => {
+    it('should emit valueChange when a date is selected', () => {
       const testDate = new Date(2024, 0, 15)
-      let emittedDate: Date | Date[] | undefined
+      let emittedDate: CalendarValue | undefined
 
-      component.dateChange.subscribe((date: Date | Date[]) => {
+      component.valueChange.subscribe(date => {
         emittedDate = date
       })
 
@@ -284,15 +286,12 @@ describe('UiCalendar', () => {
     })
 
     it('should not select date when component is disabled', () => {
-      Object.defineProperty(component, 'disabled', {
-        value: () => true,
-        writable: true,
-      })
+      fixture.componentRef.setInput('disabled', true)
 
       const testDate = new Date(2024, 0, 15)
-      let emittedDate: Date | Date[] | undefined
+      let emittedDate: CalendarValue | undefined
 
-      component.dateChange.subscribe((date: Date | Date[]) => {
+      component.valueChange.subscribe(date => {
         emittedDate = date
       })
 
@@ -300,12 +299,40 @@ describe('UiCalendar', () => {
 
       expect(emittedDate).toBeUndefined()
     })
+
+    it('should keep a form disable through a change of the disabled input, and emit nothing for it', () => {
+      const emitted: CalendarValue[] = []
+      component.valueChange.subscribe(value => emitted.push(value))
+
+      component.setDisabledState(true)
+      fixture.componentRef.setInput('disabled', true)
+      fixture.componentRef.setInput('disabled', false)
+      fixture.detectChanges()
+
+      component['onDateSelect']({ date: new Date(2024, 0, 15), index: 0 })
+
+      expect(component['isDisabled']()).toBe(true)
+      expect(emitted).toEqual([])
+      expect(reflectComponentType(UiCalendar)?.outputs.map(output => output.propName)).not.toContain('disabledChange')
+    })
+
+    it('should emit nothing on a form write, and valueChange once on a pick', () => {
+      const emitted: CalendarValue[] = []
+      component.valueChange.subscribe(value => emitted.push(value))
+
+      component.writeValue(new Date(2024, 0, 1))
+      fixture.detectChanges()
+      expect(emitted).toEqual([])
+
+      component['onDateSelect']({ date: new Date(2024, 0, 15), index: 0 })
+      expect(emitted).toEqual([new Date(2024, 0, 15)])
+    })
   })
 
   describe('Navigation', () => {
     it('should navigate to previous month', () => {
       const initialDate = new Date(2024, 5, 1) // June 2024
-      component['value'].set(initialDate)
+      fixture.componentRef.setInput('value', initialDate)
 
       component['previousMonth']()
 
@@ -315,7 +342,7 @@ describe('UiCalendar', () => {
 
     it('should navigate to next month', () => {
       const initialDate = new Date(2024, 5, 1) // June 2024
-      component['value'].set(initialDate)
+      fixture.componentRef.setInput('value', initialDate)
 
       component['nextMonth']()
 
@@ -327,7 +354,7 @@ describe('UiCalendar', () => {
   describe('Month and Year Selection', () => {
     it('should change month when valid month index is provided', () => {
       const initialDate = new Date(2024, 5, 1) // June 2024
-      component['value'].set(initialDate)
+      fixture.componentRef.setInput('value', initialDate)
 
       component['onMonthChange']('2') // March
 
@@ -337,7 +364,7 @@ describe('UiCalendar', () => {
 
     it('should not change month when invalid month index is provided', () => {
       const initialDate = new Date(2024, 5, 1) // June 2024
-      component['value'].set(initialDate)
+      fixture.componentRef.setInput('value', initialDate)
 
       const beforeMonth = component['currentMonthValue']()
 
@@ -350,7 +377,7 @@ describe('UiCalendar', () => {
 
     it('should change year when valid year is provided', () => {
       const initialDate = new Date(2024, 5, 1) // June 2024
-      component['value'].set(initialDate)
+      fixture.componentRef.setInput('value', initialDate)
 
       component['onYearChange']('2025')
 
@@ -360,7 +387,7 @@ describe('UiCalendar', () => {
 
     it('should not change year when invalid year is provided', () => {
       const initialDate = new Date(2024, 5, 1) // June 2024
-      component['value'].set(initialDate)
+      fixture.componentRef.setInput('value', initialDate)
 
       component['onYearChange']('invalid')
       component['onYearChange']('1899')
@@ -374,7 +401,7 @@ describe('UiCalendar', () => {
   describe('Calendar Days Generation', () => {
     it('should generate calendar days for current month', () => {
       const date = new Date(2024, 0, 1) // January 2024
-      component['value'].set(date)
+      fixture.componentRef.setInput('value', date)
 
       const calendarDays = component['calendarDays']()
       expect(calendarDays.length).toBeGreaterThan(0)
@@ -385,7 +412,7 @@ describe('UiCalendar', () => {
 
     it('should mark today correctly', () => {
       const today = new Date()
-      component['value'].set(new Date(today.getFullYear(), today.getMonth(), 1))
+      fixture.componentRef.setInput('value', new Date(today.getFullYear(), today.getMonth(), 1))
 
       const calendarDays = component['calendarDays']()
       const todayDay = calendarDays.find(day => day.isToday)
@@ -398,7 +425,7 @@ describe('UiCalendar', () => {
 
     it('should mark selected date correctly', () => {
       const selectedDate = new Date(2024, 0, 15)
-      component['value'].set(selectedDate)
+      fixture.componentRef.setInput('value', selectedDate)
 
       const calendarDays = component['calendarDays']()
       const selectedDay = calendarDays.find(day => day.isSelected)
@@ -413,7 +440,7 @@ describe('UiCalendar', () => {
   describe('Focus Management', () => {
     it('should reset navigation to current value on reset', () => {
       const testDate = new Date(2024, 5, 15)
-      component['value'].set(testDate)
+      fixture.componentRef.setInput('value', testDate)
 
       component['previousMonth']()
       component.resetNavigation()

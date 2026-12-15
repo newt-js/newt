@@ -7,7 +7,8 @@ import { effect }                     from '@angular/core'
 import { forwardRef }                 from '@angular/core'
 import { inject }                     from '@angular/core'
 import { input }                      from '@angular/core'
-import { model }                      from '@angular/core'
+import { linkedSignal }               from '@angular/core'
+import { output }                     from '@angular/core'
 import type { ControlValueAccessor }  from '@angular/forms'
 import { NG_VALUE_ACCESSOR }          from '@angular/forms'
 import { mergeClasses }               from '@newt-js/ui/core'
@@ -49,7 +50,11 @@ export class UiTextarea implements ControlValueAccessor {
   private onChangeFn: OnChangeType = noopFn
 
   readonly class = input<ClassValue>('')
-  readonly value = model<string>('')
+  readonly value = input<string>('')
+  readonly valueChange = output<string>()
+
+  /** Follows `value`; a form writes here, so its writes emit nothing. */
+  protected readonly current = linkedSignal(() => this.value())
 
   protected readonly classes = computed(() =>
     mergeClasses(textareaVariants(), this.parentGroup ? inputGroupTextAreaVariants() : '', this.class()),
@@ -57,7 +62,7 @@ export class UiTextarea implements ControlValueAccessor {
 
   constructor() {
     effect(() => {
-      const value = this.value()
+      const value = this.current()
       if (value !== undefined && value !== null) {
         this.elementRef.nativeElement.value = value
       }
@@ -70,8 +75,10 @@ export class UiTextarea implements ControlValueAccessor {
 
   protected updateValue(target: EventTarget | null): void {
     const el = target as HTMLTextAreaElement | null
-    this.value.set(el?.value ?? '')
-    this.onChangeFn(this.value())
+    const value = el?.value ?? ''
+    this.current.set(value)
+    this.valueChange.emit(value)
+    this.onChangeFn(value)
   }
 
   protected onBlur(): void {
@@ -91,6 +98,6 @@ export class UiTextarea implements ControlValueAccessor {
   }
 
   writeValue(value?: string): void {
-    this.value.set(value ?? '')
+    this.current.set(value ?? '')
   }
 }

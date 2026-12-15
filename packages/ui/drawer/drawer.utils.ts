@@ -1,4 +1,4 @@
-import type { UiDrawerPlacement } from './drawer.variants'
+import type { UiDrawerSide } from './drawer.variants'
 
 /** Pointer speed (px/ms) past which a flick dismisses the drawer regardless of distance. */
 export const DRAWER_VELOCITY_THRESHOLD = 0.4
@@ -11,13 +11,13 @@ export const DRAWER_DURATION = 450
 
 export type UiDrawerSnapPoint = number | string
 
-export function isVerticalPlacement(placement: UiDrawerPlacement): boolean {
-  return placement === 'top' || placement === 'bottom'
+export function isVerticalSide(side: UiDrawerSide): boolean {
+  return side === 'top' || side === 'bottom'
 }
 
 /** Sign of the drag that closes the drawer: +1 on Y for a bottom drawer, -1 on X for a left one. */
-export function closingDirection(placement: UiDrawerPlacement): 1 | -1 {
-  return placement === 'bottom' || placement === 'right' ? 1 : -1
+export function closingDirection(side: UiDrawerSide): 1 | -1 {
+  return side === 'bottom' || side === 'right' ? 1 : -1
 }
 
 /**
@@ -80,10 +80,10 @@ export function rubberband(distance: number, dimension: number): number {
 export function isScrollableAway(
   target: EventTarget | null,
   panel: HTMLElement,
-  placement: UiDrawerPlacement,
+  side: UiDrawerSide,
   delta: number,
 ): boolean {
-  const vertical = isVerticalPlacement(placement)
+  const vertical = isVerticalSide(side)
   let node = target instanceof HTMLElement ? target : null
 
   while (node && node !== panel) {

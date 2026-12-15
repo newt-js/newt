@@ -176,12 +176,12 @@ describe('UiSheetRef', () => {
   })
 
   describe('[mask]', () => {
-    it('should not close on backdrop click when maskClosable is false', async () => {
+    it('should not close on backdrop click when closeOnOutsideClick is false', async () => {
       if (!isPlatformBrowser(platformId)) {
         return
       }
 
-      const ref = sheetService.create({ title: 'Masked', content: 'x', maskClosable: false })
+      const ref = sheetService.create({ title: 'Masked', content: 'x', closeOnOutsideClick: false })
       await new Promise(resolve => setTimeout(resolve, 50))
 
       const backdrop = document.querySelector('.cdk-overlay-backdrop') as HTMLElement

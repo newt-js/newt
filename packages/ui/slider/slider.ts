@@ -257,7 +257,7 @@ export class UiSlider implements ControlValueAccessor, AfterViewInit {
   readonly orientation = input<'horizontal' | 'vertical'>('horizontal')
   readonly class = input<ClassValue>('')
 
-  readonly slideIndexChange = output<number[]>()
+  readonly valueChange = output<number[]>()
 
   readonly thumbRefs = viewChildren(UiSliderThumb)
   readonly trackRef = viewChild.required(UiSliderTrack)
@@ -434,7 +434,7 @@ export class UiSlider implements ControlValueAccessor, AfterViewInit {
 
     if (newValue !== currentValue) {
       currentValues[thumbIndex] = newValue
-      this.slideIndexChange.emit(currentValues)
+      this.valueChange.emit(currentValues)
       this.lastEmittedValue.set(currentValues)
       this.values.set(currentValues)
       this.onChange(currentValues)
@@ -458,7 +458,7 @@ export class UiSlider implements ControlValueAccessor, AfterViewInit {
     currentValues[thumbIndex] = value
 
     if (currentValues.toString() !== this.lastEmittedValue().toString()) {
-      this.slideIndexChange.emit(currentValues)
+      this.valueChange.emit(currentValues)
       this.lastEmittedValue.set(currentValues)
       this.values.set(currentValues)
       this.onChange(currentValues)

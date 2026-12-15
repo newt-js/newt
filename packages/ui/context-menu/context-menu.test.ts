@@ -12,10 +12,9 @@ import { UiContextMenuService }    from './context-menu.service'
   imports: [UiContextMenuImports],
   template: `
     <div
-      ui-context-menu
-      [contextMenuTriggerFor]="menu"
+      [uiContextMenu]="menu"
       [disabled]="disabled()"
-      (visibleChange)="visible.set($event)"
+      (openChange)="open.set($event)"
       data-testid="trigger"
     >
       Right click here
@@ -30,7 +29,7 @@ import { UiContextMenuService }    from './context-menu.service'
 })
 class TestComponent {
   readonly disabled = signal(false)
-  readonly visible = signal<boolean | undefined>(undefined)
+  readonly open = signal<boolean | undefined>(undefined)
 }
 
 function rightClick(element: HTMLElement, x = 40, y = 60) {
@@ -111,14 +110,14 @@ describe('UiContextMenu', () => {
       expect(trigger.getAttribute('data-state')).toBe('open')
     })
 
-    it('emits visibleChange when the menu opens and closes', () => {
+    it('emits openChange when the menu opens and closes', () => {
       rightClick(trigger)
       fixture.detectChanges()
-      expect(fixture.componentInstance.visible()).toBe(true)
+      expect(fixture.componentInstance.open()).toBe(true)
 
       contextMenu.close()
       fixture.detectChanges()
-      expect(fixture.componentInstance.visible()).toBe(false)
+      expect(fixture.componentInstance.open()).toBe(false)
     })
   })
 

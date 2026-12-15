@@ -18,9 +18,9 @@ import { UiTooltipImports }        from './tooltip.imports'
     <div #clickTooltip uiTooltip="Test Click" trigger="click" #clickDir="uiTooltip"></div>
 
     <div #topTooltip uiTooltip="Test Click" #topDir="uiTooltip"></div>
-    <div #bottomTooltip uiTooltip="Test Click" position="bottom" #bottomDir="uiTooltip"></div>
-    <div #leftTooltip uiTooltip="Test Click" position="left" #leftDir="uiTooltip"></div>
-    <div #rightTooltip uiTooltip="Test Click" position="right" #rightDir="uiTooltip"></div>
+    <div #bottomTooltip uiTooltip="Test Click" side="bottom" #bottomDir="uiTooltip"></div>
+    <div #leftTooltip uiTooltip="Test Click" side="left" #leftDir="uiTooltip"></div>
+    <div #rightTooltip uiTooltip="Test Click" side="right" #rightDir="uiTooltip"></div>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
@@ -111,7 +111,7 @@ describe('UiTooltip', () => {
     }))
   })
 
-  describe('position', () => {
+  describe('side', () => {
     it('should show the tooltip on top', fakeAsync(() => {
       const triggerElement = component.topTooltip().nativeElement
 
@@ -158,22 +158,21 @@ describe('UiTooltip', () => {
   })
 
   describe('events', () => {
-    it('should emit show and hide events', fakeAsync(() => {
+    it('should emit openChange on open and on close', fakeAsync(() => {
       const triggerElement = component.hoverTooltip().nativeElement
       const tooltipDirective = component.hoverTooltipDirective()
 
-      const spyOnShow = jest.spyOn(tooltipDirective.show, 'emit')
-      const spyOnHide = jest.spyOn(tooltipDirective.hide, 'emit')
+      const spyOnOpenChange = jest.spyOn(tooltipDirective.openChange, 'emit')
 
       triggerElement.dispatchEvent(new MouseEvent('mouseenter'))
       waitingForTooltipToggling()
 
-      expect(spyOnShow).toHaveBeenCalled()
+      expect(spyOnOpenChange).toHaveBeenLastCalledWith(true)
 
       triggerElement.dispatchEvent(new MouseEvent('mouseleave'))
       waitingForTooltipToggling()
 
-      expect(spyOnHide).toHaveBeenCalled()
+      expect(spyOnOpenChange).toHaveBeenLastCalledWith(false)
     }))
   })
 })

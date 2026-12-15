@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import { inputBinding }            from '@angular/core'
 import { outputBinding }           from '@angular/core'
+import { reflectComponentType }    from '@angular/core'
 import { signal }                  from '@angular/core'
 import { TestBed }                 from '@angular/core/testing'
 import { FormControl }             from '@angular/forms'
@@ -257,7 +258,43 @@ describe('UiToggle', () => {
       expect(onChangeMock).toHaveBeenCalledWith(true)
     })
 
-    it('marks form control as touched when toggle is clicked', async () => {
+    it('emits nothing on a form write, and valueChange once on a click', async () => {
+      const onChangeMock = jest.fn()
+      const r = await render(UiToggle, {
+        bindings: [inputBinding('ariaLabel', signal('Bold')), outputBinding('valueChange', onChangeMock)],
+      })
+
+      r.fixture.componentInstance.writeValue(true)
+      r.fixture.detectChanges()
+      expect(onChangeMock).not.toHaveBeenCalled()
+
+      await userEvent.click(screen.getByRole('button'))
+      expect(onChangeMock.mock.calls).toEqual([[false]])
+    })
+
+    it('keeps a form disable through a change of the disabled input, and emits nothing for it', async () => {
+      const disabled = signal(true)
+      const onChangeMock = jest.fn()
+      const r = await render(UiToggle, {
+        bindings: [
+          inputBinding('ariaLabel', signal('Bold')),
+          inputBinding('disabled', disabled),
+          outputBinding('valueChange', onChangeMock),
+        ],
+      })
+
+      r.fixture.componentInstance.setDisabledState(true)
+      disabled.set(false)
+      r.fixture.detectChanges()
+
+      const button = screen.getByRole('button')
+      expect(button).toBeDisabled()
+      await userEvent.click(button)
+      expect(onChangeMock).not.toHaveBeenCalled()
+      expect(reflectComponentType(UiToggle)?.outputs.map(output => output.propName)).not.toContain('disabledChange')
+    })
+
+    it('marks the form control as touched when the toggle loses focus, not when it is clicked', async () => {
       await TestBed.configureTestingModule({
         imports: [ToggleFormHostComponent, ReactiveFormsModule],
       }).compileComponents()
@@ -267,7 +304,9 @@ describe('UiToggle', () => {
 
       const button = screen.getByRole('button')
       await userEvent.click(button)
+      expect(fixture.componentInstance.control.touched).toBe(false)
 
+      await userEvent.tab()
       expect(fixture.componentInstance.control.touched).toBe(true)
     })
   })

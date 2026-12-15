@@ -24,7 +24,7 @@ import type { UiPopoverAlign }           from './popover'
 import { UiPopoverContent }              from './popover'
 import { UiPopoverDescription }          from './popover'
 import { UiPopoverHeader }               from './popover'
-import type { UiPopoverPlacement }       from './popover'
+import type { UiPopoverSide }            from './popover'
 import { UiPopoverTitle }                from './popover'
 
 function queryContent(): HTMLElement | null {
@@ -40,10 +40,9 @@ function queryPopover(): HTMLElement | null {
   template: `
     <button
       type="button"
-      uiPopover
-      [content]="popoverContent"
+      [uiPopover]="popoverContent"
       [trigger]="trigger"
-      [placement]="placement"
+      [side]="side"
       [align]="align"
       [sideOffset]="sideOffset"
       [alignOffset]="alignOffset"
@@ -62,7 +61,7 @@ function queryPopover(): HTMLElement | null {
 class TestComponent {
   readonly popoverContent = viewChild.required<TemplateRef<unknown>>('popoverContent')
   trigger: 'click' | 'hover' | null = 'click'
-  placement: UiPopoverPlacement = 'bottom'
+  side: UiPopoverSide = 'bottom'
   align: UiPopoverAlign = 'center'
   sideOffset = 4
   alignOffset = 0
@@ -160,8 +159,8 @@ describe('UiPopoverContent', () => {
     expect(queryContent()).toBeFalsy()
   }))
 
-  it('should apply correct placement class', () => {
-    component.placement = 'top'
+  it('should apply correct side class', () => {
+    component.side = 'top'
     fixture.detectChanges()
 
     buttonElement.nativeElement.click()
@@ -171,11 +170,11 @@ describe('UiPopoverContent', () => {
     expect(overlay).toBeTruthy()
   })
 
-  it('should support all placement options', fakeAsync(() => {
-    const placements: UiPopoverPlacement[] = ['top', 'bottom', 'left', 'right', 'inline-start', 'inline-end']
+  it('should support all side options', fakeAsync(() => {
+    const sides: UiPopoverSide[] = ['top', 'bottom', 'left', 'right', 'inline-start', 'inline-end']
 
-    placements.forEach(placement => {
-      component.placement = placement
+    sides.forEach(side => {
+      component.side = side
       fixture.detectChanges()
 
       buttonElement.nativeElement.click()
@@ -184,7 +183,7 @@ describe('UiPopoverContent', () => {
       const overlay = document.querySelector('.cdk-overlay-pane')
       expect(overlay).toBeTruthy()
 
-      // Let the exit animation finish before the next placement.
+      // Let the exit animation finish before the next side.
       buttonElement.nativeElement.click()
       fixture.detectChanges()
       tick(UI_POPOVER_ANIMATION_DURATION)
@@ -221,12 +220,12 @@ describe('UiPopoverContent', () => {
     expect(positions[0]).toHaveProperty('overlayY')
   })
 
-  it('should have correct fallback positions for each placement', () => {
+  it('should have correct fallback positions for each side', () => {
     const directive = buttonElement.injector.get(UiPopover)
-    const placements: UiPopoverPlacement[] = ['top', 'bottom', 'left', 'right']
+    const sides: UiPopoverSide[] = ['top', 'bottom', 'left', 'right']
 
-    placements.forEach(placement => {
-      component.placement = placement
+    sides.forEach(side => {
+      component.side = side
       fixture.detectChanges()
 
       const positions = (directive as any).getPositions()
@@ -235,22 +234,22 @@ describe('UiPopoverContent', () => {
 
       const [primaryPosition] = positions
 
-      if (placement === 'bottom') {
+      if (side === 'bottom') {
         expect(primaryPosition.originY).toBe('bottom')
         expect(primaryPosition.overlayY).toBe('top')
         expect(positions[1].originY).toBe('top')
         expect(positions[1].overlayY).toBe('bottom')
-      } else if (placement === 'top') {
+      } else if (side === 'top') {
         expect(primaryPosition.originY).toBe('top')
         expect(primaryPosition.overlayY).toBe('bottom')
         expect(positions[1].originY).toBe('bottom')
         expect(positions[1].overlayY).toBe('top')
-      } else if (placement === 'left') {
+      } else if (side === 'left') {
         expect(primaryPosition.originX).toBe('start')
         expect(primaryPosition.overlayX).toBe('end')
         expect(positions[1].originX).toBe('end')
         expect(positions[1].overlayX).toBe('start')
-      } else if (placement === 'right') {
+      } else if (side === 'right') {
         expect(primaryPosition.originX).toBe('end')
         expect(primaryPosition.overlayX).toBe('start')
         expect(positions[1].originX).toBe('start')
@@ -259,16 +258,16 @@ describe('UiPopoverContent', () => {
     })
   })
 
-  it('should map inline placements onto the logical start/end axis', () => {
+  it('should map inline sides onto the logical start/end axis', () => {
     const directive = buttonElement.injector.get(UiPopover)
 
-    component.placement = 'inline-start'
+    component.side = 'inline-start'
     fixture.detectChanges()
     const [inlineStart] = (directive as any).getPositions()
     expect(inlineStart.originX).toBe('start')
     expect(inlineStart.overlayX).toBe('end')
 
-    component.placement = 'inline-end'
+    component.side = 'inline-end'
     fixture.detectChanges()
     const [inlineEnd] = (directive as any).getPositions()
     expect(inlineEnd.originX).toBe('end')
@@ -293,7 +292,7 @@ describe('UiPopoverContent', () => {
       offsetY: 12,
     })
 
-    component.placement = 'top'
+    component.side = 'top'
     component.align = 'end'
     fixture.detectChanges()
 
@@ -306,7 +305,7 @@ describe('UiPopoverContent', () => {
       offsetY: -12,
     })
 
-    component.placement = 'right'
+    component.side = 'right'
     component.align = 'start'
     fixture.detectChanges()
 
@@ -371,10 +370,10 @@ describe('UiPopoverContent', () => {
     expect(queryPopover()).toBeFalsy()
   }))
 
-  it('should emit visibleChange(false) immediately, before the content is detached', fakeAsync(() => {
+  it('should emit openChange(false) immediately, before the content is detached', fakeAsync(() => {
     const directive = buttonElement.injector.get(UiPopover)
     const emitted: boolean[] = []
-    directive.visibleChange.subscribe(value => emitted.push(value))
+    directive.openChange.subscribe(value => emitted.push(value))
 
     buttonElement.nativeElement.click()
     fixture.detectChanges()
@@ -585,7 +584,7 @@ describe('Popover composition parts', () => {
 @Component({
   imports: [UiPopover, UiPopoverContent],
   template: `
-    <button type="button" uiPopover [content]="popoverContent" trigger="hover">Hover me</button>
+    <button type="button" [uiPopover]="popoverContent" trigger="hover">Hover me</button>
 
     <ng-template #popoverContent>
       <ui-popover-content>
@@ -638,7 +637,7 @@ describe('UiPopover direction', () => {
   let direction: 'ltr' | 'rtl'
   let fixture: ComponentFixture<TestComponent>
 
-  function setup(initial: 'ltr' | 'rtl', placement: UiPopoverPlacement = 'bottom') {
+  function setup(initial: 'ltr' | 'rtl', side: UiPopoverSide = 'bottom') {
     direction = initial
     TestBed.configureTestingModule({
       imports: [OverlayModule, TestComponent],
@@ -656,7 +655,7 @@ describe('UiPopover direction', () => {
       ],
     })
     fixture = TestBed.createComponent(TestComponent)
-    fixture.componentInstance.placement = placement
+    fixture.componentInstance.side = side
     fixture.detectChanges()
   }
 
@@ -721,7 +720,7 @@ describe('UiPopover direction', () => {
   imports: [UiPopover, UiPopoverContent],
   template: `
     <div #anchor id="anchor">Anchor</div>
-    <button type="button" uiPopover [content]="popoverContent" [origin]="anchorRef">Trigger</button>
+    <button type="button" [uiPopover]="popoverContent" [origin]="anchorRef">Trigger</button>
     <ng-template #popoverContent>
       <ui-popover-content><div id="test-content">Test content</div></ui-popover-content>
     </ng-template>
@@ -761,7 +760,7 @@ describe('UiPopover with origin', () => {
 @Component({
   imports: [UiPopover, UiPopoverContent],
   template: `
-    <button type="button" uiPopover hasPopup="menu" [content]="popoverContent">Trigger</button>
+    <button type="button" [uiPopover]="popoverContent" hasPopup="menu">Trigger</button>
     <ng-template #popoverContent>
       <ui-popover-content><div role="menu">Items</div></ui-popover-content>
     </ng-template>

@@ -32,7 +32,7 @@ const SEARCH_DEBOUNCE_MS = 150
     NgIcon,
   ],
   template: `
-    <ui-command (commandSelected)="onSelect($event)" (commandChange)="onChange($event)">
+    <ui-command (selected)="onSelect($event)">
       <ui-command-input placeholder="Test placeholder" />
       <ui-command-list>
         <ui-command-option-group label="Test Group">
@@ -50,14 +50,9 @@ const SEARCH_DEBOUNCE_MS = 150
 })
 class TestHostComponent {
   selectedOption: any = null
-  changedOption: any = null
 
   onSelect(option: any) {
     this.selectedOption = option
-  }
-
-  onChange(option: any) {
-    this.changedOption = option
   }
 }
 
@@ -169,7 +164,7 @@ describe('UiCommand', () => {
     expect(filteredOptions.length).toBe(0)
   })
 
-  it('should emit commandSelected when option is clicked', () => {
+  it('should emit selected when option is clicked', () => {
     jest.useFakeTimers()
     const optionElements = fixture.nativeElement.querySelectorAll('ui-command-option')
     const [firstOption] = optionElements
@@ -184,21 +179,6 @@ describe('UiCommand', () => {
     expect(hostComponent.selectedOption?.value).toBe('test')
   })
 
-  it('should emit commandChange when option is clicked', () => {
-    jest.useFakeTimers()
-    const optionElements = fixture.nativeElement.querySelectorAll('ui-command-option')
-    const [firstOption] = optionElements
-    const firstOptionDiv = firstOption.querySelector('div')
-
-    firstOptionDiv.click()
-    jest.advanceTimersByTime(0)
-    fixture.detectChanges()
-
-    expect(hostComponent.changedOption).toBeTruthy()
-    expect(hostComponent.changedOption?.label).toBe('Test Option')
-    expect(hostComponent.changedOption?.value).toBe('test')
-  })
-
   it('should not emit events for disabled options', () => {
     const optionElements = fixture.nativeElement.querySelectorAll('ui-command-option')
     const [, disabledOption] = optionElements
@@ -207,7 +187,6 @@ describe('UiCommand', () => {
     fixture.detectChanges()
 
     expect(hostComponent.selectedOption).toBeNull()
-    expect(hostComponent.changedOption).toBeNull()
   })
 
   it('should handle keyboard navigation', () => {

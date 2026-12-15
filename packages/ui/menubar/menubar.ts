@@ -21,7 +21,7 @@ import { menubarVariants }         from './menubar.variants'
 export interface UiMenubarItem {
   readonly element: HTMLElement
   readonly disabled: Signal<boolean>
-  open(initialFocus?: 'first' | 'last'): void
+  openMenu(initialFocus?: 'first' | 'last'): void
 }
 
 const MENU_SELECTOR = '[role="menu"]'
@@ -126,7 +126,7 @@ export class UiMenubar {
     item.element.focus()
     this.setActive(item.element)
     if (openMenu) {
-      item.open('first')
+      item.openMenu('first')
     }
   }
 

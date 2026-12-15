@@ -372,7 +372,7 @@ describe('UiSlider (multiple: three thumbs)', () => {
   })
 })
 
-describe('UiSlider (slideIndexChange output)', () => {
+describe('UiSlider (valueChange output)', () => {
   let fixture: ComponentFixture<TestSliderOutputHostComponent>
   let component: TestSliderOutputHostComponent
 
@@ -380,7 +380,7 @@ describe('UiSlider (slideIndexChange output)', () => {
     selector: 'test-slider-output-host',
     imports: [UiSlider],
     template: `
-      <ui-slider [min]="0" [max]="100" [step]="10" [value]="[40]" (slideIndexChange)="onSlide($event)" />
+      <ui-slider [min]="0" [max]="100" [step]="10" [value]="[40]" (valueChange)="onSlide($event)" />
     `,
     changeDetection: ChangeDetectionStrategy.Eager,
   })
@@ -409,7 +409,7 @@ describe('UiSlider (slideIndexChange output)', () => {
     fixture.detectChanges()
   })
 
-  it('emits number[] from slideIndexChange on arrow key press', () => {
+  it('emits number[] from valueChange on arrow key press', () => {
     const thumbHost = fixture.debugElement.query(By.directive(UiSliderThumb)).nativeElement as HTMLElement
 
     thumbHost.focus()

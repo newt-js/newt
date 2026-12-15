@@ -45,7 +45,7 @@ import { timer }                                  from 'rxjs'
 import type { UiTooltipSide }                     from './tooltip-positions'
 import { getTooltipPosition }                     from './tooltip-positions'
 import { resolveTooltipSide }                     from './tooltip-positions'
-import type { UiTooltipPosition }                 from './tooltip.variants'
+import type { UiTooltipPhysicalSide }             from './tooltip.variants'
 import { tooltipPositionVariants }                from './tooltip.variants'
 import { tooltipVariants }                        from './tooltip.variants'
 
@@ -97,15 +97,14 @@ export class UiTooltip implements OnInit, OnDestroy {
   private overlayRef?: OverlayRef
   private positionStrategy?: FlexibleConnectedPositionStrategy
 
-  readonly hideDelay = input(100, { transform: numberAttribute })
-  readonly position = input<UiTooltipSide>('top')
-  readonly positionOffset = input(4)
-  readonly showDelay = input(150, { transform: numberAttribute })
-  readonly trigger = input<UiTooltipTriggers>('hover')
   readonly uiTooltip = input<UiTooltipType>(null)
+  readonly side = input<UiTooltipSide>('top')
+  readonly sideOffset = input(4, { transform: numberAttribute })
+  readonly openDelay = input(150, { transform: numberAttribute })
+  readonly closeDelay = input(100, { transform: numberAttribute })
+  readonly trigger = input<UiTooltipTriggers>('hover')
 
-  readonly hide = output<void>()
-  readonly show = output<void>()
+  readonly openChange = output<boolean>()
 
   private readonly tooltipText = computed<string | TemplateRef<void>>(() => {
     let tooltipText = this.uiTooltip()
@@ -173,7 +172,7 @@ export class UiTooltip implements OnInit, OnDestroy {
   }
 
   private getPosition() {
-    return getTooltipPosition(this.position(), this.positionOffset(), this.direction() === 'rtl')
+    return getTooltipPosition(this.side(), this.sideOffset(), this.direction() === 'rtl')
   }
 
   private initTriggers() {
@@ -191,7 +190,7 @@ export class UiTooltip implements OnInit, OnDestroy {
       ...this.listenersRefs,
       this.renderer.listen(this.elementRef.nativeElement, 'click', () => {
         const shouldShowTooltip = !this.overlayRef?.hasAttached()
-        const delay = shouldShowTooltip ? this.showDelay() : this.hideDelay()
+        const delay = shouldShowTooltip ? this.openDelay() : this.closeDelay()
         this.delay(shouldShowTooltip, delay)
       }),
     ]
@@ -204,10 +203,10 @@ export class UiTooltip implements OnInit, OnDestroy {
 
     this.listenersRefs = [
       ...this.listenersRefs,
-      this.renderer.listen(this.elementRef.nativeElement, 'mouseenter', () => this.delay(true, this.showDelay())),
-      this.renderer.listen(this.elementRef.nativeElement, 'mouseleave', () => this.delay(false, this.hideDelay())),
-      this.renderer.listen(this.elementRef.nativeElement, 'focus', () => this.delay(true, this.showDelay())),
-      this.renderer.listen(this.elementRef.nativeElement, 'blur', () => this.delay(false, this.hideDelay())),
+      this.renderer.listen(this.elementRef.nativeElement, 'mouseenter', () => this.delay(true, this.openDelay())),
+      this.renderer.listen(this.elementRef.nativeElement, 'mouseleave', () => this.delay(false, this.closeDelay())),
+      this.renderer.listen(this.elementRef.nativeElement, 'focus', () => this.delay(true, this.openDelay())),
+      this.renderer.listen(this.elementRef.nativeElement, 'blur', () => this.delay(false, this.closeDelay())),
     ]
   }
 
@@ -275,7 +274,7 @@ export class UiTooltip implements OnInit, OnDestroy {
     this.componentRef?.instance.state.set('open')
     this.componentRef?.instance.setProps(
       this.tooltipText(),
-      resolveTooltipSide(this.position(), this.direction() === 'rtl'),
+      resolveTooltipSide(this.side(), this.direction() === 'rtl'),
     )
     runInInjectionContext(this.injector, () => {
       this.ariaEffectRef = effect(() => {
@@ -287,7 +286,7 @@ export class UiTooltip implements OnInit, OnDestroy {
         }
       })
     })
-    this.show.emit()
+    this.openChange.emit(true)
   }
 
   private close() {
@@ -302,7 +301,7 @@ export class UiTooltip implements OnInit, OnDestroy {
 
     this.renderer.removeAttribute(this.elementRef.nativeElement, 'aria-describedby')
     this.componentRef.instance.state.set('closed')
-    this.hide.emit()
+    this.openChange.emit(false)
 
     // Detach only once the exit animation has played out.
     this.detachTimeoutId = setTimeout(() => {
@@ -329,7 +328,7 @@ export class UiTooltip implements OnInit, OnDestroy {
   host: {
     '[class]': 'classes()',
     '[attr.id]': 'tooltipId()',
-    '[attr.data-side]': 'position()',
+    '[attr.data-side]': 'side()',
     '[attr.data-state]': 'state()',
     'data-slot': 'tooltip-content',
     role: 'tooltip',
@@ -338,20 +337,20 @@ export class UiTooltip implements OnInit, OnDestroy {
 })
 export class UiTooltipContent {
   protected readonly arrowClasses = computed(() =>
-    mergeClasses(tooltipPositionVariants({ position: this.position() })),
+    mergeClasses(tooltipPositionVariants({ side: this.side() })),
   )
 
   protected readonly classes = computed(() => mergeClasses(tooltipVariants()))
-  protected readonly position = signal<UiTooltipPosition>('top')
+  protected readonly side = signal<UiTooltipPhysicalSide>('top')
   readonly state = signal<'closed' | 'open'>('closed')
   readonly uniqueId = viewChild<UiId>('z')
   protected readonly tooltipText = signal<UiTooltipType>(null)
   protected readonly tooltipId = computed(() => this.uniqueId()?.id() ?? 'tooltip')
 
-  setProps(tooltipText: UiTooltipType, position: UiTooltipPosition) {
+  setProps(tooltipText: UiTooltipType, side: UiTooltipPhysicalSide) {
     if (tooltipText) {
       this.tooltipText.set(tooltipText)
     }
-    this.position.set(position)
+    this.side.set(side)
   }
 }

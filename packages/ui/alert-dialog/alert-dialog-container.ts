@@ -38,7 +38,7 @@ export class UiAlertDialogOptions<T> {
   description?: string
   /** Animation duration (ms) used when opening and closing. Defaults to 100 (matches CSS transition). */
   duration?: number
-  maskClosable?: boolean
+  closeOnOutsideClick?: boolean
   /** Media above the title, such as an icon. On `default` size the header puts it beside the title from `sm` up. */
   media?: TemplateRef<void>
   /** Extra classes applied to the media slot wrapper (e.g. tinted backgrounds for destructive). */
@@ -79,8 +79,8 @@ export class UiAlertDialogOptions<T> {
       [width]="config.width"
       [duration]="duration()"
       [state]="state()"
-      [labelledBy]="titleId()"
-      [describedBy]="descriptionId()"
+      [ariaLabelledBy]="titleId()"
+      [ariaDescribedBy]="descriptionId()"
       [class]="config.customClasses"
     >
       @if (config.media || config.title || config.description) {

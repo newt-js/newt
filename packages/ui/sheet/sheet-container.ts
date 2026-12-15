@@ -49,7 +49,7 @@ export class UiSheetOptions<T, U> {
   duration?: number
   height?: string
   hideFooter?: boolean
-  maskClosable?: boolean
+  closeOnOutsideClick?: boolean
   okDestructive?: boolean
   okDisabled?: boolean
   okIcon?: string
@@ -90,8 +90,8 @@ export class UiSheetOptions<T, U> {
       [closable]="config.closable ?? true"
       [duration]="duration()"
       [state]="state()"
-      [labelledBy]="titleId()"
-      [describedBy]="descriptionId()"
+      [ariaLabelledBy]="titleId()"
+      [ariaDescribedBy]="descriptionId()"
       [class]="config.customClasses"
       (closeRequested)="cancelTriggered.emit()"
     >

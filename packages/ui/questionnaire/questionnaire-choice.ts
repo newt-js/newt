@@ -36,7 +36,7 @@ import { questionnaireChoiceVariants }               from './questionnaire.varia
         [name]="item.name()"
         [value]="value()"
         [attr.checked]="checked() ? '' : null"
-        [disabled]="disabledState()"
+        [disabled]="isDisabled()"
         [attr.aria-keyshortcuts]="shortcut()"
         [attr.aria-describedby]="item.ariaDescribedBy()"
         [class]="controlClasses"
@@ -64,7 +64,7 @@ import { questionnaireChoiceVariants }               from './questionnaire.varia
   viewProviders: [provideIcons({ lucideCheck })],
   host: {
     'data-slot': 'questionnaire-choice',
-    '[attr.data-disabled]': 'disabledState() ? "" : null',
+    '[attr.data-disabled]': 'isDisabled() ? "" : null',
     '[attr.data-invalid]': 'item.isInvalid() ? "" : null',
     '[class]': 'classes()',
   },
@@ -79,7 +79,7 @@ export class UiQuestionnaireChoice implements UiQuestionnaireChoiceRef {
   readonly disabled = input(false, { transform: booleanAttribute })
   readonly class = input<ClassValue>('')
 
-  readonly disabledState = computed(() => this.disabled() || this.item.isDisabled())
+  readonly isDisabled = computed(() => this.disabled() || this.item.isDisabled())
   protected readonly shortcut = computed(() => this.item.shortcutFor(this))
   protected readonly classes = computed(() => mergeClasses(questionnaireChoiceVariants(), this.class()))
   protected readonly controlClasses = questionnaireChoiceControlVariants()

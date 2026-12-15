@@ -38,13 +38,14 @@ class TestHostWithNgModelComponent {
   imports: [UiTextarea, ReactiveFormsModule],
   template: `
     <form [formGroup]="form">
-      <textarea ui-textarea formControlName="bio"></textarea>
+      <textarea ui-textarea formControlName="bio" (valueChange)="changes.push($event)"></textarea>
     </form>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class TestHostWithReactiveFormComponent {
   readonly form = new FormGroup({ bio: new FormControl('typed') })
+  readonly changes: string[] = []
 }
 
 @Component({
@@ -90,11 +91,11 @@ describe('UiTextarea', () => {
     expect(textarea.getAttribute('data-slot')).toBe('textarea')
   })
 
-  it('reflects what the user types back into the value model', () => {
+  it('reflects what the user types back into its value', () => {
     type(textarea, 'hello')
 
     const component = fixture.debugElement.query(By.directive(UiTextarea)).componentInstance
-    expect(component.value()).toBe('hello')
+    expect(component['current']()).toBe('hello')
   })
 
   it('disables the underlying textarea', () => {
@@ -141,6 +142,20 @@ describe('UiTextarea', () => {
 
       type(element, 'from the user')
       expect(host.componentInstance.form.controls.bio.value).toBe('from the user')
+    })
+
+    it('emits nothing on a form write, and valueChange once on input', async () => {
+      const host = TestBed.createComponent(TestHostWithReactiveFormComponent)
+      host.detectChanges()
+      await host.whenStable()
+
+      host.componentInstance.form.controls.bio.setValue('from the form')
+      host.detectChanges()
+      expect(host.componentInstance.changes).toEqual([])
+
+      const element: HTMLTextAreaElement = host.debugElement.query(By.directive(UiTextarea)).nativeElement
+      type(element, 'from the user')
+      expect(host.componentInstance.changes).toEqual(['from the user'])
     })
 
     it('disables the element when the control is disabled', async () => {

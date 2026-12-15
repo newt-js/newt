@@ -89,7 +89,7 @@ export class UiDropdownMenuSubContent {
  * arrow and `Escape` close it and give the focus back to the row.
  */
 @Component({
-  selector: 'ui-dropdown-menu-sub-trigger, [ui-dropdown-menu-sub-trigger]',
+  selector: 'ui-dropdown-menu-sub-trigger, [uiDropdownMenuSubTrigger]',
   imports: [NgIcon],
   template: `
     <ng-content />
@@ -135,7 +135,7 @@ export class UiDropdownMenuSubTrigger implements OnDestroy {
   // The parent menu's generation at opening: another menu taking its place closes this one too.
   private openedIn = 0
 
-  readonly subMenu = input.required<UiDropdownMenuSubContent | TemplateRef<unknown>>()
+  readonly uiDropdownMenuSubTrigger = input.required<UiDropdownMenuSubContent | TemplateRef<unknown>>()
   readonly disabled = input(false, { transform: booleanAttribute })
   readonly inset = input(false, { transform: booleanAttribute })
   readonly class = input<ClassValue>('')
@@ -289,12 +289,12 @@ export class UiDropdownMenuSubTrigger implements OnDestroy {
   }
 
   private resolveTemplate(): TemplateRef<unknown> | undefined {
-    const menu = this.subMenu()
+    const menu = this.uiDropdownMenuSubTrigger()
     return menu instanceof UiDropdownMenuSubContent ? menu.contentTemplate() : menu
   }
 
   private resolveViewContainerRef(): ViewContainerRef {
-    const menu = this.subMenu()
+    const menu = this.uiDropdownMenuSubTrigger()
     return menu instanceof UiDropdownMenuSubContent ? menu.viewContainerRef : this.viewContainerRef
   }
 

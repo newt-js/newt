@@ -87,14 +87,14 @@ describe('UiDrawerService behaviour', () => {
     expect(panel()).toBeTruthy()
   })
 
-  it('closes on mask click, and not when maskClosable is false', async () => {
+  it('closes on mask click, and not when closeOnOutsideClick is false', async () => {
     const a = await create({ title: 'A', content: 'x' })
     backdrop()?.click()
     fixture.detectChanges()
     expect(a.isClosing()).toBe(true)
     await new Promise(r => setTimeout(r, CLOSE_DELAY))
 
-    const b = await create({ title: 'B', content: 'x', maskClosable: false })
+    const b = await create({ title: 'B', content: 'x', closeOnOutsideClick: false })
     backdrop()?.click()
     fixture.detectChanges()
     expect(b.isClosing()).toBe(false)

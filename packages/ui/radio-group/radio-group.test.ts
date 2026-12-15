@@ -45,7 +45,7 @@ class TestHostWithNgModelComponent {
   imports: [UiRadioGroup, UiRadio, ReactiveFormsModule],
   template: `
     <form [formGroup]="form">
-      <ui-radio-group formControlName="theme">
+      <ui-radio-group formControlName="theme" (valueChange)="changes.push($event)">
         <button ui-radio value="light">Light</button>
         <button ui-radio value="dark">Dark</button>
       </ui-radio-group>
@@ -55,6 +55,7 @@ class TestHostWithNgModelComponent {
 })
 class TestHostWithReactiveFormComponent {
   readonly form = new FormGroup({ theme: new FormControl('dark') })
+  readonly changes: unknown[] = []
 }
 
 describe('UiRadioGroup', () => {
@@ -183,6 +184,22 @@ describe('UiRadioGroup', () => {
       host.componentInstance.form.controls.theme.disable()
       host.detectChanges()
       expect(items.every(item => item.disabled)).toBe(true)
+    })
+
+    it('emits nothing on a form write, and valueChange once on a click', async () => {
+      const host = TestBed.createComponent(TestHostWithReactiveFormComponent)
+      host.detectChanges()
+      await host.whenStable()
+
+      host.componentInstance.form.controls.theme.setValue('light')
+      host.detectChanges()
+      expect(host.componentInstance.changes).toEqual([])
+
+      const items: HTMLButtonElement[] = host.debugElement
+        .queryAll(By.css('[role="radio"]'))
+        .map(item => item.nativeElement)
+      items[1].click()
+      expect(host.componentInstance.changes).toEqual(['dark'])
     })
   })
 })

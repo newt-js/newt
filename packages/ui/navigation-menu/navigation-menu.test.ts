@@ -12,10 +12,10 @@ import { UiNavigationMenuService } from './navigation-menu.service'
 @Component({
   imports: [UiNavigationMenuImports],
   template: `
-    <ui-navigation-menu [viewport]="viewport" [align]="align" [hoverDelay]="hoverDelay">
+    <ui-navigation-menu [viewport]="viewport" [align]="align" [closeDelay]="closeDelay">
       <ul ui-navigation-menu-list>
         <li ui-navigation-menu-item>
-          <button type="button" ui-navigation-menu-trigger [navigationMenuTriggerFor]="first">First</button>
+          <button type="button" [uiNavigationMenuTrigger]="first">First</button>
 
           <ng-template #first>
             <div ui-navigation-menu-content data-testid="first-content">
@@ -24,7 +24,7 @@ import { UiNavigationMenuService } from './navigation-menu.service'
           </ng-template>
         </li>
         <li ui-navigation-menu-item>
-          <button type="button" ui-navigation-menu-trigger [navigationMenuTriggerFor]="second">Second</button>
+          <button type="button" [uiNavigationMenuTrigger]="second">Second</button>
 
           <ng-template #second>
             <div ui-navigation-menu-content data-testid="second-content">
@@ -45,7 +45,7 @@ import { UiNavigationMenuService } from './navigation-menu.service'
 class TestComponent {
   viewport = true
   align: 'start' | 'center' | 'end' = 'start'
-  hoverDelay = 100
+  closeDelay = 100
 }
 
 describe('UiNavigationMenu', () => {
@@ -102,11 +102,11 @@ describe('UiNavigationMenu', () => {
   })
 
   it('should push its inputs into the scoped service', () => {
-    component.hoverDelay = 250
+    component.closeDelay = 250
     fixture.detectChanges()
 
     expect(service.viewport()).toBe(true)
-    expect(service.hoverDelay()).toBe(250)
+    expect(service.closeDelay()).toBe(250)
     expect(service.rootElement()).toBe(root)
   })
 
@@ -116,7 +116,7 @@ describe('UiNavigationMenu', () => {
     component.viewport = false
     fixture.detectChanges()
 
-    expect(triggers[0]['cdkTrigger'].menuTemplateRef).toBe(triggers[0].navigationMenuTriggerFor())
+    expect(triggers[0]['cdkTrigger'].menuTemplateRef).toBe(triggers[0].uiNavigationMenuTrigger())
   })
 
   it('should give each trigger a sequential index', () => {
@@ -244,7 +244,7 @@ describe('UiNavigationMenu', () => {
   })
 
   it('should schedule the close when the pointer leaves the whole bar', done => {
-    component.hoverDelay = 20
+    component.closeDelay = 20
     fixture.detectChanges()
 
     triggers[0].open()
@@ -259,7 +259,7 @@ describe('UiNavigationMenu', () => {
   })
 
   it('should cancel a scheduled close when the pointer comes back', done => {
-    component.hoverDelay = 20
+    component.closeDelay = 20
     fixture.detectChanges()
 
     triggers[0].open()

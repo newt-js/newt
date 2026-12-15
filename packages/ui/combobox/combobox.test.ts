@@ -56,7 +56,7 @@ const testGroups: UiComboboxOptionGroup[] = [
       [placeholder]="placeholder()"
       [ariaLabel]="ariaLabel()"
       (valueChange)="valueChanges.push($event)"
-      (comboSelected)="selectedOptions.push($event)"
+      (selected)="selectedOptions.push($event)"
     />
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -84,7 +84,7 @@ class ShorthandHostComponent {
       [autoHighlight]="autoHighlight()"
       [invalid]="invalid()"
       [side]="side()"
-      (comboSelected)="selectedOptions.push($event)"
+      (selected)="selectedOptions.push($event)"
     >
       <ui-combobox-input [showClear]="showClear()" placeholder="Search fruit..." />
 
@@ -158,7 +158,7 @@ class ChipsHostComponent {
 @Component({
   imports: [UiComboboxImports, ReactiveFormsModule],
   template: `
-    <ui-combobox [formControl]="control" [multiple]="multiple()">
+    <ui-combobox [formControl]="control" [multiple]="multiple()" (valueChange)="changes.push($event)">
       <ui-combobox-input />
 
       <ui-combobox-content>
@@ -176,6 +176,7 @@ class FormHostComponent {
   readonly multiple = signal(false)
   control = new FormControl<string | string[] | null>(null)
   options: UiComboboxOption[] = testOptions
+  readonly changes: (string | string[] | null)[] = []
 }
 
 @Component({
@@ -355,7 +356,7 @@ describe('UiCombobox', () => {
       expect(inputOf(fixture).readOnly).toBe(true)
     })
 
-    it('emits valueChange and comboSelected on selection', fakeAsync(() => {
+    it('emits valueChange and selected on selection', fakeAsync(() => {
       combobox.openPanel()
       fixture.detectChanges()
       flush()
@@ -908,7 +909,7 @@ describe('UiCombobox', () => {
       host.control.setValue('cherry')
       fixture.detectChanges()
 
-      expect(combobox.value()).toBe('cherry')
+      expect(combobox['current']()).toBe('cherry')
       expect(inputOf(fixture).value).toBe('Cherry')
     })
 
@@ -923,6 +924,23 @@ describe('UiCombobox', () => {
       flush()
 
       expect(host.control.value).toBe('apple')
+    }))
+
+    it('emits nothing on a form write, and valueChange once on a pick', fakeAsync(() => {
+      host.control.setValue('cherry')
+      fixture.detectChanges()
+      expect(host.changes).toEqual([])
+
+      combobox.openPanel()
+      fixture.detectChanges()
+      flush()
+      fixture.detectChanges()
+
+      visibleItemElements()[0].click()
+      fixture.detectChanges()
+      flush()
+
+      expect(host.changes).toEqual(['apple'])
     }))
 
     it('registers onChange and onTouched callbacks', fakeAsync(() => {
@@ -954,12 +972,35 @@ describe('UiCombobox', () => {
       host.control.setValue(['apple', 'banana'])
       fixture.detectChanges()
 
-      expect(combobox.value()).toEqual(['apple', 'banana'])
+      expect(combobox['current']()).toEqual(['apple', 'banana'])
 
       combobox.writeValue('cherry')
       fixture.detectChanges()
 
-      expect(combobox.value()).toEqual(['cherry'])
+      expect(combobox['current']()).toEqual(['cherry'])
+    }))
+
+    it('holds and emits arrays when multiple, with no value bound and no form', fakeAsync(() => {
+      const bare = TestBed.createComponent(UiCombobox)
+      bare.componentRef.setInput('multiple', true)
+      bare.componentRef.setInput('options', testOptions)
+      bare.detectChanges()
+      flush()
+      bare.detectChanges()
+      const emitted: (string | string[] | null)[] = []
+      bare.componentInstance.valueChange.subscribe(value => emitted.push(value))
+
+      expect(bare.componentInstance['current']()).toEqual([])
+
+      bare.componentInstance.openPanel()
+      bare.detectChanges()
+      flush()
+      bare.detectChanges()
+      visibleItemElements()[0].click()
+      bare.detectChanges()
+      flush()
+
+      expect(emitted).toEqual([['apple']])
     }))
 
     it('disables the combobox through setDisabledState', fakeAsync(() => {

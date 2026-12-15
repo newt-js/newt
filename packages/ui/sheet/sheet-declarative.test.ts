@@ -18,22 +18,22 @@ const panel = () => document.querySelector('ui-sheet-panel')
 @Component({
   imports: [UiSheetImports],
   template: `
-    <button type="button" data-testid="open" (click)="visible.set(true)">Open</button>
-    <ui-sheet [(visible)]="visible" [side]="side()" [closable]="closable()">
+    <button type="button" data-testid="open" (click)="open.set(true)">Open</button>
+    <ui-sheet [(open)]="open" [side]="side()" [closable]="closable()">
       <ui-sheet-header>
         <ui-sheet-title>Edit profile</ui-sheet-title>
         <ui-sheet-description>Make changes to your profile here.</ui-sheet-description>
       </ui-sheet-header>
       <p data-testid="content">Content</p>
       <ui-sheet-footer>
-        <button type="button" data-testid="close" ui-sheet-close>Close</button>
+        <button type="button" data-testid="close" uiSheetClose>Close</button>
       </ui-sheet-footer>
     </ui-sheet>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class SheetHostComponent {
-  readonly visible = signal(false)
+  readonly open = signal(false)
   readonly side = signal<UiSheetSide>('right')
   readonly closable = signal(true)
 }
@@ -60,11 +60,11 @@ describe('UiSheet', () => {
   }
 
   async function open() {
-    host.visible.set(true)
+    host.open.set(true)
     await settle()
   }
 
-  it('stays closed until visible turns true', () => {
+  it('stays closed until open turns true', () => {
     expect(panel()).toBeNull()
   })
 
@@ -104,14 +104,14 @@ describe('UiSheet', () => {
     expect(panel()?.querySelector('[data-testid="ui-close-header-button"]')).toBeNull()
   })
 
-  it('closes from a [ui-sheet-close] control and disposes after the transition', async () => {
+  it('closes from a [uiSheetClose] control and disposes after the transition', async () => {
     await open()
 
     panel()?.querySelector<HTMLButtonElement>('[data-testid="close"]')!.click()
     // No whenStable here: it would wait for the dispose timer and skip the transition state.
     fixture.detectChanges()
 
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
     expect(panel()?.getAttribute('data-state')).toBe('closed')
 
     await wait(CLOSE_DELAY)
@@ -124,7 +124,7 @@ describe('UiSheet', () => {
     panel()?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await settle()
 
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
   })
 })
 
@@ -154,7 +154,7 @@ describe('UiSheet direction', () => {
     }).compileComponents()
     const fixture = TestBed.createComponent(SheetHostComponent)
     fixture.detectChanges()
-    fixture.componentInstance.visible.set(true)
+    fixture.componentInstance.open.set(true)
     fixture.detectChanges()
     await fixture.whenStable()
     return fixture

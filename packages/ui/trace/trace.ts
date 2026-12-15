@@ -152,7 +152,7 @@ export class UiTraceCollapsible {
   selector: 'ui-trace-collapsible-trigger, [ui-trace-collapsible-trigger]',
   imports: [NgIcon, UiCollapsibleTrigger, UiTraceIcon],
   template: `
-    <button ui-collapsible-trigger type="button" [class]="classes()">
+    <button uiCollapsibleTrigger type="button" [class]="classes()">
       <ng-content />
       <ui-trace-icon>
         <ng-icon name="lucideChevronRight" [class]="chevronClasses" />

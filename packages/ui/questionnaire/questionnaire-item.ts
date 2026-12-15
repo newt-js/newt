@@ -100,7 +100,7 @@ export class UiQuestionnaireItem implements UiQuestionnaireItemRef {
   readonly isMultiple = computed(() => this.settings()?.multiple === true)
   readonly itemDisabled = computed(() => this.settings()?.disabled === true)
   // Enabled choices in DOM order; the shortcut badges, aria-keyshortcuts and key handling all index into this.
-  private readonly enabledChoices = computed(() => this.choices().filter(choice => !choice.disabledState()))
+  private readonly enabledChoices = computed(() => this.choices().filter(choice => !choice.isDisabled()))
   readonly isDisabled = computed(() => this.itemDisabled() || this.questionnaire.disabled())
   // A disabled questionnaire keeps its active item visible (as a disabled fieldset); only an item that is
   // itself disabled leaves the flow.

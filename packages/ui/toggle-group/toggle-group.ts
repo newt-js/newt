@@ -61,7 +61,7 @@ type OnChangeType = (value: string | string[]) => void
           [attr.data-state]="isItemPressed(item.value) ? 'on' : 'off'"
           [attr.aria-label]="item.ariaLabel"
           [class]="itemClasses()"
-          [disabled]="disabledState() || item.disabled"
+          [disabled]="isDisabled() || item.disabled"
           (click)="toggleItem(item)"
         >
           @if (item.template) {
@@ -95,7 +95,8 @@ export class UiToggleGroup implements ControlValueAccessor {
   readonly class = input<ClassValue>('')
   readonly defaultValue = input<string | string[]>()
   readonly disabled = input(false, { transform: booleanAttribute })
-  readonly mode = input<'single' | 'multiple'>('multiple')
+  /** Several items pressed at once instead of one at most. */
+  readonly multiple = input(false, { transform: booleanAttribute })
   readonly itemClass = input<ClassValue>('')
   readonly items = input<UiToggleGroupItem[]>([])
   readonly orientation = input<'horizontal' | 'vertical'>('horizontal')
@@ -107,7 +108,7 @@ export class UiToggleGroup implements ControlValueAccessor {
 
   readonly valueChange = output<string | string[]>()
 
-  protected readonly disabledState = linkedSignal(() => this.disabled())
+  protected readonly isDisabled = linkedSignal(() => this.disabled())
   // Reset whenever value changes, so a new controlled value wins over earlier clicks or writeValue calls
   private readonly internalValue = linkedSignal<string | string[] | undefined, string | string[] | undefined>({
     source: this.value,
@@ -142,37 +143,37 @@ export class UiToggleGroup implements ControlValueAccessor {
       return defaultVal
     }
 
-    return this.mode() === 'single' ? '' : []
+    return this.multiple() ? [] : ''
   })
 
   protected isItemPressed(itemValue: string): boolean {
     const current = this.currentValue()
-    if (this.mode() === 'single') {
-      return current === itemValue
+    if (this.multiple()) {
+      return Array.isArray(current) && current.includes(itemValue)
     }
-    return Array.isArray(current) && current.includes(itemValue)
+    return current === itemValue
   }
 
   private onTouched: OnTouchedType = () => {}
   private onChangeFn: OnChangeType = () => {}
 
   toggleItem(item: UiToggleGroupItem) {
-    if (this.disabledState() || item.disabled) {
+    if (this.isDisabled() || item.disabled) {
       return
     }
 
     const currentValue = this.currentValue()
     let newValue: string | string[]
 
-    if (this.mode() === 'single') {
-      newValue = currentValue === item.value ? '' : item.value
-    } else {
+    if (this.multiple()) {
       const currentArray = Array.isArray(currentValue) ? currentValue : []
       if (currentArray.includes(item.value)) {
         newValue = currentArray.filter(v => v !== item.value)
       } else {
         newValue = [...currentArray, item.value]
       }
+    } else {
+      newValue = currentValue === item.value ? '' : item.value
     }
 
     this.internalValue.set(newValue)
@@ -196,6 +197,6 @@ export class UiToggleGroup implements ControlValueAccessor {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.disabledState.set(isDisabled)
+    this.isDisabled.set(isDisabled)
   }
 }

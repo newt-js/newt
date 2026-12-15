@@ -22,9 +22,9 @@ import { menubarTriggerVariants }     from './menubar.variants'
 const BAR_SIDE_OFFSET = 4
 const BAR_ALIGN_OFFSET = -4
 
-/** A button inside `ui-menubar`; `menubarMenu` points at a `ui-dropdown-menu-content`. */
+/** A button inside `ui-menubar`; `[uiMenubarTrigger]` points at a `ui-dropdown-menu-content`. */
 @Directive({
-  selector: '[ui-menubar-trigger]',
+  selector: '[uiMenubarTrigger]',
   host: {
     '[class]': 'classes()',
     'data-slot': 'menubar-trigger',
@@ -50,9 +50,9 @@ export class UiMenubarTrigger implements UiMenubarItem, OnDestroy {
   private readonly viewContainerRef = inject(ViewContainerRef)
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
 
-  readonly menubarMenu = input.required<UiDropdownMenuContent>()
+  readonly uiMenubarTrigger = input.required<UiDropdownMenuContent>()
   readonly disabled = input(false, { transform: booleanAttribute })
-  readonly visible = model(false)
+  readonly open = model(false)
   readonly class = input<ClassValue>('')
 
   readonly element = this.elementRef.nativeElement
@@ -68,26 +68,26 @@ export class UiMenubarTrigger implements UiMenubarItem, OnDestroy {
   constructor() {
     this.menubar.register(this)
 
-    // `visible` mirrors the service. Only a change is written back, so a `visible` bound to `true` from the start is
-    // not overwritten by the initial "closed" before the next effect opens the menu.
+    // `open` mirrors the service. Only a change is written back, so an `open` bound to `true` from the start is not
+    // overwritten by the initial "closed" before the next effect opens the menu.
     let reportedOpen = false
     effect(() => {
-      const open = this.isOpen()
+      const isOpen = this.isOpen()
       untracked(() => {
-        if (open !== reportedOpen) {
-          reportedOpen = open
-          this.visible.set(open)
+        if (isOpen !== reportedOpen) {
+          reportedOpen = isOpen
+          this.open.set(isOpen)
         }
       })
     })
 
-    // A `visible` bound by the parent opens or closes the menu.
+    // An `open` bound by the parent opens or closes the menu.
     effect(() => {
-      const visible = this.visible() && !this.disabled()
+      const open = this.open() && !this.disabled()
       untracked(() => {
-        if (visible && !this.isOpen()) {
-          this.open()
-        } else if (!visible && this.isOpen()) {
+        if (open && !this.isOpen()) {
+          this.openMenu()
+        } else if (!open && this.isOpen()) {
           this.dropdownService.close()
         }
       })
@@ -101,12 +101,12 @@ export class UiMenubarTrigger implements UiMenubarItem, OnDestroy {
     }
   }
 
-  open(initialFocus?: 'first' | 'last'): void {
+  openMenu(initialFocus?: 'first' | 'last'): void {
     if (this.disabled()) {
       return
     }
 
-    const menu = this.menubarMenu()
+    const menu = this.uiMenubarTrigger()
     this.menubar.setActive(this.element)
     this.dropdownService.open(
       this.elementRef,
@@ -130,14 +130,14 @@ export class UiMenubarTrigger implements UiMenubarItem, OnDestroy {
     if (this.isOpen()) {
       this.dropdownService.close()
     } else {
-      this.open()
+      this.openMenu()
     }
   }
 
   // While a menu of the bar is open, pointing at another trigger switches to it at once.
   protected onMouseEnter(): void {
     if (!this.disabled() && !this.isOpen() && this.menubar.hasOpenMenu()) {
-      this.open()
+      this.openMenu()
     }
   }
 
@@ -197,7 +197,7 @@ export class UiMenubarTrigger implements UiMenubarItem, OnDestroy {
     if (this.isOpen()) {
       this.dropdownService.focusEdgeItem(initialFocus)
     } else {
-      this.open(initialFocus)
+      this.openMenu(initialFocus)
     }
   }
 }

@@ -65,7 +65,7 @@ class Greeting {}
       <ui-tab label="Second"><p id="second">Second panel</p></ui-tab>
     </ui-tab-group>
 
-    <ui-carousel id="slides" (inited)="slidesReady.set(true)">
+    <ui-carousel id="slides" (ready)="slidesReady.set(true)">
       <ui-carousel-content>
         <ui-carousel-item>One</ui-carousel-item>
         <ui-carousel-item>Two</ui-carousel-item>

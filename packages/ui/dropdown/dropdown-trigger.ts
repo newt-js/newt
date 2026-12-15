@@ -12,7 +12,7 @@ import type { UiDropdownPlacement }   from './dropdown.service'
 import { UiDropdownService }          from './dropdown.service'
 
 @Directive({
-  selector: '[ui-dropdown]',
+  selector: '[uiDropdown]',
   host: {
     'data-slot': 'dropdown-menu-trigger',
     '[attr.tabindex]': '0',
@@ -40,7 +40,7 @@ export class UiDropdown {
     () => this.dropdownService.isOpen() && this.dropdownService.getTriggerElement() === this.elementRef,
   )
 
-  readonly dropdownMenu = input<UiDropdownMenuContent>()
+  readonly uiDropdown = input.required<UiDropdownMenuContent>()
   readonly trigger = input<'click' | 'hover'>('click')
   readonly disabled = input(false, { transform: booleanAttribute })
 
@@ -80,15 +80,13 @@ export class UiDropdown {
       return
     }
 
-    const menuContent = this.dropdownMenu()
-    if (menuContent) {
-      this.dropdownService.toggle(
-        this.elementRef,
-        menuContent.contentTemplate(),
-        this.viewContainerRef,
-        this.placementOf(menuContent),
-      )
-    }
+    const menuContent = this.uiDropdown()
+    this.dropdownService.toggle(
+      this.elementRef,
+      menuContent.contentTemplate(),
+      this.viewContainerRef,
+      this.placementOf(menuContent),
+    )
   }
 
   protected openDropdown() {
@@ -96,8 +94,8 @@ export class UiDropdown {
       return
     }
 
-    const menuContent = this.dropdownMenu()
-    if (menuContent && !this.dropdownService.isOpen()) {
+    const menuContent = this.uiDropdown()
+    if (!this.dropdownService.isOpen()) {
       this.dropdownService.toggle(
         this.elementRef,
         menuContent.contentTemplate(),

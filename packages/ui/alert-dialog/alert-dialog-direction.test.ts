@@ -10,17 +10,17 @@ import { UiAlertDialogImports }    from './alert-dialog.imports'
 @Component({
   imports: [UiAlertDialogImports],
   template: `
-    <ui-alert-dialog [(visible)]="visible">
+    <ui-alert-dialog [(open)]="open">
       <ui-alert-dialog-title>Title</ui-alert-dialog-title>
       <ui-alert-dialog-footer>
-        <button type="button" ui-alert-dialog-close>Cancel</button>
+        <button type="button" uiAlertDialogClose>Cancel</button>
       </ui-alert-dialog-footer>
     </ui-alert-dialog>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class AlertDialogDirectionHostComponent {
-  readonly visible = signal(false)
+  readonly open = signal(false)
 }
 
 describe('UiAlertDialog direction', () => {
@@ -50,7 +50,7 @@ describe('UiAlertDialog direction', () => {
     }).compileComponents()
     const fixture = TestBed.createComponent(AlertDialogDirectionHostComponent)
     fixture.detectChanges()
-    fixture.componentInstance.visible.set(true)
+    fixture.componentInstance.open.set(true)
     fixture.detectChanges()
     await fixture.whenStable()
     return fixture

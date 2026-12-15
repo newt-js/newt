@@ -22,14 +22,14 @@ import { UiMenubarImports }        from './menubar.imports'
     <button type="button" data-testid="before">Before</button>
 
     <ui-menubar data-testid="bar" [class]="barClass()">
-      <button type="button" ui-menubar-trigger data-testid="file" [menubarMenu]="fileMenu" [(visible)]="fileVisible">
+      <button type="button" [uiMenubarTrigger]="fileMenu" data-testid="file" [(open)]="fileOpen">
         File
       </button>
-      <button type="button" ui-menubar-trigger data-testid="edit" [menubarMenu]="editMenu" [disabled]="editDisabled()">
+      <button type="button" [uiMenubarTrigger]="editMenu" data-testid="edit" [disabled]="editDisabled()">
         Edit
       </button>
-      <button type="button" ui-menubar-trigger data-testid="view" [menubarMenu]="viewMenu">View</button>
-      <button type="button" ui-menubar-trigger data-testid="profiles" class="text-primary" [menubarMenu]="profilesMenu">
+      <button type="button" [uiMenubarTrigger]="viewMenu" data-testid="view">View</button>
+      <button type="button" [uiMenubarTrigger]="profilesMenu" data-testid="profiles" class="text-primary">
         Profiles
       </button>
     </ui-menubar>
@@ -44,7 +44,7 @@ import { UiMenubarImports }        from './menubar.imports'
       </ui-dropdown-menu-item>
       <ui-dropdown-menu-item data-testid="new-window">New Window</ui-dropdown-menu-item>
       <ui-dropdown-menu-separator />
-      <ui-dropdown-menu-sub-trigger [subMenu]="shareMenu" data-testid="share">Share</ui-dropdown-menu-sub-trigger>
+      <ui-dropdown-menu-sub-trigger [uiDropdownMenuSubTrigger]="shareMenu" data-testid="share">Share</ui-dropdown-menu-sub-trigger>
       <ui-dropdown-menu-sub-content #shareMenu="uiDropdownMenuSubContent">
         <ui-dropdown-menu-item data-testid="email">Email link</ui-dropdown-menu-item>
         <ui-dropdown-menu-item data-testid="messages">Messages</ui-dropdown-menu-item>
@@ -77,7 +77,7 @@ class TestHostComponent {
   readonly barClass = signal('')
   readonly editDisabled = signal(false)
   readonly selected = signal('')
-  fileVisible = false
+  fileOpen = false
   bookmarks = false
   profile = 'andy'
   readonly file = viewChild.required(UiMenubarTrigger)
@@ -87,7 +87,7 @@ class TestHostComponent {
   imports: [UiMenubarImports],
   template: `
     <ui-menubar>
-      <button type="button" ui-menubar-trigger data-testid="first-trigger" [menubarMenu]="menu" [(visible)]="visible">
+      <button type="button" [uiMenubarTrigger]="menu" data-testid="first-trigger" [(open)]="open">
         File
       </button>
     </ui-menubar>
@@ -98,7 +98,7 @@ class TestHostComponent {
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class InitiallyOpenHostComponent {
-  readonly visible = signal(true)
+  readonly open = signal(true)
 }
 
 describe('UiMenubar', () => {
@@ -641,11 +641,11 @@ describe('UiMenubar', () => {
     })
   })
 
-  describe('visible', () => {
+  describe('open', () => {
     beforeEach(() => setup())
 
     it('opens the menu when it is written to true', async () => {
-      host.file().visible.set(true)
+      host.file().open.set(true)
       fixture.detectChanges()
       await flush()
 
@@ -654,11 +654,11 @@ describe('UiMenubar', () => {
     })
 
     it('closes the menu when it is written to false', async () => {
-      host.file().visible.set(true)
+      host.file().open.set(true)
       fixture.detectChanges()
       await flush()
 
-      host.file().visible.set(false)
+      host.file().open.set(false)
       fixture.detectChanges()
       await flush()
 
@@ -668,24 +668,24 @@ describe('UiMenubar', () => {
     it('follows the open state of the menu in both directions', async () => {
       await user.click(byId('file'))
       await flush()
-      expect(host.file().visible()).toBe(true)
-      expect(host.fileVisible).toBe(true)
+      expect(host.file().open()).toBe(true)
+      expect(host.fileOpen).toBe(true)
 
       await user.keyboard('{Escape}')
       await flush()
-      expect(host.file().visible()).toBe(false)
-      expect(host.fileVisible).toBe(false)
+      expect(host.file().open()).toBe(false)
+      expect(host.fileOpen).toBe(false)
     })
 
     it('goes back to false for the menu a sibling switch replaced', async () => {
-      host.file().visible.set(true)
+      host.file().open.set(true)
       fixture.detectChanges()
       await flush()
 
       byId('view').dispatchEvent(new MouseEvent('mouseenter'))
       await flush()
 
-      expect(host.file().visible()).toBe(false)
+      expect(host.file().open()).toBe(false)
     })
 
     it('does not open a disabled trigger written to true', async () => {
@@ -694,7 +694,7 @@ describe('UiMenubar', () => {
       fixture.debugElement
         .query(el => el.nativeElement === byId('edit'))
         .injector.get(UiMenubarTrigger)
-        .visible.set(true)
+        .open.set(true)
       fixture.detectChanges()
       await flush()
 
@@ -702,24 +702,24 @@ describe('UiMenubar', () => {
     })
   })
 
-  describe('visible bound to true from the start', () => {
+  describe('open bound to true from the start', () => {
     it('opens the menu instead of being reset to false', async () => {
       await TestBed.configureTestingModule({
         imports: [InitiallyOpenHostComponent],
         providers: [{ provide: EVENT_MANAGER_PLUGINS, useClass: UiEventManagerPlugin, multi: true }],
       }).compileComponents()
-      const open = TestBed.createComponent(InitiallyOpenHostComponent)
-      open.detectChanges()
-      await open.whenStable()
+      const initiallyOpen = TestBed.createComponent(InitiallyOpenHostComponent)
+      initiallyOpen.detectChanges()
+      await initiallyOpen.whenStable()
       await new Promise(resolve => setTimeout(resolve, 5))
-      open.detectChanges()
+      initiallyOpen.detectChanges()
 
-      expect(open.componentInstance.visible()).toBe(true)
+      expect(initiallyOpen.componentInstance.open()).toBe(true)
       expect(document.querySelectorAll('[data-slot="dropdown-menu-content"]')).toHaveLength(1)
       expect(document.querySelector('[data-testid="first-trigger"]')).toHaveAttribute('aria-expanded', 'true')
 
       TestBed.inject(UiDropdownService).close()
-      open.destroy()
+      initiallyOpen.destroy()
     })
   })
 

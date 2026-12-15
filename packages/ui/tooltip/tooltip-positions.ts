@@ -1,12 +1,12 @@
-import type { ConnectedPosition } from '@angular/cdk/overlay'
+import type { ConnectedPosition }     from '@angular/cdk/overlay'
 // --------------------------------------------------------
-import type { UiTooltipPosition } from './tooltip.variants'
+import type { UiTooltipPhysicalSide } from './tooltip.variants'
 
 /** Physical sides plus the logical ones, which follow the direction of the trigger. */
-export type UiTooltipSide = UiTooltipPosition | 'inline-start' | 'inline-end'
+export type UiTooltipSide = UiTooltipPhysicalSide | 'inline-start' | 'inline-end'
 
 /** `inline-start` is the physical left in LTR and the physical right in RTL; physical sides pass through. */
-export function resolveTooltipSide(side: UiTooltipSide, rtl: boolean): UiTooltipPosition {
+export function resolveTooltipSide(side: UiTooltipSide, rtl: boolean): UiTooltipPhysicalSide {
   if (side === 'inline-start') {
     return rtl ? 'right' : 'left'
   }

@@ -89,8 +89,7 @@ export class UiCommand implements ControlValueAccessor, UiCommandRef {
 
   readonly class = input<ClassValue>('')
 
-  readonly commandChange = output<UiCommandOptionConfig>()
-  readonly commandSelected = output<UiCommandOptionConfig>()
+  readonly selected = output<UiCommandOptionConfig>()
 
   readonly searchTerm = signal('')
   readonly selectedIndex = signal(0)
@@ -238,8 +237,7 @@ export class UiCommand implements ControlValueAccessor, UiCommandRef {
     }
 
     this.onChange(commandOption.value)
-    this.commandChange.emit(commandOption)
-    this.commandSelected.emit(commandOption)
+    this.selected.emit(commandOption)
   }
 
   onKeyDown(event: Event) {

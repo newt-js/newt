@@ -12,7 +12,7 @@ export interface UiQuestionnaireItemRef {
 }
 
 export interface UiQuestionnaireChoiceRef {
-  readonly disabledState: Signal<boolean>
+  readonly isDisabled: Signal<boolean>
   select(): void
 }
 

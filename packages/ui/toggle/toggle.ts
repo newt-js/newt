@@ -6,11 +6,12 @@ import { computed }                  from '@angular/core'
 import { forwardRef }                from '@angular/core'
 import { input }                     from '@angular/core'
 import { linkedSignal }              from '@angular/core'
-import { model }                     from '@angular/core'
 import { output }                    from '@angular/core'
+import { signal }                    from '@angular/core'
 import type { ControlValueAccessor } from '@angular/forms'
 import { NG_VALUE_ACCESSOR }         from '@angular/forms'
 import { mergeClasses }              from '@newt-js/ui/core'
+import { noopFn }                    from '@newt-js/ui/core'
 import type { ClassValue }           from 'clsx'
 // --------------------------------------------------------
 import type { UiToggleSize }         from './toggle.variants'
@@ -27,11 +28,12 @@ type OnChangeType = (value: boolean) => void
       type="button"
       data-slot="toggle"
       [attr.aria-label]="ariaLabel()"
-      [attr.aria-pressed]="value()"
+      [attr.aria-pressed]="isOn()"
       [attr.data-state]="state()"
       [class]="classes()"
       [disabled]="isDisabled()"
       (click)="toggle()"
+      (blur)="onTouched()"
     >
       <ng-content />
     </button>
@@ -45,64 +47,55 @@ type OnChangeType = (value: boolean) => void
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   encapsulation: ViewEncapsulation.None,
-  host: {
-    '(mouseenter)': 'handleHover()',
-  },
   exportAs: 'uiToggle',
 })
 export class UiToggle implements ControlValueAccessor {
-  readonly value = model(false)
+  readonly value = input(false)
+  readonly valueChange = output<boolean>()
   readonly disabled = input(false, { transform: booleanAttribute })
   readonly variant = input<UiToggleVariant>('default')
   readonly size = input<UiToggleSize>('default')
   readonly ariaLabel = input.required<string>()
   readonly class = input<ClassValue>('')
 
-  readonly toggleClick = output<void>()
-  readonly toggleHover = output<void>()
-  readonly toggleChange = output<boolean>()
+  /** Follows `value`; a form writes here, so its writes emit nothing. */
+  protected readonly isOn = linkedSignal(() => this.value())
+  protected readonly state = computed(() => (this.isOn() ? 'on' : 'off'))
 
-  protected readonly state = computed(() => (this.value() ? 'on' : 'off'))
-
-  protected readonly isDisabled = linkedSignal(() => this.disabled())
+  private readonly disabledByForm = signal(false)
+  protected readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
 
   protected readonly classes = computed(() =>
     mergeClasses(toggleVariants({ size: this.size(), variant: this.variant() }), this.class()),
   )
 
-  private onTouched: OnTouchedType = () => {}
-  private onChangeFn: OnChangeType = () => {}
-
-  handleHover() {
-    this.toggleHover.emit()
-  }
+  protected onTouched: OnTouchedType = noopFn
+  private onChangeFn: OnChangeType = noopFn
 
   toggle() {
     if (this.isDisabled()) {
       return
     }
 
-    this.value.update(v => !v)
-
-    this.toggleClick.emit()
-    this.toggleChange.emit(this.value())
-    this.onChangeFn(this.value())
-    this.onTouched()
+    const on = !this.isOn()
+    this.isOn.set(on)
+    this.valueChange.emit(on)
+    this.onChangeFn(on)
   }
 
   writeValue(val: boolean): void {
-    this.value.set(val)
+    this.isOn.set(val)
   }
 
-  registerOnChange(fn: any): void {
+  registerOnChange(fn: OnChangeType): void {
     this.onChangeFn = fn
   }
 
-  registerOnTouched(fn: any): void {
+  registerOnTouched(fn: OnTouchedType): void {
     this.onTouched = fn
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.isDisabled.set(isDisabled)
+    this.disabledByForm.set(isDisabled)
   }
 }

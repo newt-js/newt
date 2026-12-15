@@ -30,6 +30,6 @@ export class UiSheetRef<T = unknown, R = unknown, U = unknown> extends UiOverlay
   }
 
   protected override closesOnOutsidePointer(): boolean {
-    return this.config.maskClosable ?? true
+    return this.config.closeOnOutsideClick ?? true
   }
 }

@@ -135,7 +135,7 @@ export class UiSheetService {
     sheetContainer: UiSheetContainer<T, U>,
   ): Injector {
     // Parented to the container's element injector, so the content reaches `UiSheetHost`
-    // and `[ui-sheet-close]` works in it.
+    // and `[uiSheetClose]` works in it.
     return Injector.create({
       parent: sheetContainer.injector,
       providers: [

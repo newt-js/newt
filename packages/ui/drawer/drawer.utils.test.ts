@@ -1,9 +1,9 @@
-import { closingDirection }    from './drawer.utils'
-import { isVerticalPlacement } from './drawer.utils'
-import { nearestSnapIndex }    from './drawer.utils'
-import { resolveSnapPoint }    from './drawer.utils'
-import { resolveSnapPoints }   from './drawer.utils'
-import { rubberband }          from './drawer.utils'
+import { closingDirection }  from './drawer.utils'
+import { isVerticalSide }    from './drawer.utils'
+import { nearestSnapIndex }  from './drawer.utils'
+import { resolveSnapPoint }  from './drawer.utils'
+import { resolveSnapPoints } from './drawer.utils'
+import { rubberband }        from './drawer.utils'
 
 describe('drawer utils', () => {
   describe('resolveSnapPoint', () => {
@@ -68,10 +68,10 @@ describe('drawer utils', () => {
     })
   })
 
-  it('knows which placements drag along Y', () => {
-    expect(isVerticalPlacement('bottom')).toBe(true)
-    expect(isVerticalPlacement('top')).toBe(true)
-    expect(isVerticalPlacement('left')).toBe(false)
-    expect(isVerticalPlacement('right')).toBe(false)
+  it('knows which sides drag along Y', () => {
+    expect(isVerticalSide('bottom')).toBe(true)
+    expect(isVerticalSide('top')).toBe(true)
+    expect(isVerticalSide('left')).toBe(false)
+    expect(isVerticalSide('right')).toBe(false)
   })
 })

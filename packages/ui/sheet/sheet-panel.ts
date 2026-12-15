@@ -109,8 +109,8 @@ export type UiSheetSize = NonNullable<UiSheetVariants['size']>
     tabindex: '-1',
     '[attr.data-side]': 'side()',
     '[attr.data-state]': 'state()',
-    '[attr.aria-labelledby]': 'labelledBy()',
-    '[attr.aria-describedby]': 'describedBy()',
+    '[attr.aria-labelledby]': 'ariaLabelledBy()',
+    '[attr.aria-describedby]': 'ariaDescribedBy()',
     '[class]': 'classes()',
     '[style.width]': 'width() || null',
     '[style.height]': 'height() || null',
@@ -137,8 +137,8 @@ export class UiSheetPanel {
   readonly duration = input(SHEET_DURATION)
   /** `closed` plays the leave transition; the owner disposes the overlay once it ends. */
   readonly state = input<'open' | 'closed'>('open')
-  readonly labelledBy = input<string | null>(null)
-  readonly describedBy = input<string | null>(null)
+  readonly ariaLabelledBy = input<string | null>(null)
+  readonly ariaDescribedBy = input<string | null>(null)
   readonly class = input<ClassValue>('')
 
   /** The corner close button was pressed. */

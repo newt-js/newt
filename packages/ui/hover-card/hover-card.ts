@@ -35,13 +35,13 @@ import type { Subscription }                      from 'rxjs'
 // --------------------------------------------------------
 import { hoverCardVariants }                      from './hover-card.variants'
 
-/** Supported positions for a hover card relative to its trigger. */
-export type UiHoverCardPlacement = 'top' | 'bottom' | 'left' | 'right'
+/** The physical sides a hover card opens on. */
+export type UiHoverCardPhysicalSide = 'top' | 'bottom' | 'left' | 'right'
 
-/** Physical placements plus the logical ones, which follow the direction of the trigger. */
-export type UiHoverCardSide = UiHoverCardPlacement | 'inline-start' | 'inline-end'
+/** Physical sides plus the logical ones, which follow the direction of the trigger. */
+export type UiHoverCardSide = UiHoverCardPhysicalSide | 'inline-start' | 'inline-end'
 
-function resolveSide(side: UiHoverCardSide, rtl: boolean): UiHoverCardPlacement {
+function resolveSide(side: UiHoverCardSide, rtl: boolean): UiHoverCardPhysicalSide {
   if (side === 'inline-start') {
     return rtl ? 'right' : 'left'
   }
@@ -51,7 +51,7 @@ function resolveSide(side: UiHoverCardSide, rtl: boolean): UiHoverCardPlacement 
   return side
 }
 
-const HOVER_CARD_POSITIONS: Record<UiHoverCardPlacement, ConnectedPosition> = {
+const HOVER_CARD_POSITIONS: Record<UiHoverCardPhysicalSide, ConnectedPosition> = {
   top: {
     originX: 'center',
     originY: 'top',
@@ -86,12 +86,12 @@ const HOVER_CARD_POSITIONS: Record<UiHoverCardPlacement, ConnectedPosition> = {
  * `left`/`right` are physical sides, while CDK `start`/`end` follow the overlay direction: in RTL the physical
  * left is `end`. The signed offset is physical and keeps pointing away from the trigger.
  */
-function positionFor(placement: UiHoverCardPlacement, rtl: boolean): ConnectedPosition {
-  const position = HOVER_CARD_POSITIONS[placement]
-  if (!rtl || (placement !== 'left' && placement !== 'right')) {
+function positionFor(side: UiHoverCardPhysicalSide, rtl: boolean): ConnectedPosition {
+  const position = HOVER_CARD_POSITIONS[side]
+  if (!rtl || (side !== 'left' && side !== 'right')) {
     return position
   }
-  const onLeft = placement === 'left'
+  const onLeft = side === 'left'
   return {
     ...position,
     originX: onLeft ? 'end' : 'start',
@@ -99,7 +99,7 @@ function positionFor(placement: UiHoverCardPlacement, rtl: boolean): ConnectedPo
   }
 }
 
-const HOVER_CARD_FALLBACKS: Record<UiHoverCardPlacement, readonly UiHoverCardPlacement[]> = {
+const HOVER_CARD_FALLBACKS: Record<UiHoverCardPhysicalSide, readonly UiHoverCardPhysicalSide[]> = {
   top: ['top', 'bottom', 'right', 'left'],
   bottom: ['bottom', 'top', 'right', 'left'],
   left: ['left', 'right', 'bottom', 'top'],
@@ -123,12 +123,10 @@ let nextHoverCardId = 0
   exportAs: 'uiHoverCard',
 })
 export class UiHoverCard implements OnInit, OnDestroy {
-  readonly content = input.required<TemplateRef<void>>({
-    alias: 'uiHoverCard',
-  })
+  readonly uiHoverCard = input.required<TemplateRef<void>>()
 
   /** Preferred side; the card flips when it does not fit. */
-  readonly placement = input<UiHoverCardSide>('bottom')
+  readonly side = input<UiHoverCardSide>('bottom')
 
   /** In milliseconds. */
   readonly openDelay = input(700, { transform: numberAttribute })
@@ -136,9 +134,9 @@ export class UiHoverCard implements OnInit, OnDestroy {
   /** In milliseconds. */
   readonly closeDelay = input(300, { transform: numberAttribute })
 
-  readonly visible = input(false, { transform: booleanAttribute })
+  readonly open = input(false, { transform: booleanAttribute })
 
-  readonly visibleChange = output<boolean>()
+  readonly openChange = output<boolean>()
 
   protected readonly isOpen = signal(false)
   protected readonly contentId = `ui-hover-card-${nextHoverCardId++}`
@@ -165,17 +163,17 @@ export class UiHoverCard implements OnInit, OnDestroy {
   private pointerOverOverlay = false
   private focusWithinTrigger = false
   private focusWithinOverlay = false
-  private lastVisible = false
+  private lastOpen = false
 
   constructor() {
     effect(() => {
-      const placement = this.placement()
+      const side = this.side()
 
       if (!this.overlayReady() || !this.positionStrategy) {
         return
       }
 
-      this.positionStrategy.withPositions(this.getPositions(placement))
+      this.positionStrategy.withPositions(this.getPositions(side))
 
       if (this.overlayRef?.hasAttached()) {
         this.overlayRef.updatePosition()
@@ -183,19 +181,19 @@ export class UiHoverCard implements OnInit, OnDestroy {
     })
 
     effect(() => {
-      const visible = this.visible()
+      const open = this.open()
 
-      if (visible === this.lastVisible) {
+      if (open === this.lastOpen) {
         return
       }
 
-      this.lastVisible = visible
+      this.lastOpen = open
 
       if (!this.overlayReady()) {
         return
       }
 
-      if (visible) {
+      if (open) {
         this.openNow()
       } else {
         this.closeNow()
@@ -206,7 +204,7 @@ export class UiHoverCard implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.createOverlay()
 
-    if (this.visible()) {
+    if (this.open()) {
       this.openNow()
     }
   }
@@ -313,9 +311,9 @@ export class UiHoverCard implements OnInit, OnDestroy {
     return this.directionality?.value ?? 'ltr'
   }
 
-  private getPositions(placement: UiHoverCardSide = this.placement()): ConnectedPosition[] {
+  private getPositions(side: UiHoverCardSide = this.side()): ConnectedPosition[] {
     const rtl = this.direction() === 'rtl'
-    return HOVER_CARD_FALLBACKS[resolveSide(placement, rtl)].map(fallback => positionFor(fallback, rtl))
+    return HOVER_CARD_FALLBACKS[resolveSide(side, rtl)].map(fallback => positionFor(fallback, rtl))
   }
 
   private createOverlay(): void {
@@ -359,16 +357,16 @@ export class UiHoverCard implements OnInit, OnDestroy {
       return
     }
 
-    const portal = new TemplatePortal(this.content(), this.viewContainerRef)
+    const portal = new TemplatePortal(this.uiHoverCard(), this.viewContainerRef)
 
     this.overlayRef.setDirection(this.direction())
     this.positionStrategy?.withPositions(this.getPositions())
 
     this.overlayRef.attach(portal)
     this.setupOverlayListeners()
-    this.updateContentSide(resolveSide(this.placement(), this.direction() === 'rtl'))
+    this.updateContentSide(resolveSide(this.side(), this.direction() === 'rtl'))
     this.isOpen.set(true)
-    this.visibleChange.emit(true)
+    this.openChange.emit(true)
   }
 
   private closeNow(): void {
@@ -383,7 +381,7 @@ export class UiHoverCard implements OnInit, OnDestroy {
     this.pointerOverOverlay = false
     this.focusWithinOverlay = false
     this.isOpen.set(false)
-    this.visibleChange.emit(false)
+    this.openChange.emit(false)
   }
 
   private scheduleOpen(): void {
@@ -397,7 +395,7 @@ export class UiHoverCard implements OnInit, OnDestroy {
   }
 
   private scheduleClose(): void {
-    if (this.visible()) {
+    if (this.open()) {
       this.cancelClose()
       return
     }
@@ -434,7 +432,7 @@ export class UiHoverCard implements OnInit, OnDestroy {
     }
   }
 
-  private getSideFromPosition(position: ConnectedPosition): UiHoverCardPlacement {
+  private getSideFromPosition(position: ConnectedPosition): UiHoverCardPhysicalSide {
     if (position.originY === 'bottom' && position.overlayY === 'top') {
       return 'bottom'
     }
@@ -448,14 +446,14 @@ export class UiHoverCard implements OnInit, OnDestroy {
     return cdkEnd !== (this.direction() === 'rtl') ? 'right' : 'left'
   }
 
-  private updateContentSide(side: UiHoverCardPlacement): void {
+  private updateContentSide(side: UiHoverCardPhysicalSide): void {
     const content = this.overlayRef?.overlayElement.querySelector<HTMLElement>('[data-slot="hover-card-content"]')
 
     if (!content) {
       return
     }
 
-    const transformOrigins: Record<UiHoverCardPlacement, string> = {
+    const transformOrigins: Record<UiHoverCardPhysicalSide, string> = {
       top: 'bottom center',
       bottom: 'top center',
       left: 'right center',

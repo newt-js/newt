@@ -62,8 +62,8 @@ export const ALERT_DIALOG_DURATION = 100
     tabindex: '-1',
     '[attr.data-size]': 'size()',
     '[attr.data-state]': 'state()',
-    '[attr.aria-labelledby]': 'labelledBy()',
-    '[attr.aria-describedby]': 'describedBy()',
+    '[attr.aria-labelledby]': 'ariaLabelledBy()',
+    '[attr.aria-describedby]': 'ariaDescribedBy()',
     '[class]': 'classes()',
     '[style.width]': 'width() || null',
     '[style.--ui-alert-dialog-duration.ms]': 'duration()',
@@ -83,8 +83,8 @@ export class UiAlertDialogPanel {
   readonly duration = input(ALERT_DIALOG_DURATION)
   /** `closed` plays the leave transition; the owner disposes the overlay once it ends. */
   readonly state = input<'open' | 'closed'>('open')
-  readonly labelledBy = input<string | null>(null)
-  readonly describedBy = input<string | null>(null)
+  readonly ariaLabelledBy = input<string | null>(null)
+  readonly ariaDescribedBy = input<string | null>(null)
   readonly class = input<ClassValue>('')
 
   protected readonly classes = computed(() => mergeClasses(alertDialogVariants({ size: this.size() }), this.class()))

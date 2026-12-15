@@ -17,7 +17,6 @@ import { forwardRef }                         from '@angular/core'
 import { inject }                             from '@angular/core'
 import { input }                              from '@angular/core'
 import { linkedSignal }                       from '@angular/core'
-import { model }                              from '@angular/core'
 import { output }                             from '@angular/core'
 import { signal }                             from '@angular/core'
 import { untracked }                          from '@angular/core'
@@ -102,12 +101,11 @@ function keepHue(color: UiHsva, current: UiHsva | undefined): UiHsva {
       [class]="triggerClasses()"
       [attr.data-empty]="isEmpty() ? 'true' : null"
       [attr.aria-label]="inputId() ? null : 'Choose color, ' + displayText()"
-      uiPopover
+      [uiPopover]="panelTemplate"
       #popoverDirective="uiPopover"
-      [content]="panelTemplate"
       trigger="click"
       [align]="align()"
-      (visibleChange)="onPopoverVisibilityChange($event)"
+      (openChange)="onPopoverOpenChange($event)"
     >
       <span data-slot="color-picker-swatch" [class]="swatchClasses()">
         @if (!isEmpty()) {
@@ -317,7 +315,7 @@ export class UiColorPicker implements ControlValueAccessor {
   readonly showFormatToggle = input(true, { transform: booleanAttribute })
   readonly placeholder = input<string>('Pick a color')
   readonly align = input<UiPopoverAlign>('start')
-  readonly value = model<string | null>(null)
+  readonly value = input<string | null>(null)
   readonly disabled = input(false, { transform: booleanAttribute })
 
   /** Kept apart from `disabled`, so a `[disabled]="false"` binding cannot re-enable a control the form disabled. */
@@ -325,9 +323,12 @@ export class UiColorPicker implements ControlValueAccessor {
   protected readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
 
   /** Every change, including each frame of a drag. */
-  readonly colorChange = output<string>()
+  readonly valueChange = output<string>()
   /** Settled changes only: the end of a drag, a key press, a preset, the text field or the eyedropper. */
   readonly colorCommit = output<string>()
+
+  /** Follows `value`; a form writes here, so its writes emit nothing. */
+  protected readonly current = linkedSignal(() => this.value())
 
   private onChange: (value: string | null) => void = noopFn
   private onTouched: () => void = noopFn
@@ -349,7 +350,7 @@ export class UiColorPicker implements ControlValueAccessor {
    * reset to red every time the color passes through gray or black, where hue is undefined.
    */
   protected readonly color = linkedSignal<string | null, UiHsva>({
-    source: this.value,
+    source: this.current,
     computation: (value, previous) => {
       // The value is just the working color written out (usually our own emit echoed back): keep the
       // unrounded working color, so a drag is not snapped to 8-bit steps, and skip parsing it on every frame.
@@ -363,7 +364,7 @@ export class UiColorPicker implements ControlValueAccessor {
 
   /** An echoed value is the working color formatted, so it is known valid without parsing it again. */
   protected readonly isEmpty = computed(() => {
-    const value = this.value()
+    const value = this.current()
     return !value || (this.toText(this.color()) !== value && !parseColor(value))
   })
 
@@ -465,13 +466,13 @@ export class UiColorPicker implements ControlValueAccessor {
     this.color.set(next)
 
     const formatted = this.toText(next)
-    if (formatted === this.value()) {
+    if (formatted === this.current()) {
       return
     }
 
-    this.value.set(formatted)
+    this.current.set(formatted)
     this.onChange(formatted)
-    this.colorChange.emit(formatted)
+    this.valueChange.emit(formatted)
     if (final) {
       this.colorCommit.emit(formatted)
     }
@@ -520,7 +521,7 @@ export class UiColorPicker implements ControlValueAccessor {
     element.setPointerCapture?.(event.pointerId)
     this.dragging.set(channel)
     this.dragTarget = element
-    this.dragStartValue = this.value()
+    this.dragStartValue = this.current()
     this.updateFromPointer(event.clientX, event.clientY)
   }
 
@@ -543,7 +544,7 @@ export class UiColorPicker implements ControlValueAccessor {
     this.dragging.set(null)
     this.dragTarget = null
 
-    const value = this.value()
+    const value = this.current()
     if (value !== null && value !== this.dragStartValue) {
       this.colorCommit.emit(value)
     }
@@ -581,8 +582,8 @@ export class UiColorPicker implements ControlValueAccessor {
     field.value = this.inputText()
   }
 
-  protected onPopoverVisibilityChange(visible: boolean): void {
-    if (!visible) {
+  protected onPopoverOpenChange(open: boolean): void {
+    if (!open) {
       this.onPointerUp()
       this.onTouched()
       return
@@ -692,7 +693,7 @@ export class UiColorPicker implements ControlValueAccessor {
   }
 
   writeValue(value: string | null): void {
-    this.value.set(value || null)
+    this.current.set(value || null)
   }
 
   registerOnChange(fn: (value: string | null) => void): void {

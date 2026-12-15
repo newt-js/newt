@@ -28,7 +28,6 @@ import { inject }                                 from '@angular/core'
 import { input }                                  from '@angular/core'
 import { isDevMode }                              from '@angular/core'
 import { linkedSignal }                           from '@angular/core'
-import { model }                                  from '@angular/core'
 import { numberAttribute }                        from '@angular/core'
 import { output }                                 from '@angular/core'
 import { runInInjectionContext }                  from '@angular/core'
@@ -60,6 +59,15 @@ import { selectViewportVariants }                 from './select.variants'
 type OnTouchedType = () => void
 type OnChangeType = (value: string | string[]) => void
 
+/** A list when `multiple`, a single value otherwise, whatever the binding or the form gave. */
+function normalizeSelectValue(value: string | string[] | null, multiple: boolean): string | string[] {
+  if (multiple) {
+    return Array.isArray(value) ? value : value ? [value] : []
+  }
+
+  return value ?? ''
+}
+
 const COMPACT_MODE_WIDTH_THRESHOLD = 100
 const MAX_CONTENT_HEIGHT = 384 // max-h-96
 const VIEWPORT_MARGIN = 8
@@ -74,13 +82,13 @@ let nextSelectId = 0
       role="combobox"
       data-slot="select-trigger"
       [class]="triggerClasses()"
-      [disabled]="disabledState()"
+      [disabled]="isDisabled()"
       [attr.aria-controls]="isOpen() ? listboxId : null"
       [attr.aria-expanded]="isOpen()"
       [attr.aria-haspopup]="'listbox'"
       [attr.aria-invalid]="invalid() ? 'true' : null"
       [attr.aria-label]="triggerAriaLabel()"
-      [attr.aria-disabled]="disabledState()"
+      [attr.aria-disabled]="isDisabled()"
       [attr.data-placeholder]="!hasValue() ? '' : null"
       [attr.data-size]="size()"
       (blur)="!isOpen() && isFocus.set(false)"
@@ -181,7 +189,7 @@ let nextSelectId = 0
     'data-slot': 'select',
     tabindex: '-1',
     '[attr.data-active]': 'isFocus() ? "" : null',
-    '[attr.data-disabled]': 'disabledState() ? "" : null',
+    '[attr.data-disabled]': 'isDisabled() ? "" : null',
     '[attr.data-invalid]': 'invalid() ? "" : null',
     '[attr.data-state]': 'isOpen() ? "open" : "closed"',
     '[class]': 'classes()',
@@ -220,9 +228,11 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   readonly multiple = input(false, { transform: booleanAttribute })
   readonly placeholder = input<string>('Select an option...')
   readonly position = input<UiSelectPosition>('item-aligned')
-  readonly value = model<string | string[]>(this.multiple() ? [] : '')
+  readonly value = input<string | string[]>('')
+  readonly valueChange = output<string | string[]>()
 
-  readonly selectionChange = output<string | string[]>()
+  /** Follows `value`, a list when `multiple`; a form writes here, so its writes emit nothing. */
+  private readonly current = linkedSignal(() => normalizeSelectValue(this.value(), this.multiple()))
 
   readonly isOpen = signal(false)
   readonly focusedIndex = signal<number>(-1)
@@ -234,14 +244,15 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   protected readonly overlaySide = signal<'top' | 'bottom' | 'left' | 'right'>('bottom')
   protected readonly triggerHeight = signal(0)
   protected readonly triggerWidth = signal(0)
-  protected readonly disabledState = linkedSignal(() => this.disabled())
+  private readonly disabledByForm = signal(false)
+  protected readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
   protected readonly listboxId = `ui-select-listbox-${nextSelectId++}`
   private scrollTimer: number | null = null
   private scrollDirection: -1 | 1 | null = null
 
   constructor() {
     effect(() => {
-      if (this.disabledState() && this.isOpen()) {
+      if (this.isDisabled() && this.isOpen()) {
         this.close(false)
       }
     })
@@ -258,7 +269,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   }
 
   protected readonly hasValue = computed(() => {
-    const value = this.value()
+    const value = this.current()
     return Array.isArray(value) ? value.length > 0 : value !== ''
   })
 
@@ -280,7 +291,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   }
 
   readonly selectedLabels = computed<string[]>(() => {
-    const selectedValue = this.value()
+    const selectedValue = this.current()
     if (this.multiple() && Array.isArray(selectedValue)) {
       return this.provideLabelsForMultiselectMode(selectedValue)
     }
@@ -330,7 +341,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   }
 
   onTriggerKeydown(event: Event) {
-    if (this.disabledState()) {
+    if (this.isDisabled()) {
       return
     }
 
@@ -391,7 +402,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   }
 
   toggle() {
-    if (this.disabledState()) {
+    if (this.isDisabled()) {
       return
     }
 
@@ -403,7 +414,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   }
 
   selectItem(value: string, label: string) {
-    if (this.disabledState()) {
+    if (this.isDisabled()) {
       return
     }
 
@@ -414,16 +425,16 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
       return
     }
 
-    this.value.update(selectedValues => {
+    this.current.update(selectedValues => {
       if (Array.isArray(selectedValues)) {
         return selectedValues.includes(value) ? selectedValues.filter(v => v !== value) : [...selectedValues, value]
       }
 
       return value
     })
-    const selectedValue = this.value()
+    const selectedValue = this.current()
+    this.valueChange.emit(selectedValue)
     this.onChange(selectedValue)
-    this.selectionChange.emit(selectedValue)
 
     if (this.multiple()) {
       // Selection chips can resize the trigger, so the overlay has to follow it.
@@ -440,7 +451,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
     this.isCompact.set(isCompact)
     for (const [index, item] of items.entries()) {
       item.setSelectHost({
-        selectedValue: () => (this.multiple() ? (this.value() as string[]) : [this.value() as string]),
+        selectedValue: () => (this.multiple() ? (this.current() as string[]) : [this.current() as string]),
         selectItem: (value: string, label: string) => this.selectItem(value, label),
         navigateTo: () => this.navigateTo(item, index),
       })
@@ -615,7 +626,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   }
 
   private open() {
-    if (this.isOpen() || this.disabledState()) {
+    if (this.isOpen() || this.isDisabled()) {
       return
     }
 
@@ -1041,7 +1052,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   }
 
   private getPrimarySelectedValue(): string {
-    const selectedValue = this.value()
+    const selectedValue = this.current()
     if (Array.isArray(selectedValue)) {
       return selectedValue[0] ?? ''
     }
@@ -1049,13 +1060,8 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
     return selectedValue
   }
 
-  writeValue
-(value: string | string[] | null): void {
-    if (this.multiple()) {
-      this.value.set(Array.isArray(value) ? value : value ? [value] : [])
-    } else {
-      this.value.set(value ?? '')
-    }
+  writeValue(value: string | string[] | null): void {
+    this.current.set(normalizeSelectValue(value, this.multiple()))
   }
 
   registerOnChange(fn: (value: string | string[]) => void): void {
@@ -1067,7 +1073,7 @@ export class UiSelect implements ControlValueAccessor, OnDestroy {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.disabledState.set(isDisabled)
+    this.disabledByForm.set(isDisabled)
     if (isDisabled && this.isOpen()) {
       this.close(false)
     }

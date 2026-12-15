@@ -26,12 +26,13 @@ class TestHostComponent {}
 @Component({
   imports: [UiCheckbox, FormsModule],
   template: `
-    <span ui-checkbox [(ngModel)]="checked">Checked</span>
+    <span ui-checkbox [(ngModel)]="checked" (checkedChange)="changes.push($event)">Checked</span>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class TestHostWithNgModelComponent {
   checked = false
+  readonly changes: boolean[] = []
 }
 
 @Component({
@@ -121,12 +122,26 @@ describe('UiCheckbox', () => {
 
   describe('Checked State', () => {
     it('should bind checked property from ngModel', async () => {
-      const checkbox = fixtureWithNgModel.debugElement.query(By.directive(UiCheckbox))
-      const componentInstance = checkbox.componentInstance as UiCheckbox
+      const checkboxDe = fixtureWithNgModel.debugElement.query(By.directive(UiCheckbox))
+      const inputElement: HTMLInputElement = checkboxDe.nativeElement.querySelector('input[type="checkbox"]')
       testHostWithNgModelComponent.checked = true
       fixtureWithNgModel.detectChanges()
       await fixtureWithNgModel.whenStable()
-      expect(componentInstance.checked()).toBe(true)
+      fixtureWithNgModel.detectChanges()
+      expect(inputElement.checked).toBe(true)
+    })
+
+    it('emits nothing on a form write, and checkedChange once on a click', async () => {
+      const checkboxDe = fixtureWithNgModel.debugElement.query(By.directive(UiCheckbox))
+      const inputElement: HTMLInputElement = checkboxDe.nativeElement.querySelector('input[type="checkbox"]')
+      testHostWithNgModelComponent.checked = true
+      fixtureWithNgModel.detectChanges()
+      await fixtureWithNgModel.whenStable()
+      expect(testHostWithNgModelComponent.changes).toEqual([])
+
+      inputElement.click()
+      fixtureWithNgModel.detectChanges()
+      expect(testHostWithNgModelComponent.changes).toEqual([false])
     })
 
     it('should update ngModel when checkbox is clicked', async () => {

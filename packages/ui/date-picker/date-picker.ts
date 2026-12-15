@@ -8,9 +8,10 @@ import { computed }                     from '@angular/core'
 import { forwardRef }                   from '@angular/core'
 import { inject }                       from '@angular/core'
 import { input }                        from '@angular/core'
-import { model }                        from '@angular/core'
+import { linkedSignal }                 from '@angular/core'
 import { numberAttribute }              from '@angular/core'
 import { output }                       from '@angular/core'
+import { signal }                       from '@angular/core'
 import { viewChild }                    from '@angular/core'
 import type { ControlValueAccessor }    from '@angular/forms'
 import { NG_VALUE_ACCESSOR }            from '@angular/forms'
@@ -50,16 +51,16 @@ const RANGE_SEPARATOR = ' - '
       [attr.id]="inputId() || null"
       [variant]="variant()"
       [size]="size()"
-      [disabled]="disabled()"
+      [disabled]="isDisabled()"
       [class]="triggerClasses()"
       [attr.data-empty]="isEmpty() ? 'true' : null"
       [attr.aria-label]="inputId() ? null : 'Choose date'"
-      uiPopover
+      [uiPopover]="calendarTemplate"
       #popoverDirective="uiPopover"
-      [content]="calendarTemplate"
       trigger="click"
       [align]="align()"
-      (visibleChange)="onPopoverVisibilityChange($event)"
+      (openChange)="onPopoverOpenChange($event)"
+      (blur)="onTriggerBlur()"
     >
       @if (icon() === 'calendar') {
         <ng-icon name="lucideCalendar" class="size-4!" data-icon="inline-start" />
@@ -81,10 +82,10 @@ const RANGE_SEPARATOR = ' - '
           [locale]="locale()"
           [disabledDates]="disabledDates()"
           [showOutsideDays]="showOutsideDays()"
-          [value]="value()"
+          [value]="current()"
           [minDate]="minDate()"
           [maxDate]="maxDate()"
-          [disabled]="disabled()"
+          [disabled]="isDisabled()"
           (valueChange)="onCalendarValueChange($event)"
         />
       </ui-popover-content>
@@ -122,7 +123,7 @@ export class UiDatePicker implements ControlValueAccessor {
   readonly variant = input<UiButtonVariant>('outline')
   readonly size = input<UiDatePickerSize>('default')
   readonly icon = input<UiDatePickerIcon>('chevron')
-  readonly value = model<CalendarValue>(null)
+  readonly value = input<CalendarValue>(null)
   readonly placeholder = input<string>('Pick a date')
   readonly format = input<string>('MMMM d, yyyy')
   readonly mode = input<CalendarMode>('single')
@@ -138,12 +139,18 @@ export class UiDatePicker implements ControlValueAccessor {
   readonly align = input<UiPopoverAlign>('start')
   readonly minDate = input<Date | null>(null)
   readonly maxDate = input<Date | null>(null)
-  readonly disabled = model<boolean>(false)
+  readonly disabled = input(false, { transform: booleanAttribute })
 
-  readonly dateChange = output<CalendarValue>()
+  readonly valueChange = output<CalendarValue>()
+
+  /** Follows `value`; a form writes here, so its writes emit nothing. */
+  protected readonly current = linkedSignal(() => this.value())
 
   private onChange: (value: CalendarValue) => void = noopFn
   private onTouched: () => void = noopFn
+  private readonly disabledByForm = signal(false)
+  protected readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
+  private readonly isOpen = signal(false)
 
   protected readonly classes = computed(() => mergeClasses(datePickerVariants(), this.class()))
 
@@ -151,7 +158,7 @@ export class UiDatePicker implements ControlValueAccessor {
 
   /** The value flattened to a list, whatever the mode — empty when nothing is selected. */
   private readonly selectedDates = computed(() => {
-    const value = normalizeCalendarValue(this.value())
+    const value = normalizeCalendarValue(this.current())
     if (!value) {
       return []
     }
@@ -178,10 +185,9 @@ export class UiDatePicker implements ControlValueAccessor {
   })
 
   protected onCalendarValueChange(value: CalendarValue): void {
-    this.value.set(value)
+    this.current.set(value)
+    this.valueChange.emit(value)
     this.onChange(value)
-    this.onTouched()
-    this.dateChange.emit(value)
 
     if (this.shouldCloseOnSelect(value)) {
       this.popoverDirective().hide()
@@ -200,8 +206,17 @@ export class UiDatePicker implements ControlValueAccessor {
     }
   }
 
-  protected onPopoverVisibilityChange(visible: boolean): void {
-    if (!visible) {
+  /** Touched when the picker loses focus: the trigger's blur while closed, or the popover closing. */
+  protected onTriggerBlur(): void {
+    if (!this.isOpen()) {
+      this.onTouched()
+    }
+  }
+
+  protected onPopoverOpenChange(open: boolean): void {
+    this.isOpen.set(open)
+    if (!open) {
+      this.onTouched()
       return
     }
 
@@ -224,7 +239,7 @@ export class UiDatePicker implements ControlValueAccessor {
   }
 
   writeValue(value: CalendarValue): void {
-    this.value.set(value)
+    this.current.set(value)
   }
 
   registerOnChange(fn: (value: CalendarValue) => void): void {
@@ -236,6 +251,6 @@ export class UiDatePicker implements ControlValueAccessor {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.disabled.set(isDisabled)
+    this.disabledByForm.set(isDisabled)
   }
 }

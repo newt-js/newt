@@ -21,6 +21,7 @@ import { RendererStyleFlags2 }                    from '@angular/core'
 import type { TemplateRef }                       from '@angular/core'
 import { ViewContainerRef }                       from '@angular/core'
 import { ViewEncapsulation }                      from '@angular/core'
+import { booleanAttribute }                       from '@angular/core'
 import { computed }                               from '@angular/core'
 import { contentChild }                           from '@angular/core'
 import { inject }                                 from '@angular/core'
@@ -43,7 +44,7 @@ import { popoverTitleVariants }                   from './popover.variants'
 import { popoverVariants }                        from './popover.variants'
 
 export type UiPopoverTrigger = 'click' | 'hover' | null
-export type UiPopoverPlacement = 'top' | 'bottom' | 'left' | 'right' | 'inline-start' | 'inline-end'
+export type UiPopoverSide = 'top' | 'bottom' | 'left' | 'right' | 'inline-start' | 'inline-end'
 export type UiPopoverAlign = 'start' | 'center' | 'end'
 /** What the trigger announces it opens; `dialog` unless the content is a menu. */
 export type UiPopoverHasPopup = 'dialog' | 'menu' | 'listbox' | 'tree' | 'grid'
@@ -56,7 +57,7 @@ export const UI_POPOVER_ANIMATION_DURATION = 100
 
 const CONTENT_SELECTOR = '[data-slot="popover-content"]'
 
-const FALLBACK_PLACEMENTS: Record<UiPopoverPlacement, UiPopoverPlacement[]> = {
+const FALLBACK_SIDES: Record<UiPopoverSide, UiPopoverSide[]> = {
   top: ['bottom', 'right', 'left'],
   bottom: ['top', 'right', 'left'],
   left: ['right', 'bottom', 'top'],
@@ -68,30 +69,30 @@ const FALLBACK_PLACEMENTS: Record<UiPopoverPlacement, UiPopoverPlacement[]> = {
 const ALIGN_TO_VERTICAL = { start: 'top', center: 'center', end: 'bottom' } as const
 const ALIGN_TO_ORIGIN_Y = { start: 'top', center: 'center', end: 'bottom' } as const
 
-function isVerticalPlacement(placement: UiPopoverPlacement): boolean {
-  return placement === 'top' || placement === 'bottom'
+function isVerticalSide(side: UiPopoverSide): boolean {
+  return side === 'top' || side === 'bottom'
 }
 
-function isInlinePlacement(placement: UiPopoverPlacement): boolean {
-  return placement === 'inline-start' || placement === 'inline-end'
+function isInlineSide(side: UiPopoverSide): boolean {
+  return side === 'inline-start' || side === 'inline-end'
 }
 
 /** Whether the panel ends up on the physical left of the trigger (`left`/`right` are physical, `inline-*` use dir). */
-function isPhysicalLeft(placement: UiPopoverPlacement, rtl: boolean): boolean {
-  if (placement === 'left') return true
-  if (placement === 'right') return false
-  return (placement === 'inline-start') !== rtl
+function isPhysicalLeft(side: UiPopoverSide, rtl: boolean): boolean {
+  if (side === 'left') return true
+  if (side === 'right') return false
+  return (side === 'inline-start') !== rtl
 }
 
 function buildPosition(
-  placement: UiPopoverPlacement,
+  side: UiPopoverSide,
   align: UiPopoverAlign,
   sideOffset: number,
   alignOffset: number,
   rtl: boolean,
 ): ConnectedPosition {
-  if (isVerticalPlacement(placement)) {
-    const isTop = placement === 'top'
+  if (isVerticalSide(side)) {
+    const isTop = side === 'top'
     return {
       originX: align,
       originY: isTop ? 'top' : 'bottom',
@@ -103,7 +104,7 @@ function buildPosition(
     }
   }
 
-  const onLeft = isPhysicalLeft(placement, rtl)
+  const onLeft = isPhysicalLeft(side, rtl)
   // CDK `start`/`end` follow the overlay direction, so a physical side must be swapped in RTL.
   const isStart = onLeft !== rtl
   const verticalAlign = ALIGN_TO_VERTICAL[align]
@@ -117,7 +118,7 @@ function buildPosition(
   }
 }
 
-function transformOriginFor(side: UiPopoverPlacement, align: UiPopoverAlign, rtl: boolean): string {
+function transformOriginFor(side: UiPopoverSide, align: UiPopoverAlign, rtl: boolean): string {
   // `align` is logical on the horizontal axis: start is the physical right in RTL.
   const originX = align === 'center' ? 'center' : (align === 'start') !== rtl ? 'left' : 'right'
   switch (side) {
@@ -135,7 +136,7 @@ function transformOriginFor(side: UiPopoverPlacement, align: UiPopoverAlign, rtl
   host: {
     'data-slot': 'popover-trigger',
     '[attr.aria-haspopup]': 'hasPopup()',
-    '[attr.aria-expanded]': 'isVisible()',
+    '[attr.aria-expanded]': 'isOpen()',
     '[attr.aria-controls]': 'contentId()',
   },
   exportAs: 'uiPopover',
@@ -159,19 +160,19 @@ export class UiPopover implements OnInit, OnDestroy {
   private animationListener?: () => void
   private detachTimer?: ReturnType<typeof setTimeout>
 
+  readonly uiPopover = input.required<TemplateRef<unknown>>()
   readonly trigger = input<UiPopoverTrigger>('click')
-  readonly content = input.required<TemplateRef<unknown>>()
-  readonly placement = input<UiPopoverPlacement>('bottom')
+  readonly side = input<UiPopoverSide>('bottom')
   readonly align = input<UiPopoverAlign>('center')
   readonly sideOffset = input(4, { transform: numberAttribute })
   readonly alignOffset = input(0, { transform: numberAttribute })
   readonly origin = input<ElementRef>()
   readonly hasPopup = input<UiPopoverHasPopup>('dialog')
-  readonly visible = input<boolean>(false)
-  readonly overlayClickable = input<boolean>(true)
-  readonly visibleChange = output<boolean>()
+  readonly open = input(false, { transform: booleanAttribute })
+  readonly closeOnOutsideClick = input(true, { transform: booleanAttribute })
+  readonly openChange = output<boolean>()
 
-  protected readonly isVisible = signal(false)
+  protected readonly isOpen = signal(false)
   protected readonly contentId = signal<string | null>(null)
 
   /** The element the panel is positioned against: `origin` when given, otherwise the trigger. */
@@ -185,13 +186,13 @@ export class UiPopover implements OnInit, OnDestroy {
   }
 
   constructor() {
-    toObservable(this.visible)
+    toObservable(this.open)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(visible => {
-        const currentlyVisible = this.isVisible()
-        if (visible && !currentlyVisible) {
+      .subscribe(open => {
+        const currentlyOpen = this.isOpen()
+        if (open && !currentlyOpen) {
           this.show()
-        } else if (!visible && currentlyVisible) {
+        } else if (!open && currentlyOpen) {
           this.hide()
         }
       })
@@ -199,7 +200,7 @@ export class UiPopover implements OnInit, OnDestroy {
     // The direction changed while the panel is open (a `[dir]` switch): close it, it reopens with the new direction.
     this.directionality?.change.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
       this.overlayRef?.setDirection(this.direction())
-      if (this.isVisible()) {
+      if (this.isOpen()) {
         this.hide()
       }
     })
@@ -231,7 +232,7 @@ export class UiPopover implements OnInit, OnDestroy {
   }
 
   show() {
-    if (this.isVisible()) {
+    if (this.isOpen()) {
       return
     }
 
@@ -251,12 +252,12 @@ export class UiPopover implements OnInit, OnDestroy {
     if (reopening) {
       this.overlayRef?.updatePosition()
     } else {
-      this.overlayRef?.attach(new TemplatePortal(this.content(), this.viewContainerRef))
+      this.overlayRef?.attach(new TemplatePortal(this.uiPopover(), this.viewContainerRef))
     }
 
-    this.isVisible.set(true)
+    this.isOpen.set(true)
     this.applyOpenState()
-    this.visibleChange.emit(true)
+    this.openChange.emit(true)
   }
 
   hide() {
@@ -264,7 +265,7 @@ export class UiPopover implements OnInit, OnDestroy {
   }
 
   toggle() {
-    if (this.isVisible()) {
+    if (this.isOpen()) {
       this.hide()
     } else {
       this.show()
@@ -272,7 +273,7 @@ export class UiPopover implements OnInit, OnDestroy {
   }
 
   private close(restoreFocus: boolean) {
-    if (!this.isVisible()) {
+    if (!this.isOpen()) {
       return
     }
 
@@ -282,7 +283,7 @@ export class UiPopover implements OnInit, OnDestroy {
       this.renderer.setAttribute(content, 'data-closed', '')
     }
 
-    this.isVisible.set(false)
+    this.isOpen.set(false)
     this.contentId.set(null)
 
     if (restoreFocus) {
@@ -290,7 +291,7 @@ export class UiPopover implements OnInit, OnDestroy {
     }
 
     this.scheduleDetach(content)
-    this.visibleChange.emit(false)
+    this.openChange.emit(false)
   }
 
   private createOverlay() {
@@ -324,7 +325,7 @@ export class UiPopover implements OnInit, OnDestroy {
     this.overlayRef
       .keydownEvents()
       .pipe(
-        filter(event => event.key === 'Escape' && this.isVisible()),
+        filter(event => event.key === 'Escape' && this.isOpen()),
         takeUntilDestroyed(this.destroyRef),
       )
       .subscribe(event => {
@@ -336,7 +337,7 @@ export class UiPopover implements OnInit, OnDestroy {
 
   private subscribeToOverlayRef(): void {
     if (
-      this.overlayClickable() &&
+      this.closeOnOutsideClick() &&
       this.trigger() === 'click' &&
       isPlatformBrowser(this.platformId) &&
       this.overlayRef
@@ -375,12 +376,12 @@ export class UiPopover implements OnInit, OnDestroy {
   }
 
   private getPositions(): ConnectedPosition[] {
-    const placement = this.placement()
+    const side = this.side()
     const align = this.align()
     const sideOffset = this.sideOffset()
     const alignOffset = this.alignOffset()
 
-    return [placement, ...FALLBACK_PLACEMENTS[placement]].map(fallback =>
+    return [side, ...FALLBACK_SIDES[side]].map(fallback =>
       buildPosition(fallback, align, sideOffset, alignOffset, this.direction() === 'rtl'),
     )
   }
@@ -433,8 +434,8 @@ export class UiPopover implements OnInit, OnDestroy {
     )
   }
 
-  private resolveSide(position: ConnectedPosition): UiPopoverPlacement {
-    const inline = isInlinePlacement(this.placement())
+  private resolveSide(position: ConnectedPosition): UiPopoverSide {
+    const inline = isInlineSide(this.side())
 
     if (position.originY === 'top' && position.overlayY === 'bottom') {
       return 'top'
@@ -450,8 +451,8 @@ export class UiPopover implements OnInit, OnDestroy {
     return cdkStart !== (this.direction() === 'rtl') ? 'left' : 'right'
   }
 
-  private resolveAlign(position: ConnectedPosition, side: UiPopoverPlacement): UiPopoverAlign {
-    if (isVerticalPlacement(side)) {
+  private resolveAlign(position: ConnectedPosition, side: UiPopoverSide): UiPopoverAlign {
+    if (isVerticalSide(side)) {
       return position.overlayX
     }
     if (position.overlayY === 'top') {

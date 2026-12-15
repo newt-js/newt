@@ -15,7 +15,7 @@ import { UiDropdownService }          from './dropdown.service'
   template: `
     <ui-dropdown-menu-content #menu="uiDropdownMenuContent">
       <ui-dropdown-menu-item data-testid="copy">Copy</ui-dropdown-menu-item>
-      <ui-dropdown-menu-sub-trigger [subMenu]="more" [disabled]="disabled()" data-testid="sub-trigger">
+      <ui-dropdown-menu-sub-trigger [uiDropdownMenuSubTrigger]="more" [disabled]="disabled()" data-testid="sub-trigger">
         More Tools
       </ui-dropdown-menu-sub-trigger>
       <ui-dropdown-menu-sub-content #more="uiDropdownMenuSubContent">

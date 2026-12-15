@@ -1603,3 +1603,37 @@ describe('UiQuestionnaireProgress accessible name', () => {
     expect(progress('named-progress').getAttribute('aria-label')).toBe('Onboarding progress')
   })
 })
+
+@Component({
+  imports: [UiQuestionnaire, UiQuestionnaireItem, UiQuestionnaireInput],
+  template: `
+    <ui-questionnaire [items]="items">
+      <ui-questionnaire-item name="static">
+        <ui-questionnaire-input data-testid="static" aria-label="Static note" />
+      </ui-questionnaire-item>
+      <ui-questionnaire-item name="bound">
+        <ui-questionnaire-input data-testid="bound" aria-label="Static note" ariaLabel="Bound note" />
+      </ui-questionnaire-item>
+    </ui-questionnaire>
+  `,
+  changeDetection: ChangeDetectionStrategy.Eager,
+})
+class QuestionnaireInputNameHostComponent {
+  readonly items: UiQuestionnaireItemConfig[] = [{ name: 'static' }, { name: 'bound' }]
+}
+
+describe('UiQuestionnaireInput accessible name', () => {
+  it('should name the inner input from the host aria-label, and let ariaLabel win', async () => {
+    await TestBed.configureTestingModule({ imports: [QuestionnaireInputNameHostComponent] }).compileComponents()
+    const fixture = TestBed.createComponent(QuestionnaireInputNameHostComponent)
+    fixture.detectChanges()
+
+    const host = (testId: string): HTMLElement =>
+      fixture.nativeElement.querySelector(`[data-testid="${testId}"]`) as HTMLElement
+    const inner = (testId: string): HTMLInputElement => host(testId).querySelector('input') as HTMLInputElement
+
+    expect(inner('static').getAttribute('aria-label')).toBe('Static note')
+    expect(host('static').hasAttribute('aria-label')).toBe(false)
+    expect(inner('bound').getAttribute('aria-label')).toBe('Bound note')
+  })
+})

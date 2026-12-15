@@ -6,7 +6,7 @@ export type UiTooltipVariants = VariantProps<typeof tooltipVariants>
 
 export const tooltipPositionVariants = cva('cn-tooltip-position', {
   variants: {
-    position: {
+    side: {
       top: 'cn-tooltip-position-position-top',
       bottom: 'cn-tooltip-position-position-bottom',
       left: 'cn-tooltip-position-position-left',
@@ -15,4 +15,4 @@ export const tooltipPositionVariants = cva('cn-tooltip-position', {
   },
 })
 
-export type UiTooltipPosition = NonNullable<VariantProps<typeof tooltipPositionVariants>['position']>
+export type UiTooltipPhysicalSide = NonNullable<VariantProps<typeof tooltipPositionVariants>['side']>

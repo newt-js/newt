@@ -7,7 +7,8 @@ import { effect }                    from '@angular/core'
 import { forwardRef }                from '@angular/core'
 import { inject }                    from '@angular/core'
 import { input }                     from '@angular/core'
-import { model }                     from '@angular/core'
+import { linkedSignal }              from '@angular/core'
+import { output }                    from '@angular/core'
 import type { ControlValueAccessor } from '@angular/forms'
 import { NG_VALUE_ACCESSOR }         from '@angular/forms'
 import { mergeClasses }              from '@newt-js/ui/core'
@@ -51,7 +52,11 @@ export class UiInput implements ControlValueAccessor {
   private onChangeFn: OnChangeType = noopFn
 
   readonly class = input<ClassValue>('')
-  readonly value = model<UiInputValue>(null)
+  readonly value = input<UiInputValue>(null)
+  readonly valueChange = output<UiInputValue>()
+
+  /** Follows `value`; a form writes here, so its writes emit nothing. */
+  protected readonly current = linkedSignal(() => this.value())
 
   protected readonly classes = computed(() =>
     mergeClasses(inputVariants(), this.parentGroup ? inputGroupInputVariants() : '', this.class()),
@@ -59,8 +64,8 @@ export class UiInput implements ControlValueAccessor {
 
   constructor() {
     effect(() => {
-      this.writeNativeValue(this.value())
-      const value = this.value()
+      this.writeNativeValue(this.current())
+      const value = this.current()
       if (value !== undefined && value !== null) {
         this.elementRef.nativeElement.value = value
       }
@@ -73,8 +78,10 @@ export class UiInput implements ControlValueAccessor {
 
   protected updateValue(target: EventTarget | null): void {
     const el = target as UiInputElement | null
-    this.value.set(this.readNativeValue(el))
-    this.onChangeFn(this.value())
+    const value = this.readNativeValue(el)
+    this.current.set(value)
+    this.valueChange.emit(value)
+    this.onChangeFn(value)
   }
 
   protected onBlur(): void {
@@ -94,7 +101,7 @@ export class UiInput implements ControlValueAccessor {
   }
 
   writeValue(value?: string): void {
-    this.value.set(value ?? '')
+    this.current.set(value ?? '')
   }
 
   private isNumericInput(element: UiInputElement): element is HTMLInputElement {
@@ -107,7 +114,7 @@ export class UiInput implements ControlValueAccessor {
     }
 
     if (this.isNumericInput(element)) {
-      const currentValue = this.value()
+      const currentValue = this.current()
 
       if (typeof currentValue === 'number' || currentValue === null) {
         if (element.value === '') {

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import { inject }                  from '@angular/core'
 import { inputBinding }            from '@angular/core'
+import { outputBinding }           from '@angular/core'
 import { signal }                  from '@angular/core'
 import { FormBuilder }             from '@angular/forms'
 import type { FormGroup }          from '@angular/forms'
@@ -324,7 +325,7 @@ describe('UiSwitch', () => {
       expect(onChangeMock).toHaveBeenCalledWith(false)
     })
 
-    it('calls onTouched callback when switch is clicked', async () => {
+    it('calls onTouched when the switch loses focus, not when it is clicked', async () => {
       const checked = signal(true)
       const r = await render(UiSwitch, {
         bindings: [inputBinding('checked', checked)],
@@ -336,8 +337,22 @@ describe('UiSwitch', () => {
 
       const switchButton = screen.getByRole('switch')
       await userEvent.click(switchButton)
+      expect(onTouchedMock).not.toHaveBeenCalled()
 
-      expect(onTouchedMock).toHaveBeenCalled()
+      await userEvent.tab()
+      expect(onTouchedMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('emits nothing on a form write, and checkedChange once on a click', async () => {
+      const onCheckedChange = jest.fn()
+      const r = await render(UiSwitch, { bindings: [outputBinding('checkedChange', onCheckedChange)] })
+
+      r.fixture.componentInstance.writeValue(true)
+      r.fixture.detectChanges()
+      expect(onCheckedChange).not.toHaveBeenCalled()
+
+      await userEvent.click(screen.getByRole('switch'))
+      expect(onCheckedChange.mock.calls).toEqual([[false]])
     })
   })
 

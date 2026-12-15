@@ -5,6 +5,7 @@ import { booleanAttribute }          from '@angular/core'
 import { computed }                  from '@angular/core'
 import { forwardRef }                from '@angular/core'
 import { input }                     from '@angular/core'
+import { linkedSignal }              from '@angular/core'
 import { output }                    from '@angular/core'
 import { signal }                    from '@angular/core'
 import type { ControlValueAccessor } from '@angular/forms'
@@ -34,10 +35,10 @@ type OnChangeType = (value: boolean) => void
         name="checkbox"
         [id]="inputId() || z.id()"
         [class]="classes()"
-        [checked]="checked()"
+        [checked]="isChecked()"
         [disabled]="isDisabled()"
-        [attr.data-state]="checked() ? 'checked' : 'unchecked'"
-        [attr.data-checked]="checked() ? '' : null"
+        [attr.data-state]="isChecked() ? 'checked' : 'unchecked'"
+        [attr.data-checked]="isChecked() ? '' : null"
         [attr.aria-invalid]="invalid() ? 'true' : null"
         (blur)="onCheckboxBlur()"
         (click)="onCheckboxChange()"
@@ -45,7 +46,7 @@ type OnChangeType = (value: boolean) => void
       <ng-icon
         name="lucideCheck"
         class="text-primary-foreground pointer-events-none absolute top-1/2 left-1/2 flex -translate-1/2 items-center justify-center transition-opacity"
-        [class]="checked() ? 'opacity-100' : 'opacity-0'"
+        [class]="isChecked() ? 'opacity-100' : 'opacity-0'"
       />
     </span>
     <label [class]="labelClasses()" [for]="inputId() || z.id()">
@@ -67,14 +68,14 @@ type OnChangeType = (value: boolean) => void
     '[class]': "(isDisabled() ? 'cursor-not-allowed' : 'cursor-pointer') + ' peer flex items-center gap-2'",
     '[attr.aria-disabled]': 'isDisabled() ? "true" : null',
     '[attr.aria-invalid]': 'invalid() ? "true" : null',
-    '[attr.data-checked]': "checked() ? '' : null",
-    '[attr.data-state]': "checked() ? 'checked' : 'unchecked'",
+    '[attr.data-checked]': "isChecked() ? '' : null",
+    '[attr.data-state]': "isChecked() ? 'checked' : 'unchecked'",
   },
   exportAs: 'uiCheckbox',
 })
 export class UiCheckbox implements ControlValueAccessor {
-  readonly checkChange = output<boolean>()
-
+  readonly checked = input(false, { transform: booleanAttribute })
+  readonly checkedChange = output<boolean>()
   readonly class = input<ClassValue>('')
   readonly disabled = input(false, { transform: booleanAttribute })
   readonly invalid = input(false, { transform: booleanAttribute })
@@ -88,10 +89,11 @@ export class UiCheckbox implements ControlValueAccessor {
   readonly disabledByForm = signal(false)
   protected readonly labelClasses = computed(() => mergeClasses(checkboxLabelVariants()))
   protected readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
-  readonly checked = signal(false)
+  /** Follows `checked`; a form writes here, so its writes emit nothing. */
+  protected readonly isChecked = linkedSignal(() => this.checked())
 
   writeValue(val: boolean): void {
-    this.checked.set(val)
+    this.isChecked.set(val)
   }
 
   setDisabledState(isDisabled: boolean): void {
@@ -115,8 +117,9 @@ export class UiCheckbox implements ControlValueAccessor {
       return
     }
 
-    this.checked.update(v => !v)
-    this.onChange(this.checked())
-    this.checkChange.emit(this.checked())
+    const checked = !this.isChecked()
+    this.isChecked.set(checked)
+    this.checkedChange.emit(checked)
+    this.onChange(checked)
   }
 }

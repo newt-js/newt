@@ -38,8 +38,7 @@ import { dataTableColumnHeaderVariants } from './data-table.variants'
         variant="ghost"
         size="sm"
         class="data-[state=open]:bg-accent cn-data-table-column-header-trigger"
-        ui-dropdown
-        [dropdownMenu]="menu"
+        [uiDropdown]="menu"
       >
         <span>{{ title() }}</span>
         @if (pinned()) {

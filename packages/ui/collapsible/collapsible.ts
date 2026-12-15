@@ -75,7 +75,7 @@ export class UiCollapsible {
 }
 
 @Directive({
-  selector: '[ui-collapsible-trigger]',
+  selector: '[uiCollapsibleTrigger]',
   host: {
     'data-slot': 'collapsible-trigger',
     type: 'button',

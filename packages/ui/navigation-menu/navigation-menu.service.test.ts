@@ -75,7 +75,7 @@ describe('UiNavigationMenuService', () => {
   })
 
   it('should close after the hover delay', done => {
-    service.hoverDelay.set(20)
+    service.closeDelay.set(20)
     service.open({ index: 0, template: templateFor('first'), element: elementFor() })
 
     service.scheduleClose(0)
@@ -88,7 +88,7 @@ describe('UiNavigationMenuService', () => {
   })
 
   it('should let a new opening cancel a scheduled close', done => {
-    service.hoverDelay.set(20)
+    service.closeDelay.set(20)
     service.open({ index: 0, template: templateFor('first'), element: elementFor() })
 
     service.scheduleClose(0)
@@ -102,7 +102,7 @@ describe('UiNavigationMenuService', () => {
   })
 
   it('should let cancelScheduledClose stop the timer', done => {
-    service.hoverDelay.set(20)
+    service.closeDelay.set(20)
     service.open({ index: 0, template: templateFor('first'), element: elementFor() })
 
     service.scheduleClose(0)

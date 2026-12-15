@@ -17,25 +17,31 @@ const panel = () => document.querySelector('ui-drawer-panel')
 @Component({
   imports: [UiDrawerImports],
   template: `
-    <button type="button" (click)="visible.set(true)">Open</button>
+    <button type="button" (click)="open.set(true)">Open</button>
 
-    <ui-drawer [(visible)]="visible" [placement]="placement()" [dismissible]="dismissible()">
+    <ui-drawer
+      [(open)]="open"
+      [side]="side()"
+      [dismissible]="dismissible()"
+      [closeOnOutsideClick]="closeOnOutsideClick()"
+    >
       <ui-drawer-header>
         <ui-drawer-title>Move goal</ui-drawer-title>
         <ui-drawer-description>Set your daily activity goal.</ui-drawer-description>
       </ui-drawer-header>
 
       <ui-drawer-footer>
-        <button type="button" data-testid="close" ui-drawer-close>Cancel</button>
+        <button type="button" data-testid="close" uiDrawerClose>Cancel</button>
       </ui-drawer-footer>
     </ui-drawer>
   `,
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class DrawerHostComponent {
-  readonly visible = signal(false)
-  readonly placement = signal<'top' | 'right' | 'bottom' | 'left'>('bottom')
+  readonly open = signal(false)
+  readonly side = signal<'top' | 'right' | 'bottom' | 'left'>('bottom')
   readonly dismissible = signal(true)
+  readonly closeOnOutsideClick = signal(true)
 }
 
 @Component({
@@ -51,11 +57,11 @@ class DrawerServiceContentComponent {
 @Component({
   imports: [UiDrawerImports],
   template: `
-    <ui-drawer [(visible)]="outer">
+    <ui-drawer [(open)]="outer">
       <ui-drawer-title>Outer</ui-drawer-title>
     </ui-drawer>
 
-    <ui-drawer [(visible)]="inner">
+    <ui-drawer [(open)]="inner">
       <ui-drawer-title>Inner</ui-drawer-title>
     </ui-drawer>
   `,
@@ -69,7 +75,7 @@ class DrawerNestedComponent {
 @Component({
   imports: [UiDrawerImports],
   template: `
-    <ui-drawer [visible]="true" [snapPoints]="snapPoints" [snapPoint]="snapPoints[0]">
+    <ui-drawer [open]="true" [snapPoints]="snapPoints" [snapPoint]="snapPoints[0]">
       <ui-drawer-header>
         <ui-drawer-title>Open on load</ui-drawer-title>
       </ui-drawer-header>
@@ -98,13 +104,13 @@ describe('UiDrawer', () => {
   })
 
   async function open() {
-    host.visible.set(true)
+    host.open.set(true)
     fixture.detectChanges()
     await fixture.whenStable()
     fixture.detectChanges()
   }
 
-  it('stays closed until visible turns true', () => {
+  it('stays closed until open turns true', () => {
     expect(panel()).toBeNull()
   })
 
@@ -113,15 +119,15 @@ describe('UiDrawer', () => {
 
     expect(panel()).toBeTruthy()
     expect(panel()?.getAttribute('role')).toBe('dialog')
-    expect(panel()?.getAttribute('data-placement')).toBe('bottom')
+    expect(panel()?.getAttribute('data-side')).toBe('bottom')
     expect(panel()?.textContent).toContain('Move goal')
   })
 
   it('opens from the requested edge', async () => {
-    host.placement.set('right')
+    host.side.set('right')
     await open()
 
-    expect(panel()?.getAttribute('data-placement')).toBe('right')
+    expect(panel()?.getAttribute('data-side')).toBe('right')
   })
 
   it('names the drawer with its title and description', async () => {
@@ -136,13 +142,13 @@ describe('UiDrawer', () => {
     expect(document.getElementById(describedBy as string)?.textContent).toContain('Set your daily activity goal.')
   })
 
-  it('closes when a [ui-drawer-close] control is clicked', async () => {
+  it('closes when a [uiDrawerClose] control is clicked', async () => {
     await open()
 
     document.querySelector<HTMLButtonElement>('[data-testid="close"]')?.click()
     fixture.detectChanges()
 
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
 
     await new Promise(resolve => setTimeout(resolve, CLOSE_DELAY))
     fixture.detectChanges()
@@ -156,14 +162,31 @@ describe('UiDrawer', () => {
     document.querySelector<HTMLButtonElement>('[data-testid="close"]')?.click()
     fixture.detectChanges()
 
-    expect(host.visible()).toBe(true)
+    expect(host.open()).toBe(true)
     expect(panel()).toBeTruthy()
+  })
+
+  it('closes on a mask click only while closeOnOutsideClick is true', async () => {
+    await open()
+    const backdrop = () => document.querySelector('.cdk-overlay-backdrop') as HTMLElement
+
+    host.closeOnOutsideClick.set(false)
+    fixture.detectChanges()
+    backdrop().click()
+    fixture.detectChanges()
+    expect(host.open()).toBe(true)
+
+    host.closeOnOutsideClick.set(true)
+    fixture.detectChanges()
+    backdrop().click()
+    fixture.detectChanges()
+    expect(host.open()).toBe(false)
   })
 
   it('plays the exit animation before removing the overlay', async () => {
     await open()
 
-    host.visible.set(false)
+    host.open.set(false)
     fixture.detectChanges()
 
     expect(panel()?.getAttribute('data-state')).toBe('closed')

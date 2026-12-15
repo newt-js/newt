@@ -135,7 +135,7 @@ export class UiDialogService {
     dialogContainer: UiDialogContainer<T, U>,
   ): Injector {
     // Parented to the container's element injector, so the content reaches `UiDialogHost`
-    // and `[ui-dialog-close]` works in it.
+    // and `[uiDialogClose]` works in it.
     return Injector.create({
       parent: dialogContainer.injector,
       providers: [

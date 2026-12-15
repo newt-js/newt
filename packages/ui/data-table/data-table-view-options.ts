@@ -22,7 +22,7 @@ import { dataTableViewOptionsVariants } from './data-table.variants'
   selector: 'ui-data-table-view-options',
   imports: [UiButton, UiDropdownImports, NgIcon],
   template: `
-    <button type="button" ui-button variant="outline" size="sm" [class]="classes()" ui-dropdown [dropdownMenu]="menu">
+    <button type="button" ui-button variant="outline" size="sm" [class]="classes()" [uiDropdown]="menu">
       <ng-icon name="lucideSettings2" aria-hidden="true" />
       {{ label() }}
     </button>

@@ -7,8 +7,8 @@ export const UI_MENU_ITEM_SELECTOR = [
   '[ui-dropdown-menu-checkbox-item]',
   'ui-dropdown-menu-radio-item',
   '[ui-dropdown-menu-radio-item]',
-  'ui-dropdown-menu-sub-trigger',
-  '[ui-dropdown-menu-sub-trigger]',
+  // A bound `[uiDropdownMenuSubTrigger]` leaves no attribute behind: the slot finds both forms.
+  '[data-slot="dropdown-menu-sub-trigger"]',
 ].join(', ')
 
 export function getMenuItems(root: HTMLElement): HTMLElement[] {

@@ -124,7 +124,7 @@ export class UiCarousel {
   readonly plugins: InputSignal<EmblaPluginType[]> = input<EmblaPluginType[]>([])
   readonly orientation = input<UiCarouselOrientation>('horizontal')
   readonly controls = input<UiCarouselControls>('button')
-  readonly inited = output<EmblaCarouselType>()
+  readonly ready = output<EmblaCarouselType>()
   readonly selected = output<void>()
 
   protected readonly selectedIndex = signal<number>(0)
@@ -147,7 +147,7 @@ export class UiCarousel {
       this.scrollSnaps.set(emblaApi.scrollSnapList())
       this.checkNavigation(emblaApi)
       if (type === 'init') {
-        this.inited.emit(emblaApi)
+        this.ready.emit(emblaApi)
       }
       return
     }

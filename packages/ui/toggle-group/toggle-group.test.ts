@@ -54,7 +54,7 @@ describe('UiToggleGroup', () => {
 
   it('should set aria-pressed attribute correctly for multiple type', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'multiple')
+    fixture.componentRef.setInput('multiple', true)
     fixture.componentRef.setInput('value', ['italic'])
     fixture.detectChanges()
 
@@ -66,7 +66,6 @@ describe('UiToggleGroup', () => {
 
   it('should set data-state attribute correctly for single type', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'single')
     fixture.componentRef.setInput('value', 'italic')
     fixture.detectChanges()
 
@@ -78,7 +77,7 @@ describe('UiToggleGroup', () => {
 
   it('should toggle item when clicked', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'multiple')
+    fixture.componentRef.setInput('multiple', true)
     fixture.detectChanges()
 
     const buttons = fixture.nativeElement.querySelectorAll('button')
@@ -93,7 +92,6 @@ describe('UiToggleGroup', () => {
 
   it('should handle single type selection', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'single')
     fixture.detectChanges()
 
     const buttons = fixture.nativeElement.querySelectorAll('button')
@@ -119,7 +117,7 @@ describe('UiToggleGroup', () => {
     const formControl = new FormControl<string | string[] | null>(null)
 
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'multiple')
+    fixture.componentRef.setInput('multiple', true)
     fixture.detectChanges()
 
     component.registerOnChange((value: string | string[]) => {
@@ -288,7 +286,6 @@ describe('UiToggleGroup', () => {
 
   it('should toggle off in single mode when clicking the active item', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'single')
     fixture.componentRef.setInput('value', 'bold')
     fixture.detectChanges()
 
@@ -302,7 +299,6 @@ describe('UiToggleGroup', () => {
 
   it('should follow value changes after an item was clicked in single mode', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'single')
     fixture.componentRef.setInput('value', 'bold')
     fixture.detectChanges()
 
@@ -322,7 +318,7 @@ describe('UiToggleGroup', () => {
 
   it('should follow value changes after an item was clicked in multiple mode', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'multiple')
+    fixture.componentRef.setInput('multiple', true)
     fixture.componentRef.setInput('value', ['bold'])
     fixture.detectChanges()
 
@@ -341,7 +337,6 @@ describe('UiToggleGroup', () => {
 
   it('should follow value changes after writeValue', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'single')
     fixture.componentRef.setInput('value', 'bold')
     fixture.detectChanges()
 
@@ -360,7 +355,6 @@ describe('UiToggleGroup', () => {
 
   it('should fall back to defaultValue when value is cleared after writeValue', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'single')
     fixture.componentRef.setInput('defaultValue', 'bold')
     fixture.componentRef.setInput('value', 'italic')
     fixture.detectChanges()
@@ -384,7 +378,7 @@ describe('UiToggleGroup', () => {
 
   it('should toggle from the value set by writeValue when value does not change', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'multiple')
+    fixture.componentRef.setInput('multiple', true)
     fixture.componentRef.setInput('value', [])
     fixture.detectChanges()
 
@@ -404,7 +398,7 @@ describe('UiToggleGroup', () => {
 
   it('should toggle off in multiple mode when clicking an active item', () => {
     fixture.componentRef.setInput('items', mockToggleItems)
-    fixture.componentRef.setInput('mode', 'multiple')
+    fixture.componentRef.setInput('multiple', true)
     fixture.componentRef.setInput('value', ['bold', 'italic'])
     fixture.detectChanges()
 
@@ -504,7 +498,7 @@ describe('UiToggleGroup', () => {
   selector: 'test-host',
   imports: [UiToggleGroup],
   template: `
-    <ui-toggle-group [items]="items()" mode="single" />
+    <ui-toggle-group [items]="items()" />
     <ng-template #templateA>
       <span>Custom A</span>
       <span>Label A</span>

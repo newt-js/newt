@@ -15,14 +15,14 @@ const panel = () => document.querySelector('ui-alert-dialog-panel')
 @Component({
   imports: [UiAlertDialogImports],
   template: `
-    <ui-alert-dialog [(visible)]="visible" [size]="size()" [maskClosable]="maskClosable()">
+    <ui-alert-dialog [(open)]="open" [size]="size()" [closeOnOutsideClick]="closeOnOutsideClick()">
       <ui-alert-dialog-header>
         <ui-alert-dialog-media data-testid="media">!</ui-alert-dialog-media>
         <ui-alert-dialog-title>Delete chat?</ui-alert-dialog-title>
         <ui-alert-dialog-description>This cannot be undone.</ui-alert-dialog-description>
       </ui-alert-dialog-header>
       <ui-alert-dialog-footer>
-        <button type="button" data-testid="cancel" ui-alert-dialog-close>Cancel</button>
+        <button type="button" data-testid="cancel" uiAlertDialogClose>Cancel</button>
         <button type="button" data-testid="confirm" (click)="confirm()">Delete</button>
       </ui-alert-dialog-footer>
     </ui-alert-dialog>
@@ -30,14 +30,14 @@ const panel = () => document.querySelector('ui-alert-dialog-panel')
   changeDetection: ChangeDetectionStrategy.Eager,
 })
 class AlertDialogHostComponent {
-  readonly visible = signal(false)
+  readonly open = signal(false)
   readonly size = signal<'default' | 'sm'>('default')
-  readonly maskClosable = signal(false)
+  readonly closeOnOutsideClick = signal(false)
   confirmed = 0
 
   confirm() {
     this.confirmed++
-    this.visible.set(false)
+    this.open.set(false)
   }
 }
 
@@ -63,11 +63,11 @@ describe('UiAlertDialog', () => {
   }
 
   async function open() {
-    host.visible.set(true)
+    host.open.set(true)
     await settle()
   }
 
-  it('stays closed until visible turns true', () => {
+  it('stays closed until open turns true', () => {
     expect(panel()).toBeNull()
   })
 
@@ -92,42 +92,42 @@ describe('UiAlertDialog', () => {
     expect(panel()?.getAttribute('data-size')).toBe('sm')
   })
 
-  it('closes from a [ui-alert-dialog-close] control and disposes after the transition', async () => {
+  it('closes from a [uiAlertDialogClose] control and disposes after the transition', async () => {
     await open()
 
     panel()?.querySelector<HTMLButtonElement>('[data-testid="cancel"]')!.click()
     // No whenStable here: it would wait for the dispose timer and skip the transition state.
     fixture.detectChanges()
 
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
     expect(panel()?.getAttribute('data-state')).toBe('closed')
 
     await wait(CLOSE_DELAY)
     expect(panel()).toBeNull()
   })
 
-  it('lets an action button close it through visible', async () => {
+  it('lets an action button close it through open', async () => {
     await open()
 
     panel()?.querySelector<HTMLButtonElement>('[data-testid="confirm"]')!.click()
     await settle()
 
     expect(host.confirmed).toBe(1)
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
   })
 
-  it('ignores mask clicks by default and honours maskClosable', async () => {
+  it('ignores mask clicks by default and honours closeOnOutsideClick', async () => {
     await open()
     const backdrop = () => document.querySelector('.cdk-overlay-backdrop') as HTMLElement
 
     backdrop().click()
     await settle()
-    expect(host.visible()).toBe(true)
+    expect(host.open()).toBe(true)
 
-    host.maskClosable.set(true)
+    host.closeOnOutsideClick.set(true)
     await settle()
     backdrop().click()
     await settle()
-    expect(host.visible()).toBe(false)
+    expect(host.open()).toBe(false)
   })
 })

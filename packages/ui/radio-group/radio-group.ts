@@ -8,7 +8,8 @@ import { computed }                  from '@angular/core'
 import { forwardRef }                from '@angular/core'
 import { inject }                    from '@angular/core'
 import { input }                     from '@angular/core'
-import { model }                     from '@angular/core'
+import { linkedSignal }              from '@angular/core'
+import { output }                    from '@angular/core'
 import { signal }                    from '@angular/core'
 import type { ControlValueAccessor } from '@angular/forms'
 import { NG_VALUE_ACCESSOR }         from '@angular/forms'
@@ -41,6 +42,7 @@ type OnChangeType = (value: unknown) => void
     '[attr.aria-disabled]': 'isDisabled() ? "true" : null',
     '[class]': 'classes()',
     '(keydown)': 'onKeydown($event)',
+    '(focusout)': 'onFocusOut($event)',
   },
   exportAs: 'uiRadioGroup',
 })
@@ -49,13 +51,17 @@ export class UiRadioGroup implements ControlValueAccessor {
   private readonly directionality = inject(Directionality, { optional: true })
 
   readonly class = input<ClassValue>('')
-  readonly value = model<unknown>(null)
+  readonly value = input<unknown>(null)
+  readonly valueChange = output<unknown>()
+
+  /** Follows `value`; a form writes here, so its writes emit nothing. */
+  private readonly current = linkedSignal(() => this.value())
   readonly disabled = input(false, { transform: booleanAttribute })
   readonly name = input<string>('')
 
-  protected readonly formDisabled = signal(false)
+  protected readonly disabledByForm = signal(false)
   protected readonly classes = computed(() => mergeClasses(radioGroupVariants(), this.class()))
-  readonly isDisabled = computed(() => this.disabled() || this.formDisabled())
+  readonly isDisabled = computed(() => this.disabled() || this.disabledByForm())
 
   private onChange: OnChangeType = noopFn
   private onTouched: OnTouchedType = noopFn
@@ -102,17 +108,24 @@ export class UiRadioGroup implements ControlValueAccessor {
     if (this.isDisabled()) {
       return
     }
-    this.value.set(value)
+    this.current.set(value)
+    this.valueChange.emit(value)
     this.onChange(value)
-    this.onTouched()
+  }
+
+  /** Touched once focus leaves the group, not while arrow keys move it between radios. */
+  protected onFocusOut(event: FocusEvent): void {
+    if (!this.elementRef.nativeElement.contains(event.relatedTarget as Node | null)) {
+      this.onTouched()
+    }
   }
 
   isSelected(value: unknown): boolean {
-    return this.value() === value
+    return this.current() === value
   }
 
   writeValue(val: unknown): void {
-    this.value.set(val)
+    this.current.set(val)
   }
 
   registerOnChange(fn: OnChangeType): void {
@@ -124,7 +137,7 @@ export class UiRadioGroup implements ControlValueAccessor {
   }
 
   setDisabledState(isDisabled: boolean): void {
-    this.formDisabled.set(isDisabled)
+    this.disabledByForm.set(isDisabled)
   }
 }
 
@@ -141,7 +154,7 @@ export class UiRadioGroup implements ControlValueAccessor {
       [attr.aria-checked]="checked()"
       [attr.aria-invalid]="invalid() ? 'true' : null"
       [class]="classes()"
-      [disabled]="disabledState()"
+      [disabled]="isDisabled()"
       (click)="onSelect()"
       uiId="radio"
       #z="uiId"
@@ -171,7 +184,7 @@ export class UiRadio {
   readonly inputId = input<string>('')
 
   protected readonly checked = computed(() => this.group!.isSelected(this.value()))
-  protected readonly disabledState = computed(() => this.disabled() || this.group!.isDisabled())
+  protected readonly isDisabled = computed(() => this.disabled() || this.group!.isDisabled())
   protected readonly classes = computed(() => mergeClasses(radioVariants(), this.class()))
 
   constructor() {
@@ -181,7 +194,7 @@ export class UiRadio {
   }
 
   onSelect(): void {
-    if (this.disabledState()) {
+    if (this.isDisabled()) {
       return
     }
     this.group!.select(this.value())

@@ -53,7 +53,7 @@ class TestHostComponent {
 @Component({
   imports: [UiSelect, UiSelectItem, ReactiveFormsModule],
   template: `
-    <ui-select [formControl]="control">
+    <ui-select [formControl]="control" (valueChange)="changes.push($event)">
       <ui-select-item value="apple">Apple</ui-select-item>
       <ui-select-item value="banana">Banana</ui-select-item>
       <ui-select-item value="orange">Orange</ui-select-item>
@@ -63,6 +63,7 @@ class TestHostComponent {
 })
 class TestHostWithFormControlComponent {
   control = new FormControl('')
+  readonly changes: (string | string[])[] = []
 }
 
 @Component({
@@ -72,7 +73,7 @@ class TestHostWithFormControlComponent {
       class="w-64"
       [(value)]="value"
       [position]="position()"
-      (selectionChange)="selectionChanges.push($event)"
+      (valueChange)="valueChanges.push($event)"
     >
       <ui-select-item value="apple">Apple</ui-select-item>
       <ui-select-item value="banana">Banana</ui-select-item>
@@ -86,7 +87,7 @@ class TestHostWithFormControlComponent {
 class TestApiHostComponent {
   readonly value = signal<string | string[]>('')
   readonly position = signal<'item-aligned' | 'popper'>('item-aligned')
-  readonly selectionChanges: Array<string | string[]> = []
+  readonly valueChanges: Array<string | string[]> = []
 }
 
 describe('UiSelect', () => {
@@ -427,11 +428,21 @@ describe('UiSelect', () => {
       TestBed.resetTestingModule()
     })
 
+    it('emits nothing on a form write, and valueChange once on a pick', () => {
+      hostComponent.control.setValue('banana')
+      hostFixture.detectChanges()
+      expect(hostComponent.changes).toEqual([])
+
+      selectComponent.selectItem('orange', 'Orange')
+      hostFixture.detectChanges()
+      expect(hostComponent.changes).toEqual(['orange'])
+    })
+
     it('should work with reactive forms', () => {
       hostComponent.control.setValue('banana')
       hostFixture.detectChanges()
 
-      expect(selectComponent.value()).toBe('banana')
+      expect(selectComponent['current']()).toBe('banana')
 
       // The label falls back to the value until the items are read.
       const [label] = selectComponent.selectedLabels()
@@ -603,12 +614,12 @@ describe('UiSelect', () => {
       expect(offsets[1]).toBe(-4)
     }))
 
-    it('emits selectionChange with the selected value', () => {
+    it('emits valueChange with the selected value', () => {
       selectComponent.selectItem('banana', 'Banana')
       hostFixture.detectChanges()
 
       expect(hostComponent.value()).toBe('banana')
-      expect(hostComponent.selectionChanges).toEqual(['banana'])
+      expect(hostComponent.valueChanges).toEqual(['banana'])
       expect(hostFixture.nativeElement.querySelector('[data-slot="select-trigger"]')).toHaveAttribute(
         'aria-label',
         'Banana',
@@ -731,17 +742,17 @@ describe('UiSelect', () => {
       hostFixture.detectChanges()
       flush()
 
-      expect(selectComponent.value()).toBe('b')
+      expect(selectComponent['current']()).toBe('b')
 
       hostComponent.items.update(items => [...items, { value: 'd', label: 'Delta' }])
       hostFixture.detectChanges()
       flush()
 
-      expect(selectComponent.value()).toBe('b')
+      expect(selectComponent['current']()).toBe('b')
       expect(selectComponent.selectedLabels()).toContain('Beta')
     }))
 
-    it('closes dropdown via close(false) when disabledState becomes true while open', fakeAsync(() => {
+    it('closes dropdown via close(false) when isDisabled becomes true while open', fakeAsync(() => {
       const selectElement = hostFixture.debugElement.query(By.directive(UiSelect))
         .nativeElement as HTMLElement
       const onTouchedSpy = jest.fn()
@@ -780,7 +791,7 @@ describe('UiSelect', () => {
       hostFixture.detectChanges()
 
       expect(hostComponent.control.value).toBe('d')
-      expect(selectComponent.value()).toBe('d')
+      expect(selectComponent['current']()).toBe('d')
       expect(selectComponent.isOpen()).toBe(false)
     }))
 
@@ -795,7 +806,7 @@ describe('UiSelect', () => {
       hostFixture.detectChanges()
       flush()
 
-      expect(selectComponent.value()).toBe('b')
+      expect(selectComponent['current']()).toBe('b')
       expect(selectComponent.selectedLabels()).toEqual(['b'])
     }))
   })
@@ -1239,7 +1250,7 @@ describe('UiSelect', () => {
           [disabled]="disabled()"
           [multiple]="true"
           [maxLabelCount]="labelsLimit"
-          (selectionChange)="selectionChanges.push($event)"
+          (valueChange)="valueChanges.push($event)"
         >
           <ui-select-item value="option1">OptionOne</ui-select-item>
           <ui-select-item value="option2">OptionTwo</ui-select-item>
@@ -1254,7 +1265,7 @@ describe('UiSelect', () => {
       readonly label = signal('')
       readonly placeholder = signal('Select an option...')
       readonly disabled = signal(false)
-      readonly selectionChanges: Array<string | string[]> = []
+      readonly valueChanges: Array<string | string[]> = []
       labelsLimit = 0
     }
 
@@ -1369,11 +1380,24 @@ describe('UiSelect', () => {
       expect(onChangeSpy).toHaveBeenCalledWith(['option1'])
     })
 
-    it('emits selected value arrays through selectionChange', () => {
+    it('emits selected value arrays through valueChange', () => {
       selectComponent.selectItem('option1', 'OptionOne')
       selectComponent.selectItem('option3', 'OptionThree')
 
-      expect(hostComponent.selectionChanges).toEqual([['option1'], ['option1', 'option3']])
+      expect(hostComponent.valueChanges).toEqual([['option1'], ['option1', 'option3']])
+    })
+
+    it('emits arrays with no value bound and no form', () => {
+      const fixture = TestBed.createComponent(UiSelect)
+      fixture.componentRef.setInput('multiple', true)
+      fixture.detectChanges()
+      const emitted: Array<string | string[]> = []
+      fixture.componentInstance.valueChange.subscribe(value => emitted.push(value))
+
+      fixture.componentInstance.selectItem('option1', 'OptionOne')
+      fixture.componentInstance.selectItem('option3', 'OptionThree')
+
+      expect(emitted).toEqual([['option1'], ['option1', 'option3']])
     })
   })
 

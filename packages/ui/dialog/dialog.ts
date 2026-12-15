@@ -53,8 +53,8 @@ const ESCAPE_KEYS = ['Escape', 'Esc']
         [width]="width()"
         [duration]="duration()"
         [state]="state()"
-        [labelledBy]="titleId()"
-        [describedBy]="descriptionId()"
+        [ariaLabelledBy]="titleId()"
+        [ariaDescribedBy]="descriptionId()"
         [class]="class()"
         (closeRequested)="requestClose()"
       >
@@ -80,11 +80,11 @@ export class UiDialog extends UiDialogHost {
   private readonly panel = viewChild.required<TemplateRef<void>>('panel')
 
   /** Open state, two-way bound. */
-  readonly visible = model(false)
+  readonly open = model(false)
   /** Renders the close button in the top corner on the inline-end side. */
   readonly closable = input(true, { transform: booleanAttribute })
   /** Whether a click on the mask closes the dialog. */
-  readonly maskClosable = input(true, { transform: booleanAttribute })
+  readonly closeOnOutsideClick = input(true, { transform: booleanAttribute })
   /** Explicit width; leave unset for the responsive default. */
   readonly width = input<string | undefined>(undefined)
   /** How long the enter and leave transitions run, in ms. */
@@ -111,8 +111,8 @@ export class UiDialog extends UiDialogHost {
     super()
 
     effect(() => {
-      const visible = this.visible()
-      untracked(() => (visible ? this.open() : this.startClose()))
+      const open = this.open()
+      untracked(() => (open ? this.openOverlay() : this.startClose()))
     })
 
     this.destroyRef.onDestroy(() => {
@@ -122,10 +122,10 @@ export class UiDialog extends UiDialogHost {
   }
 
   requestClose(): void {
-    this.visible.set(false)
+    this.open.set(false)
   }
 
-  private open(): void {
+  private openOverlay(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return
     }
@@ -160,7 +160,7 @@ export class UiDialog extends UiDialogHost {
     overlayRef.attach(new TemplatePortal(this.panel(), this.viewContainerRef))
 
     overlayRef.backdropClick().subscribe(() => {
-      if (this.maskClosable()) {
+      if (this.closeOnOutsideClick()) {
         this.requestClose()
       }
     })
@@ -337,7 +337,7 @@ export class UiDialogFooter {
 
 /** Closes the dialog it is projected into, declarative or opened by the service. */
 @Directive({
-  selector: '[ui-dialog-close]',
+  selector: '[uiDialogClose]',
   host: {
     'data-slot': 'dialog-close',
     '(click)': 'onClick()',

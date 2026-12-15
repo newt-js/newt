@@ -5,7 +5,7 @@ import { cva }               from 'class-variance-authority'
 // transform adds that inset so the drawer still leaves the screen.
 export const drawerVariants = cva('cn-drawer group/drawer pointer-events-auto outline-none select-none', {
   variants: {
-    placement: {
+    side: {
       top: 'cn-drawer-placement-top',
       right: 'cn-drawer-placement-right',
       bottom: 'cn-drawer-placement-bottom',
@@ -19,11 +19,11 @@ export const drawerVariants = cva('cn-drawer group/drawer pointer-events-auto ou
     },
   },
   compoundVariants: [
-    { placement: ['top', 'bottom'], snapping: false, class: 'max-h-[calc(100dvh-6rem)]' },
-    { placement: ['top', 'bottom'], snapping: true, class: 'h-dvh' },
+    { side: ['top', 'bottom'], snapping: false, class: 'max-h-[calc(100dvh-6rem)]' },
+    { side: ['top', 'bottom'], snapping: true, class: 'h-dvh' },
   ],
   defaultVariants: {
-    placement: 'bottom',
+    side: 'bottom',
     snapping: false,
   },
 })
@@ -31,7 +31,7 @@ export const drawerVariants = cva('cn-drawer group/drawer pointer-events-auto ou
 /** The grab strip. The style draws the pill as its `::after`, so the slot stays one element. */
 export const drawerHandleVariants = cva('cn-drawer-handle', {
   variants: {
-    placement: {
+    side: {
       top: 'cn-drawer-handle-placement-top',
       right: 'cn-drawer-handle-placement-right',
       bottom: 'cn-drawer-handle-placement-bottom',
@@ -39,7 +39,7 @@ export const drawerHandleVariants = cva('cn-drawer-handle', {
     },
   },
   defaultVariants: {
-    placement: 'bottom',
+    side: 'bottom',
   },
 })
 
@@ -64,4 +64,4 @@ export const DRAWER_BACKDROP_CLASSES = [
 ]
 
 export type UiDrawerVariants = VariantProps<typeof drawerVariants>
-export type UiDrawerPlacement = NonNullable<UiDrawerVariants['placement']>
+export type UiDrawerSide = NonNullable<UiDrawerVariants['side']>

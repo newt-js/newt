@@ -31,7 +31,7 @@ export class UiDrawerRef<T = unknown, R = unknown, U = unknown> extends UiOverla
 
   // A non-modal drawer leaves the page usable, so a press outside it must not dismiss it.
   protected override closesOnOutsidePointer(): boolean {
-    return (this.config.mask ?? true) && (this.config.maskClosable ?? true) && (this.config.dismissible ?? true)
+    return (this.config.mask ?? true) && (this.config.closeOnOutsideClick ?? true) && (this.config.dismissible ?? true)
   }
 
   protected override closesOnEscape(): boolean {

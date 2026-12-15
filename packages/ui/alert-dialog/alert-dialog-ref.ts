@@ -31,7 +31,7 @@ export class UiAlertDialogRef<T = unknown> extends UiOverlayRefBase<T, void> {
   }
 
   protected override closesOnOutsidePointer(): boolean {
-    return this.config.maskClosable ?? false
+    return this.config.closeOnOutsideClick ?? false
   }
 
   protected override forwardsCallbackResult(): boolean {

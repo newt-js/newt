@@ -2,6 +2,7 @@ import type { AfterContentInit }   from '@angular/core'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import { ViewEncapsulation }       from '@angular/core'
+import { booleanAttribute }        from '@angular/core'
 import { computed }                from '@angular/core'
 import { contentChildren }         from '@angular/core'
 import { input }                   from '@angular/core'
@@ -28,7 +29,8 @@ export class UiAccordion implements AfterContentInit {
   readonly items = contentChildren(UiAccordionItem)
 
   readonly class = input<ClassValue>('')
-  readonly mode = input<'single' | 'multiple'>('single')
+  /** Several items open at once instead of one. */
+  readonly multiple = input(false, { transform: booleanAttribute })
   readonly collapsible = input<boolean>(true)
   readonly defaultValue = input<string | string[]>('')
 
@@ -36,8 +38,8 @@ export class UiAccordion implements AfterContentInit {
     const value = this.defaultValue()
     if (typeof value === 'string') {
       return value ? [value] : []
-    } else if (this.mode() === 'single') {
-      throw new Error('Array of default values is supported only for multiple mode')
+    } else if (!this.multiple()) {
+      throw new Error('An array of default values needs multiple')
     }
     return value
   })
@@ -52,14 +54,14 @@ export class UiAccordion implements AfterContentInit {
   }
 
   toggleItem(selectedItem: UiAccordionItem): void {
-    if (this.mode() === 'single') {
-      this.toggleForSingleType(selectedItem)
+    if (this.multiple()) {
+      this.toggleForMultiple(selectedItem)
     } else {
-      this.toggleForMultipleType(selectedItem)
+      this.toggleForSingle(selectedItem)
     }
   }
 
-  private toggleForSingleType(selectedItem: UiAccordionItem): void {
+  private toggleForSingle(selectedItem: UiAccordionItem): void {
     const isClosing = selectedItem.isOpen()
 
     if (isClosing && !this.collapsible()) {
@@ -72,7 +74,7 @@ export class UiAccordion implements AfterContentInit {
     }
   }
 
-  private toggleForMultipleType(selectedItem: UiAccordionItem): void {
+  private toggleForMultiple(selectedItem: UiAccordionItem): void {
     const isClosing = selectedItem.isOpen()
     if (isClosing && !this.collapsible() && this.countOpenItems() <= 1) {
       return

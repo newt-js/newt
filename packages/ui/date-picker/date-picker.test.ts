@@ -1,3 +1,4 @@
+import { reflectComponentType }  from '@angular/core'
 import type { ComponentFixture } from '@angular/core/testing'
 import { TestBed }               from '@angular/core/testing'
 import { EVENT_MANAGER_PLUGINS } from '@angular/platform-browser'
@@ -271,13 +272,13 @@ describe('UiDatePicker', () => {
   describe('selection', () => {
     it('should select a date, emit it and close the popover', async () => {
       const emitted: CalendarValue[] = []
-      component.dateChange.subscribe(value => emitted.push(value))
+      component.valueChange.subscribe(value => emitted.push(value))
 
       setValue(new Date(2024, 0, 1))
       await openPopover()
       await clickDay('15')
 
-      expect(component.value()).toEqual(new Date(2024, 0, 15))
+      expect(component['current']()).toEqual(new Date(2024, 0, 15))
       expect(emitted).toEqual([new Date(2024, 0, 15)])
       expect(isOpen()).toBe(false)
     })
@@ -294,7 +295,7 @@ describe('UiDatePicker', () => {
       await clickDay('20')
 
       expect(isOpen()).toBe(false)
-      expect((component.value() as Date[]).map(date => date.getDate())).toEqual([10, 20])
+      expect((component['current']() as Date[]).map(date => date.getDate())).toEqual([10, 20])
     })
 
     it('should stay open in multiple mode', async () => {
@@ -306,7 +307,7 @@ describe('UiDatePicker', () => {
       await clickDay('20')
 
       expect(isOpen()).toBe(true)
-      expect((component.value() as Date[]).map(date => date.getDate())).toEqual([10, 20])
+      expect((component['current']() as Date[]).map(date => date.getDate())).toEqual([10, 20])
     })
   })
 
@@ -329,11 +330,49 @@ describe('UiDatePicker', () => {
       expect(onTouched).toHaveBeenCalled()
     })
 
+    it('should emit nothing on a form write, and valueChange once on a pick', async () => {
+      const emitted: CalendarValue[] = []
+      component.valueChange.subscribe(value => emitted.push(value))
+
+      component.writeValue(new Date(2024, 0, 1))
+      fixture.detectChanges()
+      expect(emitted).toEqual([])
+
+      await openPopover()
+      await clickDay('15')
+
+      expect(emitted).toEqual([new Date(2024, 0, 15)])
+    })
+
     it('should apply the disabled state coming from the form control', () => {
       component.setDisabledState(true)
       fixture.detectChanges()
 
       expect(trigger().disabled).toBe(true)
+    })
+
+    it('should keep a form disable through a change of the disabled input, and emit nothing for it', () => {
+      component.setDisabledState(true)
+      fixture.componentRef.setInput('disabled', true)
+      fixture.componentRef.setInput('disabled', false)
+      fixture.detectChanges()
+
+      expect(trigger().disabled).toBe(true)
+      expect(reflectComponentType(UiDatePicker)?.outputs.map(output => output.propName)).not.toContain('disabledChange')
+    })
+
+    it('should mark touched when the trigger loses focus, not on a pick while open', async () => {
+      const onTouched = jest.fn()
+      component.registerOnTouched(onTouched)
+
+      trigger().dispatchEvent(new FocusEvent('blur'))
+      expect(onTouched).toHaveBeenCalledTimes(1)
+
+      fixture.componentRef.setInput('mode', 'multiple')
+      await openPopover()
+      trigger().dispatchEvent(new FocusEvent('blur'))
+      await clickDay('15')
+      expect(onTouched).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -394,13 +433,13 @@ describe('UiDatePicker', () => {
       expect(columnHeaders?.[0].textContent?.trim()).toMatch(/^lu/)
 
       const onDateChange = jest.fn()
-      diComponent.dateChange.subscribe(onDateChange)
+      diComponent.valueChange.subscribe(onDateChange)
 
       diDayButton('20').click()
       diFixture.detectChanges()
       await diFixture.whenStable()
 
-      expect(diComponent.value()).toEqual(new Date(2024, 7, 20))
+      expect(diComponent['current']()).toEqual(new Date(2024, 7, 20))
       expect(onDateChange).toHaveBeenCalledWith(new Date(2024, 7, 20))
     })
 

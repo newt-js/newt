@@ -9,6 +9,7 @@ import { computed }                          from '@angular/core'
 import { effect }                            from '@angular/core'
 import { inject }                            from '@angular/core'
 import { input }                             from '@angular/core'
+import { numberAttribute }                   from '@angular/core'
 import { viewChild }                         from '@angular/core'
 import { mergeClasses }                      from '@newt-js/ui/core'
 import type { ClassValue }                   from 'clsx'
@@ -51,7 +52,8 @@ export class UiNavigationMenu {
   readonly class = input<ClassValue>('')
   readonly viewport = input<boolean, BooleanInput>(true, { transform: booleanAttribute })
   readonly align = input<UiNavigationMenuAlign>('start')
-  readonly hoverDelay = input<number>(100)
+  /** How long the popup stays after the pointer leaves, in ms. */
+  readonly closeDelay = input(100, { transform: numberAttribute })
 
   protected readonly classes = computed(() => mergeClasses(navigationMenuVariants(), this.class()))
 
@@ -59,7 +61,7 @@ export class UiNavigationMenu {
     this.service.rootElement.set(this.elementRef.nativeElement)
 
     effect(() => this.service.viewport.set(this.viewport()))
-    effect(() => this.service.hoverDelay.set(this.hoverDelay()))
+    effect(() => this.service.closeDelay.set(this.closeDelay()))
     effect(() => this.viewportRef()?.align.set(this.align()))
   }
 

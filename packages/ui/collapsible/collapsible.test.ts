@@ -12,7 +12,7 @@ import { UiCollapsibleImports }    from './collapsible.imports'
   imports: [UiCollapsibleImports],
   template: `
     <ui-collapsible [open]="open()" [disabled]="disabled()" (openChange)="onOpenChange($event)">
-      <button ui-collapsible-trigger>Toggle</button>
+      <button uiCollapsibleTrigger>Toggle</button>
 
       <ui-collapsible-content>
         <span>Panel content</span>

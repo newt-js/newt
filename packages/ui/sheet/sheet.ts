@@ -58,8 +58,8 @@ const ESCAPE_KEYS = ['Escape', 'Esc']
         [closable]="closable()"
         [duration]="duration()"
         [state]="state()"
-        [labelledBy]="titleId()"
-        [describedBy]="descriptionId()"
+        [ariaLabelledBy]="titleId()"
+        [ariaDescribedBy]="descriptionId()"
         [class]="class()"
         (closeRequested)="requestClose()"
       >
@@ -85,7 +85,7 @@ export class UiSheet extends UiSheetHost {
   private readonly panel = viewChild.required<TemplateRef<void>>('panel')
 
   /** Open state, two-way bound. */
-  readonly visible = model(false)
+  readonly open = model(false)
   /** Edge of the screen the sheet slides from. */
   readonly side = input<UiSheetSide>('right')
   /** Preset width (left/right) or height (top/bottom). Ignored once `width` or `height` is set. */
@@ -97,7 +97,7 @@ export class UiSheet extends UiSheetHost {
   /** Renders the close button in the top corner on the inline-end side. */
   readonly closable = input(true, { transform: booleanAttribute })
   /** Whether a click on the mask closes the sheet. */
-  readonly maskClosable = input(true, { transform: booleanAttribute })
+  readonly closeOnOutsideClick = input(true, { transform: booleanAttribute })
   /** How long the enter and leave transitions run, in ms. */
   readonly duration = input(SHEET_DURATION)
   /** Custom classes applied to the panel. */
@@ -122,8 +122,8 @@ export class UiSheet extends UiSheetHost {
     super()
 
     effect(() => {
-      const visible = this.visible()
-      untracked(() => (visible ? this.open() : this.startClose()))
+      const open = this.open()
+      untracked(() => (open ? this.openOverlay() : this.startClose()))
     })
 
     this.destroyRef.onDestroy(() => {
@@ -133,10 +133,10 @@ export class UiSheet extends UiSheetHost {
   }
 
   requestClose(): void {
-    this.visible.set(false)
+    this.open.set(false)
   }
 
-  private open(): void {
+  private openOverlay(): void {
     if (!isPlatformBrowser(this.platformId)) {
       return
     }
@@ -171,7 +171,7 @@ export class UiSheet extends UiSheetHost {
     overlayRef.attach(new TemplatePortal(this.panel(), this.viewContainerRef))
 
     overlayRef.backdropClick().subscribe(() => {
-      if (this.maskClosable()) {
+      if (this.closeOnOutsideClick()) {
         this.requestClose()
       }
     })
@@ -348,7 +348,7 @@ export class UiSheetFooter {
 
 /** Closes the sheet it is projected into, declarative or opened by the service. */
 @Directive({
-  selector: '[ui-sheet-close]',
+  selector: '[uiSheetClose]',
   host: {
     'data-slot': 'sheet-close',
     '(click)': 'onClick()',

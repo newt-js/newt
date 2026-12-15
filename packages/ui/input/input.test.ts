@@ -22,12 +22,13 @@ class TestHostComponent {}
 @Component({
   imports: [UiInput, ReactiveFormsModule],
   template: `
-    <input ui-input [formControl]="control" data-testid="form-input" />
+    <input ui-input [formControl]="control" data-testid="form-input" (valueChange)="changes.push($event)" />
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 class TestFormHostComponent {
   control = new FormControl('')
+  readonly changes: unknown[] = []
 }
 
 describe('UiInput', () => {
@@ -122,6 +123,17 @@ describe('UiInput with Forms', () => {
       await user.type(input, 'new value')
 
       expect(onChangeSpy).toHaveBeenCalledWith('new value')
+    })
+
+    it('emits nothing on a form write, and valueChange once per keystroke', async () => {
+      const input = screen.getByTestId('form-input')
+
+      control.setValue('from the form')
+      fixture.detectChanges()
+      expect(fixture.componentInstance.changes).toEqual([])
+
+      await user.type(input, '!')
+      expect(fixture.componentInstance.changes).toEqual(['from the form!'])
     })
 
     it('calls registerOnTouched callback when input loses focus', async () => {

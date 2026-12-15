@@ -14,11 +14,11 @@ import { UiDropdownService }          from '@newt-js/ui/dropdown'
 import { UiContextMenuService }       from './context-menu.service'
 
 /**
- * Opens `[contextMenuTriggerFor]` at the pointer instead of the browser's menu, or at the element's centre on the
+ * Opens `[uiContextMenu]`'s menu at the pointer instead of the browser's menu, or at the element's centre on the
  * `ContextMenu` key and `Shift + F10`. `[disabled]` gives the native menu back.
  */
 @Directive({
-  selector: '[ui-context-menu]',
+  selector: '[uiContextMenu]',
   host: {
     'data-slot': 'context-menu-trigger',
     class: 'select-none',
@@ -40,10 +40,10 @@ export class UiContextMenu {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef)
   private readonly viewContainerRef = inject(ViewContainerRef)
 
-  readonly contextMenuTriggerFor = input.required<UiDropdownMenuContent | TemplateRef<void>>()
+  readonly uiContextMenu = input.required<UiDropdownMenuContent | TemplateRef<void>>()
   readonly disabled = input(false, { transform: booleanAttribute })
 
-  readonly visibleChange = output<boolean>()
+  readonly openChange = output<boolean>()
 
   /** Open and owned by this trigger: several may share a page, one menu is open at a time. */
   readonly isOpen = computed(
@@ -54,13 +54,13 @@ export class UiContextMenu {
 
   constructor() {
     effect(() => {
-      const visible = this.isOpen()
-      if (visible === this.lastEmitted) {
+      const open = this.isOpen()
+      if (open === this.lastEmitted) {
         return
       }
 
-      this.lastEmitted = visible
-      this.visibleChange.emit(visible)
+      this.lastEmitted = open
+      this.openChange.emit(open)
     })
   }
 
@@ -69,7 +69,7 @@ export class UiContextMenu {
       return
     }
 
-    this.contextMenuService.create(origin ?? this.elementCenter(), this.contextMenuTriggerFor(), {
+    this.contextMenuService.create(origin ?? this.elementCenter(), this.uiContextMenu(), {
       focusOrigin: this.elementRef,
       viewContainerRef: this.viewContainerRef,
     })
