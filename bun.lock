@@ -80,10 +80,6 @@
         "@newt-js/cli": "workspace:*",
       },
     },
-    "packages/html": {
-      "name": "@newt-js/html",
-      "version": "0.0.0",
-    },
     "packages/lint": {
       "name": "@newt-js/lint",
       "version": "0.0.0",
@@ -606,8 +602,6 @@
     "@newt-js/client": ["@newt-js/client@workspace:packages/client"],
 
     "@newt-js/core": ["@newt-js/core@workspace:packages/core"],
-
-    "@newt-js/html": ["@newt-js/html@workspace:packages/html"],
 
     "@newt-js/lint": ["@newt-js/lint@workspace:packages/lint"],
 

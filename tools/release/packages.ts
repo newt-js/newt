@@ -9,7 +9,6 @@ type Package = { name: string, folder: string, built?: string }
 
 /** The published packages, the ones others depend on first. */
 export const PACKAGES: Package[] = [
-  { name: '@newt-js/html', folder: 'packages/html' },
   { name: '@newt-js/core', folder: 'packages/core' },
   { name: '@newt-js/lint', folder: 'packages/lint' },
   { name: '@newt-js/client', folder: 'packages/client' },
