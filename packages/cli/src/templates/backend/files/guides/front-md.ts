@@ -15,6 +15,13 @@ How an app (\`src/contexts/<context>/app/\`) is built: React, with \`@newt-js/cl
 \`@newt-js/react\` (signals, services and the router in React) and the components the project chose (its kit).
 Read it top to bottom once. Building a screen is the last part.
 
+An Angular app takes its components from \`@newt-js/ui\`, newt's own: installed and imported, never copied. Each
+component has its entry point (\`import { UiButton } from '@newt-js/ui/button'\`), what they share is in
+\`@newt-js/ui/core\` (\`provideUi()\`, \`provideUiI18n()\`, \`UiDarkMode\`), and the root exports nothing. Its styles are
+one line, \`@import '@newt-js/ui/styles/nova.css';\`, with no Tailwind in the app. An app with Tailwind 4 imports
+\`@newt-js/ui/tailwind/nova.css\` after its own Tailwind instead (README of \`@newt-js/ui\`). The theme is \`--ui-*\`
+variables, set again in the app's CSS. The rest of this guide is about React.
+
 newt's lint holds most of this: run it after every change and fix what it says. What it cannot see is marked
 **(no lint)**: keep to it all the same.
 

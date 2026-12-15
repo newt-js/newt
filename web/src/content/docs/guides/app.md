@@ -100,7 +100,7 @@ Read the `code` of an error answer, such as `task.not_found`, to decide what the
 
 ## Build it with newt's packages
 
-newt brings no components, but it brings the rest of a React app: install `@newt-js/client`, `@newt-js/react` and `react-router` beside the components you choose (shadcn, Reshaped or any other).
+For a React app, newt brings no components, but it brings the rest: install `@newt-js/client`, `@newt-js/react` and `react-router` beside the components you choose (shadcn, Reshaped or any other). For an Angular app, newt brings its components: see [Angular components](/guides/ui/).
 
 - `@newt-js/client`, with no UI framework: a service's state in signals (`Store`), services built with `inject`, API clients that extend `Requester` (JSON, query params, an `ApiError` with each field's issues), `ListStore` for lists paged by cursor, `FormStore` for forms checked with any Standard Schema, the `EventBus`, and `siteOfPage()`, which reads the `newt:app` and `newt:api` meta tags.
 - `@newt-js/react`: `useValue` reads a signal and repaints only when it changes; `Provide` and `useService` give each part of the screen its own services; `Router`, `useQueryParam` and `Guard` keep what a person looks at in the address; `useFormField` ties a control to its field.
