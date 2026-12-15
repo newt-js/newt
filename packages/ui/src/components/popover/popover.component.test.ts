@@ -1,4 +1,3 @@
-import { ZardEventManagerPlugin }          from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { Directionality }                  from '@angular/cdk/bidi'
 import type { ConnectedPosition }          from '@angular/cdk/overlay'
 import { OverlayModule }                   from '@angular/cdk/overlay'
@@ -18,6 +17,7 @@ import { render }                          from '@testing-library/angular'
 import { screen }                          from '@testing-library/angular'
 import { Subject }                         from 'rxjs'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }          from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZARD_POPOVER_ANIMATION_DURATION } from './popover.component'
 import type { ZardPopoverAlign }           from './popover.component'
 import { ZardPopoverComponent }            from './popover.component'

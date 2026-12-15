@@ -1,6 +1,3 @@
-import { ZardInputGroupComponent }    from '@/components/input-group'
-import { mergeClasses }               from '@/utils/merge-classes'
-import { noopFn }                     from '@/utils/noop'
 import { ChangeDetectionStrategy }    from '@angular/core'
 import { Component }                  from '@angular/core'
 import { ElementRef }                 from '@angular/core'
@@ -15,6 +12,9 @@ import type { ControlValueAccessor }  from '@angular/forms'
 import { NG_VALUE_ACCESSOR }          from '@angular/forms'
 import type { ClassValue }            from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }               from '../../utils/merge-classes'
+import { noopFn }                     from '../../utils/noop'
+import { ZardInputGroupComponent }    from '../input-group'
 import { inputGroupTextAreaVariants } from './textarea.variants'
 import { textareaVariants }           from './textarea.variants'
 

@@ -1,9 +1,3 @@
-import { ZardButtonComponent }        from '@/components/button'
-import { comboboxChipRemoveVariants } from '@/components/combobox/combobox.variants'
-import { comboboxChipVariants }       from '@/components/combobox/combobox.variants'
-import { comboboxChipsInputVariants } from '@/components/combobox/combobox.variants'
-import { comboboxChipsVariants }      from '@/components/combobox/combobox.variants'
-import { mergeClasses }               from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }    from '@angular/core'
 import { Component }                  from '@angular/core'
 import { Directive }                  from '@angular/core'
@@ -18,7 +12,13 @@ import { provideIcons }               from '@ng-icons/core'
 import { lucideX }                    from '@ng-icons/lucide'
 import type { ClassValue }            from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }               from '../../utils/merge-classes'
+import { ZardButtonComponent }        from '../button'
 import { ZardComboboxRoot }           from './combobox.types'
+import { comboboxChipRemoveVariants } from './combobox.variants'
+import { comboboxChipVariants }       from './combobox.variants'
+import { comboboxChipsInputVariants } from './combobox.variants'
+import { comboboxChipsVariants }      from './combobox.variants'
 
 @Directive({
   selector: 'button[z-combobox-chip-remove]',

@@ -1,4 +1,3 @@
-import { mergeClasses }                              from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }                   from '@angular/core'
 import { Component }                                 from '@angular/core'
 import { ElementRef }                                from '@angular/core'
@@ -16,6 +15,7 @@ import { provideIcons }                              from '@ng-icons/core'
 import { lucideArrowDown }                           from '@ng-icons/lucide'
 import type { ClassValue }                           from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                              from '../../utils/merge-classes'
 import type { ZardMessageScrollerConfig }            from './message-scroller.service'
 import type { ZardMessageScrollerPosition }          from './message-scroller.service'
 import { ZardMessageScrollerService }                from './message-scroller.service'

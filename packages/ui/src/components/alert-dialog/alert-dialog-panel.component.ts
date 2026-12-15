@@ -1,4 +1,3 @@
-import { mergeClasses }                     from '@/utils/merge-classes'
 import { FocusTrapFactory }                 from '@angular/cdk/a11y'
 import { ChangeDetectionStrategy }          from '@angular/core'
 import { Component }                        from '@angular/core'
@@ -11,6 +10,7 @@ import { inject }                           from '@angular/core'
 import { input }                            from '@angular/core'
 import type { ClassValue }                  from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                     from '../../utils/merge-classes'
 import type { ZardAlertDialogSizeVariants } from './alert-dialog.variants'
 import { alertDialogVariants }              from './alert-dialog.variants'
 

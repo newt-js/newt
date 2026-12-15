@@ -1,6 +1,7 @@
-import type { ZardButtonSizeVariants } from '@/components/button/button.variants'
 import type { VariantProps }           from 'class-variance-authority'
 import { cva }                         from 'class-variance-authority'
+// --------------------------------------------------------
+import type { ZardButtonSizeVariants } from '../button/button.variants'
 
 /**
  * Transparency checkerboard drawn with theme tokens, so it reads in light and dark mode.

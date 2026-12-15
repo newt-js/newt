@@ -1,9 +1,9 @@
-import { ZardCommandDividerComponent }     from '@/components/command/command-divider.component'
-import { ZardCommandInputComponent }       from '@/components/command/command-input.component'
-import { ZardCommandListComponent }        from '@/components/command/command-list.component'
-import { ZardCommandOptionGroupComponent } from '@/components/command/command-option-group.component'
-import { ZardCommandOptionComponent }      from '@/components/command/command-option.component'
-import { ZardCommandComponent }            from '@/components/command/command.component'
+import { ZardCommandDividerComponent }     from './command-divider.component'
+import { ZardCommandInputComponent }       from './command-input.component'
+import { ZardCommandListComponent }        from './command-list.component'
+import { ZardCommandOptionGroupComponent } from './command-option-group.component'
+import { ZardCommandOptionComponent }      from './command-option.component'
+import { ZardCommandComponent }            from './command.component'
 
 export const ZardCommandImports = [
   ZardCommandComponent,

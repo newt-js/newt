@@ -1,6 +1,3 @@
-import { ZardCommand }               from '@/components/command/command.tokens'
-import { ZardInputGroupImports }     from '@/components/input-group/input-group.imports'
-import { ZardInputComponent }        from '@/components/input/input.component'
 import { ChangeDetectionStrategy }   from '@angular/core'
 import { Component }                 from '@angular/core'
 import { ElementRef }                from '@angular/core'
@@ -16,6 +13,10 @@ import { NG_VALUE_ACCESSOR }         from '@angular/forms'
 import { NgIcon }                    from '@ng-icons/core'
 import { provideIcons }              from '@ng-icons/core'
 import { lucideSearch }              from '@ng-icons/lucide'
+// --------------------------------------------------------
+import { ZardInputGroupImports }     from '../input-group/input-group.imports'
+import { ZardInputComponent }        from '../input/input.component'
+import { ZardCommand }               from './command.tokens'
 
 @Component({
   selector: 'z-command-input',

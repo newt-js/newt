@@ -1,5 +1,3 @@
-import { ZardIdDirective }         from '@/core/directives/id.directive'
-import { mergeClasses }            from '@/utils/merge-classes'
 import { Directionality }          from '@angular/cdk/bidi'
 import { Overlay }                 from '@angular/cdk/overlay'
 import { OverlayModule }           from '@angular/cdk/overlay'
@@ -26,6 +24,8 @@ import { viewChild }               from '@angular/core'
 import { takeUntilDestroyed }      from '@angular/core/rxjs-interop'
 import type { ClassValue }         from 'clsx'
 // --------------------------------------------------------
+import { ZardIdDirective }         from '../../core/directives/id.directive'
+import { mergeClasses }            from '../../utils/merge-classes'
 import { dropdownContentVariants } from './dropdown.variants'
 
 @Component({

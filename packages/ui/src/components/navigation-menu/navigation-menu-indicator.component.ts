@@ -1,5 +1,3 @@
-import { navigationMenuIndicatorVariants } from '@/components/navigation-menu/navigation-menu.variants'
-import { mergeClasses }                    from '@/utils/merge-classes'
 import { isPlatformBrowser }               from '@angular/common'
 import { ChangeDetectionStrategy }         from '@angular/core'
 import { Component }                       from '@angular/core'
@@ -12,7 +10,9 @@ import { input }                           from '@angular/core'
 import { signal }                          from '@angular/core'
 import type { ClassValue }                 from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                    from '../../utils/merge-classes'
 import { ZardNavigationMenuService }       from './navigation-menu.service'
+import { navigationMenuIndicatorVariants } from './navigation-menu.variants'
 
 /** The arrow that slides along the bar to point at the trigger currently owning the viewport. */
 @Component({

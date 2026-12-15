@@ -1,4 +1,3 @@
-import { mergeClasses }                      from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }           from '@angular/core'
 import { Component }                         from '@angular/core'
 import { InjectionToken }                    from '@angular/core'
@@ -13,6 +12,7 @@ import { input }                             from '@angular/core'
 import { model }                             from '@angular/core'
 import type { ClassValue }                   from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                      from '../../utils/merge-classes'
 import { ZardDropdownService }               from './dropdown.service'
 import type { ZardDropdownItemTypeVariants } from './dropdown.variants'
 import { dropdownItemVariants }              from './dropdown.variants'

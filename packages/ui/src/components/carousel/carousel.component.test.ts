@@ -1,10 +1,10 @@
-import { ZardEventManagerPlugin } from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { EVENT_MANAGER_PLUGINS }  from '@angular/platform-browser'
 import { render }                 from '@testing-library/angular'
 import { screen }                 from '@testing-library/angular'
 import { default as userEvent }   from '@testing-library/user-event'
 import type { EmblaCarouselType } from 'embla-carousel'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin } from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZardCarouselComponent }  from './carousel.component'
 
 const SHARED_PROVIDERS = [

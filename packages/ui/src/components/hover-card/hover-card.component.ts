@@ -1,4 +1,3 @@
-import { mergeClasses }                           from '@/utils/merge-classes'
 import type { Direction }                         from '@angular/cdk/bidi'
 import { Directionality }                         from '@angular/cdk/bidi'
 import type { ConnectedPosition }                 from '@angular/cdk/overlay'
@@ -33,6 +32,7 @@ import { takeUntilDestroyed }                     from '@angular/core/rxjs-inter
 import type { ClassValue }                        from 'clsx'
 import type { Subscription }                      from 'rxjs'
 // --------------------------------------------------------
+import { mergeClasses }                           from '../../utils/merge-classes'
 import { hoverCardVariants }                      from './hover-card.variants'
 
 /** Supported positions for a hover card relative to its trigger. */

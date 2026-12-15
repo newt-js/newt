@@ -1,9 +1,9 @@
-import { ZardBreadcrumbComponent }          from '@/components/breadcrumb/breadcrumb.component'
-import { ZardBreadcrumbEllipsisComponent }  from '@/components/breadcrumb/breadcrumb.component'
-import { ZardBreadcrumbItemComponent }      from '@/components/breadcrumb/breadcrumb.component'
-import { ZardBreadcrumbLinkComponent }      from '@/components/breadcrumb/breadcrumb.component'
-import { ZardBreadcrumbPageComponent }      from '@/components/breadcrumb/breadcrumb.component'
-import { ZardBreadcrumbSeparatorComponent } from '@/components/breadcrumb/breadcrumb.component'
+import { ZardBreadcrumbComponent }          from './breadcrumb.component'
+import { ZardBreadcrumbEllipsisComponent }  from './breadcrumb.component'
+import { ZardBreadcrumbItemComponent }      from './breadcrumb.component'
+import { ZardBreadcrumbLinkComponent }      from './breadcrumb.component'
+import { ZardBreadcrumbPageComponent }      from './breadcrumb.component'
+import { ZardBreadcrumbSeparatorComponent } from './breadcrumb.component'
 
 export const ZardBreadcrumbImports = [
   ZardBreadcrumbComponent,

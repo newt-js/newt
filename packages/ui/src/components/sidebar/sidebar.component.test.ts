@@ -1,6 +1,3 @@
-import { ZARD_SIDEBAR_WIDTH }                  from '@/components/sidebar/sidebar.constants'
-import { ZARD_SIDEBAR_WIDTH_ICON }             from '@/components/sidebar/sidebar.constants'
-import { ZardSidebarImports }                  from '@/components/sidebar/sidebar.imports'
 import { BreakpointObserver }                  from '@angular/cdk/layout'
 import { ChangeDetectionStrategy }             from '@angular/core'
 import { Component }                           from '@angular/core'
@@ -10,6 +7,9 @@ import { screen }                              from '@testing-library/angular'
 import { default as userEvent }                from '@testing-library/user-event'
 import { BehaviorSubject }                     from 'rxjs'
 // --------------------------------------------------------
+import { ZARD_SIDEBAR_WIDTH }                  from './sidebar.constants'
+import { ZARD_SIDEBAR_WIDTH_ICON }             from './sidebar.constants'
+import { ZardSidebarImports }                  from './sidebar.imports'
 import type { ZardSidebarCollapsibleVariants } from './sidebar.variants'
 
 const matches = new BehaviorSubject({ matches: false, breakpoints: {} });

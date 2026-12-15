@@ -1,4 +1,3 @@
-import { mergeClasses }                   from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }        from '@angular/core'
 import { Component }                      from '@angular/core'
 import { ViewEncapsulation }              from '@angular/core'
@@ -13,6 +12,7 @@ import { lucideChevronDown }              from '@ng-icons/lucide'
 import { lucideChevronLeft }              from '@ng-icons/lucide'
 import { lucideChevronRight }             from '@ng-icons/lucide'
 // --------------------------------------------------------
+import { mergeClasses }                   from '../../utils/merge-classes'
 import { ZardButtonComponent }            from '../button/button.component'
 import type { ZardButtonTypeVariants }    from '../button/button.variants'
 import { ZardCalendarI18nService }        from './calendar-i18n.service'

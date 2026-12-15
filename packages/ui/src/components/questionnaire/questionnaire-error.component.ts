@@ -1,4 +1,3 @@
-import { mergeClasses }                   from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }        from '@angular/core'
 import { Component }                      from '@angular/core'
 import type { OnDestroy }                 from '@angular/core'
@@ -8,6 +7,7 @@ import { inject }                         from '@angular/core'
 import { input }                          from '@angular/core'
 import type { ClassValue }                from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                   from '../../utils/merge-classes'
 import { ZardQuestionnaireItemComponent } from './questionnaire-item.component'
 import { questionnaireErrorVariants }     from './questionnaire.variants'
 

@@ -1,6 +1,3 @@
-import { ZardIdDirective }           from '@/core'
-import { mergeClasses }              from '@/utils/merge-classes'
-import { noopFn }                    from '@/utils/noop'
 import { ChangeDetectionStrategy }   from '@angular/core'
 import { Component }                 from '@angular/core'
 import { ViewEncapsulation }         from '@angular/core'
@@ -17,6 +14,9 @@ import { provideIcons }              from '@ng-icons/core'
 import { lucideCheck }               from '@ng-icons/lucide'
 import type { ClassValue }           from 'clsx'
 // --------------------------------------------------------
+import { ZardIdDirective }           from '../../core'
+import { mergeClasses }              from '../../utils/merge-classes'
+import { noopFn }                    from '../../utils/noop'
 import { checkboxLabelVariants }     from './checkbox.variants'
 import { checkboxVariants }          from './checkbox.variants'
 

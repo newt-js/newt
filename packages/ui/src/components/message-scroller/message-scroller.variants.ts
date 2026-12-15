@@ -1,7 +1,8 @@
-import { buttonVariants }    from '@/components/button/button.variants'
-import { mergeClasses }      from '@/utils/merge-classes'
 import type { VariantProps } from 'class-variance-authority'
 import { cva }               from 'class-variance-authority'
+// --------------------------------------------------------
+import { mergeClasses }      from '../../utils/merge-classes'
+import { buttonVariants }    from '../button/button.variants'
 
 /** The frame. It fills its parent, so give it (or the parent) a height. */
 export const messageScrollerVariants = cva(

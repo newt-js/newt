@@ -1,4 +1,3 @@
-import { ZardEventManagerPlugin }    from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { Directionality }            from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy }   from '@angular/core'
 import { Component }                 from '@angular/core'
@@ -9,6 +8,7 @@ import { By }                        from '@angular/platform-browser'
 import { EVENT_MANAGER_PLUGINS }     from '@angular/platform-browser'
 import { Subject }                   from 'rxjs'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }    from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZardCalendarGridComponent } from './calendar-grid.component'
 import type { CalendarDay }          from './calendar.types'
 import { makeSafeDate }              from './calendar.utils'

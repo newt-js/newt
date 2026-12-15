@@ -1,4 +1,4 @@
-import type { ZardDayOfWeek } from '@/core/i18n'
+import type { ZardDayOfWeek } from '../../core/i18n'
 
 export type CalendarMode = 'single' | 'multiple' | 'range';
 export type CalendarValue = Date | Date[] | null;

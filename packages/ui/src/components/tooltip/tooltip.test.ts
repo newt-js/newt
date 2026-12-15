@@ -1,4 +1,3 @@
-import { ZardTooltipImports }        from '@/components/tooltip/tooltip.imports'
 import { OverlayContainer }          from '@angular/cdk/overlay'
 import { ChangeDetectionStrategy }   from '@angular/core'
 import { Component }                 from '@angular/core'
@@ -10,6 +9,7 @@ import { fakeAsync }                 from '@angular/core/testing'
 import { tick }                      from '@angular/core/testing'
 // --------------------------------------------------------
 import type { ZardTooltipDirective } from './tooltip'
+import { ZardTooltipImports }        from './tooltip.imports'
 
 @Component({
   imports: [ZardTooltipImports],

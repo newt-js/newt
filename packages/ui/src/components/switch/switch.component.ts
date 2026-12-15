@@ -1,6 +1,3 @@
-import { ZardIdDirective }             from '@/core'
-import { mergeClasses }                from '@/utils/merge-classes'
-import { noopFn }                      from '@/utils/noop'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
 import { ViewEncapsulation }           from '@angular/core'
@@ -14,6 +11,9 @@ import type { ControlValueAccessor }   from '@angular/forms'
 import { NG_VALUE_ACCESSOR }           from '@angular/forms'
 import type { ClassValue }             from 'clsx'
 // --------------------------------------------------------
+import { ZardIdDirective }             from '../../core'
+import { mergeClasses }                from '../../utils/merge-classes'
+import { noopFn }                      from '../../utils/noop'
 import type { ZardSwitchSizeVariants } from './switch.variants'
 import { switchVariants }              from './switch.variants'
 

@@ -1,5 +1,3 @@
-import { ZardButtonComponent }     from '@/components/button/button.component'
-import { mergeClasses }            from '@/utils/merge-classes'
 import { FocusTrapFactory }        from '@angular/cdk/a11y'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
@@ -17,6 +15,8 @@ import { provideIcons }            from '@ng-icons/core'
 import { lucideX }                 from '@ng-icons/lucide'
 import type { ClassValue }         from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
+import { ZardButtonComponent }     from '../button/button.component'
 import type { ZardSheetVariants }  from './sheet.variants'
 import { sheetVariants }           from './sheet.variants'
 

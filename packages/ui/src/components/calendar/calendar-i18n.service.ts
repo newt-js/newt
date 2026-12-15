@@ -1,15 +1,15 @@
-import { DEFAULT_CALENDAR_I18N }   from '@/core/i18n'
-import { DEFAULT_CALENDAR_LABELS } from '@/core/i18n'
-import type { ZardCalendarI18n }   from '@/core/i18n'
-import type { ZardCalendarLabels } from '@/core/i18n'
-import type { ZardDayOfWeek }      from '@/core/i18n'
-import { ZardI18nService }         from '@/core/i18n'
-import { getPresetLocale }         from '@/core/i18n'
 import { Injectable }              from '@angular/core'
 import { computed }                from '@angular/core'
 import { inject }                  from '@angular/core'
 import { signal }                  from '@angular/core'
 // --------------------------------------------------------
+import { DEFAULT_CALENDAR_I18N }   from '../../core/i18n'
+import { DEFAULT_CALENDAR_LABELS } from '../../core/i18n'
+import type { ZardCalendarI18n }   from '../../core/i18n'
+import type { ZardCalendarLabels } from '../../core/i18n'
+import type { ZardDayOfWeek }      from '../../core/i18n'
+import { ZardI18nService }         from '../../core/i18n'
+import { getPresetLocale }         from '../../core/i18n'
 import { makeSafeDate }            from './calendar.utils'
 
 @Injectable({

@@ -1,9 +1,3 @@
-import type { ZardCommandOptionGroupComponent } from '@/components/command/command-option-group.component'
-import { ZardCommand }                          from '@/components/command/command.tokens'
-import type { ZardCommandItemVariants }         from '@/components/command/command.variants'
-import { commandItemVariants }                  from '@/components/command/command.variants'
-import { commandShortcutVariants }              from '@/components/command/command.variants'
-import { mergeClasses }                         from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }              from '@angular/core'
 import { Component }                            from '@angular/core'
 import { ElementRef }                           from '@angular/core'
@@ -17,6 +11,13 @@ import { signal }                               from '@angular/core'
 import type { IconName }                        from '@ng-icons/core'
 import { NgIcon }                               from '@ng-icons/core'
 import type { ClassValue }                      from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                         from '../../utils/merge-classes'
+import type { ZardCommandOptionGroupComponent } from './command-option-group.component'
+import { ZardCommand }                          from './command.tokens'
+import type { ZardCommandItemVariants }         from './command.variants'
+import { commandItemVariants }                  from './command.variants'
+import { commandShortcutVariants }              from './command.variants'
 
 @Component({
   selector: 'z-command-option',

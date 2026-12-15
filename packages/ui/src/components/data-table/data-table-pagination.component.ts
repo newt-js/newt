@@ -1,8 +1,3 @@
-import { ZardButtonComponent }         from '@/components/button/button.component'
-import { toDataTableInstance }         from '@/components/data-table/data-table.component'
-import { dataTablePaginationVariants } from '@/components/data-table/data-table.variants'
-import { ZardSelectImports }           from '@/components/select/select.imports'
-import { mergeClasses }                from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
 import { ViewEncapsulation }           from '@angular/core'
@@ -18,6 +13,12 @@ import type { AngularTable }           from '@tanstack/angular-table'
 import type { RowData }                from '@tanstack/angular-table'
 import type { TableFeatures }          from '@tanstack/angular-table'
 import type { ClassValue }             from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                from '../../utils/merge-classes'
+import { ZardButtonComponent }         from '../button/button.component'
+import { ZardSelectImports }           from '../select/select.imports'
+import { toDataTableInstance }         from './data-table.component'
+import { dataTablePaginationVariants } from './data-table.variants'
 
 /** Selection count, rows-per-page select, page indicator and first/previous/next/last buttons. */
 @Component({

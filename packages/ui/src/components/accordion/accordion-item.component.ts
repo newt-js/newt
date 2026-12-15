@@ -1,8 +1,3 @@
-import type { ZardAccordionComponent } from '@/components/accordion/accordion.component'
-import { accordionContentVariants }    from '@/components/accordion/accordion.variants'
-import { accordionItemVariants }       from '@/components/accordion/accordion.variants'
-import { accordionTriggerVariants }    from '@/components/accordion/accordion.variants'
-import { mergeClasses }                from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
 import { ViewEncapsulation }           from '@angular/core'
@@ -14,6 +9,12 @@ import { NgIcon }                      from '@ng-icons/core'
 import { provideIcons }                from '@ng-icons/core'
 import { lucideChevronDown }           from '@ng-icons/lucide'
 import type { ClassValue }             from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                from '../../utils/merge-classes'
+import type { ZardAccordionComponent } from './accordion.component'
+import { accordionContentVariants }    from './accordion.variants'
+import { accordionItemVariants }       from './accordion.variants'
+import { accordionTriggerVariants }    from './accordion.variants'
 
 @Component({
   selector: 'z-accordion-item',

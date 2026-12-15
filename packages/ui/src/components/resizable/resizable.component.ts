@@ -1,7 +1,3 @@
-import { ZardResizablePanelComponent }      from '@/components/resizable/resizable-panel.component'
-import type { ZardResizableLayoutVariants } from '@/components/resizable/resizable.variants'
-import { resizableVariants }                from '@/components/resizable/resizable.variants'
-import { mergeClasses }                     from '@/utils/merge-classes'
 import { Directionality }                   from '@angular/cdk/bidi'
 import { isPlatformBrowser }                from '@angular/common'
 import type { AfterContentInit }            from '@angular/core'
@@ -20,6 +16,11 @@ import { input }                            from '@angular/core'
 import { output }                           from '@angular/core'
 import { signal }                           from '@angular/core'
 import type { ClassValue }                  from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                     from '../../utils/merge-classes'
+import { ZardResizablePanelComponent }      from './resizable-panel.component'
+import type { ZardResizableLayoutVariants } from './resizable.variants'
+import { resizableVariants }                from './resizable.variants'
 
 export interface ZardResizeEvent {
   sizes: number[];

@@ -1,6 +1,6 @@
-import { ZardCarouselContentComponent } from '@/components/carousel/carousel-content.component'
-import { ZardCarouselItemComponent }    from '@/components/carousel/carousel-item.component'
-import { ZardCarouselComponent }        from '@/components/carousel/carousel.component'
+import { ZardCarouselContentComponent } from './carousel-content.component'
+import { ZardCarouselItemComponent }    from './carousel-item.component'
+import { ZardCarouselComponent }        from './carousel.component'
 
 export const ZardCarouselImports = [
   ZardCarouselComponent,

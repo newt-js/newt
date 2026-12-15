@@ -1,11 +1,3 @@
-import { dataTableBodyVariants }         from '@/components/data-table/data-table.variants'
-import { dataTableCellVariants }         from '@/components/data-table/data-table.variants'
-import { dataTableEmptyVariants }        from '@/components/data-table/data-table.variants'
-import { dataTableHeadVariants }         from '@/components/data-table/data-table.variants'
-import { dataTableResizeHandleVariants } from '@/components/data-table/data-table.variants'
-import { dataTableVariants }             from '@/components/data-table/data-table.variants'
-import { ZardTableImports }              from '@/components/table/table.imports'
-import { mergeClasses }                  from '@/utils/merge-classes'
 import { NgTemplateOutlet }              from '@angular/common'
 import { ChangeDetectionStrategy }       from '@angular/core'
 import { Component }                     from '@angular/core'
@@ -23,6 +15,15 @@ import type { Row }                      from '@tanstack/angular-table'
 import type { RowData }                  from '@tanstack/angular-table'
 import type { TableFeatures }            from '@tanstack/angular-table'
 import type { ClassValue }               from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                  from '../../utils/merge-classes'
+import { ZardTableImports }              from '../table/table.imports'
+import { dataTableBodyVariants }         from './data-table.variants'
+import { dataTableCellVariants }         from './data-table.variants'
+import { dataTableEmptyVariants }        from './data-table.variants'
+import { dataTableHeadVariants }         from './data-table.variants'
+import { dataTableResizeHandleVariants } from './data-table.variants'
+import { dataTableVariants }             from './data-table.variants'
 
 /**
  * A TanStack table instance as the data-table pieces accept it.
@@ -87,7 +88,7 @@ export function toDataTableInstance<TFeatures extends TableFeatures, TData exten
                   [attr.colspan]="header.colSpan > 1 ? header.colSpan : null"
                   [attr.data-pinned]="pinned(header.column) || null"
                   [class]="headClasses(header)"
-                  [style]="columnStyles(header.column, header.getSize?.())"
+                  [style]="columnStyles(header.column, header)"
                 >
                   @if (!header.isPlaceholder) {
                     <ng-container *flexRenderHeader="header; let value">{{ value }}</ng-container>
@@ -122,7 +123,7 @@ export function toDataTableInstance<TFeatures extends TableFeatures, TData exten
                   z-table-cell
                   [attr.data-pinned]="pinned(cell.column) || null"
                   [class]="cellClasses(cell)"
-                  [style]="columnStyles(cell.column, cell.column.getSize?.())"
+                  [style]="columnStyles(cell.column, cell.column)"
                 >
                   <ng-container *flexRenderCell="cell; let value">{{ value }}</ng-container>
                 </td>
@@ -229,11 +230,12 @@ export class ZardDataTableComponent<TFeatures extends TableFeatures, TData exten
   }
 
   /** Width from columnSizingFeature, and the sticky offset of a pinned column, in logical (RTL-aware) properties. */
-  protected columnStyles(column: AnyColumn, size: number | undefined): Record<string, string> | null {
+  /** `sizable` is the header or the column whose size is the width: it has `getSize` only with columnSizingFeature. */
+  protected columnStyles(column: AnyColumn, sizable: { getSize(): number }): Record<string, string> | null {
     const styles: Record<string, string> = {};
 
-    if (this.sized() && size !== undefined) {
-      styles['width'] = `${size}px`;
+    if (this.sized()) {
+      styles['width'] = `${sizable.getSize()}px`;
     }
 
     // The offset of a pinned column is the width of the pinned columns before it, which only

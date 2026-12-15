@@ -1,6 +1,7 @@
-import { mergeClasses }      from '@/utils'
 import type { VariantProps } from 'class-variance-authority'
 import { cva }               from 'class-variance-authority'
+// --------------------------------------------------------
+import { mergeClasses }      from '../../utils'
 
 export const avatarVariants = cva('cn-avatar group/avatar select-none', {
   variants: {

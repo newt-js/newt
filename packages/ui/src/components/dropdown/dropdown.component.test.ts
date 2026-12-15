@@ -1,4 +1,3 @@
-import { ZardEventManagerPlugin }    from '@/core'
 import { OverlayModule }             from '@angular/cdk/overlay'
 import { ChangeDetectionStrategy }   from '@angular/core'
 import { Component }                 from '@angular/core'
@@ -8,6 +7,7 @@ import { TestBed }                   from '@angular/core/testing'
 import { By }                        from '@angular/platform-browser'
 import { EVENT_MANAGER_PLUGINS }     from '@angular/platform-browser'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }    from '../../core'
 import { ZardDropdownMenuComponent } from './dropdown.component'
 
 @Component({

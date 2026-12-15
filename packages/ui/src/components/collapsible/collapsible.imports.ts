@@ -1,6 +1,6 @@
-import { ZardCollapsibleContentComponent } from '@/components/collapsible/collapsible.component'
-import { ZardCollapsibleDirective }        from '@/components/collapsible/collapsible.component'
-import { ZardCollapsibleTriggerDirective } from '@/components/collapsible/collapsible.component'
+import { ZardCollapsibleContentComponent } from './collapsible.component'
+import { ZardCollapsibleDirective }        from './collapsible.component'
+import { ZardCollapsibleTriggerDirective } from './collapsible.component'
 
 export const ZardCollapsibleImports = [
   ZardCollapsibleDirective,

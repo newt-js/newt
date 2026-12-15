@@ -1,4 +1,4 @@
-import { clamp } from '@/utils/number'
+import { clamp } from '../../utils/number'
 
 /** Format of the string the color picker emits and shows in its text field. */
 export type ZardColorFormat = 'hex' | 'rgb' | 'hsl' | 'oklch';

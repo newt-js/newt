@@ -1,4 +1,3 @@
-import { mergeClasses }            from '@/utils/merge-classes'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import type { ElementRef }         from '@angular/core'
@@ -12,6 +11,7 @@ import { signal }                  from '@angular/core'
 import { viewChild }               from '@angular/core'
 import type { ClassValue }         from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
 import { ZardInputOtpComponent }   from './input-otp.component'
 import { ZARD_INPUT_OTP_SLOT }     from './input-otp.tokens'
 import { isInputElement }          from './input-otp.utils'

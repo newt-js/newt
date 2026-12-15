@@ -1,6 +1,3 @@
-import { ZardIdDirective }           from '@/core'
-import { mergeClasses }              from '@/utils/merge-classes'
-import { noopFn }                    from '@/utils/noop'
 import { Directionality }            from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy }   from '@angular/core'
 import { Component }                 from '@angular/core'
@@ -17,6 +14,9 @@ import type { ControlValueAccessor } from '@angular/forms'
 import { NG_VALUE_ACCESSOR }         from '@angular/forms'
 import type { ClassValue }           from 'clsx'
 // --------------------------------------------------------
+import { ZardIdDirective }           from '../../core'
+import { mergeClasses }              from '../../utils/merge-classes'
+import { noopFn }                    from '../../utils/noop'
 import { radioGroupVariants }        from './radio-group.variants'
 import { radioVariants }             from './radio-group.variants'
 

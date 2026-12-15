@@ -1,4 +1,3 @@
-import { ZardNavigationMenuImports }          from '@/components/navigation-menu/navigation-menu.imports'
 import { ChangeDetectionStrategy }            from '@angular/core'
 import { Component }                          from '@angular/core'
 import type { ComponentFixture }              from '@angular/core/testing'
@@ -7,6 +6,7 @@ import { By }                                 from '@angular/platform-browser'
 // --------------------------------------------------------
 import { ZardNavigationMenuTriggerDirective } from './navigation-menu-trigger.directive'
 import { ZardNavigationMenuComponent }        from './navigation-menu.component'
+import { ZardNavigationMenuImports }          from './navigation-menu.imports'
 import { ZardNavigationMenuService }          from './navigation-menu.service'
 
 @Component({

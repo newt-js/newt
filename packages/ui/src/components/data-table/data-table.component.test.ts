@@ -1,4 +1,3 @@
-import { ZardEventManagerPlugin }             from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ChangeDetectionStrategy }            from '@angular/core'
 import { Component }                          from '@angular/core'
 import { signal }                             from '@angular/core'
@@ -22,6 +21,7 @@ import { screen }                             from '@testing-library/angular'
 import { within }                             from '@testing-library/angular'
 import { default as userEvent }               from '@testing-library/user-event'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }             from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZardDataTableColumnHeaderComponent } from './data-table-column-header.component'
 import type { ZardDataTableColumnMeta }       from './data-table.component'
 import { ZardDataTableImports }               from './data-table.imports'

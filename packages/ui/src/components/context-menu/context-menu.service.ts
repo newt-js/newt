@@ -1,11 +1,12 @@
-import { ZardDropdownMenuContentComponent } from '@/components/dropdown/dropdown-menu-content.component'
-import { ZardDropdownService }              from '@/components/dropdown/dropdown.service'
-import type { ZardMenuOrigin }              from '@/components/dropdown/dropdown.service'
 import type { ElementRef }                  from '@angular/core'
 import { Injectable }                       from '@angular/core'
 import type { TemplateRef }                 from '@angular/core'
 import type { ViewContainerRef }            from '@angular/core'
 import { inject }                           from '@angular/core'
+// --------------------------------------------------------
+import { ZardDropdownMenuContentComponent } from '../dropdown/dropdown-menu-content.component'
+import { ZardDropdownService }              from '../dropdown/dropdown.service'
+import type { ZardMenuOrigin }              from '../dropdown/dropdown.service'
 
 export interface ZardContextMenuOptions {
   /** Where the focus returns to once the menu closes. Defaults to whatever had it. */

@@ -1,4 +1,3 @@
-import { ZardEventManagerPlugin }   from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { Directionality }           from '@angular/cdk/bidi'
 import { Component }                from '@angular/core'
 import { PLATFORM_ID }              from '@angular/core'
@@ -10,6 +9,7 @@ import { ReactiveFormsModule }      from '@angular/forms'
 import { EVENT_MANAGER_PLUGINS }    from '@angular/platform-browser'
 import { Subject }                  from 'rxjs'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }   from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZardColorPickerComponent } from './color-picker.component'
 
 const providers = [{ provide: EVENT_MANAGER_PLUGINS, useClass: ZardEventManagerPlugin, multi: true }];

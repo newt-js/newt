@@ -1,6 +1,3 @@
-import type { ZardNavigationMenuAlign }        from '@/components/navigation-menu/navigation-menu.variants'
-import { navigationMenuVariants }              from '@/components/navigation-menu/navigation-menu.variants'
-import { mergeClasses }                        from '@/utils/merge-classes'
 import type { BooleanInput }                   from '@angular/cdk/coercion'
 import { PARENT_OR_NEW_MENU_STACK_PROVIDER }   from '@angular/cdk/menu'
 import { ChangeDetectionStrategy }             from '@angular/core'
@@ -15,8 +12,11 @@ import { input }                               from '@angular/core'
 import { viewChild }                           from '@angular/core'
 import type { ClassValue }                     from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                        from '../../utils/merge-classes'
 import { ZardNavigationMenuViewportComponent } from './navigation-menu-viewport.component'
 import { ZardNavigationMenuService }           from './navigation-menu.service'
+import type { ZardNavigationMenuAlign }        from './navigation-menu.variants'
+import { navigationMenuVariants }              from './navigation-menu.variants'
 
 /**
  * Root of a navigation bar. With `zViewport` enabled (the default) every trigger inside shares a

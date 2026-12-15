@@ -1,8 +1,3 @@
-import { comboboxContentVariants }                from '@/components/combobox/combobox.variants'
-import { comboboxEmptyVariants }                  from '@/components/combobox/combobox.variants'
-import { comboboxListVariants }                   from '@/components/combobox/combobox.variants'
-import { comboboxSeparatorVariants }              from '@/components/combobox/combobox.variants'
-import { mergeClasses }                           from '@/utils/merge-classes'
 import { Directionality }                         from '@angular/cdk/bidi'
 import type { ConnectedPosition }                 from '@angular/cdk/overlay'
 import type { FlexibleConnectedPositionStrategy } from '@angular/cdk/overlay'
@@ -31,10 +26,15 @@ import { takeUntilDestroyed }                     from '@angular/core/rxjs-inter
 import type { ClassValue }                        from 'clsx'
 import { filter }                                 from 'rxjs'
 // --------------------------------------------------------
+import { mergeClasses }                           from '../../utils/merge-classes'
 import type { ZardComboboxAlignVariants }         from './combobox.types'
 import type { ZardComboboxPhysicalSide }          from './combobox.types'
 import { ZardComboboxRoot }                       from './combobox.types'
 import type { ZardComboboxSideVariants }          from './combobox.types'
+import { comboboxContentVariants }                from './combobox.variants'
+import { comboboxEmptyVariants }                  from './combobox.variants'
+import { comboboxListVariants }                   from './combobox.variants'
+import { comboboxSeparatorVariants }              from './combobox.variants'
 
 @Component({
   selector: 'z-combobox-list, [z-combobox-list]',

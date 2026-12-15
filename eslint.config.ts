@@ -5,8 +5,8 @@ import { layers }            from './tools/lint/layers'
 
 // The framework's own lint: the style of this repository, not of the applications built with newt.
 export default [
-  // shadcn's components are kept as shadcn writes them: not in this repository's style.
-  { ignores: ['**/node_modules/**', 'web/src/components/ui/**'] },
+  // What a build writes is not linted, and shadcn's components are kept as shadcn writes them: not in this repository's style.
+  { ignores: ['**/node_modules/**', '**/dist/**', 'web/src/components/ui/**'] },
   {
     files: ['**/*.{ts,tsx}'],
     languageOptions: { parser },

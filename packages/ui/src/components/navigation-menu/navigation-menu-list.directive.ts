@@ -1,9 +1,10 @@
-import { navigationMenuListVariants } from '@/components/navigation-menu/navigation-menu.variants'
-import { mergeClasses }               from '@/utils/merge-classes'
 import { Directive }                  from '@angular/core'
 import { computed }                   from '@angular/core'
 import { input }                      from '@angular/core'
 import type { ClassValue }            from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }               from '../../utils/merge-classes'
+import { navigationMenuListVariants } from './navigation-menu.variants'
 
 @Directive({
   selector: '[z-navigation-menu-list]',

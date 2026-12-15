@@ -1,5 +1,3 @@
-import { ZardButtonComponent }     from '@/components/button/button.component'
-import { ZardDialogImports }       from '@/components/dialog/dialog.imports'
 import { isPlatformBrowser }       from '@angular/common'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
@@ -8,6 +6,8 @@ import { inject }                  from '@angular/core'
 import type { ComponentFixture }   from '@angular/core/testing'
 import { TestBed }                 from '@angular/core/testing'
 // --------------------------------------------------------
+import { ZardButtonComponent }     from '../button/button.component'
+import { ZardDialogImports }       from './dialog.imports'
 import { ZardDialogService }       from './dialog.service'
 
 @Component({

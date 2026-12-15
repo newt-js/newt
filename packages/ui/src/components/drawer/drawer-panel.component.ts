@@ -1,4 +1,3 @@
-import { mergeClasses }              from '@/utils/merge-classes'
 import { FocusTrapFactory }          from '@angular/cdk/a11y'
 import { isPlatformBrowser }         from '@angular/common'
 import { ChangeDetectionStrategy }   from '@angular/core'
@@ -21,6 +20,7 @@ import { untracked }                 from '@angular/core'
 import { viewChild }                 from '@angular/core'
 import type { ClassValue }           from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }              from '../../utils/merge-classes'
 import { DRAWER_STACK_PEEK }         from './drawer-stack'
 import { DRAWER_STACK_STEP }         from './drawer-stack'
 import { drawerDepth }               from './drawer-stack'

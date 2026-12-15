@@ -1,7 +1,3 @@
-import { ZardCommandInputComponent }  from '@/components/command/command-input.component'
-import { ZardCommandOptionComponent } from '@/components/command/command-option.component'
-import { commandVariants }            from '@/components/command/command.variants'
-import { mergeClasses }               from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }    from '@angular/core'
 import { Component }                  from '@angular/core'
 import { ViewEncapsulation }          from '@angular/core'
@@ -19,7 +15,11 @@ import { NG_VALUE_ACCESSOR }          from '@angular/forms'
 import type { IconName }              from '@ng-icons/core'
 import type { ClassValue }            from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }               from '../../utils/merge-classes'
+import { ZardCommandInputComponent }  from './command-input.component'
+import { ZardCommandOptionComponent } from './command-option.component'
 import { ZardCommand }                from './command.tokens'
+import { commandVariants }            from './command.variants'
 
 export interface ZardCommandOption {
   value: unknown;

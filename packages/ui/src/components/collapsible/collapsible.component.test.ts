@@ -1,10 +1,11 @@
-import { ZardCollapsibleImports }  from '@/components/collapsible/collapsible.imports'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import { signal }                  from '@angular/core'
 import { render }                  from '@testing-library/angular'
 import { screen }                  from '@testing-library/angular'
 import { default as userEvent }    from '@testing-library/user-event'
+// --------------------------------------------------------
+import { ZardCollapsibleImports }  from './collapsible.imports'
 
 @Component({
   selector: 'z-test-collapsible',

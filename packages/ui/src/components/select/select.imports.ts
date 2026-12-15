@@ -1,8 +1,8 @@
-import { ZardSelectGroupComponent }     from '@/components/select/select-group.component'
-import { ZardSelectLabelComponent }     from '@/components/select/select-group.component'
-import { ZardSelectSeparatorComponent } from '@/components/select/select-group.component'
-import { ZardSelectItemComponent }      from '@/components/select/select-item.component'
-import { ZardSelectComponent }          from '@/components/select/select.component'
+import { ZardSelectGroupComponent }     from './select-group.component'
+import { ZardSelectLabelComponent }     from './select-group.component'
+import { ZardSelectSeparatorComponent } from './select-group.component'
+import { ZardSelectItemComponent }      from './select-item.component'
+import { ZardSelectComponent }          from './select.component'
 
 export const ZardSelectImports = [
   ZardSelectComponent,

@@ -1,5 +1,6 @@
-import { mergeClasses } from '@/utils/merge-classes'
 import { cva }          from 'class-variance-authority'
+// --------------------------------------------------------
+import { mergeClasses } from '../../utils/merge-classes'
 
 export const messageGroupVariants = cva('cn-message-group');
 

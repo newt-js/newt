@@ -1,4 +1,3 @@
-import { noopFn }                  from '@/utils'
 import { Directionality }          from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
@@ -8,6 +7,7 @@ import { By }                      from '@angular/platform-browser'
 import { render }                  from '@testing-library/angular'
 import { Subject }                 from 'rxjs'
 // --------------------------------------------------------
+import { noopFn }                  from '../../utils'
 import { ZardTabComponent }        from './tabs.component'
 import { ZardTabGroupComponent }   from './tabs.component'
 

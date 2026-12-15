@@ -1,6 +1,6 @@
-import { ZardOverlayRefBase }                from '@/core'
 import type { OverlayRef }                   from '@angular/cdk/overlay'
 // --------------------------------------------------------
+import { ZardOverlayRefBase }                from '../../core'
 import type { ZardDrawerContainerComponent } from './drawer-container.component'
 import type { ZardDrawerOptions }            from './drawer-container.component'
 import { DRAWER_DURATION }                   from './drawer.utils'

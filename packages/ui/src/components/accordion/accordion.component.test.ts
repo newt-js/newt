@@ -67,9 +67,13 @@ describe('ZardAccordionComponent', () => {
   });
 
   it('should throw error if wrong type and default value are set', async () => {
+    // Angular logs the error as well as throwing it: the test asserts the log rather than print it.
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+
     await expect(render(getHostComponent(['item-1', 'item-3']))).rejects.toThrow(
       new Error('Array of default values is supported only for multiple zType'),
     );
+    expect(error).toHaveBeenCalledWith(new Error('Array of default values is supported only for multiple zType'));
   });
 
   it('should open multiple default items on init when type is multiple', async () => {

@@ -1,5 +1,3 @@
-import { navigationMenuLabelVariants } from '@/components/navigation-menu/navigation-menu.variants'
-import { mergeClasses }                from '@/utils/merge-classes'
 import type { BooleanInput }           from '@angular/cdk/coercion'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
@@ -8,6 +6,9 @@ import { booleanAttribute }            from '@angular/core'
 import { computed }                    from '@angular/core'
 import { input }                       from '@angular/core'
 import type { ClassValue }             from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                from '../../utils/merge-classes'
+import { navigationMenuLabelVariants } from './navigation-menu.variants'
 
 @Component({
   selector: 'z-navigation-menu-label, [z-navigation-menu-label]',

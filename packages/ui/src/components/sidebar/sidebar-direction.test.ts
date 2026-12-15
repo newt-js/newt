@@ -1,4 +1,3 @@
-import { ZardSidebarImports }           from '@/components/sidebar/sidebar.imports'
 import { Directionality }               from '@angular/cdk/bidi'
 import { BreakpointObserver }           from '@angular/cdk/layout'
 import { ChangeDetectionStrategy }      from '@angular/core'
@@ -11,6 +10,7 @@ import { default as userEvent }         from '@testing-library/user-event'
 import { BehaviorSubject }              from 'rxjs'
 import { Subject }                      from 'rxjs'
 // --------------------------------------------------------
+import { ZardSidebarImports }           from './sidebar.imports'
 import { sidebarGroupActionVariants }   from './sidebar.variants'
 import { sidebarInsetVariants }         from './sidebar.variants'
 import { sidebarMenuActionVariants }    from './sidebar.variants'

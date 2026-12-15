@@ -1,11 +1,11 @@
-import type { CalendarValue }      from '@/components/calendar/calendar.types'
-import { ZardI18nService }         from '@/core/i18n'
-import { provideZardI18n }         from '@/core/i18n'
-import { ZardEventManagerPlugin }  from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import type { ComponentFixture }   from '@angular/core/testing'
 import { TestBed }                 from '@angular/core/testing'
 import { EVENT_MANAGER_PLUGINS }   from '@angular/platform-browser'
 // --------------------------------------------------------
+import { ZardI18nService }         from '../../core/i18n'
+import { provideZardI18n }         from '../../core/i18n'
+import { ZardEventManagerPlugin }  from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
+import type { CalendarValue }      from '../calendar/calendar.types'
 import { ZardDatePickerComponent } from './date-picker.component'
 
 describe('ZardDatePickerComponent', () => {

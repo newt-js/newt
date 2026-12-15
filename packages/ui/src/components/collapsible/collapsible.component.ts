@@ -1,7 +1,3 @@
-import { collapsibleContentVariants } from '@/components/collapsible/collapsible.variants'
-import { collapsibleVariants }        from '@/components/collapsible/collapsible.variants'
-import { ZardIdDirective }            from '@/core'
-import { mergeClasses }               from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }    from '@angular/core'
 import { Component }                  from '@angular/core'
 import { Directive }                  from '@angular/core'
@@ -15,6 +11,11 @@ import { input }                      from '@angular/core'
 import { output }                     from '@angular/core'
 import { signal }                     from '@angular/core'
 import type { ClassValue }            from 'clsx'
+// --------------------------------------------------------
+import { ZardIdDirective }            from '../../core'
+import { mergeClasses }               from '../../utils/merge-classes'
+import { collapsibleContentVariants } from './collapsible.variants'
+import { collapsibleVariants }        from './collapsible.variants'
 
 /**
  * A directive rather than a component: it renders no markup of its own, and being a directive is

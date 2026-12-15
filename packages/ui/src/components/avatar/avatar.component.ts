@@ -1,4 +1,3 @@
-import { mergeClasses }                from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
 import { ViewEncapsulation }           from '@angular/core'
@@ -10,6 +9,7 @@ import type { SafeUrl }                from '@angular/platform-browser'
 import { NgIcon }                      from '@ng-icons/core'
 import type { ClassValue }             from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                from '../../utils/merge-classes'
 import type { ZardAvatarSizeVariants } from './avatar.variants'
 import { avatarBadgeVariants }         from './avatar.variants'
 import { avatarVariants }              from './avatar.variants'

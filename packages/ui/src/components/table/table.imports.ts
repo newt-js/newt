@@ -1,11 +1,11 @@
-import { ZardTableBodyComponent }    from '@/components/table/table.component'
-import { ZardTableCaptionComponent } from '@/components/table/table.component'
-import { ZardTableCellComponent }    from '@/components/table/table.component'
-import { ZardTableComponent }        from '@/components/table/table.component'
-import { ZardTableFooterComponent }  from '@/components/table/table.component'
-import { ZardTableHeadComponent }    from '@/components/table/table.component'
-import { ZardTableHeaderComponent }  from '@/components/table/table.component'
-import { ZardTableRowComponent }     from '@/components/table/table.component'
+import { ZardTableBodyComponent }    from './table.component'
+import { ZardTableCaptionComponent } from './table.component'
+import { ZardTableCellComponent }    from './table.component'
+import { ZardTableComponent }        from './table.component'
+import { ZardTableFooterComponent }  from './table.component'
+import { ZardTableHeadComponent }    from './table.component'
+import { ZardTableHeaderComponent }  from './table.component'
+import { ZardTableRowComponent }     from './table.component'
 
 export const ZardTableImports = [
   ZardTableComponent,

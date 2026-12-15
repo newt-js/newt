@@ -1,5 +1,3 @@
-import type { ZardDropdownMenuContentComponent } from '@/components/dropdown/dropdown-menu-content.component'
-import { ZardDropdownService }                   from '@/components/dropdown/dropdown.service'
 import { Directive }                             from '@angular/core'
 import { ElementRef }                            from '@angular/core'
 import type { TemplateRef }                      from '@angular/core'
@@ -11,6 +9,8 @@ import { inject }                                from '@angular/core'
 import { input }                                 from '@angular/core'
 import { output }                                from '@angular/core'
 // --------------------------------------------------------
+import type { ZardDropdownMenuContentComponent } from '../dropdown/dropdown-menu-content.component'
+import { ZardDropdownService }                   from '../dropdown/dropdown.service'
 import { ZardContextMenuService }                from './context-menu.service'
 
 /**

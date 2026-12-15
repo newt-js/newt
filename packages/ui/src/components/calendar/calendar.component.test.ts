@@ -1,10 +1,10 @@
-import { ZardI18nService }        from '@/core/i18n'
-import { provideZardI18n }        from '@/core/i18n'
-import { ZardEventManagerPlugin } from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import type { ComponentFixture }  from '@angular/core/testing'
 import { TestBed }                from '@angular/core/testing'
 import { EVENT_MANAGER_PLUGINS }  from '@angular/platform-browser'
 // --------------------------------------------------------
+import { ZardI18nService }        from '../../core/i18n'
+import { provideZardI18n }        from '../../core/i18n'
+import { ZardEventManagerPlugin } from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZardCalendarComponent }  from './calendar.component'
 import type { CalendarDay }       from './calendar.types'
 import { generateCalendarDays }   from './calendar.utils'

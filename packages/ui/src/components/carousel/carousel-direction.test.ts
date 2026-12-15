@@ -1,4 +1,3 @@
-import { ZardEventManagerPlugin }         from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { Directionality }                 from '@angular/cdk/bidi'
 import { signal }                         from '@angular/core'
 import { EVENT_MANAGER_PLUGINS }          from '@angular/platform-browser'
@@ -6,6 +5,7 @@ import { render }                         from '@testing-library/angular'
 import { default as userEvent }           from '@testing-library/user-event'
 import { Subject }                        from 'rxjs'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }         from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZardCarouselComponent }          from './carousel.component'
 import { carouselNextButtonVariants }     from './carousel.variants'
 import { carouselPreviousButtonVariants } from './carousel.variants'

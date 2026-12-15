@@ -1,6 +1,3 @@
-import { ZardCarouselComponent }   from '@/components/carousel/carousel.component'
-import { carouselContentVariants } from '@/components/carousel/carousel.variants'
-import { mergeClasses }            from '@/utils/merge-classes'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import { ViewEncapsulation }       from '@angular/core'
@@ -8,6 +5,10 @@ import { computed }                from '@angular/core'
 import { inject }                  from '@angular/core'
 import { input }                   from '@angular/core'
 import type { ClassValue }         from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
+import { ZardCarouselComponent }   from './carousel.component'
+import { carouselContentVariants } from './carousel.variants'
 
 @Component({
   selector: 'z-carousel-content',

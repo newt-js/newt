@@ -1,8 +1,8 @@
-import { ZardEventManagerPlugin }       from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import type { ComponentFixture }        from '@angular/core/testing'
 import { TestBed }                      from '@angular/core/testing'
 import { EVENT_MANAGER_PLUGINS }        from '@angular/platform-browser'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }       from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZardCarouselContentComponent } from './carousel-content.component'
 import { ZardCarouselComponent }        from './carousel.component'
 

@@ -1,9 +1,3 @@
-import type { ZardTabVariants }    from '@/components/tabs/tabs.variants'
-import { tabButtonVariants }       from '@/components/tabs/tabs.variants'
-import { tabContainerVariants }    from '@/components/tabs/tabs.variants'
-import { tabNavVariants }          from '@/components/tabs/tabs.variants'
-import { ZardIdDirective }         from '@/core'
-import { mergeClasses }            from '@/utils/merge-classes'
 import { Directionality }          from '@angular/cdk/bidi'
 import { NgTemplateOutlet }        from '@angular/common'
 import { ChangeDetectionStrategy } from '@angular/core'
@@ -23,6 +17,13 @@ import { signal }                  from '@angular/core'
 import { viewChild }               from '@angular/core'
 import { NgIcon }                  from '@ng-icons/core'
 import type { ClassValue }         from 'clsx'
+// --------------------------------------------------------
+import { ZardIdDirective }         from '../../core'
+import { mergeClasses }            from '../../utils/merge-classes'
+import type { ZardTabVariants }    from './tabs.variants'
+import { tabButtonVariants }       from './tabs.variants'
+import { tabContainerVariants }    from './tabs.variants'
+import { tabNavVariants }          from './tabs.variants'
 
 /** The group a tab belongs to: the nearest `z-tab-group` around it, so a nested group keeps its own tabs. */
 const ZARD_TAB_GROUP = new InjectionToken<object>('ZardTabGroup');

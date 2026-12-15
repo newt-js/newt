@@ -1,4 +1,3 @@
-import { mergeClasses }                             from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }                  from '@angular/core'
 import { Component }                                from '@angular/core'
 import { Directive }                                from '@angular/core'
@@ -9,6 +8,7 @@ import { inject }                                   from '@angular/core'
 import { input }                                    from '@angular/core'
 import type { ClassValue }                          from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                             from '../../utils/merge-classes'
 import type { ZardInputGroupAddonAlignVariants }    from './input-group.variants'
 import type { ZardInputGroupButtonSizeVariants }    from './input-group.variants'
 import type { ZardInputGroupButtonVariantVariants } from './input-group.variants'

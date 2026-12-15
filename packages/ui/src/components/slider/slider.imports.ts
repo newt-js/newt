@@ -3,10 +3,10 @@
  * whichever module spreads the array, and it can only do that for a specifier the
  * consumer can resolve too. A relative path here fails with NG3004.
  */
-import { ZardSliderComponent }      from '@/components/slider/slider.component'
-import { ZardSliderRangeComponent } from '@/components/slider/slider.component'
-import { ZardSliderThumbComponent } from '@/components/slider/slider.component'
-import { ZardSliderTrackComponent } from '@/components/slider/slider.component'
+import { ZardSliderComponent }      from './slider.component'
+import { ZardSliderRangeComponent } from './slider.component'
+import { ZardSliderThumbComponent } from './slider.component'
+import { ZardSliderTrackComponent } from './slider.component'
 
 /** Every part of the slider component, for a template that uses more than one. */
 export const ZardSliderImports = [

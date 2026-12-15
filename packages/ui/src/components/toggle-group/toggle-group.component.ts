@@ -1,7 +1,3 @@
-import type { ZardToggleSizeVariants } from '@/components/toggle/toggle.variants'
-import type { ZardToggleTypeVariants } from '@/components/toggle/toggle.variants'
-import { toggleVariants }              from '@/components/toggle/toggle.variants'
-import { mergeClasses }                from '@/utils/merge-classes'
 import { NgTemplateOutlet }            from '@angular/common'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
@@ -19,6 +15,10 @@ import type { IconName }               from '@ng-icons/core'
 import { NgIcon }                      from '@ng-icons/core'
 import type { ClassValue }             from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                from '../../utils/merge-classes'
+import type { ZardToggleSizeVariants } from '../toggle/toggle.variants'
+import type { ZardToggleTypeVariants } from '../toggle/toggle.variants'
+import { toggleVariants }              from '../toggle/toggle.variants'
 import { toggleGroupItemVariants }     from './toggle-group.variants'
 import { toggleGroupVariants }         from './toggle-group.variants'
 

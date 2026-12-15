@@ -1,7 +1,3 @@
-import { ZardCommandOptionComponent } from '@/components/command/command-option.component'
-import { ZardCommandComponent }       from '@/components/command/command.component'
-import { commandGroupVariants }       from '@/components/command/command.variants'
-import { mergeClasses }               from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }    from '@angular/core'
 import { Component }                  from '@angular/core'
 import { ViewEncapsulation }          from '@angular/core'
@@ -11,6 +7,11 @@ import { inject }                     from '@angular/core'
 import { input }                      from '@angular/core'
 import { signal }                     from '@angular/core'
 import type { ClassValue }            from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }               from '../../utils/merge-classes'
+import { ZardCommandOptionComponent } from './command-option.component'
+import { ZardCommandComponent }       from './command.component'
+import { commandGroupVariants }       from './command.variants'
 
 export abstract class ZardCommandOptionGroup {
   abstract registerOption(option: ZardCommandOptionComponent): void;

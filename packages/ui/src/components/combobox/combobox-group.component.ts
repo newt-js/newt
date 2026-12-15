@@ -1,6 +1,3 @@
-import { comboboxGroupVariants }     from '@/components/combobox/combobox.variants'
-import { comboboxLabelVariants }     from '@/components/combobox/combobox.variants'
-import { mergeClasses }              from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }   from '@angular/core'
 import { Component }                 from '@angular/core'
 import { ViewEncapsulation }         from '@angular/core'
@@ -10,7 +7,10 @@ import { contentChildren }           from '@angular/core'
 import { input }                     from '@angular/core'
 import type { ClassValue }           from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }              from '../../utils/merge-classes'
 import { ZardComboboxItemComponent } from './combobox-item.component'
+import { comboboxGroupVariants }     from './combobox.variants'
+import { comboboxLabelVariants }     from './combobox.variants'
 
 let nextComboboxLabelId = 0;
 

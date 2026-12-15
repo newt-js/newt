@@ -1,4 +1,3 @@
-import { mergeClasses }                              from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }                   from '@angular/core'
 import { Component }                                 from '@angular/core'
 import type { ElementRef }                           from '@angular/core'
@@ -14,6 +13,7 @@ import { provideIcons }                              from '@ng-icons/core'
 import { lucideCheck }                               from '@ng-icons/lucide'
 import type { ClassValue }                           from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                              from '../../utils/merge-classes'
 import { ZardQuestionnaireItemComponent }            from './questionnaire-item.component'
 import { ZARD_QUESTIONNAIRE_CHOICE }                 from './questionnaire.tokens'
 import type { ZardQuestionnaireChoiceRef }           from './questionnaire.tokens'

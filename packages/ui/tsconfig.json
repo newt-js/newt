@@ -6,8 +6,7 @@
     "experimentalDecorators": true,
     // zardui's code is written without these two: an index may be missing, and an optional property may be undefined.
     "noUncheckedIndexedAccess": false,
-    "exactOptionalPropertyTypes": false,
-    "paths": { "@/*": ["./src/*"] }
+    "exactOptionalPropertyTypes": false
   },
   "include": ["src/**/*.ts", "testing/**/*.ts"]
 }

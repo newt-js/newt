@@ -1,7 +1,3 @@
-import type { ZardComboboxItemVariants } from '@/components/combobox/combobox.variants'
-import { comboboxItemIndicatorVariants } from '@/components/combobox/combobox.variants'
-import { comboboxItemVariants }          from '@/components/combobox/combobox.variants'
-import { mergeClasses }                  from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }       from '@angular/core'
 import { Component }                     from '@angular/core'
 import { DestroyRef }                    from '@angular/core'
@@ -19,8 +15,12 @@ import { provideIcons }                  from '@ng-icons/core'
 import { lucideCheck }                   from '@ng-icons/lucide'
 import type { ClassValue }               from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                  from '../../utils/merge-classes'
 import type { ZardComboboxItemRef }      from './combobox.types'
 import { ZardComboboxRoot }              from './combobox.types'
+import type { ZardComboboxItemVariants } from './combobox.variants'
+import { comboboxItemIndicatorVariants } from './combobox.variants'
+import { comboboxItemVariants }          from './combobox.variants'
 
 let nextComboboxItemId = 0;
 

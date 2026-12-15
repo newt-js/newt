@@ -1,4 +1,3 @@
-import { mergeClasses }               from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }    from '@angular/core'
 import { Component }                  from '@angular/core'
 import { ViewEncapsulation }          from '@angular/core'
@@ -7,6 +6,7 @@ import { computed }                   from '@angular/core'
 import { input }                      from '@angular/core'
 import type { ClassValue }            from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }               from '../../utils/merge-classes'
 import type { ZardSeparatorVariants } from './separator.variants'
 import { separatorVariants }          from './separator.variants'
 

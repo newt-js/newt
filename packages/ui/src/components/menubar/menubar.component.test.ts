@@ -1,6 +1,4 @@
 
-import { ZardDropdownService }         from '@/components/dropdown/dropdown.service'
-import { ZardEventManagerPlugin }      from '@/core'
 import { Directionality }              from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
@@ -13,6 +11,8 @@ import { createEvent }                 from '@testing-library/angular'
 import { fireEvent }                   from '@testing-library/angular'
 import { default as userEvent }        from '@testing-library/user-event'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }      from '../../core'
+import { ZardDropdownService }         from '../dropdown/dropdown.service'
 import { ZardMenubarTriggerDirective } from './menubar-trigger.directive'
 import { ZardMenubarImports }          from './menubar.imports'
 

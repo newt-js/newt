@@ -1,6 +1,7 @@
-import { mergeClasses }      from '@/utils/merge-classes'
 import type { VariantProps } from 'class-variance-authority'
 import { cva }               from 'class-variance-authority'
+// --------------------------------------------------------
+import { mergeClasses }      from '../../utils/merge-classes'
 
 /**
  * The list. Besides stacking its rows it styles any trigger or link that directly wraps a

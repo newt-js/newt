@@ -1,4 +1,3 @@
-import { mergeClasses }                from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
 import { ViewEncapsulation }           from '@angular/core'
@@ -13,6 +12,7 @@ import type { ControlValueAccessor }   from '@angular/forms'
 import { NG_VALUE_ACCESSOR }           from '@angular/forms'
 import type { ClassValue }             from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                from '../../utils/merge-classes'
 import type { ZardToggleSizeVariants } from './toggle.variants'
 import type { ZardToggleTypeVariants } from './toggle.variants'
 import { toggleVariants }              from './toggle.variants'

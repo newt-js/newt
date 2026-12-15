@@ -1,6 +1,3 @@
-import { navigationMenuTriggerIconVariants } from '@/components/navigation-menu/navigation-menu.variants'
-import { navigationMenuTriggerVariants }     from '@/components/navigation-menu/navigation-menu.variants'
-import { mergeClasses }                      from '@/utils/merge-classes'
 import { Directionality }                    from '@angular/cdk/bidi'
 import type { BooleanInput }                 from '@angular/cdk/coercion'
 import { CdkMenuTrigger }                    from '@angular/cdk/menu'
@@ -27,10 +24,13 @@ import { provideIcons }                      from '@ng-icons/core'
 import { lucideChevronDown }                 from '@ng-icons/lucide'
 import type { ClassValue }                   from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                      from '../../utils/merge-classes'
 import { ZardNavigationMenuManagerService }  from './navigation-menu-manager.service'
 import type { ZardNavigationMenuPlacement }  from './navigation-menu-positions'
 import { getNavigationMenuPositions }        from './navigation-menu-positions'
 import { ZardNavigationMenuService }         from './navigation-menu.service'
+import { navigationMenuTriggerIconVariants } from './navigation-menu.variants'
+import { navigationMenuTriggerVariants }     from './navigation-menu.variants'
 
 export type ZardNavigationMenuTriggerMode = 'click' | 'hover';
 

@@ -1,4 +1,3 @@
-import { mergeClasses }            from '@/utils/merge-classes'
 import { Directionality }          from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
@@ -8,6 +7,7 @@ import { inject }                  from '@angular/core'
 import { input }                   from '@angular/core'
 import type { ClassValue }         from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
 import { progressVariants }        from './progress.variants'
 
 @Component({

@@ -1,11 +1,12 @@
-import { commandListVariants }     from '@/components/command/command.variants'
-import { mergeClasses }            from '@/utils/merge-classes'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import { ViewEncapsulation }       from '@angular/core'
 import { computed }                from '@angular/core'
 import { input }                   from '@angular/core'
 import type { ClassValue }         from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
+import { commandListVariants }     from './command.variants'
 
 @Component({
   selector: 'z-command-list',

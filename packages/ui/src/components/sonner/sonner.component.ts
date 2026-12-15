@@ -1,4 +1,3 @@
-import { mergeClasses }            from '@/utils/merge-classes'
 import { Directionality }          from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
@@ -23,6 +22,7 @@ import { NgxSonnerToaster }        from 'ngx-sonner'
 import type { ToasterProps }       from 'ngx-sonner'
 import { toastState }              from 'ngx-sonner'
 // --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
 import { sonnerVariants }          from './sonner.variants'
 
 export type ZardSonnerPosition =

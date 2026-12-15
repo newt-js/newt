@@ -1,4 +1,3 @@
-import type { ZardDropdownMenuContentComponent } from '@/components/dropdown/dropdown-menu-content.component'
 import { Directionality }                        from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy }               from '@angular/core'
 import { Component }                             from '@angular/core'
@@ -9,6 +8,7 @@ import type { ComponentFixture }                 from '@angular/core/testing'
 import { TestBed }                               from '@angular/core/testing'
 import { Subject }                               from 'rxjs'
 // --------------------------------------------------------
+import type { ZardDropdownMenuContentComponent } from '../dropdown/dropdown-menu-content.component'
 import { ZardContextMenuImports }                from './context-menu.imports'
 import { ZardContextMenuService }                from './context-menu.service'
 

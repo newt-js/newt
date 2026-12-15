@@ -1,6 +1,6 @@
-import { ZardOverlayRefBase }               from '@/core'
 import type { OverlayRef }                  from '@angular/cdk/overlay'
 // --------------------------------------------------------
+import { ZardOverlayRefBase }               from '../../core'
 import type { ZardSheetContainerComponent } from './sheet-container.component'
 import type { ZardSheetOptions }            from './sheet-container.component'
 import { SHEET_DURATION }                   from './sheet-panel.component'

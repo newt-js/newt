@@ -1,5 +1,3 @@
-import { navigationMenuContentVariants } from '@/components/navigation-menu/navigation-menu.variants'
-import { mergeClasses }                  from '@/utils/merge-classes'
 import { CdkMenu }                       from '@angular/cdk/menu'
 import { Directive }                     from '@angular/core'
 import { computed }                      from '@angular/core'
@@ -7,7 +5,9 @@ import { inject }                        from '@angular/core'
 import { input }                         from '@angular/core'
 import type { ClassValue }               from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }                  from '../../utils/merge-classes'
 import { ZardNavigationMenuService }     from './navigation-menu.service'
+import { navigationMenuContentVariants } from './navigation-menu.variants'
 
 /**
  * Holds the links of one trigger. In the shared viewport it is plain content — the viewport draws

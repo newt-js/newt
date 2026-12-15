@@ -1,8 +1,3 @@
-import { ZardButtonComponent }          from '@/components/button/button.component'
-import { toDataTableInstance }          from '@/components/data-table/data-table.component'
-import { dataTableViewOptionsVariants } from '@/components/data-table/data-table.variants'
-import { ZardDropdownImports }          from '@/components/dropdown/dropdown.imports'
-import { mergeClasses }                 from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }      from '@angular/core'
 import { Component }                    from '@angular/core'
 import { ViewEncapsulation }            from '@angular/core'
@@ -15,6 +10,12 @@ import type { AngularTable }            from '@tanstack/angular-table'
 import type { RowData }                 from '@tanstack/angular-table'
 import type { TableFeatures }           from '@tanstack/angular-table'
 import type { ClassValue }              from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                 from '../../utils/merge-classes'
+import { ZardButtonComponent }          from '../button/button.component'
+import { ZardDropdownImports }          from '../dropdown/dropdown.imports'
+import { toDataTableInstance }          from './data-table.component'
+import { dataTableViewOptionsVariants } from './data-table.variants'
 
 /** A "View" dropdown that toggles the visibility of the hideable data columns. */
 @Component({

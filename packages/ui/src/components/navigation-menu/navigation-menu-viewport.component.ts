@@ -1,7 +1,3 @@
-import type { ZardNavigationMenuAlign }          from '@/components/navigation-menu/navigation-menu.variants'
-import { navigationMenuViewportVariants }        from '@/components/navigation-menu/navigation-menu.variants'
-import { navigationMenuViewportWrapperVariants } from '@/components/navigation-menu/navigation-menu.variants'
-import { mergeClasses }                          from '@/utils/merge-classes'
 import { Directionality }                        from '@angular/cdk/bidi'
 import { CdkConnectedOverlay }                   from '@angular/cdk/overlay'
 import type { ConnectedPosition }                from '@angular/cdk/overlay'
@@ -24,7 +20,11 @@ import { signal }                                from '@angular/core'
 import { untracked }                             from '@angular/core'
 import { viewChild }                             from '@angular/core'
 // --------------------------------------------------------
+import { mergeClasses }                          from '../../utils/merge-classes'
 import { ZardNavigationMenuService }             from './navigation-menu.service'
+import type { ZardNavigationMenuAlign }          from './navigation-menu.variants'
+import { navigationMenuViewportVariants }        from './navigation-menu.variants'
+import { navigationMenuViewportWrapperVariants } from './navigation-menu.variants'
 
 const AUTO_SIZE = { width: 'auto', height: 'auto' } as const;
 

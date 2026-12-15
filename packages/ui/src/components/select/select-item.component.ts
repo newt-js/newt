@@ -1,9 +1,3 @@
-import type { ZardSelectItemModeVariants } from '@/components/select/select.variants'
-import { selectItemIconVariants }          from '@/components/select/select.variants'
-import { selectItemStateVariants }         from '@/components/select/select.variants'
-import { selectItemVariants }              from '@/components/select/select.variants'
-import { mergeClasses }                    from '@/utils/merge-classes'
-import { noopFn }                          from '@/utils/noop'
 import { ChangeDetectionStrategy }         from '@angular/core'
 import { Component }                       from '@angular/core'
 import { ElementRef }                      from '@angular/core'
@@ -18,6 +12,13 @@ import { NgIcon }                          from '@ng-icons/core'
 import { provideIcons }                    from '@ng-icons/core'
 import { lucideCheck }                     from '@ng-icons/lucide'
 import type { ClassValue }                 from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                    from '../../utils/merge-classes'
+import { noopFn }                          from '../../utils/noop'
+import type { ZardSelectItemModeVariants } from './select.variants'
+import { selectItemIconVariants }          from './select.variants'
+import { selectItemStateVariants }         from './select.variants'
+import { selectItemVariants }              from './select.variants'
 
 // Interface to avoid circular dependency
 interface SelectHost {

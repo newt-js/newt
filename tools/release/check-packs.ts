@@ -1,12 +1,13 @@
 // bun tools/release/check-packs.ts [--keep]: a backend made from the packed packages, as a user gets them, passes its checks.
-import { $ }        from 'bun'
-import { mkdtemp }  from 'node:fs/promises'
-import { rm }       from 'node:fs/promises'
-import { tmpdir }   from 'node:os'
-import { join }     from 'node:path'
+import { $ }          from 'bun'
+import { mkdtemp }    from 'node:fs/promises'
+import { rm }         from 'node:fs/promises'
+import { tmpdir }     from 'node:os'
+import { join }       from 'node:path'
 // --------------------------------------------------------
-import { PACKAGES } from './packages'
-import { ROOT }     from './packages'
+import { PACKAGES }   from './packages'
+import { ROOT }       from './packages'
+import { packedFrom } from './packages'
 
 /** What only newt's own tests use, which no package ships. */
 const TEST_ONLY = /\.test\.tsx?$|\/contract\/|\/fixtures[^/]*\/|\/database\/[^/]+\/testing\//
@@ -16,8 +17,9 @@ type Manifest = { dependencies?: Record<string, string>, devDependencies?: Recor
 /** Every package, packed as npm would get it: `workspace:*` turned into its version. */
 async function packed(into: string): Promise<Record<string, string>> {
   const tarballs: Record<string, string> = {}
-  for (const { name, folder } of PACKAGES) {
-    await $`bun pm pack --destination ${into} --quiet`.cwd(join(ROOT, folder))
+  for (const pack of PACKAGES) {
+    const { name, folder } = pack
+    await $`bun pm pack --destination ${into} --quiet`.cwd(await packedFrom(pack))
     const [tarball] = await Array.fromAsync(new Bun.Glob(`${name.replace('@', '').replace('/', '-')}-[0-9]*.tgz`).scan({ cwd: into, absolute: true }))
     if (!tarball) throw new Error(`${folder} packed no tarball`)
     const shipped = (await $`tar -tzf ${tarball}`.text()).split('\n').filter(path => TEST_ONLY.test(path))

@@ -1,6 +1,7 @@
-import { mergeClasses }      from '@/utils/merge-classes'
 import type { VariantProps } from 'class-variance-authority'
 import { cva }               from 'class-variance-authority'
+// --------------------------------------------------------
+import { mergeClasses }      from '../../utils/merge-classes'
 
 // Lucide `chevron-down`, inlined as a background image so the real <select> needs no wrapper or sibling element.
 // The stroke matches `--muted-foreground` in light (#737373) and dark (#a1a1a1) themes.

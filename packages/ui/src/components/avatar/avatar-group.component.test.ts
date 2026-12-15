@@ -1,4 +1,3 @@
-import type { ZardAvatarGroupOrientationVariants } from '@/components/avatar/avatar.variants'
 import { ChangeDetectionStrategy }                 from '@angular/core'
 import { Component }                               from '@angular/core'
 import type { ComponentFixture }                   from '@angular/core/testing'
@@ -7,6 +6,7 @@ import { By }                                      from '@angular/platform-brows
 // --------------------------------------------------------
 import { ZardAvatarGroupComponent }                from './avatar-group.component'
 import { ZardAvatarComponent }                     from './avatar.component'
+import type { ZardAvatarGroupOrientationVariants } from './avatar.variants'
 
 @Component({
   imports: [ZardAvatarGroupComponent, ZardAvatarComponent],

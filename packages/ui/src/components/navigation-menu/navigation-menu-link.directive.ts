@@ -1,6 +1,3 @@
-import type { ZardNavigationMenuLinkTypeVariants } from '@/components/navigation-menu/navigation-menu.variants'
-import { navigationMenuLinkVariants }              from '@/components/navigation-menu/navigation-menu.variants'
-import { mergeClasses }                            from '@/utils/merge-classes'
 import type { BooleanInput }                       from '@angular/cdk/coercion'
 import { CDK_MENU }                                from '@angular/cdk/menu'
 import { CdkMenuItem }                             from '@angular/cdk/menu'
@@ -13,6 +10,10 @@ import { input }                                   from '@angular/core'
 import { signal }                                  from '@angular/core'
 import { untracked }                               from '@angular/core'
 import type { ClassValue }                         from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                            from '../../utils/merge-classes'
+import type { ZardNavigationMenuLinkTypeVariants } from './navigation-menu.variants'
+import { navigationMenuLinkVariants }              from './navigation-menu.variants'
 
 /**
  * A single entry of a navigation menu. Pair `[zActive]` with `routerLinkActive` to mark the link

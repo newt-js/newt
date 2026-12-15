@@ -1,4 +1,3 @@
-import { ZardEventManagerPlugin }                from '@/core'
 import { ChangeDetectionStrategy }               from '@angular/core'
 import { Component }                             from '@angular/core'
 import type { ComponentFixture }                 from '@angular/core/testing'
@@ -7,6 +6,7 @@ import { fakeAsync }                             from '@angular/core/testing'
 import { flush }                                 from '@angular/core/testing'
 import { EVENT_MANAGER_PLUGINS }                 from '@angular/platform-browser'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }                from '../../core'
 import { ZardDropdownMenuCheckboxItemComponent } from './dropdown-primitives.component'
 import { ZardDropdownMenuGroupComponent }        from './dropdown-primitives.component'
 import { ZardDropdownMenuRadioGroupComponent }   from './dropdown-primitives.component'

@@ -1,8 +1,3 @@
-import { ZardButtonComponent }           from '@/components/button/button.component'
-import type { ZardDataTableFeatures }    from '@/components/data-table/data-table.component'
-import { dataTableColumnHeaderVariants } from '@/components/data-table/data-table.variants'
-import { ZardDropdownImports }           from '@/components/dropdown/dropdown.imports'
-import { mergeClasses }                  from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }       from '@angular/core'
 import { Component }                     from '@angular/core'
 import { ViewEncapsulation }             from '@angular/core'
@@ -19,6 +14,12 @@ import { lucidePinOff }                  from '@ng-icons/lucide'
 import type { RowData }                  from '@tanstack/angular-table'
 import { injectTableHeaderContext }      from '@tanstack/angular-table'
 import type { ClassValue }               from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                  from '../../utils/merge-classes'
+import { ZardButtonComponent }           from '../button/button.component'
+import { ZardDropdownImports }           from '../dropdown/dropdown.imports'
+import type { ZardDataTableFeatures }    from './data-table.component'
+import { dataTableColumnHeaderVariants } from './data-table.variants'
 
 /**
  * A sortable, pinnable, hideable column header — each action shows when the table has its

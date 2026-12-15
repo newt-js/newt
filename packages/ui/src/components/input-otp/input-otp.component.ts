@@ -1,4 +1,3 @@
-import { mergeClasses }              from '@/utils/merge-classes'
 import { Directionality }            from '@angular/cdk/bidi'
 import type { AfterContentInit }     from '@angular/core'
 import { ChangeDetectionStrategy }   from '@angular/core'
@@ -20,6 +19,7 @@ import type { ControlValueAccessor } from '@angular/forms'
 import { NG_VALUE_ACCESSOR }         from '@angular/forms'
 import type { ClassValue }           from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }              from '../../utils/merge-classes'
 import { ZARD_INPUT_OTP_SLOT }       from './input-otp.tokens'
 import type { ZardInputOtpSlotApi }  from './input-otp.tokens'
 import { isInputElement }            from './input-otp.utils'

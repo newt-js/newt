@@ -1,10 +1,3 @@
-import { ZardButtonComponent }                  from '@/components/button'
-import type { ZardCarouselControlsVariants }    from '@/components/carousel/carousel.variants'
-import type { ZardCarouselOrientationVariants } from '@/components/carousel/carousel.variants'
-import { carouselNextButtonVariants }           from '@/components/carousel/carousel.variants'
-import { carouselPreviousButtonVariants }       from '@/components/carousel/carousel.variants'
-import { carouselVariants }                     from '@/components/carousel/carousel.variants'
-import { mergeClasses }                         from '@/utils/merge-classes'
 import { Directionality }                       from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy }              from '@angular/core'
 import { Component }                            from '@angular/core'
@@ -28,6 +21,14 @@ import type { EmblaEventType }                  from 'embla-carousel'
 import type { EmblaOptionsType }                from 'embla-carousel'
 import type { EmblaPluginType }                 from 'embla-carousel'
 import { EmblaCarouselDirective }               from 'embla-carousel-angular'
+// --------------------------------------------------------
+import { mergeClasses }                         from '../../utils/merge-classes'
+import { ZardButtonComponent }                  from '../button'
+import type { ZardCarouselControlsVariants }    from './carousel.variants'
+import type { ZardCarouselOrientationVariants } from './carousel.variants'
+import { carouselNextButtonVariants }           from './carousel.variants'
+import { carouselPreviousButtonVariants }       from './carousel.variants'
+import { carouselVariants }                     from './carousel.variants'
 
 @Component({
   selector: 'z-carousel',

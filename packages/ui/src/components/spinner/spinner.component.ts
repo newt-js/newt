@@ -1,5 +1,3 @@
-import { ZardStringTemplateOutletDirective } from '@/core/directives/string-template-outlet.directive'
-import { mergeClasses }                      from '@/utils/merge-classes'
 import { ChangeDetectionStrategy }           from '@angular/core'
 import { Component }                         from '@angular/core'
 import type { TemplateRef }                  from '@angular/core'
@@ -7,6 +5,9 @@ import { ViewEncapsulation }                 from '@angular/core'
 import { computed }                          from '@angular/core'
 import { input }                             from '@angular/core'
 import type { ClassValue }                   from 'clsx'
+// --------------------------------------------------------
+import { ZardStringTemplateOutletDirective } from '../../core/directives/string-template-outlet.directive'
+import { mergeClasses }                      from '../../utils/merge-classes'
 
 @Component({
   selector: 'z-spinner',

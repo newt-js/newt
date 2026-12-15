@@ -1,7 +1,6 @@
-import { DEFAULT_CALENDAR_LABELS } from '@/core/i18n'
-import { DEFAULT_LOCALE }          from '@/core/i18n'
-import type { ZardCalendarLabels } from '@/core/i18n'
-// --------------------------------------------------------
+import { DEFAULT_CALENDAR_LABELS } from '../../core/i18n'
+import { DEFAULT_LOCALE }          from '../../core/i18n'
+import type { ZardCalendarLabels } from '../../core/i18n'
 import type { CalendarDay }        from './calendar.types'
 import type { CalendarDayConfig }  from './calendar.types'
 import type { CalendarMode }       from './calendar.types'

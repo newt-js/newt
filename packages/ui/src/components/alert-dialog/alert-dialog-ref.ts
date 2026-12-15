@@ -1,6 +1,6 @@
-import { ZardOverlayRefBase }                     from '@/core'
 import type { OverlayRef }                        from '@angular/cdk/overlay'
 // --------------------------------------------------------
+import { ZardOverlayRefBase }                     from '../../core'
 import type { ZardAlertDialogContainerComponent } from './alert-dialog-container.component'
 import type { ZardAlertDialogOptions }            from './alert-dialog-container.component'
 import { ALERT_DIALOG_DURATION }                  from './alert-dialog-panel.component'

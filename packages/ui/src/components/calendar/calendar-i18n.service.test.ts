@@ -1,12 +1,12 @@
-import { DEFAULT_CALENDAR_LABELS } from '@/core/i18n'
-import { DEFAULT_LOCALE }          from '@/core/i18n'
-import type { ZardCalendarLabels } from '@/core/i18n'
-import type { ZardI18nInterface }  from '@/core/i18n'
-import { ZardI18nService }         from '@/core/i18n'
-import { de_DE }                   from '@/core/i18n'
-import { provideZardI18n }         from '@/core/i18n'
 import { TestBed }                 from '@angular/core/testing'
 // --------------------------------------------------------
+import { DEFAULT_CALENDAR_LABELS } from '../../core/i18n'
+import { DEFAULT_LOCALE }          from '../../core/i18n'
+import type { ZardCalendarLabels } from '../../core/i18n'
+import type { ZardI18nInterface }  from '../../core/i18n'
+import { ZardI18nService }         from '../../core/i18n'
+import { de_DE }                   from '../../core/i18n'
+import { provideZardI18n }         from '../../core/i18n'
 import { ZardCalendarI18nService } from './calendar-i18n.service'
 
 describe('ZardCalendarI18nService', () => {

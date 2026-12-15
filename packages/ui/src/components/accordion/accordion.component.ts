@@ -1,6 +1,3 @@
-import { ZardAccordionItemComponent } from '@/components/accordion/accordion-item.component'
-import { accordionVariants }          from '@/components/accordion/accordion.variants'
-import { mergeClasses }               from '@/utils/merge-classes'
 import type { AfterContentInit }      from '@angular/core'
 import { ChangeDetectionStrategy }    from '@angular/core'
 import { Component }                  from '@angular/core'
@@ -9,6 +6,10 @@ import { computed }                   from '@angular/core'
 import { contentChildren }            from '@angular/core'
 import { input }                      from '@angular/core'
 import type { ClassValue }            from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }               from '../../utils/merge-classes'
+import { ZardAccordionItemComponent } from './accordion-item.component'
+import { accordionVariants }          from './accordion.variants'
 
 @Component({
   selector: 'z-accordion, [z-accordion]',

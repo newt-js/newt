@@ -1,7 +1,3 @@
-import type { ZardDropdownAlign }  from '@/components/dropdown/dropdown-positions'
-import type { ZardDropdownSide }   from '@/components/dropdown/dropdown-positions'
-import { dropdownContentVariants } from '@/components/dropdown/dropdown.variants'
-import { mergeClasses }            from '@/utils/merge-classes'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import type { TemplateRef }        from '@angular/core'
@@ -13,6 +9,11 @@ import { input }                   from '@angular/core'
 import { numberAttribute }         from '@angular/core'
 import { viewChild }               from '@angular/core'
 import type { ClassValue }         from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
+import type { ZardDropdownAlign }  from './dropdown-positions'
+import type { ZardDropdownSide }   from './dropdown-positions'
+import { dropdownContentVariants } from './dropdown.variants'
 
 @Component({
   selector: 'z-dropdown-menu-content',

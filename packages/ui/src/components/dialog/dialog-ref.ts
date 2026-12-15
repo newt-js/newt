@@ -1,6 +1,6 @@
-import { ZardOverlayRefBase }                from '@/core'
 import type { OverlayRef }                   from '@angular/cdk/overlay'
 // --------------------------------------------------------
+import { ZardOverlayRefBase }                from '../../core'
 import type { ZardDialogContainerComponent } from './dialog-container.component'
 import type { ZardDialogOptions }            from './dialog-container.component'
 import { DIALOG_DURATION }                   from './dialog-panel.component'

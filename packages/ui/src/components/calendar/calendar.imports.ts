@@ -3,9 +3,9 @@
  * whichever module spreads the array, and it can only do that for a specifier the
  * consumer can resolve too. A relative path here fails with NG3004.
  */
-import { ZardCalendarGridComponent }       from '@/components/calendar/calendar-grid.component'
-import { ZardCalendarNavigationComponent } from '@/components/calendar/calendar-navigation.component'
-import { ZardCalendarComponent }           from '@/components/calendar/calendar.component'
+import { ZardCalendarGridComponent }       from './calendar-grid.component'
+import { ZardCalendarNavigationComponent } from './calendar-navigation.component'
+import { ZardCalendarComponent }           from './calendar.component'
 
 /** Every part of the calendar component, for a template that uses more than one. */
 export const ZardCalendarImports = [

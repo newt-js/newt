@@ -1,7 +1,3 @@
-import { ZardResizableComponent }           from '@/components/resizable/resizable.component'
-import { resizableHandleIndicatorVariants } from '@/components/resizable/resizable.variants'
-import { resizableHandleVariants }          from '@/components/resizable/resizable.variants'
-import { mergeClasses }                     from '@/utils/merge-classes'
 import { Directionality }                   from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy }          from '@angular/core'
 import { Component }                        from '@angular/core'
@@ -13,6 +9,11 @@ import { inject }                           from '@angular/core'
 import { input }                            from '@angular/core'
 import { signal }                           from '@angular/core'
 import type { ClassValue }                  from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }                     from '../../utils/merge-classes'
+import { ZardResizableComponent }           from './resizable.component'
+import { resizableHandleIndicatorVariants } from './resizable.variants'
+import { resizableHandleVariants }          from './resizable.variants'
 
 @Component({
   selector: 'z-resizable-handle, [z-resizable-handle]',

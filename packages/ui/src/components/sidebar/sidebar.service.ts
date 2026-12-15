@@ -1,6 +1,3 @@
-import { ZARD_SIDEBAR_COOKIE_MAX_AGE }    from '@/components/sidebar/sidebar.constants'
-import { ZARD_SIDEBAR_COOKIE_NAME }       from '@/components/sidebar/sidebar.constants'
-import { ZARD_SIDEBAR_MOBILE_BREAKPOINT } from '@/components/sidebar/sidebar.constants'
 import { BreakpointObserver }             from '@angular/cdk/layout'
 import { DOCUMENT }                       from '@angular/common'
 import { isPlatformBrowser }              from '@angular/common'
@@ -13,6 +10,10 @@ import { signal }                         from '@angular/core'
 import { toSignal }                       from '@angular/core/rxjs-interop'
 import { map }                            from 'rxjs'
 import { of }                             from 'rxjs'
+// --------------------------------------------------------
+import { ZARD_SIDEBAR_COOKIE_MAX_AGE }    from './sidebar.constants'
+import { ZARD_SIDEBAR_COOKIE_NAME }       from './sidebar.constants'
+import { ZARD_SIDEBAR_MOBILE_BREAKPOINT } from './sidebar.constants'
 
 export type ZardSidebarState = 'expanded' | 'collapsed';
 

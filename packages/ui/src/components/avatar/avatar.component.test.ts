@@ -1,4 +1,3 @@
-import type { ZardAvatarSizeVariants } from '@/components/avatar/avatar.variants'
 import { ChangeDetectionStrategy }     from '@angular/core'
 import { Component }                   from '@angular/core'
 import type { ComponentFixture }       from '@angular/core/testing'
@@ -8,6 +7,7 @@ import { provideIcons }                from '@ng-icons/core'
 import { lucideCheck }                 from '@ng-icons/lucide'
 // --------------------------------------------------------
 import { ZardAvatarComponent }         from './avatar.component'
+import type { ZardAvatarSizeVariants } from './avatar.variants'
 
 @Component({
   imports: [ZardAvatarComponent],

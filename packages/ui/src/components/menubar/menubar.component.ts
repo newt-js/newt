@@ -1,5 +1,3 @@
-import { ZardDropdownService }     from '@/components/dropdown/dropdown.service'
-import { mergeClasses }            from '@/utils/merge-classes'
 import { Directionality }          from '@angular/cdk/bidi'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
@@ -15,6 +13,8 @@ import { input }                   from '@angular/core'
 import { signal }                  from '@angular/core'
 import type { ClassValue }         from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
+import { ZardDropdownService }     from '../dropdown/dropdown.service'
 import { menubarVariants }         from './menubar.variants'
 
 /** What the bar needs to know about one of its triggers. Kept as an interface so the bar never imports them. */

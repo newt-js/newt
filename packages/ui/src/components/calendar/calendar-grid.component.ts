@@ -1,4 +1,3 @@
-import { mergeClasses }                    from '@/utils/merge-classes'
 import { Directionality }                  from '@angular/cdk/bidi'
 import { NgTemplateOutlet }                from '@angular/common'
 import { ChangeDetectionStrategy }         from '@angular/core'
@@ -15,6 +14,7 @@ import { output }                          from '@angular/core'
 import { signal }                          from '@angular/core'
 import { viewChild }                       from '@angular/core'
 // --------------------------------------------------------
+import { mergeClasses }                    from '../../utils/merge-classes'
 import { ZardCalendarI18nService }         from './calendar-i18n.service'
 import type { CalendarDay }                from './calendar.types'
 import type { CalendarDayTemplateContext } from './calendar.types'

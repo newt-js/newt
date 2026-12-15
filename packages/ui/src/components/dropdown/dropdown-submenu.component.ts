@@ -1,4 +1,3 @@
-import { mergeClasses }               from '@/utils/merge-classes'
 import { Directionality }             from '@angular/cdk/bidi'
 import { Overlay }                    from '@angular/cdk/overlay'
 import { OverlayPositionBuilder }     from '@angular/cdk/overlay'
@@ -28,6 +27,7 @@ import { provideIcons }               from '@ng-icons/core'
 import { lucideChevronRight }         from '@ng-icons/lucide'
 import type { ClassValue }            from 'clsx'
 // --------------------------------------------------------
+import { mergeClasses }               from '../../utils/merge-classes'
 import { ZardDropdownService }        from './dropdown.service'
 import { dropdownSubContentVariants } from './dropdown.variants'
 import { dropdownSubTriggerVariants } from './dropdown.variants'

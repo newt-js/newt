@@ -3,9 +3,9 @@
  * whichever module spreads the array, and it can only do that for a specifier the
  * consumer can resolve too. A relative path here fails with NG3004.
  */
-import { ZardAvatarGroupCountComponent } from '@/components/avatar/avatar-group-count.component'
-import { ZardAvatarGroupComponent }      from '@/components/avatar/avatar-group.component'
-import { ZardAvatarComponent }           from '@/components/avatar/avatar.component'
+import { ZardAvatarGroupCountComponent } from './avatar-group-count.component'
+import { ZardAvatarGroupComponent }      from './avatar-group.component'
+import { ZardAvatarComponent }           from './avatar.component'
 
 /** Every part of the avatar component, for a template that uses more than one. */
 export const ZardAvatarImports = [

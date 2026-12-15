@@ -1,13 +1,14 @@
-import { selectGroupVariants }     from '@/components/select/select.variants'
-import { selectLabelVariants }     from '@/components/select/select.variants'
-import { selectSeparatorVariants } from '@/components/select/select.variants'
-import { mergeClasses }            from '@/utils/merge-classes'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import { ViewEncapsulation }       from '@angular/core'
 import { computed }                from '@angular/core'
 import { input }                   from '@angular/core'
 import type { ClassValue }         from 'clsx'
+// --------------------------------------------------------
+import { mergeClasses }            from '../../utils/merge-classes'
+import { selectGroupVariants }     from './select.variants'
+import { selectLabelVariants }     from './select.variants'
+import { selectSeparatorVariants } from './select.variants'
 
 @Component({
   selector: 'z-select-group, [z-select-group]',

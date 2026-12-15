@@ -1,5 +1,3 @@
-import { ZardToggleGroupComponent } from '@/components/toggle-group/toggle-group.component'
-import type { ZardToggleGroupItem } from '@/components/toggle-group/toggle-group.component'
 import { ChangeDetectionStrategy }  from '@angular/core'
 import { Component }                from '@angular/core'
 import type { TemplateRef }         from '@angular/core'
@@ -12,6 +10,9 @@ import { ReactiveFormsModule }      from '@angular/forms'
 import { provideIcons }             from '@ng-icons/core'
 import { lucideBold }               from '@ng-icons/lucide'
 import { lucideItalic }             from '@ng-icons/lucide'
+// --------------------------------------------------------
+import { ZardToggleGroupComponent } from './toggle-group.component'
+import type { ZardToggleGroupItem } from './toggle-group.component'
 
 describe('ZardToggleGroupComponent', () => {
   let component: ZardToggleGroupComponent;

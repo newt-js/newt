@@ -1,4 +1,3 @@
-import { ZardInputGroupComponent } from '@/components/input-group'
 import { ChangeDetectionStrategy } from '@angular/core'
 import { Component }               from '@angular/core'
 import { signal }                  from '@angular/core'
@@ -10,6 +9,7 @@ import { FormsModule }             from '@angular/forms'
 import { ReactiveFormsModule }     from '@angular/forms'
 import { By }                      from '@angular/platform-browser'
 // --------------------------------------------------------
+import { ZardInputGroupComponent } from '../input-group'
 import { ZardTextareaComponent }   from './textarea.component'
 
 @Component({

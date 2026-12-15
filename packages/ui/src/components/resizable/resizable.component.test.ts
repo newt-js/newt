@@ -1,4 +1,3 @@
-import { ZardEventManagerPlugin }       from '@/core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ChangeDetectionStrategy }      from '@angular/core'
 import { Component }                    from '@angular/core'
 import type { ComponentFixture }        from '@angular/core/testing'
@@ -6,6 +5,7 @@ import { TestBed }                      from '@angular/core/testing'
 import { By }                           from '@angular/platform-browser'
 import { EVENT_MANAGER_PLUGINS }        from '@angular/platform-browser'
 // --------------------------------------------------------
+import { ZardEventManagerPlugin }       from '../../core/provider/event-manager-plugins/zard-event-manager-plugin'
 import { ZardResizableHandleComponent } from './resizable-handle.component'
 import { ZardResizablePanelComponent }  from './resizable-panel.component'
 import { ZardResizableComponent }       from './resizable.component'
