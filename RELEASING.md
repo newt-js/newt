@@ -1,6 +1,6 @@
 # Releasing
 
-`@newt-js/core`, `@newt-js/lint`, `@newt-js/angular`, `@newt-js/ui`, `@newt-js/cli` and `create-newt` are
+`@newt-js/core`, `@newt-js/lint`, `@newt-js/client`, `@newt-js/ui`, `@newt-js/cli` and `create-newt` are
 published together, at one version: the cli writes backends that depend on newt with `^` on its own version,
 which on 0.x takes the patches of that minor alone (`^0.1.0` is below 0.2.0).
 

@@ -1,6 +1,0 @@
-export * from './carousel'
-export * from './carousel-content'
-export * from './carousel-item'
-export * from './carousel-plugins.service'
-export * from './carousel.imports'
-export * from './carousel.variants'

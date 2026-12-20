@@ -1,19 +1,16 @@
-// What ng-packagr builds: the sources alone, compiled for a library (partial) with their templates type-checked.
+// What the build declares: the components alone, as .d.ts beside their modules in dist.
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "emitDeclarationOnly": true,
+    "declaration": true,
     "allowImportingTsExtensions": false,
     "incremental": false,
-    "declaration": true,
+    "outDir": "dist",
+    "rootDir": "src",
     "types": []
   },
-  "angularCompilerOptions": {
-    "compilationMode": "partial",
-    "strictTemplates": true,
-    "strictInjectionParameters": true,
-    "strictInputAccessModifiers": true
-  },
-  "include": ["**/*.ts"],
-  "exclude": ["node_modules", "dist", "testing", "**/*.test.ts"]
+  "include": ["src/**/*.tsx"],
+  "exclude": ["src/**/*.test.tsx"]
 }

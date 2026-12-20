@@ -1,7 +1,7 @@
 {
   "files": [],
   "references": [
-    { "path": "./packages/angular" },
+    { "path": "./packages/client" },
     { "path": "./packages/auth" },
     { "path": "./packages/core" },
     { "path": "./packages/cli" },

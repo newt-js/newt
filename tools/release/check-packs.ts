@@ -5,7 +5,6 @@ import { rm }         from 'node:fs/promises'
 import { tmpdir }     from 'node:os'
 import { join }       from 'node:path'
 // --------------------------------------------------------
-import { STYLES }     from '../../packages/ui/build-styles'
 import { PACKAGES }   from './packages'
 import { ROOT }       from './packages'
 import { packedFrom } from './packages'
@@ -16,11 +15,11 @@ const TEST_ONLY = /\.test\.tsx?$|\/contract\/|\/fixtures[^/]*\/|\/database\/[^/]
 type Manifest = { dependencies?: Record<string, string>, devDependencies?: Record<string, string>, overrides?: Record<string, unknown> }
 
 /**
- * @newt-js/ui ships each style both ways an app imports it: built, `@newt-js/ui/styles/<style>.css`, and as a source for
- * the app's own Tailwind, `@newt-js/ui/tailwind/<style>.css`, with the components' CSS it imports.
+ * @newt-js/ui ships its styles both ways an app imports them: built, `@newt-js/ui/styles.css`, and as a source for the
+ * app's own Tailwind, `@newt-js/ui/tailwind.css`, with the CSS it imports.
  */
 function shipsStyles(paths: string[]): void {
-  const expected = [...STYLES.flatMap(style => [`styles/${style}.css`, `tailwind/${style}.css`, `tailwind/css/styles/style-${style}.css`]), 'tailwind/css/ui.css']
+  const expected = ['styles.css', 'tailwind.css', 'css/shadcn.css', 'css/theme.css']
   const missing = expected.filter(path => !paths.includes(`package/${path}`))
   if (missing.length > 0) throw new Error(`packages/ui ships no ${missing.join(', ')}`)
 }

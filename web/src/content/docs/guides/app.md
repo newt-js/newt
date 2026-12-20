@@ -1,13 +1,13 @@
 ---
 title: Serving an app
-description: Serve a context's Angular app from the same backend and origin as its API.
+description: Serve a context's React app from the same backend and origin as its API.
 sidebar:
   order: 5
 ---
 
-newt is a backend: it writes no frontend app. A context's screens are an Angular app you build apart, and newt serves it next to the context's API, at the same origin. newt brings its components, `@newt-js/ui`, and what talks to the backend, `@newt-js/angular`: see [Build it with newt's packages](#build-it-with-newts-packages).
+newt is a backend: it writes no frontend app. A context's screens are a React app you build apart, with Bun, and newt serves it next to the context's API, at the same origin. newt brings its components, `@newt-js/ui`, and what talks to the backend, `@newt-js/client`: see [Build it with newt's packages](#build-it-with-newts-packages).
 
-The app is either the folder it was built into, or, while you develop, the address of its dev server.
+The app is the folder it was built into.
 
 ## Give it to the context
 
@@ -26,7 +26,7 @@ import { join } from 'node:path'
       platform,
       place,
       site,
-      apps: [{ path: '/', app: Bun.env.TASKS_DEV_SERVER ?? join(import.meta.dir, '../../../web/dist') }],
+      apps: [{ path: '/', app: join(import.meta.dir, '../../../web/dist') }],
       database: { adapter: sqlite(), migrations: MIGRATIONS_FOLDER },
       storage: localFiles(),
     })
@@ -35,8 +35,7 @@ import { join } from 'node:path'
   }
 ```
 
-- A folder is served as it is. Build the app for its path, with `"baseHref": "/tasks/"` in `angular.json` or `ng build --base-href /tasks/`, or its assets answer 404.
-- An `http://` or `https://` address is a dev server: newt forwards each request under the app's path to it.
+- A folder is served as it is. Build the app for its path, `Bun.build({ entrypoints: ['index.html'], outdir, publicPath: '/tasks/' })`, and give its router that path as its `basename`, or its assets answer 404.
 
 The folder cannot be one that holds the backend, since everything in it would be served, `.env` included.
 
@@ -61,24 +60,14 @@ The app answers at its site's app path, `/tasks` by default, and the API at `/ta
 - `/tasks/api/…` stays the context's API, and `/tasks/health-check` its health: a path there that no endpoint takes is a 404, never the page.
 - Every file is sent with `Cache-Control: no-cache` and an `ETag`: the browser asks again each time, and gets a `304` while the file has not changed.
 - The HTML pages of a built folder get a Content-Security-Policy and `X-Frame-Options: DENY`. Change the policy with the server's `csp` option: see [Frontends](/reference/http/#frontends).
-- Its HTML pages, from a folder or a dev server, say where the app is and where its API is, in `<meta name="newt:app">` and `<meta name="newt:api">`. Read them in the app instead of writing the paths by hand.
+- Its HTML pages say where the app is and where its API is, in `<meta name="newt:app">` and `<meta name="newt:api">`. Read them in the app instead of writing the paths by hand.
 
 ## While you develop
 
-Run your app's dev server, and give its address as the app:
-
-```sh
-TASKS_DEV_SERVER=http://localhost:4200 bun run dev
-```
-
-The page is still opened at the backend, http://localhost:3000/tasks, so the app and the API share the origin. Start the dev server with the same base, such as `ng serve --serve-path /tasks/`.
+The app needs no server of its own: build it into its folder again on every change, with a build that watches it, and open the page at the backend, http://localhost:3000/tasks, so the app and the API share the origin.
 
 :::tip
-An app built into a folder reloads too: with the server's `development` on, its pages listen for a new build and reload when its `index.html` changes. Rebuild on every change, such as `ng build --watch`.
-:::
-
-:::note
-Hot reloading talks to the dev server over a WebSocket, which newt does not forward. Turn it off, `"hmr": false, "liveReload": false` in `ng serve`'s options, and reload the page yourself.
+With the server's `development` on, an app's pages listen for a new build and reload when its `index.html` changes, so a build that watches its folder is all the app's development needs.
 :::
 
 ## Call the API
@@ -92,7 +81,7 @@ const page = await fetch(`${api}/tasks`).then(response => response.json())
 
 - The browser sends the backend's cookies with these requests, so a session cookie signs them in. See [authentication](/guides/authentication/).
 - A `POST`, `PUT`, `PATCH` or `DELETE` from the page passes the cross-origin check, because it comes from the backend's own origin.
-- Better, call it with `apiClient<TasksApi>` of `@newt-js/angular`, typed from the context's API, `tasks.api.ts`: see below. The app imports that type with `import type`, so it never copies a DTO by hand, and never imports server code.
+- Better, call it with `apiClient<TasksApi>` of `@newt-js/client`, typed from the context's API, `tasks.api.ts`: see below. The app imports that type with `import type`, so it never copies a DTO by hand, and never imports server code.
 
 :::tip
 Read the `code` of an error answer, such as `task.not_found`, to decide what the page shows. See [errors](/concepts/errors/).
@@ -100,29 +89,25 @@ Read the `code` of an error answer, such as `task.not_found`, to decide what the
 
 ## Build it with newt's packages
 
-An Angular app takes two packages of newt, installed and imported, never copied:
+A React app takes two packages of newt, installed and imported, never copied:
 
 - [`@newt-js/ui`](/guides/ui/), its components.
-- [`@newt-js/angular`](/reference/angular/), how it talks to its backend: `apiClient`, a client of its context's API typed from that API's type (JSON, query params, an `ApiError` with each field's issues), `fieldErrors` to put those issues on a form's fields, the `Page` of a list, and `siteOfPage()`, which reads the `newt:app` and `newt:api` meta tags.
+- [`@newt-js/client`](/reference/client/), how it talks to its backend: `apiClient`, a client of its context's API typed from that API's type (JSON, query params, an `ApiError` with each field's issues), `fieldErrors` to put those issues on a form's fields, the `Page` of a list, and `siteOfPage()`, which reads the `newt:app` and `newt:api` meta tags.
 
 ```ts title="src/contexts/tasks/app/services/api/api.ts"
-import { InjectionToken } from '@angular/core'
-import type { ApiClient } from '@newt-js/angular'
-import { apiClient }      from '@newt-js/angular'
-import { siteOfPage }     from '@newt-js/angular'
+import type { ApiClient } from '@newt-js/client'
+import { apiClient }      from '@newt-js/client'
+import { siteOfPage }     from '@newt-js/client'
 // --------------------------------------------------------
 import type { TasksApi }  from '../../../tasks.api'
 
 export type TasksClient = ApiClient<TasksApi>
 
-export const TASKS_API = new InjectionToken<TasksClient>('TASKS_API', {
-  providedIn: 'root',
-  factory: () => apiClient<TasksApi>(siteOfPage().api),
-})
+export const tasksApi: TasksClient = apiClient<TasksApi>(siteOfPage().api)
 ```
 
-A store injects it and calls the API by its paths: `api.tasks.get({ query: { size: 20 } })` is `GET /tasks?size=20`, `api.tasks(id)['complete-task'].post()` is `POST /tasks/:id/complete-task`. The query, the body and the answer are typed from each endpoint. A DTO is derived from the client, never copied: `Awaited<ReturnType<ReturnType<TasksClient['tasks']>['get']>>` is a task.
+The app imports it and calls the API by its paths: `tasksApi.tasks.get({ query: { size: 20 } })` is `GET /tasks?size=20`, `tasksApi.tasks(id)['complete-task'].post()` is `POST /tasks/:id/complete-task`. The query, the body and the answer are typed from each endpoint. A DTO is derived from the client, never copied: `Awaited<ReturnType<ReturnType<TasksClient['tasks']>['get']>>` is a task.
 
-That type brings the backend's files into the app's compilation, so the app's `tsconfig.json` takes `"types": ["bun"]`, `ESNext` in its `lib`, and, with `importHelpers`, `"paths": { "tslib": ["./node_modules/tslib"] }`.
+That type brings the backend's files into the app's compilation, which the project's `tsconfig.json`, with Bun's types, already checks.
 
 `newt init` writes a short guide of it for agents, `docs/newt/front.md`. The CLI makes no app yet.

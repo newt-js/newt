@@ -1,5 +1,0 @@
-export * from './avatar'
-export * from './avatar-group'
-export * from './avatar-group-count'
-export * from './avatar.imports'
-export * from './avatar.variants'

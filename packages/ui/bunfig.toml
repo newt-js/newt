@@ -1,2 +1,0 @@
-[test]
-preload = ["./testing/dom.ts", "./testing/zone.ts", "./testing/hooks.ts", "./testing/angular.ts"]

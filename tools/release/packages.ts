@@ -11,7 +11,7 @@ type Package = { name: string, folder: string, built?: string }
 export const PACKAGES: Package[] = [
   { name: '@newt-js/core', folder: 'packages/core' },
   { name: '@newt-js/lint', folder: 'packages/lint' },
-  { name: '@newt-js/angular', folder: 'packages/angular', built: 'dist' },
+  { name: '@newt-js/client', folder: 'packages/client', built: 'dist' },
   { name: '@newt-js/ui', folder: 'packages/ui', built: 'dist' },
   { name: '@newt-js/cli', folder: 'packages/cli' },
   { name: 'create-newt', folder: 'packages/create-newt' },

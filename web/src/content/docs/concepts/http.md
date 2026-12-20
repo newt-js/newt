@@ -65,7 +65,7 @@ export function tasksApi({ task }: {
 export type TasksApi = ReturnType<typeof tasksApi>
 ```
 
-The context mounts it in its constructor, right after `super(...)`: `base.router.mount(tasksApi(modules))`. Its [apps](/guides/app/) call it by the type `TasksApi` alone, with `apiClient<TasksApi>` from [`@newt-js/angular`](/reference/angular/).
+The context mounts it in its constructor, right after `super(...)`: `base.router.mount(tasksApi(modules))`. Its [apps](/guides/app/) call it by the type `TasksApi` alone, with `apiClient<TasksApi>` from [`@newt-js/client`](/reference/client/).
 
 ## The router
 
