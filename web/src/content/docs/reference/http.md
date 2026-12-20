@@ -56,7 +56,7 @@ A module's api returns its groups, `collection` and `item`, for the modules unde
 
 ### Api
 
-`Api = readonly Endpoint[]`: a context's API, what `<context>.api.ts` returns and `router.mount` takes. Its type, `ReturnType<typeof tasksApi>`, is what its apps' `apiClient` is typed from (see [@newt-js/angular](/reference/angular/)). Each `Endpoint` keeps its method, its path, its route and its options.
+`Api = readonly Endpoint[]`: a context's API, what `<context>.api.ts` returns and `router.mount` takes. Its type, `ReturnType<typeof tasksApi>`, is what its apps' `apiClient` is typed from (see [@newt-js/client](/reference/client/)). Each `Endpoint` keeps its method, its path, its route and its options.
 
 ## HttpRouter
 

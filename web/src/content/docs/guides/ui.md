@@ -1,113 +1,70 @@
 ---
-title: Angular components
-description: Install @newt-js/ui, add its styles in one line, pick a style and theme it.
+title: React components
+description: Install @newt-js/ui, add its styles in one line and theme it.
 sidebar:
   order: 6
 ---
 
-`@newt-js/ui` is a library of Angular components for an app newt serves (see [Serving an app](/guides/app/)). Its components come from [zardui](https://www.zardui.com), under the MIT license, and newt maintains them. You install the package and import its components. You never copy them into your app.
+`@newt-js/ui` is a library of React components for an app newt serves (see [Serving an app](/guides/app/)). Its components are [shadcn](https://ui.shadcn.com)'s, in its radix-nova style, as shadcn's command line writes them, under the MIT license, and newt maintains them. You install the package and import its components. You never copy them into your app.
 
-It needs Angular 22.
+It needs React 19.
 
 ## Install
 
 ```sh
-bun add @newt-js/ui @angular/cdk @ng-icons/core @ng-icons/lucide class-variance-authority clsx tailwind-merge
+bun add @newt-js/ui radix-ui lucide-react class-variance-authority cn
 ```
 
-An Angular app already has `@angular/core`, `@angular/common`, `@angular/platform-browser` and `rxjs`.
-
-Some components need one more package. Install it only if you use them:
-
-| Package | Needed by |
-|---|---|
-| `@angular/forms` | The form controls: `input`, `textarea`, `select`, `checkbox`, `switch`, `radio-group`, `slider`, `toggle`, `toggle-group`, `combobox`, `command`, `calendar`, `date-picker`, `color-picker`, `input-otp`, `questionnaire` |
-| `@angular/router` | `breadcrumb` |
-| `@tanstack/angular-table` | `data-table` |
-| `embla-carousel`, `embla-carousel-angular`, `embla-carousel-autoplay`, `embla-carousel-class-names`, `embla-carousel-wheel-gestures` | `carousel` |
-| `ngx-sonner` | `sonner` |
-
-Then give the app its providers:
-
-```ts title="src/app/app.config.ts"
-import type { ApplicationConfig } from '@angular/core'
-import { provideUi }              from '@newt-js/ui/core'
-import { provideUiI18n }          from '@newt-js/ui/core'
-
-export const appConfig: ApplicationConfig = {
-  providers: [provideUi(), provideUiI18n('en-US')],
-}
-```
-
-- `provideUi()` adds the event modifiers the components use in their templates, such as `(click.stop)` and `(input.debounce.300)`. Your templates can use them too.
-- `provideUiI18n()` sets the language of the texts the components write themselves, such as the calendar's. It takes `'en-US'`, `'es-ES'`, `'fr-FR'`, `'de-DE'`, `'it-IT'`, `'pt-BR'` or `'pt-PT'`.
+A React app already has `react` and `react-dom`. Those six are what the components import, and the package leaves them to your app, so it has one copy of each.
 
 ## Styles in one line
 
-Import one style into your global stylesheet:
+Import the styles into your global stylesheet:
 
 ```css title="src/styles.css"
-@import '@newt-js/ui/styles/nova.css';
+@import '@newt-js/ui/styles.css';
 ```
 
-Or list it in `angular.json`:
-
-```json title="angular.json"
-"styles": ["@newt-js/ui/styles/nova.css", "src/styles.css"]
-```
-
-That is all. The file is built already, so your app needs no Tailwind.
+That is all. The file is built already, Tailwind and all, so your app needs no Tailwind.
 
 The file brings Tailwind's reset, its preflight: it clears the browser's margins and the default look of headings, lists and buttons. It also gives `<body>` the theme's background and text color, and every element the theme's border color.
 
-All of it sits inside CSS layers (`@layer`). CSS outside any layer always wins over CSS in a layer, so your own styles win over the components' without `!important`. One rule is outside: `ng-icon[class*='size-']`, so that a `size-*` class on an icon sizes it.
+All of it sits inside CSS layers (`@layer`). CSS outside any layer always wins over CSS in a layer, so your own styles win over the components' without `!important`.
 
-## Choose a style
-
-There are eight styles. They change spacing, corners, density and type. They never change a component's inputs.
-
-`nova` is the default. The others are `vega`, `maia`, `lyra`, `mira`, `luma`, `sera` and `rhea`. To change, change the file name:
-
-```css title="src/styles.css"
-@import '@newt-js/ui/styles/lyra.css';
-```
-
-Import one style only.
+There is one style, shadcn's nova. Colors and corners change through the theme, not through another file.
 
 ## Theming
 
-The theme is a set of CSS variables, all named `--ui-*`, so they never clash with your own. To change one, set it again in your stylesheet, after the import:
+The theme is shadcn's CSS variables. To change one, set it again in your stylesheet, after the import:
 
 ```css title="src/styles.css"
-@import '@newt-js/ui/styles/nova.css';
+@import '@newt-js/ui/styles.css';
 
 :root {
-  --ui-primary: oklch(0.55 0.2 260);
-  --ui-primary-foreground: oklch(0.985 0 0);
-  --ui-radius: 0.5rem;
-  --ui-font-sans: 'Inter', sans-serif;
+  --primary: oklch(0.55 0.2 260);
+  --primary-foreground: oklch(0.985 0 0);
+  --radius: 0.5rem;
 }
 ```
 
 | Variable | What it is |
 |---|---|
-| `--ui-radius` | The base radius. Smaller and larger corners are worked out from it. |
-| `--ui-font-sans`, `--ui-font-mono` | The text font and the code font. |
-| `--ui-font-heading` | The font of titles. It is `--ui-font-sans` unless you set it. |
-| `--ui-background`, `--ui-foreground` | The page and its text. |
-| `--ui-card`, `--ui-card-foreground` | Cards, and their text. |
-| `--ui-popover`, `--ui-popover-foreground` | Popovers, menus and selects, and their text. |
-| `--ui-primary`, `--ui-primary-foreground` | The main action, such as a default button, and its text. |
-| `--ui-secondary`, `--ui-secondary-foreground` | Secondary actions, and their text. |
-| `--ui-muted`, `--ui-muted-foreground` | Quiet backgrounds, and quiet text such as descriptions. |
-| `--ui-accent`, `--ui-accent-foreground` | What is hovered or selected in a list or a menu, and its text. |
-| `--ui-destructive`, `--ui-destructive-foreground` | Actions that delete or cannot be undone, and errors. |
-| `--ui-border` | Borders. |
-| `--ui-input` | The border of form controls. |
-| `--ui-ring` | The focus ring. |
-| `--ui-sidebar`, `--ui-sidebar-foreground`, `--ui-sidebar-primary`, `--ui-sidebar-primary-foreground`, `--ui-sidebar-accent`, `--ui-sidebar-accent-foreground`, `--ui-sidebar-border`, `--ui-sidebar-ring` | The same roles, inside the sidebar. |
+| `--radius` | The base radius. Smaller and larger corners are worked out from it. |
+| `--background`, `--foreground` | The page and its text. |
+| `--card`, `--card-foreground` | Cards, and their text. |
+| `--popover`, `--popover-foreground` | Popovers, menus and selects, and their text. |
+| `--primary`, `--primary-foreground` | The main action, such as a default button, and its text. |
+| `--secondary`, `--secondary-foreground` | Secondary actions, and their text. |
+| `--muted`, `--muted-foreground` | Quiet backgrounds, and quiet text such as descriptions. |
+| `--accent`, `--accent-foreground` | What is hovered or selected in a list or a menu, and its text. |
+| `--destructive` | Actions that delete or cannot be undone, and errors. |
+| `--border` | Borders. |
+| `--input` | The border of form controls. |
+| `--ring` | The focus ring. |
+| `--chart-1` to `--chart-5` | The colors of charts. |
+| `--sidebar`, `--sidebar-foreground`, `--sidebar-primary`, `--sidebar-primary-foreground`, `--sidebar-accent`, `--sidebar-accent-foreground`, `--sidebar-border`, `--sidebar-ring` | The same roles, inside a sidebar. |
 
-Colors are written in `oklch()`, but any CSS color works.
+Colors are written in `oklch()`, but any CSS color works. The font is Geist when the page has it (`@fontsource-variable/geist`), or the system's.
 
 ### Light and dark
 
@@ -115,190 +72,141 @@ Every color has a light value and a dark one. The light values are on `:root`. T
 
 ```css title="src/styles.css"
 .dark {
-  --ui-primary: oklch(0.75 0.15 260);
-  --ui-primary-foreground: oklch(0.205 0 0);
+  --primary: oklch(0.75 0.15 260);
+  --primary-foreground: oklch(0.205 0 0);
 }
 ```
 
-The radius and the fonts are the same in both.
-
-`UiDarkMode` sets the `dark` class for you. It follows the system until the person picks one, and remembers the choice:
-
-```ts title="src/app/theme-switch.ts"
-import { Component }  from '@angular/core'
-import { inject }     from '@angular/core'
-import { UiButton }   from '@newt-js/ui/button'
-import { UiDarkMode } from '@newt-js/ui/core'
-
-@Component({
-  selector: 'app-theme-switch',
-  imports: [UiButton],
-  template: `<button ui-button variant="ghost" (click)="toggle()">Theme</button>`,
-})
-export class ThemeSwitch {
-  private readonly darkMode = inject(UiDarkMode)
-
-  toggle() {
-    this.darkMode.toggleTheme()
-  }
-}
-```
+The radius is the same in both. Your app puts the `dark` class on `<html>` itself, when the person picks the dark theme or the system prefers it.
 
 ## An app that uses Tailwind
 
-If your app has Tailwind 4 of its own, import the style's source instead of the built file. Put these three lines in your global stylesheet, in this order:
+If your app has Tailwind 4 of its own, import the components' source instead of the built file. Put these two lines in your global stylesheet, in this order:
 
 ```css title="src/styles.css"
-@layer ng-icon, theme, base, components, utilities;
 @import 'tailwindcss';
-@import '@newt-js/ui/tailwind/nova.css';
+@import '@newt-js/ui/tailwind.css';
 ```
 
-- The `@layer` line comes first because the first place a layer is named sets its order. It puts the icons' own color in the lowest layer, so a `text-*` class on an icon wins over it.
-- Your Tailwind builds the components' classes too. There is one Tailwind and one theme: `bg-primary` in your templates is the same `--ui-primary` the components use.
+- Your Tailwind builds the components' classes too. There is one Tailwind and one theme: `bg-primary` in your components is the same `--primary` newt's components use.
 - Your `dark:` variant follows the `dark` class, as the components' does.
 
 Which way to take:
 
-- No Tailwind in your app: the built file, `@newt-js/ui/styles/<style>.css`.
-- Tailwind 4 in your app: the source, `@newt-js/ui/tailwind/<style>.css`. The built file would bring a second Tailwind, with its own reset and its own utilities.
+- No Tailwind in your app: the built file, `@newt-js/ui/styles.css`.
+- Tailwind 4 in your app: the source, `@newt-js/ui/tailwind.css`. The built file would bring a second Tailwind, with its own reset and its own utilities.
 
 ## Use them
 
-Each component has its own entry point, named after it. Import the component from there:
+Each component has its own entry point, named as shadcn names it. Import the component from there:
 
-```ts
-import { UiButton } from '@newt-js/ui/button'
+```tsx
+import { Button } from '@newt-js/ui/button'
 ```
 
-What the components share, `provideUi()`, `provideUiI18n()` and `UiDarkMode`, comes from `@newt-js/ui/core`. The package's root, `@newt-js/ui`, exports nothing, so your app only takes the components it imports.
+The package's root, `@newt-js/ui`, exports nothing, so your app only takes the components it imports.
 
-A component with several parts also exports them all in one array, such as `UiSelectImports` or `UiDialogImports`, to put in `imports` at once.
+Each entry point exports what shadcn's file exports, under shadcn's names: `@newt-js/ui/dialog` gives `Dialog`, `DialogTrigger`, `DialogContent` and the rest of its parts, `@newt-js/ui/button` gives `Button` and `buttonVariants`. Their props are shadcn's, so shadcn's documentation is theirs:
 
-How they are named:
-
-- Elements start with `ui-`: `<ui-select>`, `<button ui-button>`, `<input ui-input>`.
-- Classes start with `Ui`: `UiButton`, `UiDialogService`.
-- Inputs have no prefix: `variant`, `size`, `shape`, `disabled`, `loading`.
-- A value you read back is two-way: `[(value)]`, `[(checked)]`, and `[(open)]` for what opens and closes.
-- A form control's value is an input and an output, `value` and `valueChange` (`checked` and `checkedChange` for checkbox and switch). It works with `[(value)]`, `formControlName` and `ngModel`. It emits once for each change the person makes, and never when a form writes the value. It is marked as touched when it loses focus.
-- Where something opens is `side` (`top`, `right`, `bottom`, `left`) and `align` (`start`, `center`, `end`), moved by `sideOffset` and `alignOffset`. How long it waits is `openDelay` and `closeDelay`.
-- `closeOnOutsideClick` says whether a click outside closes it. `multiple` lets several be open or chosen, as in an accordion or a toggle group.
-- What opens something else is a directive on its trigger, in camelCase, and takes what it opens: `[uiDropdown]="menu"`, `[uiContextMenu]="menu"`, `[uiPopover]="content"`, `[uiHoverCard]="content"`, `[uiTooltip]="'Saves the task'"`. Closing is `uiDialogClose`, `uiSheetClose`, and so on.
-- Outputs say what happened: `selected`, `ready`, `openChange`.
+- `variant` and `size` choose a look: `<Button variant="outline" size="sm">`.
+- `asChild` gives the look to its child instead of an element of its own: `<Button asChild><a href="/tasks">Tasks</a></Button>`.
+- What opens and closes is Radix's: `open` and `onOpenChange` to control it, or neither and it keeps its own.
+- `className` adds classes to any part.
 
 ### A button that opens a dialog
 
-`UiDialogService` opens a dialog from code. `onOk` runs when the person confirms, and the dialog closes after it:
+A dialog is its trigger and its content. `DialogClose` closes it:
 
-```ts title="src/app/tasks/delete-task.ts"
-import { Component }       from '@angular/core'
-import { inject }          from '@angular/core'
-import { UiButton }        from '@newt-js/ui/button'
-import { UiDialogService } from '@newt-js/ui/dialog'
+```tsx title="src/tasks/delete-task.tsx"
+import { Button }            from '@newt-js/ui/button'
+import { Dialog }            from '@newt-js/ui/dialog'
+import { DialogClose }       from '@newt-js/ui/dialog'
+import { DialogContent }     from '@newt-js/ui/dialog'
+import { DialogDescription } from '@newt-js/ui/dialog'
+import { DialogFooter }      from '@newt-js/ui/dialog'
+import { DialogHeader }      from '@newt-js/ui/dialog'
+import { DialogTitle }       from '@newt-js/ui/dialog'
+import { DialogTrigger }     from '@newt-js/ui/dialog'
 
-@Component({
-  selector: 'app-delete-task',
-  imports: [UiButton],
-  template: `
-    <button ui-button variant="destructive" size="sm" (click)="confirm()">
-      Delete
-    </button>
-  `,
-})
-export class DeleteTask {
-  private readonly dialog = inject(UiDialogService)
-
-  confirm() {
-    this.dialog.create({
-      title: 'Delete this task?',
-      description: 'You cannot undo this.',
-      okText: 'Delete',
-      okDestructive: true,
-      cancelText: 'Cancel',
-      closeOnOutsideClick: false,
-      onOk: () => this.delete(),
-    })
-  }
-
-  private delete() {
-    // call the API
-  }
+export function DeleteTask({ onDelete }: { onDelete: () => void }) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button variant="destructive" size="sm">Delete</Button>
+      </DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Delete this task?</DialogTitle>
+          <DialogDescription>You cannot undo this.</DialogDescription>
+        </DialogHeader>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <DialogClose asChild>
+            <Button variant="destructive" onClick={onDelete}>Delete</Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
 }
 ```
 
-To show a component of your own inside the dialog, pass it as `content`. It can inject `UiDialogRef` to close the dialog, and `injectDialogData()` returns the `data` it was opened with.
-
 ### A menu
 
-A trigger takes the menu it opens:
+A trigger and the menu it opens:
 
-```ts title="src/app/tasks/task-actions.ts"
-import { Component }         from '@angular/core'
-import { UiButton }          from '@newt-js/ui/button'
-import { UiDropdownImports } from '@newt-js/ui/dropdown'
+```tsx title="src/tasks/task-actions.tsx"
+import { Button }              from '@newt-js/ui/button'
+import { DropdownMenu }        from '@newt-js/ui/dropdown-menu'
+import { DropdownMenuContent } from '@newt-js/ui/dropdown-menu'
+import { DropdownMenuItem }    from '@newt-js/ui/dropdown-menu'
+import { DropdownMenuTrigger } from '@newt-js/ui/dropdown-menu'
 
-@Component({
-  selector: 'app-task-actions',
-  imports: [UiButton, UiDropdownImports],
-  template: `
-    <button ui-button variant="outline" [uiDropdown]="menu">Actions</button>
-    <ui-dropdown-menu-content #menu>
-      <ui-dropdown-menu-item (click)="edit()">Edit</ui-dropdown-menu-item>
-      <ui-dropdown-menu-item (click)="archive()">Archive</ui-dropdown-menu-item>
-    </ui-dropdown-menu-content>
-  `,
-})
-export class TaskActions {
-  edit() {
-    // open the form
-  }
-
-  archive() {
-    // call the API
-  }
+export function TaskActions({ onEdit, onArchive }: { onEdit: () => void, onArchive: () => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline">Actions</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent>
+        <DropdownMenuItem onSelect={onEdit}>Edit</DropdownMenuItem>
+        <DropdownMenuItem onSelect={onArchive}>Archive</DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
 }
 ```
 
 ### A form
 
-`ui-input` and `ui-select` work with Angular's forms like native controls:
+`Field` lays out a label, a control, its description and its error. `fieldErrors` of [`@newt-js/client`](/reference/client/#fielderrors) gives the errors of an `ApiError` by field:
 
-```ts title="src/app/tasks/new-task.ts"
-import { Component }           from '@angular/core'
-import { FormControl }         from '@angular/forms'
-import { FormGroup }           from '@angular/forms'
-import { ReactiveFormsModule } from '@angular/forms'
-import { UiButton }            from '@newt-js/ui/button'
-import { UiInput }             from '@newt-js/ui/input'
-import { UiSelectImports }     from '@newt-js/ui/select'
+```tsx title="src/tasks/new-task.tsx"
+import { Button }     from '@newt-js/ui/button'
+import { Field }      from '@newt-js/ui/field'
+import { FieldError } from '@newt-js/ui/field'
+import { FieldLabel } from '@newt-js/ui/field'
+import { Input }      from '@newt-js/ui/input'
 
-@Component({
-  selector: 'app-new-task',
-  imports: [ReactiveFormsModule, UiButton, UiInput, UiSelectImports],
-  template: `
-    <form [formGroup]="form" (ngSubmit)="save()">
-      <input ui-input formControlName="title" placeholder="Title" />
-      <ui-select formControlName="priority" placeholder="Priority">
-        <ui-select-item value="low">Low</ui-select-item>
-        <ui-select-item value="high">High</ui-select-item>
-      </ui-select>
-      <button ui-button type="submit">Save</button>
+export function NewTask({ errors, onSave }: { errors: Record<string, string>, onSave: (title: string) => void }) {
+  return (
+    <form onSubmit={event => {
+      event.preventDefault()
+      onSave(String(new FormData(event.currentTarget).get('title')))
+    }}>
+      <Field data-invalid={!!errors.title}>
+        <FieldLabel htmlFor="title">Title</FieldLabel>
+        <Input id="title" name="title" aria-invalid={!!errors.title} />
+        <FieldError>{errors.title}</FieldError>
+      </Field>
+      <Button type="submit">Save</Button>
     </form>
-  `,
-})
-export class NewTask {
-  readonly form = new FormGroup({
-    title: new FormControl('', { nonNullable: true }),
-    priority: new FormControl('low', { nonNullable: true }),
-  })
-
-  save() {
-    // this.form.getRawValue() to the API
-  }
+  )
 }
 ```
 
 ## Every component
 
-See [Angular components](/reference/ui/) in the reference: each component, grouped by kind, with what to import.
+See [React components](/reference/ui/) in the reference: each component, grouped by kind, with what to import.

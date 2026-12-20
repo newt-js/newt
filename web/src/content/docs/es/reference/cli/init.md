@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-`newt init` crea un proyecto nuevo: un backend, o un monorepo (varios paquetes en un mismo repositorio) con su primer backend. newt crea backends; las pantallas de un contexto son una app de Angular, cosa del proyecto, hecha con `@newt-js/ui` y `@newt-js/angular` (mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt)).
+`newt init` crea un proyecto nuevo: un backend, o un monorepo (varios paquetes en un mismo repositorio) con su primer backend. newt crea backends; las pantallas de un contexto son una app de React, cosa del proyecto, hecha con `@newt-js/ui` y `@newt-js/client` (mira [Servir una app](/es/guides/app/#hazla-con-los-paquetes-de-newt)).
 
 ## Uso
 
@@ -101,7 +101,7 @@ Para qué sirve cada fichero: [Estructura de un proyecto](/es/start/project-stru
 | `testing.md` | escribir o arreglar un test |
 | `contexts.md` | añadir un contexto, usar uno desde otro, ficheros, email, `.env` |
 | `lint.md` | un error del lint cuyo arreglo no es obvio |
-| `front.md` | las pantallas de un contexto: la app de Angular que sirve su contexto |
+| `front.md` | las pantallas de un contexto: la app de React que sirve su contexto |
 
 Están escritas para el `--db` del backend: `data.md` escribe sus migraciones en el SQL de esa base de datos, `testing.md` dice cómo abren la base de datos los tests de los módulos (en memoria, o en `TEST_DATABASE_URL` con Postgres y MySQL), y `contexts.md` lista las filas de `.env` que recibe cada contexto. Con `--db memory`, dicen que no hay tablas ni migraciones.
 

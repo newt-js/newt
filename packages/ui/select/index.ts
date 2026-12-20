@@ -1,5 +1,0 @@
-export * from './select'
-export * from './select-group'
-export * from './select-item'
-export * from './select.imports'
-export * from './select.variants'

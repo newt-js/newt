@@ -1,0 +1,37 @@
+{
+  "name": "@newt-js/client",
+  "version": "0.0.0",
+  "description": "What the app of a newt application talks to its backend with: its context's API, typed, the errors of a request by field, and where the page says its app and API are.",
+  "license": "MIT",
+  "author": "Angel Romero",
+  "homepage": "https://newt-js.github.io/newt/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/newt-js/newt.git",
+    "directory": "packages/client"
+  },
+  "bugs": "https://github.com/newt-js/newt/issues",
+  "keywords": [
+    "newt",
+    "client",
+    "frontend"
+  ],
+  "type": "module",
+  "scripts": {
+    "build": "bun build.ts",
+    "prepublishOnly": "echo 'Not from here: bun run release:publish publishes @newt-js/client from its dist.' && exit 1"
+  },
+  "files": [
+    "src",
+    "!**/*.test.ts",
+    "LICENSE",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@newt-js/core": "workspace:*",
+    "zod": "4.3.6"
+  }
+}

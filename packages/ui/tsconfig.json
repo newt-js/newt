@@ -2,15 +2,11 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["bun", "bun-types/test-globals"],
-    "experimentalDecorators": true,
-    // The components are written without these two: an index may be missing, and an optional property may be undefined.
+    "jsx": "react-jsx",
+    // shadcn writes its components without these two: an index may be missing, and an optional property may be undefined.
     "noUncheckedIndexedAccess": false,
-    "exactOptionalPropertyTypes": false,
-    // An entry imports another by its name, as an app does; ng-packagr maps each name to its build when it builds them.
-    "paths": { "@newt-js/ui/*": ["./*"] }
+    "exactOptionalPropertyTypes": false
   },
-  "include": ["**/*.ts"],
-  // The consumer app is checked by its own build, against the packed package.
-  "exclude": ["node_modules", "dist", "testing/consumer/app"]
+  "include": ["**/*.ts", "**/*.tsx"],
+  "exclude": ["node_modules", "dist"]
 }

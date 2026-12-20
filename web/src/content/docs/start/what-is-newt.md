@@ -69,7 +69,7 @@ See [events and subscriptions](/concepts/events/), [jobs and workers](/concepts/
 
 ## Screens
 
-A context's screens are an Angular app, built with `@newt-js/ui` and `@newt-js/angular`, and served by the backend beside its API, at the same origin. See [serving an app](/guides/app/).
+A context's screens are a React app, built with `@newt-js/ui` and `@newt-js/client`, and served by the backend beside its API, at the same origin. See [serving an app](/guides/app/).
 
 ## One database per context
 
