@@ -16,7 +16,6 @@ import { workspacePattern }       from '../files/root-package-json'
 
 export type MonorepoTemplateOptions = { folder: string, name: string, backend: string | undefined, port: number, stores: Stores, versions: TemplateVersions }
 
-/** A monorepo's root in `folder`, its workspaces taking `backend`, and that backend; without one, an empty monorepo whose workspaces take apps/. */
 export function monorepoTemplate({ folder, name, backend, port, stores, versions }: MonorepoTemplateOptions): FileChange[] {
   const at = (path: string) => join(folder, path)
   return [

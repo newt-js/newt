@@ -29,7 +29,6 @@ const SUGGESTED_NAME = 'my-app'
 
 const THIS_FOLDER = '.'
 
-/** Where the project goes and its name: the one given, or asked; `.` is this folder, named after it. */
 async function projectFolder(args: string[], cwd: string, ask: Ask | null): Promise<{ folder: string, name: string }> {
   if (args.length > 1) {
     throw new CommandError(`newt init takes one name, and was given ${args.join(' ')}`)
@@ -52,7 +51,6 @@ const isKind = (answer: string): answer is ProjectKind => (KINDS as string[]).in
 
 const TRIES = 3
 
-/** Asks again on an answer that is neither, a few times. */
 async function askProjectKind(ask: Ask): Promise<ProjectKind> {
   let answer = ''
   for (let tried = 0; tried < TRIES; tried++) {
@@ -62,7 +60,6 @@ async function askProjectKind(ask: Ask): Promise<ProjectKind> {
   throw new CommandError(`'${answer}' is neither: answer backend or monorepo`)
 }
 
-/** The folder of the monorepo's first backend, inside its root. */
 function backendInRoot(given: string): string {
   const folder = normalize(given).replace(/\/$/, '')
   if (isAbsolute(folder) || folder === '.' || folder.startsWith('..')) {
@@ -76,7 +73,6 @@ const SUGGESTED = 'api'
 
 const NONE = 'none'
 
-/** The folder of the monorepo's first backend, asked: a name goes in apps/, a path stays as it is, and none leaves the monorepo empty. */
 async function askFirstBackend(ask: Ask): Promise<string | undefined> {
   const answer = (await ask(`Its first backend's name, or ${NONE}?`, SUGGESTED)).trim()
   if (answer.toLowerCase() === NONE) return undefined
@@ -90,7 +86,6 @@ async function clusterOf(backend: string): Promise<ClusterName | undefined> {
   return code === null ? undefined : code.includes('new ValkeyCluster(') ? 'valkey' : 'memory'
 }
 
-/** The stores of a backend that is there already, which newt keeps over the ones asked, with a warning for each asked otherwise. */
 async function keptChoices(backend: string, folder: string, asked: AskedChoices, stores: Stores): Promise<{ stores: Stores, warnings: string[] }> {
   const found = await backendStores(backend).catch(() => ({ database: undefined, files: undefined }))
   const cluster = await clusterOf(backend)

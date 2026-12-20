@@ -1,10 +1,8 @@
 import type { ModuleNames } from '../../../names/names'
 import { fitting }          from '../../code/code'
 
-/** `export type <name> = <type>`, its type on a line of its own when it does not fit. */
 const typeLine = (name: string, type: string) => fitting(`export type ${name} = ${type}`, `export type ${name} =\n  ${type}`)
 
-/** What crosses a module: the DTO it gives, the input of each use case, each with its type under it, and how it is searched. */
 export function contractTs({ folder, type }: ModuleNames): string {
   return `import { defineFilter, type DTO } from '@newt-js/core'
 import { z } from 'zod'

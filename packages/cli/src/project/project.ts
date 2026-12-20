@@ -20,7 +20,6 @@ import { STORE_FILES }       from '../templates/stores/stores'
 
 export type WorkspaceRoot = { folder: string, patterns: string[], shape: 'list' | 'packages' }
 
-/** The nearest folder from `cwd` up whose package.json has workspaces: a monorepo's root; null when a package on the way is not one of its workspaces. */
 export async function findWorkspaceRoot(cwd: string): Promise<WorkspaceRoot | null> {
   let passed: string | undefined
   for (let folder = cwd; ; folder = dirname(folder)) {
@@ -36,7 +35,6 @@ export async function findWorkspaceRoot(cwd: string): Promise<WorkspaceRoot | nu
   }
 }
 
-/** Whether a monorepo's workspace patterns take a folder, given from the root: one pattern takes it and no `!` pattern leaves it out; never one in node_modules. */
 export function workspaceTakes(patterns: string[], inRoot: string): 'taken' | 'left out' | 'not taken' {
   if (inRoot.split('/').includes('node_modules')) return 'not taken'
   const matches = (pattern: string) => new Bun.Glob(pattern.replace(/^\.\//, '').replace(/\/$/, '')).match(inRoot)
@@ -44,7 +42,6 @@ export function workspaceTakes(patterns: string[], inRoot: string): 'taken' | 'l
   return patterns.some(pattern => !pattern.startsWith('!') && matches(pattern)) ? 'taken' : 'not taken'
 }
 
-/** The folders of a monorepo's workspaces, absolute and sorted: those its patterns take that have a package.json. */
 export async function workspaceFolders(root: WorkspaceRoot): Promise<string[]> {
   const folders = new Set<string>()
   for (const pattern of root.patterns.filter(each => !each.startsWith('!'))) {
@@ -55,14 +52,12 @@ export async function workspaceFolders(root: WorkspaceRoot): Promise<string[]> {
   return [...folders].sort()
 }
 
-/** A folder is a newt backend when its package.json depends on @newt-js/core and it has newt's src/contexts/contexts.ts: a library that depends on core is not one. */
 export async function isBackend(folder: string): Promise<boolean> {
   const { dependencies } = await Bun.file(join(folder, 'package.json')).json().catch(() => ({})) as { dependencies?: Record<string, string> }
   if (dependencies?.['@newt-js/core'] === undefined) return false
   return Bun.file(join(folder, 'src/contexts/contexts.ts')).exists()
 }
 
-/** The backend a command works on: `--backend`'s; the one `cwd` is in; or, at a monorepo's root, its only one. */
 export async function findBackend(cwd: string, given?: string): Promise<string> {
   if (given !== undefined) {
     const folder = resolve(cwd, given)
@@ -97,7 +92,6 @@ export async function findBackend(cwd: string, given?: string): Promise<string> 
   throw new CommandError(`Which backend? This monorepo has ${options.join(', ')}: add --backend ${options[0]}`)
 }
 
-/** A context of the backend, read from its folder: its name and its modules'. */
 type ContextFolder = { name: string, modules: string[] }
 
 export const CONTEXTS_FOLDER = 'src/contexts'
@@ -107,7 +101,6 @@ async function foldersIn(folder: string): Promise<string[]> {
   return entries.filter(entry => entry.isDirectory()).map(entry => entry.name).sort()
 }
 
-/** A backend's contexts, read from its folders: each one of src/contexts with its <name>.context.ts, and its modules, the folders of its modules/ with their <module>.module.ts. */
 export async function backendContexts(backend: string): Promise<ContextFolder[]> {
   const contexts: ContextFolder[] = []
   for (const name of await foldersIn(join(backend, CONTEXTS_FOLDER))) {
@@ -120,7 +113,6 @@ export async function backendContexts(backend: string): Promise<ContextFolder[]>
   return contexts
 }
 
-/** The name of a backend's package, without its npm scope; its folder's name when its package.json has none. */
 export async function backendPackageName(backend: string): Promise<string> {
   const json = await Bun.file(join(backend, 'package.json')).json().catch(() => ({})) as { name?: unknown }
   const name = typeof json.name === 'string' && json.name !== '' ? json.name : basename(backend)
@@ -131,13 +123,11 @@ export type BackendStores = { database: DatabaseKind | undefined, files: FilesKi
 
 const kindIn = <K extends string>(kinds: Record<K, unknown>, given: unknown): K | undefined => typeof given === 'string' && Object.hasOwn(kinds, given) ? given as K : undefined
 
-/** The kinds of database and files newt add context gives a new context: those of the backend's package.json, `newt`, as newt init wrote them. */
 export async function backendStores(backend: string): Promise<BackendStores> {
   const { newt } = await Bun.file(join(backend, 'package.json')).json().catch(() => ({})) as { newt?: { database?: unknown, files?: unknown } }
   return { database: kindIn(STORE_DATABASES, newt?.database), files: kindIn(STORE_FILES, newt?.files) }
 }
 
-/** The names each module of `code` is imported for, as values: an import of a type alone opens nothing. */
 function importedNames(code: string): Set<string> {
   const source = ts.createSourceFile('context.ts', code, ts.ScriptTarget.Latest, true)
   const names = new Set<string>()
@@ -150,7 +140,6 @@ function importedNames(code: string): Set<string> {
   return names
 }
 
-/** The kind of database a context opens: the adapter of core its <context>.context.ts imports; undefined when it imports none; refuses two. */
 export async function contextDatabase(backend: string, context: string): Promise<DatabaseKind | undefined> {
   const path = join(CONTEXTS_FOLDER, context, `${context}.context.ts`)
   const imported = importedNames(await Bun.file(join(backend, path)).text().catch(() => ''))
@@ -161,13 +150,8 @@ export async function contextDatabase(backend: string, context: string): Promise
   return kinds[0]
 }
 
-/**
- * A module of the backend: the backend, the module's folder and its context's (from
- * `cwd`), its context's names and its own, and the modules of its context.
- */
 export type FoundModule = { backend: string, folder: string, contextFolder: string, context: ContextNames, module: ModuleNames, modules: string[], file: (suffix: string) => string }
 
-/** A module of the backend, from `<context>/<module>`; one that is not there says how to add it. */
 export async function findModule(given: string | undefined, cwd: string, backendGiven: string | undefined, usage: string): Promise<FoundModule> {
   const [context, module, ...more] = given?.split('/') ?? []
   if (context === undefined || module === undefined || more.length > 0) throw new CommandError(usage)
@@ -192,7 +176,6 @@ export async function findModule(given: string | undefined, cwd: string, backend
 
 const kebab = (camel: string) => camel.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
 
-/** The plural a module was added with, as its api names its module (`personApi(people: Person_Module)`); undefined when it does not. */
 async function writtenPlural(folder: string, { folder: file, module, type }: ModuleNames): Promise<string | undefined> {
   const api = Bun.file(join(folder, `${file}.api.ts`))
   if (!await api.exists()) return undefined
@@ -202,7 +185,6 @@ async function writtenPlural(folder: string, { folder: file, module, type }: Mod
 
 const IMPORTED = /from\s+'\.\.\/([a-z0-9-]+)\/([a-z0-9-]+)\.context'/g
 
-/** What each context of a backend is opened with: the other contexts its <ctx>.context.ts imports, as newt's lint reads them. */
 export async function contextDepsGraph(backend: string, contexts: string[]): Promise<Map<string, string[]>> {
   const graph = new Map<string, string[]>()
   for (const name of contexts) {
@@ -213,7 +195,6 @@ export async function contextDepsGraph(backend: string, contexts: string[]): Pro
   return graph
 }
 
-/** The contexts `name` is opened with, and those they are, each one after the ones it is opened with; `name` is not among them. */
 export function openedBefore(graph: Map<string, string[]>, name: string): string[] {
   const order: string[] = []
   const visit = (each: string) => {
@@ -226,7 +207,6 @@ export function openedBefore(graph: Map<string, string[]>, name: string): string
 
 const DEP = /:\s*(\w+)_Module\b/g
 
-/** What each module of a context uses, by the X_Module types its <m>.deps.ts names, whatever keys it gives them. */
 export async function moduleDepsGraph(modulesFolder: string, modules: string[]): Promise<Map<string, string[]>> {
   const byType = new Map(modules.map(folder => [moduleNames(folder).type, moduleNames(folder).module]))
   const graph = new Map<string, string[]>()
@@ -239,7 +219,6 @@ export async function moduleDepsGraph(modulesFolder: string, modules: string[]):
 
 const NUMBERED = /^(\d{5})_(.+)_(up|down)\.sql$/
 
-/** The number of a table's migration in a folder: the one it has already, or one after the highest there, five digits. */
 export async function nextMigration(folder: string, table: string): Promise<string> {
   const files = await readdir(folder).catch(() => [])
   const migrations = files.map(file => NUMBERED.exec(file)).filter(match => match !== null)
@@ -247,7 +226,6 @@ export async function nextMigration(folder: string, table: string): Promise<stri
   return existing ?? String(Math.max(0, ...migrations.map(match => Number(match[1]))) + 1).padStart(5, '0')
 }
 
-/** The names of the members a class of `code` declares: its methods, fields, accessors and its constructor's parameter properties. */
 export function classMembers(code: string, className: string): string[] {
   return (classIn(ts.createSourceFile('module.ts', code, ts.ScriptTarget.Latest, true), className)?.members ?? []).flatMap(member => {
     if (ts.isConstructorDeclaration(member)) {
@@ -257,10 +235,8 @@ export function classMembers(code: string, className: string): string[] {
   })
 }
 
-/** `input`: the type its first input is written with (`string`), when it takes one; `inputName`, its name (`id`). */
 export type UseCase = { inputs: number, input: string | null, inputName: string | null, returnsNothing: boolean }
 
-/** A use case of a module's class in `code`, read from its method: how many inputs it takes, the type of the first, and whether it tells nothing; null when the class has no such method. */
 export function useCaseOf(code: string, className: string, name: string): UseCase | null {
   const source = ts.createSourceFile('module.ts', code, ts.ScriptTarget.Latest, true)
   const method = classIn(source, className)?.members.find((member): member is ts.MethodDeclaration => ts.isMethodDeclaration(member) && ts.isIdentifier(member.name) && member.name.text === name)
@@ -274,7 +250,6 @@ export function useCaseOf(code: string, className: string, name: string): UseCas
 
 const LINE = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^#\s]*))/
 
-/** The values an env file defines, as Bun reads them: with export, quotes and comments. */
 export function envValues(text: string): Map<string, string> {
   const matches = text.split('\n').map(line => LINE.exec(line)).filter(match => match !== null)
   return new Map(matches.map(match => [match[1]!, match[2] ?? match[3] ?? match[4] ?? '']))

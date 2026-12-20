@@ -2,13 +2,10 @@ import type { ModuleNames } from '../../names/names'
 import type { PieceNames }  from '../../names/names'
 import { quoted }           from '../code/code'
 
-/** `purge-expired` as the file of its task, `order.purge-expired`, without `.ts`. */
 export const taskFile = (module: ModuleNames, useCase: PieceNames) => `${module.folder}.${useCase.folder}`
 
-/** `Order_PurgeExpired_Task`. */
 export const taskClass = (module: ModuleNames, useCase: PieceNames) => `${module.type}_${useCase.type}_Task`
 
-/** tasks/<file>.ts: what `module` runs at `cron`. */
 export function taskTs(module: ModuleNames, useCase: PieceNames, cron: string): string {
   const { type, folder, plural } = module
   return `import { Task } from '@newt-js/core'
@@ -32,7 +29,6 @@ export function scheduledUseCase(useCase: PieceNames): string {
   }`
 }
 
-/** The schedule is declared with its cron, and once a year has gone by it has fired and its use case has run. */
 export function scheduleTest({ name }: ModuleNames, useCase: PieceNames, cron: string, context: string): string {
   return `test('${useCase.camel} runs at ${cron}', async () => {
   const { contexts } = describeApplication([context.base])

@@ -18,7 +18,6 @@ type RegisteredRoute = { file: string, handler: string }
 
 const shapeOf = (path: string) => path.replace(/:[^/]+/g, ':')
 
-/** The api file under `src` that declares `method` at a path of the shape of `path`, whatever its params are called, with what it says; null when none does. `on`: `endpoint`, or the group it is written on, `deps.workspace.api.item`. */
 async function routeFileWith(src: string, method: string, path: string, on: string): Promise<RegisteredRoute | null> {
   for await (const file of new Bun.Glob('**/*.api.ts').scan(src)) {
     const source = ts.createSourceFile(file, await Bun.file(join(src, file)).text(), ts.ScriptTarget.Latest, true)
@@ -38,7 +37,6 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete']
 
 const PATH = /^\/[A-Za-z0-9/:_-]*$/
 
-/** The module of its context a path is under, `/workspaces/:workspaceId/notes` of `workspace`, with its param and what is left. */
 function parentOf(path: string, own: string, modules: string[]) {
   const [, segment, param, rest = ''] = /^\/([^/:]+)\/(:[^/]+)(\/.*)?$/.exec(path) ?? []
   const parent = modules.filter(each => each !== own).map(each => moduleNames(each)).find(each => each.path === segment)
@@ -72,7 +70,6 @@ export const ADD_ROUTE = defineCommand({
     const params = segments.filter(segment => segment.startsWith(':'))
     const twice = params.find((param, at) => params.indexOf(param) !== at)
     if (twice) throw new CommandError(`'${full}' has ${twice} twice: name each param once`)
-    // Under another module's thing, it is written on that module's group, given by its deps.
     const parent = parentOf(full, module.folder, modules)
     if (parent && parent.param !== `:${parent.names.module}Id`) {
       const fixed = `/${parent.names.path}/:${parent.names.module}Id${parent.rest}`
@@ -89,7 +86,6 @@ export const ADD_ROUTE = defineCommand({
     const found = useCaseOf(code, `${module.type}_Module`, useCase.camel)
     if (!found) throw new CommandError(`${module.type}_Module has no use case ${useCase.camel}: add it with newt add use-case ${given} ${name}`)
     if (found.inputs > 1) throw new CommandError(`${useCase.camel} takes ${found.inputs} inputs, and an endpoint gives one: write its endpoint by hand in ${module.folder}.api.ts`)
-    // The module's own id, in the part of the path it writes: under another module's group, that one's id is not it.
     const own = path.split('/').find(segment => segment === `:${module.module}Id` || segment === ':id')
     const id = own?.slice(1)
     const hasId = id !== undefined
@@ -97,7 +93,6 @@ export const ADD_ROUTE = defineCommand({
     if (takesInput && !hasId && ['get', 'delete'].includes(method)) {
       throw new CommandError(`${useCase.camel} takes an input, and a ${method.toUpperCase()} has no body to give it: put :${module.module}Id in --path, or use post, put or patch`)
     }
-    // Its body is parsed by the use case's input, a schema of the module's contract.
     const body = takesInput && !hasId ? found.input ?? '' : undefined
     if (body !== undefined && !/^[A-Z]\w*Input$/.test(body)) {
       throw new CommandError(`${useCase.camel} takes ${body || 'an input of no type'}, not an input of ${module.folder}.contract.ts that parses a body: put :${module.module}Id in --path, or write its endpoint by hand in ${module.folder}.api.ts, with its body's schema`)

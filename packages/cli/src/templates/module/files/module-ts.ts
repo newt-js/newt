@@ -85,7 +85,6 @@ ${fitting(`    const ${module} = ${type}.create(props)`, `    const ${module} =\
 `
 }
 
-/** The lines of a module that change when it starts to take deps: without them, and with them. */
 export function moduleLines({ name, module, type }: ModuleNames, withDeps: boolean) {
   const deps = (text: string) => withDeps ? text : ''
   return {

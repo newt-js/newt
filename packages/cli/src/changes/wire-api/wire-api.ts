@@ -13,26 +13,18 @@ import { appliedEdits }       from '../text-edits'
 import { block }              from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
-/**
- * A module's endpoints in its context's API, `<ctx>.api.ts`: `function`, the context's api function (`salesApi`),
- * `apiType` the type it gives (`SalesApi`), `context` its folder; `name` and `type`, the module's.
- */
 export type WireApiChange = { action: 'wire-api', path: string, context: string, function: string, apiType: string, name: string, type: string, imports: string[] }
 
-/** A context's API before its first module: the function newt adds each module to. */
-const contextApi = ({ context, function: name, apiType }: WireApiChange) => `/** ${context}'s API: the endpoints of each of its modules, which its router mounts and its apps call by its type. */
-export function ${name}({}: {
+const contextApi = ({ context, function: name, apiType }: WireApiChange) => `export function ${name}({}: {
 }) {
   return []
 }
 
-/** What ${context}'s apps call, by its type alone: \`apiClient<${apiType}>(siteOfPage().api)\`. */
 export type ${apiType} = ReturnType<typeof ${name}>
 `
 
 type Head = { binding: ts.ObjectBindingPattern, type: ts.TypeLiteralNode }
 
-/** The modules the api function takes, `({ order }: { order: Order_Module })`. */
 function headIn(source: ts.SourceFile, name: string): Head | undefined {
   const declared = source.statements.find((each): each is ts.FunctionDeclaration => ts.isFunctionDeclaration(each) && each.name?.text === name)
   const [first] = declared?.parameters ?? []
@@ -40,7 +32,6 @@ function headIn(source: ts.SourceFile, name: string): Head | undefined {
   return { binding: first.name, type: first.type }
 }
 
-/** `{ a, name }`, on the line of the head while it fits in 80 columns, else one name on each line. */
 function bindingEdit(text: string, binding: ts.ObjectBindingPattern, name: string): TextEdit {
   const [from, to] = [binding.getStart(), binding.getEnd()]
   const names = [...binding.elements.map(each => each.getText()), name]
@@ -51,17 +42,12 @@ function bindingEdit(text: string, binding: ts.ObjectBindingPattern, name: strin
   return { from, to, text: fits ? one : block('{', names, '}', '', ',') }
 }
 
-/** `name: Type,` on a line of its own, before the type closes. */
 function memberEdit(text: string, type: ts.TypeLiteralNode, member: string): TextEdit {
   const close = type.getEnd() - 1
   const at = text.lastIndexOf('\n', close - 1) + 1
   return { from: at, text: `  ${member},\n` }
 }
 
-/**
- * Adds a module's endpoints to its context's API: its name to what the api function takes, its type to their type,
- * and `...name.api.endpoints` to what it gives; the file is made with the first one.
- */
 export async function wireApi(change: WireApiChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const { path, function: fn, name, type, imports } = change
   const existing = await files.read(path)

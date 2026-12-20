@@ -14,7 +14,6 @@ import { sep }               from 'node:path'
 import { CommandError }      from '../../commands/command'
 import { findWorkspaceRoot } from '../../project/project'
 
-/** Checks that every file can be written, then writes them; `dryRun` only checks. */
 export async function writeFiles(cwd: string, changed: Map<string, string | null>, dryRun: boolean): Promise<void> {
   const written = [...changed].filter(([, content]) => content !== null).map(([path]) => path)
   const blocked = (await Promise.all(written.map(async path => await outsideProject(cwd, path) ?? await blockedPath(cwd, path))))
@@ -35,7 +34,6 @@ const kindOf = async (path: string) => stat(path).then(found => found.isDirector
 
 const writable = (path: string) => access(path, constants.W_OK).then(() => true, () => false)
 
-/** Why a file cannot be written at `path` under `cwd`: a file where a folder goes, a folder where the file goes, or no leave to write it. */
 async function blockedPath(cwd: string, path: string): Promise<string | null> {
   const kind = await kindOf(join(cwd, path))
   if (kind === 'folder') return `${path} is a folder`
@@ -48,7 +46,6 @@ async function blockedPath(cwd: string, path: string): Promise<string | null> {
   }
 }
 
-/** Where `path` really is, through the links on its way; null when a link on its way leads to nothing. */
 async function realOf(path: string): Promise<string | null> {
   const rest: string[] = []
   for (let at = path; ; at = dirname(at)) {
@@ -61,7 +58,6 @@ async function realOf(path: string): Promise<string | null> {
   }
 }
 
-/** The project `path` is in: its monorepo, or else the nearest folder with a package.json; `cwd` without one. */
 async function projectOf(path: string, cwd: string): Promise<string> {
   const workspace = await findWorkspaceRoot(dirname(path))
   if (workspace) return workspace.folder
@@ -71,7 +67,6 @@ async function projectOf(path: string, cwd: string): Promise<string> {
   }
 }
 
-/** Why `path` (from `cwd`) cannot be written: a link on its way leads out of its project, or to nothing. */
 async function outsideProject(cwd: string, path: string): Promise<string | null> {
   const at = join(cwd, path)
   const real = await realOf(at)

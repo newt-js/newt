@@ -90,7 +90,6 @@ export function applyChange(change: FileChange, files: VirtualFiles): Promise<Ch
   }
 }
 
-/** Makes a command's changes in memory, then writes them all, or none when one cannot be made; with `dryRun`, only says what they would do. */
 export async function applyResult(result: CommandResult, cwd: string, dryRun: boolean): Promise<Report> {
   const files = virtualFiles(cwd)
   const reports: FileReport[] = []
@@ -118,7 +117,6 @@ export async function applyResult(result: CommandResult, cwd: string, dryRun: bo
 
 const RANK: Record<FileReport['status'], number> = { skipped: 0, updated: 1, created: 2, removed: 3 }
 
-/** One report per file, in the order each first comes: what was done to it most, created over updated; a file skipped for not being there is left out. */
 function mergedReports(reports: FileReport[]): FileReport[] {
   const byPath = new Map<string, FileReport>()
   for (const report of reports) {
@@ -128,7 +126,6 @@ function mergedReports(reports: FileReport[]): FileReport[] {
   return [...byPath.values()].filter(report => !(report.status === 'skipped' && report.note === 'not there'))
 }
 
-/** How many syntax errors a .ts or .tsx file has; 0 for other files. */
 function syntaxErrors(path: string, text: string | null): number {
   if (text === null || !/\.tsx?$/.test(path)) return 0
   return ts.transpileModule(text, { fileName: path, reportDiagnostics: true }).diagnostics?.length ?? 0

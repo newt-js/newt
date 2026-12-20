@@ -10,10 +10,8 @@ export type OrderModulesChange = { action: 'order-modules', path: string }
 
 type Initialized = { statement: ts.VariableStatement, name: string, uses: string[] }
 
-/** A module's initialize, `Order_Module.initialize`, or the open of a context, `Auth_Context.open`. */
 const builds = (callee: string) => callee.endsWith('_Module.initialize') || callee.endsWith('_Context.open')
 
-/** What a property hands over: a module, `user`, or a context opened before, `auth`, by its name. */
 function handed(property: ts.ObjectLiteralElementLike): string[] {
   if (ts.isShorthandPropertyAssignment(property)) return [property.name.text]
   if (!ts.isPropertyAssignment(property)) return []
@@ -54,14 +52,12 @@ function sorted(modules: Initialized[]): Initialized[] {
   return result
 }
 
-/** Puts the modules <ctx>.context.ts initializes, or the contexts contexts.ts and a test open, in an order where each comes after the ones it uses. */
 export async function orderModules(path: string, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path)
   const source = ts.createSourceFile(path, text ?? '', ts.ScriptTarget.Latest, true)
   const modules = initializedIn(source)
   const order = sorted(modules)
   if (text === null || order.every((each, at) => each === modules[at])) return UP_TO_DATE
-  // A statement moves with the comments above it.
   const startOf = (statement: ts.Statement) => ts.getLeadingCommentRanges(text, statement.getFullStart())?.[0]?.pos ?? statement.getStart(source)
   let edited = text
   for (let at = modules.length - 1; at >= 0; at--) {

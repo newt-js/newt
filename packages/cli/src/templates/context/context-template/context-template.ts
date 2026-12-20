@@ -12,7 +12,6 @@ import { contextTs }          from '../files/context-ts'
 
 export type ContextTemplateOptions = { backend: string, packageName: string, names: ContextNames, stores: Required<{ [K in keyof BackendStores]: NonNullable<BackendStores[K]> }>, migrated?: boolean, besideAuth?: boolean }
 
-/** The changes to `backend`'s src/contexts/contexts.ts that open a context, on lines of its own past 80 characters, and return it. */
 export function openedInContextsTs(backend: string, { folder, camel, type }: ContextNames): FileChange[] {
   const path = join(backend, 'src/contexts/contexts.ts')
   const line = `  const ${camel} = await ${type}_Context.open(platform, place)`
@@ -29,7 +28,6 @@ export function openedInContextsTs(backend: string, { folder, camel, type }: Con
   ]
 }
 
-/** A context in `backend`, on the backend's stores: its folder, its variables, and its place in src/contexts/contexts.ts. */
 export function contextTemplate({ backend, packageName, names, stores, migrated = false, besideAuth = false }: ContextTemplateOptions): FileChange[] {
   const database = STORE_DATABASES[stores.database]
   const files = STORE_FILES[stores.files]
@@ -38,7 +36,6 @@ export function contextTemplate({ backend, packageName, names, stores, migrated 
   const variables = { ...database.contextEnv(names.env, names.folder, packageName), ...files.contextEnv(names.env, names.folder, packageName) }
   return [
     { action: 'create', path: join(folder, `${names.folder}.context.ts`), content: contextTs(names, stores, besideAuth) },
-    // Once it has a migration, add module removed it: the folder needs it no more.
     ...migrated ? [] : [{ action: 'create' as const, path: join(folder, 'migrations/.gitkeep'), content: '' }],
     { action: 'create', path: at('src/auth.ts'), content: SRC_AUTH_TS, kept: AUTH_KEPT },
     { action: 'complete-env', path: at('.env'), variables },

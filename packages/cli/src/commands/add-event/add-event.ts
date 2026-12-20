@@ -9,7 +9,6 @@ import { defineCommand }  from '../command'
 
 const USAGE = 'newt add event takes the module and the event, as in newt add event sales/order shipped'
 
-/** What a module's own classes and types are called after it: Order_Module, Order_Repository, Order_Deps. */
 const MODULE_TYPES = ['Module', 'Repository', 'Deps']
 
 export const ADD_EVENT = defineCommand({
@@ -36,7 +35,6 @@ export const ADD_EVENT = defineCommand({
     return {
       changes: [
         { action: 'create', path: join(folder, 'events', `${module.folder}-${event.folder}.ts`), content: eventTs(module, event, hasFields) },
-        // Other modules subscribe to it through the module's events.
         { action: 'add-object-property', path: file('.module.ts'), field: 'events', key: event.camel, value: `new DomainEventEmitter(this.bus, ${type})`, imports: ["import { DomainEventEmitter } from '@newt-js/core'", `import { ${type} } from './events/${module.folder}-${event.folder}'`] },
       ],
       nextSteps: [`emit it from a method of the entity: this.trackEvent(new ${type}(this.data))`],

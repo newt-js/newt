@@ -34,7 +34,6 @@ describe('wireApi', () => {
     expect(text).toBe(`import type { Order_Module } from './order'
 import type { Box_Module } from './box'
 
-/** shop's API: the endpoints of each of its modules, which its router mounts and its apps call by its type. */
 export function shopApi({ order, box }: {
   order: Order_Module,
   box: Box_Module,
@@ -42,7 +41,6 @@ export function shopApi({ order, box }: {
   return [...order.api.endpoints, ...box.api.endpoints]
 }
 
-/** What shop's apps call, by its type alone: \`apiClient<ShopApi>(siteOfPage().api)\`. */
 export type ShopApi = ReturnType<typeof shopApi>
 `)
   })

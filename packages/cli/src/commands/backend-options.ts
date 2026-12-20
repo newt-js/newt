@@ -12,10 +12,8 @@ const MAX_PORT = 65535
 
 const DEFAULTS = { cluster: 'memory', database: 'sqlite', files: 'local' } as const satisfies Stores
 
-/** ESLint reads these before eslint.config.ts, and so would never run newt's lint. */
 const OTHER_ESLINT_CONFIGS = ['eslint.config.js', 'eslint.config.mjs', 'eslint.config.cjs', 'eslint.config.mts', 'eslint.config.cts']
 
-/** The options of newt init and newt add backend: how the backend serves, and what its contexts keep their data in. */
 export const BACKEND_OPTIONS = {
   port: { type: 'string', value: 'port', description: `The port it serves on, ${DEFAULT_PORT} by default` },
   db: { type: 'string', value: 'database', description: `Its contexts' databases, one each: ${Object.keys(STORE_DATABASES).join(', ')}, ${DEFAULTS.database} by default` },
@@ -48,7 +46,6 @@ export function storesOf(given: { cluster?: string | undefined, db?: string | un
   }
 }
 
-/** A warning for each ESLint config of the backend's folder that ESLint reads instead of eslint.config.ts; `shown` is that folder as the user gave it. */
 export async function eslintWarnings(folder: string, shown: string): Promise<string[]> {
   const warnings: string[] = []
   for (const other of OTHER_ESLINT_CONFIGS) {

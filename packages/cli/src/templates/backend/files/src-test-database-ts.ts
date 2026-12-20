@@ -5,7 +5,6 @@ const SERVERS = {
   mysql: { constants: "const COLLATED = 'CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin'\n", className: 'MysqlDatabase', module: 'mysql', create: '`CREATE DATABASE \\`${name}\\` ${COLLATED}`', drop: '`DROP DATABASE IF EXISTS \\`${name}\\``' },
 }
 
-/** src/test-database.ts: a module test's database, in memory, or a new one on TEST_DATABASE_URL's server with the context's migrations. */
 export function srcTestDatabaseTs(database: DatabaseKind): string | null {
   if (database !== 'postgres' && database !== 'mysql') return null
   const server = SERVERS[database]

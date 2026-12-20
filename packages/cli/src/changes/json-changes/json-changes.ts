@@ -10,14 +10,12 @@ import { appliedEdits }       from '../text-edits'
 import { spliced }            from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
-/** `sorted`: a key it lacks goes where its order puts it, in an object whose keys are in order, as package managers keep dependencies. */
 export type CompleteJsonChange = { action: 'complete-json', path: string, values: Record<string, unknown>, sorted?: true }
 
 export type RemoveJsonKeyChange = { action: 'remove-json-key', path: string, in?: string, key: string, value: unknown, whenMissing: string }
 
 const DEFAULT_INDENT = '  '
 
-/** Adds to a JSON or JSONC file what it lacks of `values`, by its text: what it has, its comments and its layout stay; creates it when it is not there. */
 export async function completeJson(path: string, values: Record<string, unknown>, files: VirtualFiles, sorted = false): Promise<ChangeOutcome> {
   const text = await files.read(path)
   if (text === null) {
@@ -37,7 +35,6 @@ export async function completeJson(path: string, values: Record<string, unknown>
   return { ...UPDATED, warnings }
 }
 
-/** Removes a key of a JSON file, or of its object `in`, while it holds `value`, once the file `whenMissing` is gone, by its text. */
 export async function removeJsonKey({ path, in: parent, key, value, whenMissing }: RemoveJsonKeyChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path)
   if (text === null || await files.read(whenMissing) !== null) return UP_TO_DATE
@@ -74,7 +71,6 @@ function written(value: unknown, indent: string, unit: string): string {
   return JSON.stringify(value, null, unit).split('\n').join(`\n${indent}`)
 }
 
-/** The edits that add to a JSON node what `wanted` has and it lacks, and the values it has that differ from `wanted`'s. */
 function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wanted: unknown, unit: string, at = '', sorted = false): JsonEdits {
   const indent = `${/([ \t]*)\S?$/.exec(text.slice(0, node.getEnd() - 1))?.[1] ?? ''}${unit}`
   if (ts.isObjectLiteralExpression(node) && isRecord(wanted)) {
@@ -100,7 +96,6 @@ function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wan
       if (after === undefined) last.push(entry)
       else before.set(after, [...before.get(after) ?? [], entry])
     }
-    // Before the first key after them, and the comment above it, laid out as that one is.
     for (const [after, entries] of before) {
       const start = ts.getLeadingCommentRanges(text, after.getFullStart())?.[0]?.pos ?? after.getStart(source)
       const lineStart = text.lastIndexOf('\n', start - 1) + 1
@@ -121,7 +116,6 @@ function jsonEdits(text: string, source: ts.SourceFile, node: ts.Expression, wan
 
 type Container = ts.ObjectLiteralExpression | ts.ArrayLiteralExpression
 
-/** The edit that adds entries at the end of an object or an array of a JSON file, laid out as it is: one per line, or on its line. */
 function jsonInsertion(text: string, source: ts.SourceFile, container: Container, entries: string[], unit: string): TextEdit {
   const items: readonly ts.Node[] = ts.isObjectLiteralExpression(container) ? container.properties : container.elements
   const start = container.getStart(source)
@@ -130,7 +124,6 @@ function jsonInsertion(text: string, source: ts.SourceFile, container: Container
   const closing = /([ \t]*)\S?$/.exec(text.slice(0, end - 1))?.[1] ?? ''
   const last = items.at(-1)
   if (!last) {
-    // What the empty object or array holds, its comments, is kept.
     const kept = text.slice(start + 1, end - 1).trimEnd()
     const one = kept ? ` ${entries.join(', ')} ` : entries.join(', ')
     return { from: start + 1, to: end - 1, text: `${kept}${multiline ? `\n${closing}${unit}${entries.join(`,\n${closing}${unit}`)}\n${closing}` : one}` }
@@ -145,7 +138,6 @@ function jsonInsertion(text: string, source: ts.SourceFile, container: Container
   return { from: at, text: `${trailing ? '' : ','}\n${indent}${entries.join(`,\n${indent}`)}${trailing ? ',' : ''}` }
 }
 
-/** The value a node of a JSON or JSONC file holds. */
 function jsonValue(text: string, node: ts.Node, source: ts.SourceFile): unknown {
   return (ts.parseConfigFileTextToJson('value.json', `{"value": ${text.slice(node.getStart(source), node.getEnd())}}`).config as { value: unknown }).value
 }

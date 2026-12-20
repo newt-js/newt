@@ -1,6 +1,5 @@
 export type Stores = { cluster: ClusterName, database: DatabaseKind, files: FilesKind }
 
-/** How the backend gets its cluster: no `expression` for the platform's own, in memory. */
 export type ClusterTemplate = { importLines: string[], expression?: string | undefined, env: Record<string, string> }
 
 export const CLUSTERS = {
@@ -17,15 +16,12 @@ export const CLUSTERS = {
 
 export type ClusterName = keyof typeof CLUSTERS
 
-/** A context's variables, from its env prefix, its folder and its backend's package name. */
 type ContextVariables = (env: string, folder: string, backend: string) => Record<string, string>
 
 const none: ContextVariables = () => ({})
 
-/** A context's database, `<backend>__<context>`: the two apart by a mark neither name holds, so two backends never share one. */
 export const databaseName = (backend: string, folder: string) => [backend, folder].map(name => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')).join('__')
 
-/** A context's database: the adapter of core its <context>.context.ts opens, `sqlite()`, and its variables in .env. */
 export type StoreDatabase = { adapter: string, from: string, needsEnv: boolean, contextEnv: ContextVariables }
 
 export const STORE_DATABASES = {
@@ -57,10 +53,8 @@ export const STORE_DATABASES = {
 
 export type DatabaseKind = keyof typeof STORE_DATABASES
 
-/** A context's bucket, `<backend>--<context>`: the two apart by a mark neither name holds, so two backends never share one. */
 export const bucketName = (backend: string, folder: string) => [backend, folder].map(name => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')).join('--')
 
-/** A context's files: the adapter of core its <context>.context.ts opens, `localFiles()`, and the backend's and its own variables in .env. */
 export type StoreFiles = {
   adapter: string
   from: string

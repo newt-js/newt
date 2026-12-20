@@ -15,13 +15,11 @@ const FILES_ROWS: Record<FilesKind, string[]> = {
   memory: [],
 }
 
-/** The rows of .env's table, for the backend's database, files and cluster. */
 function envRows({ database, files, cluster }: Stores): string {
   const rows = [...DATABASE_ROWS[database], ...FILES_ROWS[files], ...cluster === 'valkey' ? ['`VALKEY_URL` | the Valkey its instances share'] : []]
   return rows.map(row => `| ${row} |\n`).join('')
 }
 
-/** docs/newt/contexts.md: contexts, one using another, auth, files, email and .env. */
 export function contextsMd(stores: Stores): string {
   const parts = { envRows: envRows(stores) }
   return `# Contexts, auth, files, email and .env

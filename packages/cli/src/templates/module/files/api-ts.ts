@@ -2,16 +2,13 @@ import type { ModuleNames } from '../../../names/names'
 import { fittedCall }       from '../../code/code'
 import { fitting }          from '../../code/code'
 
-/** The head of the api function, on one line when it fits: given the module's deps once it has them. */
 export function apiHead({ module, type, plural }: ModuleNames, withDeps: boolean): string {
   const params = [`${plural}: ${type}_Module`, ...withDeps ? [`deps: ${type}_Deps`] : []]
   return fittedCall('', `export function ${module}Api`, params, ' {')
 }
 
-/** The line of the api that opens its endpoints: `newt add route` adds each under it. */
 export const ENDPOINTS_HEAD = '    endpoints: ['
 
-/** A module's API: its endpoints, which its context's API joins, and its groups, which other modules write theirs on. */
 export function apiTs(names: ModuleNames): string {
   const { folder, module, type, plural, path } = names
   return `import { endpoint, group, PageQuery } from '@newt-js/core/http'

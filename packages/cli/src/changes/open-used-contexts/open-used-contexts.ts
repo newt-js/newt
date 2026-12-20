@@ -8,10 +8,8 @@ import { notAsWritten }       from '../change-outcome'
 import { spliced }            from '../text-edits'
 import type { VirtualFiles }  from '../virtual-files/virtual-files'
 
-/** A context another opens with, in a module's test: opened in memory before its context is initialized, and closed after it. */
 export type UsedContext = { type: string, camel: string, folder: string, uses: string[] }
 
-/** The contexts a module's test opens, in the order they are opened, and those its own context is initialized with. */
 export type OpenUsedContextsChange = { action: 'open-used-contexts', path: string, context: string, opened: UsedContext[], uses: string[], imports: string[] }
 
 const MAX = 80
@@ -25,7 +23,6 @@ const USED = 'let used: ContextToRun[]'
 
 const CLOSE_USED = 'for (const each of used.toReversed()) {\n    await each.close()\n  }'
 
-/** A call on one line, `head(a, b, {`, with the object's properties on lines of their own; or, past 80 characters, each argument on its own. */
 function callLines(indent: string, head: string, args: string[], properties: string[]): string[] {
   const object = properties.length === 0 ? [] : properties.map(each => `${indent}  ${each},`)
   const opening = `${indent}${head}(${args.join(', ')}${properties.length === 0 ? ')' : ', {'}`
@@ -34,7 +31,6 @@ function callLines(indent: string, head: string, args: string[], properties: str
   return [`${indent}${head}(`, ...args.map(each => `${indent}  ${each},`), ...inner, `${indent})`]
 }
 
-/** The statements that open the contexts, in their order, and keep them to be closed. */
 function openingLines(indent: string, opened: UsedContext[]): string[] {
   return [
     `${indent}const platform = new Platform()`,
@@ -43,7 +39,6 @@ function openingLines(indent: string, opened: UsedContext[]): string[] {
   ]
 }
 
-/** That a statement is one this change writes, and so it may write again. */
 function isOpening(statement: ts.Statement, source: ts.SourceFile): boolean {
   const text = statement.getText(source)
   return text.startsWith('const platform = new Platform()') || /^const \w+ = await \w+_Context\.open\(/.test(text) || text.startsWith('used = [')
@@ -61,7 +56,6 @@ const hookBody = (source: ts.SourceFile, hook: string) => ts.forEachChild(source
   return body && ts.isArrowFunction(body) ? body : undefined
 })
 
-/** `text` with its afterEach closing the contexts the test opened too, after its own. */
 function closingUsed(text: string): string {
   const source = ts.createSourceFile('test.ts', text, ts.ScriptTarget.Latest, true)
   const after = hookBody(source, 'afterEach')
@@ -73,11 +67,6 @@ function closingUsed(text: string): string {
   return spliced(text, at, at, `\n  ${CLOSE_USED}`)
 }
 
-/**
- * Has a module's test open in memory the contexts its context is opened with, and those they are
- * opened with, each after the ones it uses, and initialize its context with them; its afterEach
- * closes them. Written again whole every time, from what newt says the contexts use.
- */
 export async function openUsedContexts(change: OpenUsedContextsChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const { path, context, opened, uses } = change
   const text = await files.read(path)

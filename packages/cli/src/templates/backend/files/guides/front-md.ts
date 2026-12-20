@@ -1,4 +1,3 @@
-/** docs/newt/front.md: a context's screens, a React app built apart that its context serves. */
 export const FRONT_MD = `# Front: a context's apps
 
 A context's screens are a React app built apart, by Bun: newt serves it, and makes none. Give its context's open the

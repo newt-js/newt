@@ -26,7 +26,6 @@ const TEST_DATABASES: Record<DatabaseKind, TestDatabase> = {
   },
 }
 
-/** docs/newt/testing.md: a module's tests, its endpoints, and the jobs they make. */
 export function testingMd({ database }: Stores): string {
   const { open, close, note } = TEST_DATABASES[database]
   const parts = { testDatabaseOpen: open, testDatabaseClose: close, testDatabaseNote: note }

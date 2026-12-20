@@ -9,16 +9,13 @@ import { AUTH_CONTEXT_TS }       from '../files/auth-context-ts'
 
 export const AUTH = contextNames('auth')
 
-/** 32 random bytes in base64url: what auth encrypts the keys it signs tokens with by. */
 const signingKeysSecret = () => Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url')
 
-/** What auth reads of .env: its database and files, always SQLite and a folder, whatever the backend's, and its secret. */
 function authEnv(example: boolean): Record<string, string> {
   return {
     AUTH_DATABASE: 'data/databases/auth/auth.sqlite',
     AUTH_FILES: 'data/files/auth',
     AUTH_SIGNING_KEYS_SECRET: example ? '' : signingKeysSecret(),
-    // The server its emails go through; empty, `bun run dev` writes them to the console.
     SMTP_URL: '',
     EMAIL_FROM: '',
   }
@@ -26,7 +23,6 @@ function authEnv(example: boolean): Record<string, string> {
 
 export type AuthTemplateOptions = { backend: string, versions: TemplateVersions }
 
-/** newt's auth in `backend`: its folder of src/contexts, which opens it from its package, its variables, and its place in contexts.ts. */
 export function authTemplate({ backend, versions }: AuthTemplateOptions): FileChange[] {
   const at = (path: string) => join(backend, path)
   const folder = at(join(CONTEXTS_FOLDER, AUTH.folder))

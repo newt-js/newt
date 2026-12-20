@@ -51,7 +51,6 @@ function expectedText(lines: Line[]): string {
     .join(`\n${SEPARATOR}\n`)
 }
 
-/** `text` with its imports and exports as newt's lint wants them; left as it is when the lint could not fix it either. */
 function sortedImports(path: string, text: string): string {
   const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
   const statements = [...source.statements]
@@ -76,7 +75,6 @@ function rank(path: string): [number, number, string] {
   return [1, -climbs, path]
 }
 
-/** The order of newt's lint: packages, then local files, the farthest first, then by path and name. */
 function importOrder(a: Named, b: Named): number {
   const [ga, ca, pa] = rank(a.path)
   const [gb, cb, pb] = rank(b.path)
@@ -88,7 +86,6 @@ function classesOf(node: ts.Node): ts.ClassLikeDeclaration[] {
   return [...own, ...node.getChildren().flatMap(classesOf)]
 }
 
-/** `text` with a blank line inside each class of several lines, at each end, as newt's lint wants it. */
 function paddedClasses(path: string, text: string): string {
   let edited = text
   const classes = classesOf(ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)).sort((a, b) => b.getEnd() - a.getEnd())
@@ -103,7 +100,6 @@ function paddedClasses(path: string, text: string): string {
   return edited
 }
 
-/** A .ts file newt wrote to as newt's lint wants it: its imports sorted and aligned, and its classes padded. */
 export function linted(path: string, text: string): string {
   return paddedClasses(path, sortedImports(path, text))
 }

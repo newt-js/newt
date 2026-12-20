@@ -1,4 +1,3 @@
-/** docs/newt/modules.md: where each thing of a module goes, its entity, use cases, errors, value objects and services. */
 export const MODULES_MD = `# Modules: entities, use cases, errors, value objects
 
 A module is one kind of thing in a context. \`bunx newt add module work/note\` writes all of it; this guide is how to

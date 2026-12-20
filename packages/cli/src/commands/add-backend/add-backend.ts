@@ -25,12 +25,10 @@ import { storesOf }                from '../backend-options'
 import { CommandError }            from '../command'
 import { defineCommand }           from '../command'
 
-/** A new backend serves this far after the highest port in use, so backends added one after another never share one. */
 const PORT_STEP = 10
 
 const ENV_FILES = ['.env', '.env.local', '.env.example']
 
-/** The ports the monorepo's workspaces serve on, by their .env, and which workspace has each. */
 async function usedPorts(root: WorkspaceRoot): Promise<Map<number, string>> {
   const used = new Map<number, string>()
   for (const pattern of root.patterns) {
@@ -44,7 +42,6 @@ async function usedPorts(root: WorkspaceRoot): Promise<Map<number, string>> {
   return used
 }
 
-/** What the root's package.json needs so its workspaces take `folder`: a pattern for its parent, or nothing if one takes it. */
 function workspacesChange(root: WorkspaceRoot, folder: string, cwd: string): CompleteJsonChange | null {
   const inRoot = relative(root.folder, folder)
   const taken = workspaceTakes(root.patterns, inRoot)

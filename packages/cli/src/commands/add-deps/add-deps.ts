@@ -22,7 +22,6 @@ import { BACKEND_OPTION }        from '../command'
 import { CommandError }          from '../command'
 import { defineCommand }         from '../command'
 
-/** The modules from `from` to `to` through what each uses, or null when `from` never reaches `to`. */
 function dependencyPath(graph: Map<string, string[]>, from: string, to: string, seen = new Set<string>()): string[] | null {
   if (from === to) return [to]
   if (seen.has(from)) return null
@@ -36,10 +35,8 @@ function dependencyPath(graph: Map<string, string[]>, from: string, to: string, 
 
 const USAGE = 'newt add deps takes the module and what it uses: another module of its context, by its name, or another context whole, by its name, as in newt add deps sales/order invoice, or sales/order auth'
 
-/** What the module is given, `key: Type`, and the file that type comes from. */
 type Used = { key: string, type: string, from: string }
 
-/** The changes that give a module what it uses, through its <m>.deps.ts, and that let its code and its endpoints reach it. */
 function moduleChanges({ module, file }: FoundModule, used: Used): FileChange[] {
   const before = moduleLines(module, false)
   const after = moduleLines(module, true)
@@ -52,7 +49,6 @@ function moduleChanges({ module, file }: FoundModule, used: Used): FileChange[] 
   ]
 }
 
-/** Another module of its context: <ctx>.context.ts gives it, initialized first. */
 async function moduleOfItsContext(found: FoundModule, other: string, cwd: string) {
   const { module, context, modules, contextFolder } = found
   const used = moduleNames(other)
@@ -71,7 +67,6 @@ async function moduleOfItsContext(found: FoundModule, other: string, cwd: string
   return { changes, nextSteps: [`call it in a use case of ${module.folder}: this.deps.${used.module}`, under, `bun test ${found.folder}`] }
 }
 
-/** That a key of a module's deps names one thing: a module of its context or another context, never both. */
 async function refuseClash(found: FoundModule, key: string, cwd: string): Promise<void> {
   const text = await Bun.file(join(cwd, found.file('.deps.ts'))).text().catch(() => '')
   if (new RegExp(`^\\s*${key}: \\w+_Context\\b`, 'm').test(text)) {
@@ -79,7 +74,6 @@ async function refuseClash(found: FoundModule, key: string, cwd: string): Promis
   }
 }
 
-/** The changes to a module's test that open the contexts its context is opened with, in memory, once that context is opened with more. */
 async function testChanges(backend: string, graph: Map<string, string[]>, context: string, cwd: string): Promise<FileChange[]> {
   const contexts = await backendContexts(join(cwd, backend))
   const opened = openedBefore(graph, context)
@@ -96,12 +90,6 @@ async function testChanges(backend: string, graph: Map<string, string[]>, contex
   }))
 }
 
-/**
- * Another context whole: the module is given it under its name, `auth: Auth_Context`, and
- * reaches only the modules it publishes. Its context is opened with that other context:
- * contexts.ts opens that one first and hands it over. The tests of every context opened
- * with this one open it too.
- */
 async function anotherContext(found: FoundModule, given: string, cwd: string) {
   const { module, context, contextFolder, backend } = found
   const other = contextNames(given)
@@ -118,18 +106,15 @@ async function anotherContext(found: FoundModule, given: string, cwd: string) {
   const otherClass = `${other.type}_Context`
   const changes: FileChange[] = [
     ...moduleChanges(found, { key: other.camel, type: otherClass, from: `../../../${other.folder}/${other.folder}.context` }),
-    // Its context is opened with the other context, and hands it to the module.
     ...contextText.includes(contextUsesHead(context)) ? [] : [{ action: 'insert-lines' as const, path: contextFile, anchor: contextClassHead(context), position: 'before' as const, lines: [contextUsesHead(context), '}', ''], imports: [] }],
     { action: 'add-type-property', path: contextFile, type: `${context.type}_Uses`, key: other.camel, value: otherClass, imports: [`import type { ${otherClass} } from '../${other.folder}/${other.folder}.context'`] },
     { action: 'replace-line', path: contextFile, line: contextInitializeHead(context, false), with: contextInitializeHead(context, true), imports: [] },
     { action: 'replace-line', path: contextFile, line: contextOpenHead(context, false), with: contextOpenHead(context, true), imports: [] },
     { action: 'replace-line', path: contextFile, line: contextInitializeCall(context, false), with: contextInitializeCall(context, true), imports: [] },
     { action: 'add-object-property', path: contextFile, call: `${module.type}_Module.initialize`, argument: 1, key: other.camel, value: `uses.${other.camel}`, imports: [], createArgument: true },
-    // contexts.ts opens the other first, and hands it over.
     { action: 'add-object-property', path: contextsFile, call: `${context.type}_Context.open`, argument: 2, key: other.camel, value: other.camel, imports: [], createArgument: true },
     { action: 'order-modules', path: contextsFile },
   ]
-  // The tests of this context, and of every context opened with it, open what it is opened with now.
   for (const each of names.filter(name => name === context.folder || openedBefore(graph, name).includes(context.folder))) {
     changes.push(...await testChanges(backend, graph, each, cwd))
   }

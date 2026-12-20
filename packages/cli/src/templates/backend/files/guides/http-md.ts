@@ -1,4 +1,3 @@
-/** docs/newt/http.md: endpoints, a context's API, sign-in, guards and the data of one account. */
 export const HTTP_MD = `# HTTP: endpoints, sign-in, guards and accounts
 
 ## Endpoints

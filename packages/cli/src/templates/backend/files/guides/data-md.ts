@@ -37,7 +37,6 @@ const DIALECTS: Record<Exclude<DatabaseKind, 'memory'>, Dialect> = {
   },
 }
 
-/** Step 3 of adding a field, in the SQL of the backend's database: none on a database in memory. */
 function migrations(database: DatabaseKind): string {
   if (database === 'memory') {
     return '3. Nothing more: this backend keeps its data in memory, with no tables and no migrations. It is gone when it stops.\n'
@@ -62,7 +61,6 @@ ${NOT_NULL(database === 'mysql' ? 'INT' : 'INTEGER')}
 `
 }
 
-/** docs/newt/data.md: fields and contract, migrations, reads, saves and the ids of other modules. */
 export function dataMd({ database }: Stores): string {
   const parts = { migrations: migrations(database) }
   return `# Data: fields, contract, migrations, reads and references

@@ -20,40 +20,29 @@ import { defineCommand }    from '../command'
 
 const USAGE = 'newt add worker takes the module, its use case and --on the event of another module, as in newt add worker sales/order mark-paid --on customer/created for one of its context, or --on auth/user/created for one of a module another context publishes'
 
-/** Why a module never runs on its own events, and what it does instead. */
 const OWN = (module: string) => `${module}'s own events are for other modules, and ${module} never runs on them: what a save of ${module} should also do, `
   + 'it defers in that save as a flow, persist(entity, { defer: [this.flow(this.<flow>, input)] }), with a private @Flow() method whose steps call use cases'
 
-/** Where the event comes from: a module it is given. */
 type Emitter = {
-  /** What emits the event, as the worker reads it: `deps.customer`, `deps.auth.user`. */
   from: string
-  /** The kebab parts of its worker's file after `.on.`, before the event: `['customer']`, `['auth', 'user']`. */
   parts: string[]
-  /** Where a worker imports the event's type from: the emitter's index.ts. */
   index: string
-  /** The emitting module's name, as its queue tells it: `customer`. */
   name: string
-  /** Its folder, from `cwd`, and its own folder's name, to find the event's file. */
   folder: string
   module: string
-  /** How the module's test reaches it, to make it emit `created`; `null` when the test cannot. */
   creator: string | null
 }
 
-/** The fields a use case's input takes: `Note<UseCase>Input = z.object({ workspaceId: NoteFields.shape.workspaceId })`. */
 function inputFields(contract: string, name: string): string[] {
   const picked = new RegExp(`\\b${name}\\s*=\\s*z\\.object\\(\\{([^}]*)\\}`).exec(contract)?.[1] ?? ''
   return [...picked.matchAll(/(\w+)\s*:/g)].map(each => each[1]!)
 }
 
-/** That the module's <m>.deps.ts gives it `key`. */
 async function isGiven(found: FoundModule, key: string, cwd: string): Promise<boolean> {
   const deps = await Bun.file(join(cwd, found.file('.deps.ts'))).text().catch(() => '')
   return new RegExp(`^\\s*${key}\\s*:`, 'm').test(deps)
 }
 
-/** An event of another module of its context: `--on customer/created`. */
 async function siblingEmitter(found: FoundModule, moduleFolder: string, given: string, cwd: string): Promise<Emitter> {
   const { context, modules, module } = found
   if (!modules.includes(moduleFolder)) {
@@ -75,7 +64,6 @@ async function siblingEmitter(found: FoundModule, moduleFolder: string, given: s
   }
 }
 
-/** An event of a module another context publishes: `--on auth/user/created`. */
 async function publishedEmitter(found: FoundModule, contextFolder: string, moduleFolder: string, given: string, cwd: string): Promise<Emitter> {
   const other = contextNames(contextFolder)
   const emitter = moduleNames(moduleFolder)

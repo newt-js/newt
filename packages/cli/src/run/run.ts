@@ -21,17 +21,14 @@ const NEWT_OPTIONS: Options = { help: HELP_OPTION, version: { type: 'boolean', s
 
 const COMMAND_OPTIONS: Options = { 'dry-run': { type: 'boolean', description: 'Show what would change, writing nothing' }, 'json': JSON_OPTION, 'help': HELP_OPTION }
 
-/** Flags every command takes, which may come before its name too: newt --json add module … */
 const BEFORE_COMMAND = new Set(['--json', '--dry-run'])
 
-/** What --json prints, for agents. */
 const JSON_SHAPE = 'With --json, a command prints { dryRun, files: [{ path, status, note? }], warnings, nextSteps },\nor { error } with exit code 1; paths are from where it runs.'
 
 const MANIFEST = join(import.meta.dir, '../../package.json')
 
 const PLANNED = { created: 'will create', updated: 'will update', removed: 'will remove', skipped: 'will skip' }
 
-/** Asks in the terminal; an empty answer takes the suggested one, and the end of input (Ctrl-D) cancels the command. */
 export const terminalAsk: Ask = async (question, suggested) => {
   const answer = prompt(`${question} (${suggested})`)
   if (answer === null) throw new CommandError('Cancelled: newt wrote nothing')
@@ -53,7 +50,6 @@ function optionsHelp(options: Options): string[] {
   }))
 }
 
-/** With a family, such as add, the help of the commands that start with it. */
 async function newtHelp(commands: Command[], family?: string): Promise<string> {
   const sorted = commands.toSorted((a, b) => a.name.localeCompare(b.name))
   const listed = sorted.length === 0 ? [] : [
@@ -89,7 +85,6 @@ function humanReport(report: Report): string {
     .join('\n\n')
 }
 
-/** What `args` give for `options`, or why they cannot be read. */
 function parsedArgs(args: string[], options: Options) {
   try {
     return parseArgs({ args, allowPositionals: true, strict: true, options: Object.fromEntries(Object.entries(options).map(([name, { type, short }]) => [name, short ? { type, short } : { type }])) })
@@ -100,7 +95,6 @@ function parsedArgs(args: string[], options: Options) {
 
 const failure = (message: string, json: boolean): Output => ({ code: 1, text: json ? JSON.stringify({ error: message }, null, 2) : message, json })
 
-/** Runs a command with what follows its name, and makes its changes: its help with --help, what it would do with --dry-run, as JSON with --json. */
 export async function runCommand(command: Command, args: string[], { cwd, ask }: CommandContext): Promise<Output> {
   const json = args.includes('--json')
   const parsed = parsedArgs(args, { ...command.options, ...COMMAND_OPTIONS })
@@ -125,7 +119,6 @@ export async function runCommand(command: Command, args: string[], { cwd, ask }:
   }
 }
 
-/** Runs newt with its arguments: the command they name, the one of most words, or else newt's help or its version. */
 export async function run(args: string[], { commands, ...context }: CommandContext & { commands: Command[] }): Promise<Output> {
   const first = args.findIndex(arg => !BEFORE_COMMAND.has(arg))
   const leading = first === -1 ? args : args.slice(0, first)

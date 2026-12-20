@@ -1,4 +1,3 @@
-/** docs/newt/lint.md: what each of newt's lint rules wants. */
 export const LINT_MD = `# newt's lint
 
 \`bun run lint\` runs ESLint with \`@newt-js/lint\`. Every rule is an error, and each message says what to write instead:

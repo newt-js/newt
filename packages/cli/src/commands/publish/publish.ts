@@ -7,7 +7,6 @@ import { defineCommand }  from '../command'
 
 const USAGE = 'newt publish takes the context and the module it publishes, as in newt publish panel/workspace'
 
-/** The field of <ctx>.context.ts that holds a module: unpublished, and published. */
 export const moduleField = (module: string, type: string, published: boolean) => `  ${published ? 'public' : 'private'} readonly ${module}: ${type}_Module`
 
 export const PUBLISH = defineCommand({

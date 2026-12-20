@@ -1,6 +1,5 @@
 import { AGENTS_REST } from '../../backend/files/agents-md'
 
-/** newt's block of the root's AGENTS.md: where each backend's AGENTS.md is, and the root's commands. The rest is the project's own. */
 export const ROOT_AGENTS_BLOCK = `# newt
 
 A monorepo of backends built with newt (\`@newt-js/core\`), on Bun. Each backend is a workspace with an AGENTS.md

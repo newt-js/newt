@@ -34,7 +34,6 @@ function fieldFits(field: string, min: number, max: number): boolean {
   })
 }
 
-/** The cron given, when its five fields are ones a schedule takes: numbers, ranges, lists, steps or *. */
 function cronOf(given: string): string {
   const fields = given.trim().split(/\s+/)
   const bad = fields.length === FIELDS.length ? FIELDS.find((field, at) => !fieldFits(fields[at]!, field.min, field.max)) : undefined

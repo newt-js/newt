@@ -3,7 +3,6 @@ import type { PieceNames }  from '../../names/names'
 import { fittedCall }       from '../code/code'
 import { fitting }          from '../code/code'
 
-/** A value object of a module: a text its rules check, the error it throws for anything else, and its logic. */
 export function valueObjectTs(value: PieceNames): string {
   return `import { Text } from '@newt-js/core'
 import { z } from 'zod'
@@ -23,7 +22,6 @@ ${fitting(`    return new Invalid${value.type}(String(value))`, `    return new 
 `
 }
 
-/** The id of another module's entity, which a module keeps: a class of its own, whose value that module's use cases take. */
 export function foreignIdTs(value: PieceNames): string {
   return `import { Uuid } from '@newt-js/core'
 

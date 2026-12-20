@@ -2,7 +2,6 @@ import type { ModuleNames } from '../../names/names'
 import type { PieceNames }  from '../../names/names'
 import { fittedCall }       from '../code/code'
 
-/** The input of a use case, in the module's contract: its schema, with the fields it takes from the entity's, and its type under it. */
 export function useCaseInput({ type }: ModuleNames, useCase: PieceNames): string {
   const input = `${type}${useCase.type}Input`
   return `export const ${input} = z.object({
@@ -11,7 +10,6 @@ export function useCaseInput({ type }: ModuleNames, useCase: PieceNames): string
 export type ${input} = z.input<typeof ${input}>`
 }
 
-/** A use case that reads its entity by id, saves it and tells it: where the entity changes, by a method of its own. */
 export function useCaseMember({ type, module }: ModuleNames, useCase: PieceNames): string {
   return `  @UseCase()
   async ${useCase.camel}(input: ${type}${useCase.type}Input): Promise<${type}DTO> {

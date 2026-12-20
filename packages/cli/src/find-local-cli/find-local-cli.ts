@@ -7,7 +7,6 @@ export type LocalCli = { path: string | null, warning: string | null }
 
 const none = (warning: string | null = null): LocalCli => ({ path: null, warning })
 
-/** The project's own cli, when it is not this one (`self`); one that cannot run is passed over, with a warning. */
 export async function findLocalCli(cwd: string, self: string): Promise<LocalCli> {
   const own = await realpath(self)
   for (let folder = cwd; ; folder = dirname(folder)) {

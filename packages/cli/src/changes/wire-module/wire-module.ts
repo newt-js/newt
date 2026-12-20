@@ -15,10 +15,6 @@ export type WireModuleChange = { action: 'wire-module', path: string, className:
 
 type Body = ts.Block
 
-/**
- * Where a class as newt writes it takes what it holds: its initialize, the object the `new` it returns
- * is given, its fields, its constructor's parameter that types that object, and its `super`.
- */
 type Holder = {
   initialize: ts.MethodDeclaration & { body: Body }
   returned: ts.ReturnStatement
@@ -55,7 +51,6 @@ function holderIn(source: ts.SourceFile, className: string): Holder | undefined 
 const declares = (statement: ts.Statement, name: string) =>
   ts.isVariableStatement(statement) && statement.declarationList.declarations.some(each => isNamed(each.name, name))
 
-/** `this.<name> = …`, or any `this.<field> = …` without a name. */
 const assigns = (statement: ts.Statement, name?: string) =>
   ts.isExpressionStatement(statement) && ts.isBinaryExpression(statement.expression)
   && statement.expression.operatorToken.kind === ts.SyntaxKind.EqualsToken
@@ -67,10 +62,8 @@ const lineStartOf = (text: string, at: number) => text.lastIndexOf('\n', at - 1)
 const lineEndOf = (text: string, at: number) => text.indexOf('\n', at) + 1
 const indentOf = (text: string, node: ts.Node) => text.slice(lineStartOf(text, node.getStart()), node.getStart())
 
-/** A new line, as indented as the one at `after`, right after it. */
 const lineAfter = (text: string, after: ts.Node, line: string): TextEdit => ({ from: lineEndOf(text, after.getEnd()), text: `${indentOf(text, after)}${line}\n` })
 
-/** The shorthand `name` in the object the `new` is given: `{ a, name }`. */
 function givenEdit(text: string, given: ts.ObjectLiteralExpression, name: string): TextEdit {
   const last = given.properties.at(-1)
   const edit = last ? { from: last.getEnd(), text: `, ${name}` } : { from: given.getStart() + 1, text: ` ${name} ` }
@@ -78,12 +71,10 @@ function givenEdit(text: string, given: ts.ObjectLiteralExpression, name: string
   const line = text.slice(start, lineEndOf(text, given.getEnd()) - 1)
   const onOneLine = !text.slice(given.getStart(), given.getEnd()).includes('\n')
   if (!onOneLine || line.length + edit.text.length <= 80) return edit
-  // Too long for one line: a name on each.
   const names = [...given.properties.map(each => each.getText()), name]
   return { from: given.getStart(), to: given.getEnd(), text: block('{', names, '}', /^[ \t]*/.exec(line)![0], ',') }
 }
 
-/** `name: Type,` in the type literal of the constructor's parameter, on its own line. */
 function memberEdits(text: string, parameter: Holder['parameter'], member: string): TextEdit[] {
   const { type } = parameter
   const last = type.members.at(-1)
@@ -91,23 +82,16 @@ function memberEdits(text: string, parameter: Holder['parameter'], member: strin
     const indent = indentOf(text, parameter)
     return [{ from: type.getStart() + 1, text: `\n${indent}  ${member},\n${indent}` }]
   }
-  // The last one without its separator, as some formatters leave it, takes one before the new one comes.
   const separated = /[,;]$/.test(text.slice(last.getStart(), last.getEnd()))
   return [...separated ? [] : [{ from: last.getEnd(), text: ',' }], lineAfter(text, last, `${member},`)]
 }
 
-/** `private readonly name: Type` after the class's fields, or before its constructor when it has none. */
 function fieldEdit(text: string, fields: ts.PropertyDeclaration[], constructor: ts.ConstructorDeclaration, field: string): TextEdit {
   const last = fields.at(-1)
   if (last) return lineAfter(text, last, field)
   return { from: lineStartOf(text, constructor.getStart()), text: `${indentOf(text, constructor)}${field}\n\n` }
 }
 
-/**
- * Wires a module into its context's class: declares it in its initialize, before what it returns,
- * gives it by name to the `new` it returns, types it in its constructor's last parameter and holds
- * it in a `private readonly` field the constructor sets, unpublished: all of it, or nothing.
- */
 export async function wireModule({ path, className, name, type, declaration, imports }: WireModuleChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path)
   const source = ts.createSourceFile(path, text ?? '', ts.ScriptTarget.Latest, true)

@@ -22,7 +22,6 @@ import { moduleMigration }   from '../migrations'
 
 export type ModuleTemplateOptions = { backend: string, context: ContextNames, names: ModuleNames, database: DatabaseKind, migration: string }
 
-/** The line of <ctx>.context.ts that initializes a module. */
 function initializedLine({ module, type }: ModuleNames): string {
   return fitting(
     `    const ${module} = ${type}_Module.initialize(base)`,
@@ -31,10 +30,6 @@ function initializedLine({ module, type }: ModuleNames): string {
   )
 }
 
-/**
- * A module of a context: its files, its table's migration in its context's, its place, unpublished, in <ctx>.context.ts,
- * and its endpoints in <ctx>.api.ts, which the context mounts.
- */
 export function moduleTemplate({ backend, context, names, database, migration }: ModuleTemplateOptions): FileChange[] {
   const contextFolder = join(backend, CONTEXTS_FOLDER, context.folder)
   const folder = join(contextFolder, 'modules', names.folder)
@@ -68,7 +63,6 @@ export function moduleTemplate({ backend, context, names, database, migration }:
       declaration: initializedLine(names),
       imports: [`import { ${names.type}_Module } from './modules/${names.folder}/${names.folder}.module'`],
     },
-    // Its endpoints in its context's API, which the context mounts.
     {
       action: 'wire-api',
       path: join(contextFolder, `${context.folder}.api.ts`),

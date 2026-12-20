@@ -15,16 +15,13 @@ import { BACKEND_OPTION }     from '../command'
 import { CommandError }       from '../command'
 import { defineCommand }      from '../command'
 
-/** The longest database or bucket name Postgres, MySQL and S3 all take whole. */
 const MAX_NAME = 63
 
-/** Whether a context's migrations folder has a migration already. */
 async function migrated(folder: string): Promise<boolean> {
   const files = await readdir(folder).catch(() => [])
   return files.some(file => file.endsWith('.sql'))
 }
 
-/** Whether the backend has newt's auth, from @newt-js/auth, which takes the host of PUBLIC_URL; not a context of its own named auth. */
 async function besideAuth(backend: string): Promise<boolean> {
   const context = await Bun.file(join(backend, CONTEXTS_FOLDER, 'auth', 'auth.context.ts')).text().catch(() => '')
   return context.includes("from '@newt-js/auth'")

@@ -2,7 +2,6 @@ import type { Stores } from '../../../stores/stores'
 
 const TEST_DATABASE = "src/test-database.ts            the database of the modules' tests\n"
 
-/** docs/newt/README.md: how to work on a newt backend, and the guides beside it to read for each task. AGENTS.md sends agents here. */
 export function readmeMd({ database }: Stores): string {
   const parts = { testDatabaseLine: database === 'postgres' || database === 'mysql' ? TEST_DATABASE : '' }
   return `# newt

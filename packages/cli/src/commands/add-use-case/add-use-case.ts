@@ -44,7 +44,6 @@ export const ADD_USE_CASE = defineCommand({
     }
     return {
       changes: [
-        // The inputs go before the filter, in the order of the use cases.
         contract.includes(`export const ${module.type}Filter `)
           ? { action: 'insert-lines', path: file('.contract.ts'), anchor: `export const ${module.type}Filter`, position: 'before', lines: [...input.split('\n'), ''], imports: [] }
           : { action: 'append-block', path: file('.contract.ts'), block: input, imports: [] },
@@ -57,7 +56,6 @@ export const ADD_USE_CASE = defineCommand({
           imports: [`import { ${module.type}${useCase.type}Input } from './${module.folder}.contract'`],
         },
         { action: 'append-block', path: file('.module.test.ts'), block: useCaseTest(module, useCase), imports: [] },
-        // Who calls the use case writes its input: its index.ts offers its type.
         { action: 'ensure-lines', path: join(folder, 'index.ts'), lines: [indexTypeLine(`${module.type}${useCase.type}Input`, module.folder)] },
       ],
       nextSteps: [

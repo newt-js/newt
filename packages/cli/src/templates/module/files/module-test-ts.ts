@@ -3,7 +3,6 @@ import type { ModuleNames }  from '../../../names/names'
 import { fitting }           from '../../code/code'
 import type { DatabaseKind } from '../../stores/stores'
 
-/** On sqlite, the context's own migrations on a database in memory; on a server, src/test-database.ts's, real when TEST_DATABASE_URL is set. */
 function databaseOf(database: DatabaseKind): { imports: string, migrations: boolean, open: string, drop: boolean } {
   if (database === 'sqlite') {
     return {

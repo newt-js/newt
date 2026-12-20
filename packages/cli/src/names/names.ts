@@ -7,7 +7,6 @@ export const RESERVED_WORDS = new Set([
   'void', 'while', 'with', 'yield', 'arguments', 'eval', 'undefined', 'constructor',
 ])
 
-/** Names newt's module templates use for their own variables, members and imports. */
 export const TEMPLATE_VARIABLES = new Set([
   'module', 'base', 'router', 'events', 'deps', 'input', 'criteria', 'sort', 'page', 'found', 'orderBy', 'each', 'context',
   'database', 'created', 'response', 'posted', 'read', 'request', 'id', 'z', 'name', 'on',
@@ -25,12 +24,10 @@ const TAKEN = new Set(['node_modules'])
 
 const MAX_LENGTH = 214
 
-/** A name that is both a folder and a package name: lowercase letters, digits and - . _ ~, a letter or a digit at each end. */
 function isBackendName(text: string): boolean {
   return text.length <= MAX_LENGTH && BACKEND_NAME.test(text) && !TAKEN.has(text)
 }
 
-/** The name, when it can name both a folder and a package; else a CommandError that says one that would. */
 export function checkedName(name: string): string {
   if (isBackendName(name)) return name
   throw new CommandError(`'${name}' cannot name a folder and a package: use lowercase letters, digits and - . _ ~, as in '${packageNameOf(name)}'`)
@@ -38,7 +35,6 @@ export function checkedName(name: string): string {
 
 const FALLBACK = 'backend'
 
-/** A valid package name made from any text, a folder's name: `My Shop` is `my-shop`. */
 export function packageNameOf(text: string): string {
   const name = text.toLowerCase().replace(/[^a-z0-9._~-]+/g, '-').replace(/^[._~-]+|[._~-]+$/g, '').slice(0, MAX_LENGTH)
   if (isBackendName(name)) return name
@@ -54,7 +50,6 @@ const capital = (word: string) => word[0]!.toUpperCase() + word.slice(1)
 
 const camel = (words: string[]) => words.map((word, at) => at === 0 ? word : capital(word)).join('')
 
-/** A context's names from its folder's, `web-session`: `WebSession`, `webSession` and `WEB_SESSION`. */
 export function contextNames(name: string): ContextNames {
   if (!KEBAB.test(name)) {
     throw new CommandError(`'${name}' cannot name a context: lowercase words joined by -, as in shop or web-session`)
@@ -63,32 +58,19 @@ export function contextNames(name: string): ContextNames {
   return { folder: name, type: words.map(capital).join(''), camel: camel(words), env: words.join('_').toUpperCase() }
 }
 
-/**
- * Every name a module goes by: `module` (and `name`, for its use cases, events and
- * queues), `type` and `plural` in its code; `table`; `migration`, its table's in a
- * file's name; `path`, its endpoints'.
- */
 export type ModuleNames = { folder: string, module: string, name: string, type: string, table: string, migration: string, words: string, plural: string, path: string }
 
 const MAX_TABLE = 63
 
-/** The longest a module's name may be in its code: newt keeps its lines to 160. */
 const MAX_TYPE = 50
 
-/** What a context already is, its name, its base and how it starts and stops: its modules are fields of it too. */
 const CONTEXT_MEMBERS = new Set(['name', 'base', 'start', 'stopWorker', 'close', 'stop'])
 
-/** The plurals the rules below get wrong; any other is given with --plural. */
 const IRREGULAR: Record<string, string> = { child: 'children', person: 'people', man: 'men', woman: 'women', mouse: 'mice', goose: 'geese', foot: 'feet', tooth: 'teeth', quiz: 'quizzes', news: 'news', series: 'series', species: 'species' }
 
 const pluralOf = (word: string) => IRREGULAR[word] ?? (/sis$/.test(word) ? `${word.slice(0, -2)}es`
   : /(s|x|z|ch|sh)$/.test(word) ? `${word}es` : /[^aeiou]y$/.test(word) ? `${word.slice(0, -1)}ies` : `${word}s`)
 
-/**
- * Every name a module goes by, from its folder's, `price-change`: `priceChange`,
- * `PriceChange`, `price_change`, `priceChanges`, `price-changes`. `plural`, in the
- * folder's form, is given when English's rules miss it.
- */
 export function moduleNames(folder: string, given?: string): ModuleNames {
   if (!KEBAB.test(folder)) {
     throw new CommandError(`'${folder}' cannot name a module: lowercase words joined by -, as in order or oauth-signing-key`)
@@ -135,7 +117,6 @@ const EXAMPLES: Record<string, string> = {
   'a feature': 'clients or price-changes',
 }
 
-/** The names of a piece of a module (an event, an error, a value object, a service) from its file's, `price-changed`. */
 export function pieceNames(name: string, kind: string): PieceNames {
   if (!KEBAB.test(name)) {
     throw new CommandError(`'${name}' cannot name ${kind}: lowercase words joined by -, as in ${EXAMPLES[kind] ?? 'price-changed'}`)
@@ -144,10 +125,8 @@ export function pieceNames(name: string, kind: string): PieceNames {
   return { folder: name, camel: camel(words), type: words.map(capital).join(''), words: words.join(' ') }
 }
 
-/** What every module has, from Module or from newt's template. */
 const MODULE_MEMBERS = ['name', 'useCaseRunner', 'on', 'deps', 'events']
 
-/** The names of a use case, from its file's, `mark-paid`; never one a module or JavaScript keeps. */
 export function useCaseNames(name: string): PieceNames {
   const useCase = pieceNames(name, 'a use case')
   if (MODULE_MEMBERS.includes(useCase.camel) || RESERVED_WORDS.has(useCase.camel)) {

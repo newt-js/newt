@@ -20,12 +20,10 @@ function namesIn(source: ts.SourceFile): Name[] {
   })
 }
 
-/** A path as it names a module, whatever its extension or index file: './x.ts' and './x/index' are './x' and './x'. */
 const moduleOf = (from: string) => from.replace(/\.(ts|tsx|js)$/, '').replace(/\/index$/, '')
 
 const sourceOf = (text: string) => ts.createSourceFile('file.ts', text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
 
-/** `text` with the type of an import a value now needs taken off: `import { type X }` or `import type { X, Y }` → `import { X, type Y }`. */
 function asValue(text: string, source: ts.SourceFile, present: Name): string {
   if (present.node?.isTypeOnly) {
     const start = present.node.getStart(source)
@@ -38,7 +36,6 @@ function asValue(text: string, source: ts.SourceFile, present: Name): string {
   return spliced(text, clause.getStart(source), clause.getEnd(), `{ ${elements.join(', ')} }`)
 }
 
-/** `text` with the import lines it lacks, after its last import: a line whose names it imports already is left out; a name it imports from elsewhere is refused. */
 export function addedImports(text: string, imports: string[]): string {
   let edited = text
   const missing: string[] = []
@@ -67,7 +64,6 @@ export function addedImports(text: string, imports: string[]): string {
   return spliced(edited, shebang, shebang, `${block}\n\n`)
 }
 
-/** Where to add a line after a node that ends at `at`: past a comma and a comment that follow it on its line. */
 export function endOfLine(text: string, at: number): { at: number, comma: boolean } {
   const rest = /^([ \t]*,)?([ \t]*(\/\/[^\n]*|\/\*[^\n]*?\*\/))?[ \t]*(?=\n|$)/.exec(text.slice(at))
   if (!rest) {

@@ -8,7 +8,6 @@ const CLOSING = new Set([Kind.CloseParenToken, Kind.CloseBracketToken, Kind.Clos
 
 const ENDS_EXPRESSION = new Set([Kind.Identifier, Kind.NumericLiteral, Kind.StringLiteral, Kind.CloseParenToken, Kind.CloseBracketToken, Kind.CloseBraceToken, Kind.ThisKeyword])
 
-/** Code as tokens that compare whatever its format: strings by their value, no `;`, no comma before a closing bracket or at the end, no parens around an arrow's one parameter. */
 export function codeTokens(code: string): CodeToken[] {
   const scanner = ts.createScanner(ts.ScriptTarget.Latest, true, ts.LanguageVariant.Standard, code)
   const tokens: (CodeToken & { kind: ts.SyntaxKind })[] = []
@@ -33,7 +32,6 @@ export function codeTokens(code: string): CodeToken[] {
     .map(({ text, start, end }) => ({ text, start, end }))
 }
 
-/** Where `searched` is in `tokens`, by their text; -1 when it is not. */
 export function indexOfTokens(tokens: CodeToken[], searched: CodeToken[], from = 0): number {
   if (searched.length === 0) return -1
   for (let at = from; at + searched.length <= tokens.length; at++) {

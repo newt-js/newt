@@ -55,7 +55,6 @@ export const ADD_ERROR = defineCommand({
     return {
       changes: [
         { action: 'create', path: join(folder, 'errors', `${error.folder}.ts`), content: errorTs(module, error, kind) },
-        // Who calls the module tells it apart with instanceof: its index.ts offers it.
         { action: 'ensure-lines', path: join(folder, 'index.ts'), lines: [indexErrorLine(error.type, error.folder)] },
       ],
       nextSteps: [`throw it where it happens: throw new ${error.type}()`],

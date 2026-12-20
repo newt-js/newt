@@ -1,6 +1,5 @@
 import type { ClusterTemplate } from '../../stores/stores'
 
-/** src/index.ts: the backend, as its tests start it, and its start when run as `bun src/index.ts`. */
 export function srcIndexTs(cluster: ClusterTemplate): string {
   const options = cluster.expression === undefined ? '' : '{ cluster }'
   const clustered = cluster.expression === undefined ? '' : `  const cluster = ${cluster.expression}\n`
@@ -8,7 +7,6 @@ export function srcIndexTs(cluster: ClusterTemplate): string {
 ${cluster.importLines.map(line => `${line}\n`).join('')}import { runContexts, type RunningContexts } from '@newt-js/core/http'
 import { openContexts } from './contexts/contexts'
 
-/** bun run dev: errors show in full. */
 const DEVELOPMENT = Bun.env.NODE_ENV === 'development'
 
 export async function startBackend(

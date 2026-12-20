@@ -14,21 +14,18 @@ export type CreateChange = { action: 'create', path: string, content: string, ke
 
 export type EnsureLinesChange = { action: 'ensure-lines', path: string, lines: string[] }
 
-/** A block of its own at the top of a file, between `<!-- name:start -->` and `<!-- name:end -->`; `rest` follows it in a new file. */
 export type EnsureBlockChange = { action: 'ensure-block', path: string, name: string, block: string, rest: string }
 
 export type RemoveUnchangedChange = { action: 'remove-unchanged', path: string, content: string, why: string }
 
 export type CompleteEnvChange = { action: 'complete-env', path: string, variables: Record<string, string> }
 
-/** Lines put before or after an anchor; `end`, at the end of the block the anchor opens with its last `{`. */
 export type InsertLinesChange = { action: 'insert-lines', path: string, anchor: string, position: 'before' | 'after' | 'end', lines: string[], imports: string[] }
 
 export type ReplaceLineChange = { action: 'replace-line', path: string, line: string, with: string, imports: string[] }
 
 export type AppendBlockChange = { action: 'append-block', path: string, block: string, imports: string[] }
 
-/** Creates a file that is not there; one that is there is kept, with a warning when it lacks what newt needs of it. */
 export async function createFile({ path, content, kept }: CreateChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path)
   if (text !== null) {
@@ -39,7 +36,6 @@ export async function createFile({ path, content, kept }: CreateChange, files: V
   return CREATED
 }
 
-/** Removes a file only while it is just as it was made; a file someone changed stays, with a warning. */
 export async function removeUnchanged({ path, content, why }: RemoveUnchangedChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path)
   if (text === null) return { status: 'skipped', note: 'not there', warnings: [] }
@@ -48,7 +44,6 @@ export async function removeUnchanged({ path, content, why }: RemoveUnchangedCha
   return { status: 'removed', note: why, warnings: [] }
 }
 
-/** Adds at the end of a file the lines `missing` finds it lacks, after a line break when it ends without one; creates it when it is not there. */
 async function addLines(path: string, files: VirtualFiles, missing: (text: string) => string[]): Promise<ChangeOutcome> {
   const text = await files.read(path)
   const lines = missing(text ?? '')
@@ -58,7 +53,6 @@ async function addLines(path: string, files: VirtualFiles, missing: (text: strin
   return text === null ? CREATED : UPDATED
 }
 
-/** Adds at the end of a file the lines it lacks, whatever their spaces; creates it when it is not there. */
 export function ensureLines({ path, lines }: EnsureLinesChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const same = (line: string) => line.trim().replace(/\s+/g, ' ')
   return addLines(path, files, text => {
@@ -67,7 +61,6 @@ export function ensureLines({ path, lines }: EnsureLinesChange, files: VirtualFi
   })
 }
 
-/** Adds to an env file the variables it does not define, never changing a value it has; creates it when it is not there. */
 export function completeEnv({ path, variables }: CompleteEnvChange, files: VirtualFiles): Promise<ChangeOutcome> {
   return addLines(path, files, text => {
     const defined = envValues(text)
@@ -78,11 +71,6 @@ export function completeEnv({ path, variables }: CompleteEnvChange, files: Virtu
 const START = (name: string) => `<!-- ${name}:start -->`
 const END = (name: string) => `<!-- ${name}:end -->`
 
-/**
- * Keeps a block of its own at the top of a file, between `<!-- name:start -->` and `<!-- name:end -->`: writes it
- * with `rest` after it when the file is not there, puts it first when the file lacks it, and replaces it when it
- * changed. What the file has outside the block is never touched.
- */
 export async function ensureBlock({ path, name, block, rest }: EnsureBlockChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const wrapped = `${START(name)}\n${block.replace(/\n*$/, '')}\n${END(name)}`
   const text = await files.read(path)
@@ -102,7 +90,6 @@ export async function ensureBlock({ path, name, block, rest }: EnsureBlockChange
   return UPDATED
 }
 
-/** Appends a block to a file, after a blank line, with its imports, unless the file has its first line already, whatever its format. */
 export async function appendBlock({ path, block, imports }: AppendBlockChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path)
   if (text === null) {
@@ -114,7 +101,6 @@ export async function appendBlock({ path, block, imports }: AppendBlockChange, f
   return UPDATED
 }
 
-/** Inserts a block of lines just before or after the line of a piece of code, with their imports; code is compared whatever its format. Where that piece is not, it changes nothing and says what to add. */
 export async function insertLines({ path, anchor, position, lines, imports }: InsertLinesChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const text = await files.read(path) ?? ''
   const tokens = codeTokens(text)
@@ -140,7 +126,6 @@ export async function insertLines({ path, anchor, position, lines, imports }: In
   return UPDATED
 }
 
-/** The `}` that closes the `{` at `open`, by the tokens between them; -1 when there is none, or `open` is no `{`. */
 function closingOf(tokens: { text: string }[], open: number): number {
   if (tokens[open]?.text !== '{') return -1
   let depth = 0
@@ -151,7 +136,6 @@ function closingOf(tokens: { text: string }[], open: number): number {
   return -1
 }
 
-/** Replaces a piece of code of a file, compared whatever its format, adding its imports; where that piece is not, it changes nothing and says what to write. */
 export async function replaceLine(change: ReplaceLineChange, files: VirtualFiles): Promise<ChangeOutcome> {
   const { path, line, imports } = change
   const text = await files.read(path) ?? ''

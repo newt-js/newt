@@ -1,4 +1,3 @@
-/** docs/newt/modules-together.md: deps, events, workers, flows, tasks and email. */
 export const MODULES_TOGETHER_MD = `# Modules working together
 
 | A module… | Writes it as |

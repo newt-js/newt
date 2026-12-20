@@ -10,7 +10,6 @@ import { templateVersions } from '../../templates/template-versions/template-ver
 import { BACKEND_OPTION }   from '../command'
 import { defineCommand }    from '../command'
 
-/** The contexts that still answer where siteOf says, at any host but those another context takes. */
 async function contextsAtNoHost(backend: string): Promise<string[]> {
   const names = (await backendContexts(backend)).map(each => each.name).filter(name => name !== AUTH.folder)
   const contexts = await Promise.all(names.map(name => Bun.file(join(backend, CONTEXTS_FOLDER, name, `${name}.context.ts`)).text().catch(() => '')))

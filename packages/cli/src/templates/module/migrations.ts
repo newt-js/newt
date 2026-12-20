@@ -13,7 +13,6 @@ function migration(table: string, id: string, text: string, after = ''): Migrati
   }
 }
 
-/** The table of a module's entity, in the SQL of its context's database; none for a database in memory. */
 export function moduleMigration({ table }: ModuleNames, database: DatabaseKind): Migration | null {
   switch (database) {
     case 'sqlite': return migration(`"${table}"`, 'TEXT', 'TEXT')
