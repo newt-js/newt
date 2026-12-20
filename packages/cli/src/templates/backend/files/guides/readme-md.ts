@@ -8,7 +8,7 @@ export function readmeMd({ database }: Stores): string {
   return `# newt
 
 A backend built with newt (\`@newt-js/core\`), on Bun. newt splits it into contexts, each with its own database,
-and each context into modules: one kind of thing (a note, a workspace) with its entity, use cases, routes and table.
+and each context into modules: one kind of thing (a note, a workspace) with its entity, use cases, endpoints and table.
 Its lint, its types and its tests are the rails: when all three pass, the code is as newt wants it.
 
 ## How to work
@@ -27,9 +27,9 @@ Its lint, its types and its tests are the rails: when all three pass, the code i
 |---|---|
 | A context | \`bunx newt add context <context>\` |
 | newt's auth, where people sign in, beside the contexts | \`bunx newt add auth\` |
-| A module: entity, use cases, routes, table, test | \`bunx newt add module <context>/<module>\` |
+| A module: entity, use cases, endpoints, table, test | \`bunx newt add module <context>/<module>\` |
 | A use case, its input and its test | \`bunx newt add use-case <context>/<module> <use-case>\` |
-| A route that calls a use case | \`bunx newt add route <context>/<module> <use-case>\` (\`--method\`, \`--path\`) |
+| An endpoint that calls a use case | \`bunx newt add route <context>/<module> <use-case>\` (\`--method\`, \`--path\`) |
 | An event | \`bunx newt add event <context>/<module> <event>\` |
 | An error | \`bunx newt add error <context>/<module> <error> --kind <validation, unauthorized, forbidden, not-found, conflict>\` |
 | A value object, its error and its test | \`bunx newt add value-object <context>/<module> <value-object>\` |
@@ -50,6 +50,7 @@ src/auth.ts                     authenticate: who calls, for every context's rou
 src/contexts/contexts.ts        the contexts the backend opens
 ${parts.testDatabaseLine}src/contexts/<context>/
   <context>.context.ts          where it answers, opens its database and files, builds its modules in initialize
+  <context>.api.ts              its API: its modules' endpoints, which it mounts, and the type its apps call
   migrations/                   its SQL, <number>_<name>_up.sql and _down.sql
   scopes/                       the scopes of its accounts, as workspace-scope.ts
   modules/<module>/
@@ -58,7 +59,7 @@ ${parts.testDatabaseLine}src/contexts/<context>/
     <module>.fields.ts          what its entity is: its fields and their rules
     <module>.contract.ts        what crosses it: its DTO, the input of each use case, its filter
     <module>.repository.ts      how its entity is read and saved
-    <module>.routes.ts          its HTTP routes
+    <module>.api.ts             its endpoints, and the groups other modules write theirs on
     <module>.deps.ts            the modules it uses
     index.ts                    what other modules may import of it
     events/ errors/ attributes/ services/
@@ -95,7 +96,7 @@ a thing goes before writing it:
   its \`index.ts\` (\`'../workspace'\`), as types and errors.
 - An entity method that calls \`this.change(…)\` also tracks its \`<Entity>_Updated\` event (\`newt add event <ctx>/<m> updated\`).
 - A use case returns entities, never the ids it keeps of other modules: \`workspace\`, not \`workspaceId\`.
-- Every route is private until it says \`{ public: true }\`. \`src/auth.ts\` signs no one in until it is written; with
+- Every endpoint is private until it says \`public: true\`. \`src/auth.ts\` signs no one in until it is written; with
   newt's auth, each context signs its people in through it instead ([contexts.md](contexts.md#auth)).
 - A table changes only through a new migration; one that already ran is never edited.
 
@@ -108,8 +109,8 @@ Read the one for what you are about to do. Each is short.
 | [modules.md](modules.md) | changing an entity, a use case, an error or a value object |
 | [data.md](data.md) | adding a field, a migration, a filter, a read, or an id of another module |
 | [modules-together.md](modules-together.md) | making modules work together: deps, events, workers, flows, tasks |
-| [http.md](http.md) | adding routes, sign-in, guards, or data that belongs to one account (workspaces, teams) |
-| [front.md](front.md) | a context's screens: the app built apart that its context serves |
+| [http.md](http.md) | adding endpoints, a context's API, sign-in, guards, or data that belongs to one account (workspaces, teams) |
+| [front.md](front.md) | a context's screens: the app built apart that its context serves, and how it calls its API |
 | [testing.md](testing.md) | writing or fixing a test |
 | [contexts.md](contexts.md) | adding a context, newt's auth or signing in through it, using one context from another, files, email, \`.env\` |
 | [lint.md](lint.md) | a lint error whose fix is not obvious |

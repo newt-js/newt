@@ -114,7 +114,7 @@ type Page<T> = { items: T[], nextCursor?: string, total?: number }
 
 Sus opciones son `newestFirst` (`true` lee por id, descendente) y `everyScope`.
 
-Por HTTP, `pageRequestFrom(request)` lee `?size=` y `?cursor=` de la URL (ver [HTTP y rutas](/es/concepts/http/)).
+Por HTTP, la `query: PageQuery` de un endpoint de lista parsea `?size=` y `?cursor=` en esa petición de página (ver [HTTP y endpoints](/es/concepts/http/)).
 
 Utilidades para páginas:
 

@@ -28,7 +28,7 @@ export function contextsMd(stores: Stores): string {
 
 ## Contexts
 
-A context is a part of the app with its own database, migrations, routes and folder: \`src/contexts/<context>/\`.
+A context is a part of the app with its own database, migrations, API and folder: \`src/contexts/<context>/\`.
 \`bunx newt add context billing\` writes it and opens it in \`src/contexts/contexts.ts\`. Start with one; add another
 when a part has its own data and could live without the rest. A context never reads another's tables.
 
@@ -66,14 +66,14 @@ gives \`start\`, \`finish\`, \`verifyLogout\` and \`signOutUrl\`. The context ke
 
 | Module | What it keeps |
 |---|---|
-| \`user\` | who signed in, by auth's \`sub\` as its id, with a copy of the email and name; made by \`signIn\`, never by a route |
+| \`user\` | who signed in, by auth's \`sub\` as its id, with a copy of the email and name; made by \`signIn\`, never by an endpoint |
 | \`user-session\` | its sessions, by a cookie whose token it keeps hashed, with the id_token to sign out of auth |
 
 - The client is the session module's, in \`clients/auth/auth-client.ts\` (\`type AuthClient = OidcClient\`), with an
   adapter that reads \`<CONTEXT>_AUTH_ISSUER\`, \`_CLIENT_ID\` and \`_CLIENT_SECRET\` on first use, and one in memory for
   its tests. The module takes its own, \`options.auth ?? oidcAuthClient()\`; its test hands it the one in memory,
   building the modules it uses: \`UserSession_Module.initialize(base, { user }, { auth })\`.
-- Its routes: \`GET /user-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
+- Its endpoints, in \`user-session.api.ts\`: \`GET /user-sessions/start\` (public: to auth, with the sign-in sealed in a cookie),
   \`GET /user-sessions/callback\` (public: \`userSession.finish\`, then \`user.signIn\`, then \`userSession.open\`,
   each saving only its module, and then the cookie), \`GET\` and \`DELETE /user-sessions/current\`, and
   \`POST /user-sessions/backchannel-logout\` (public, \`crossOrigin\`: auth posts who signs out).

@@ -1,18 +1,18 @@
 ---
 title: Testing
-description: Ejecuta los tests que genera newt y escribe los tuyos para casos de uso, rutas, jobs y tareas programadas.
+description: Ejecuta los tests que genera newt y escribe los tuyos para casos de uso, endpoints, jobs y tareas programadas.
 sidebar:
   order: 2
 ---
 
-Los tests de newt son ficheros normales de `bun test` que ejecutan tus módulos reales sobre una base de datos en memoria. Sirven para comprobar un caso de uso, sus rutas, sus jobs y sus tareas programadas en milisegundos, sin servidor ni base de datos en marcha.
+Los tests de newt son ficheros normales de `bun test` que ejecutan tus módulos reales sobre una base de datos en memoria. Sirven para comprobar un caso de uso, sus endpoints, sus jobs y sus tareas programadas en milisegundos, sin servidor ni base de datos en marcha.
 
 ## Qué genera newt
 
 | Fichero | Qué prueba |
 |---|---|
 | `src/index.test.ts` | El backend entero arranca y responde a su ruta de salud |
-| `<module>.module.test.ts` | Un módulo: sus casos de uso y sus rutas |
+| `<module>.module.test.ts` | Un módulo: sus casos de uso y sus endpoints |
 | `<value-object>.test.ts` | Las reglas de un value object |
 | `src/test-database.ts` | No es un test: la base de datos que abren los tests de módulo, solo en Postgres o MySQL |
 
@@ -115,7 +115,7 @@ Paso a paso:
 
 1. `SqliteDatabase.open({ path: ':memory:', migrations })` abre una base de datos SQLite nueva y vacía para cada test y ejecuta en ella las migraciones del contexto. Así también se prueba tu SQL.
 2. `testContext(...)` construye el contexto alrededor de esa base de datos, con un [reloj de test](#mover-el-reloj), un worker que solo ejecuta jobs cuando se lo pides y su router en `/tasks/api`.
-3. `Tasks_Context.initialize(context.base)` construye los módulos del contexto y registra sus rutas, igual que el backend real. `composed['task']` llega al módulo que el contexto guarda en un campo privado.
+3. `Tasks_Context.initialize(context.base)` construye los módulos del contexto y monta su API, igual que el backend real. `composed['task']` llega al módulo que el contexto guarda en un campo privado. Un test que construye un módulo por su cuenta, sin su contexto, monta sus endpoints en el router: `router.mount([...project.api.endpoints, ...tasks.api.endpoints])`, con los de los módulos que usa.
 4. `context.close()` cierra la base de datos después de cada test.
 
 :::note
@@ -156,9 +156,9 @@ Paso a paso:
 
 `logs.lines` guarda todas las líneas; `logs.said('warn')` devuelve los mensajes de un nivel (`debug`, `info`, `warn`, `error`).
 
-## Probar una ruta
+## Probar un endpoint
 
-`router.answer(request)` pasa una petición por el router sin servidor. Devuelve la respuesta, o `null` si ninguna ruta atiende esa ruta de URL.
+`router.answer(request)` pasa una petición por el router sin servidor. Devuelve la respuesta, o `null` si ningún endpoint atiende ese camino.
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 function call(method: string, path: string, body?: unknown) {
@@ -169,7 +169,7 @@ function call(method: string, path: string, body?: unknown) {
   return router.answer(new Request(url, init))
 }
 
-test('creates one by its route and reads it by another', async () => {
+test('creates one by its endpoint and reads it by another', async () => {
   const posted = await call('POST', '/tasks', { name: 'Second' })
   expect(posted?.status).toBe(201)
   const { id } = await posted!.json() as { id: string }
@@ -181,7 +181,7 @@ test('creates one by its route and reads it by another', async () => {
 
 El test generado las envía con `call`, con la ruta bajo el prefijo del contexto. El host (`backend.test`) puede ser cualquiera; solo cuenta la ruta.
 
-Para comprobar que una ruta llama al caso de uso correcto, espíalo:
+Para comprobar que un endpoint llama al caso de uso correcto, espíalo:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 import { spyOn } from 'bun:test'
@@ -204,7 +204,7 @@ El router del test identifica a todo el mundo como `tester` mientras `signedIn` 
 router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
 ```
 
-Para probar una petición de alguien sin sesión, pon `signedIn = false` antes de la petición. Entonces toda ruta privada responde 401:
+Para probar una petición de alguien sin sesión, pon `signedIn = false` antes de la petición. Entonces todo endpoint privado responde 401:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 test.each([

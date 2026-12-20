@@ -12,7 +12,7 @@ place: the table says where it goes.
 
 | Rule | What it wants |
 |---|---|
-| \`module-files\` | A module has only its own files: \`<m>.module.ts\`, \`<m>.ts\`, \`<m>.fields.ts\`, \`<m>.contract.ts\`, \`<m>.repository.ts\`, \`<m>.routes.ts\`, \`<m>.deps.ts\`, \`index.ts\`, tests, and \`events/\`, \`errors/\`, \`attributes/\`, \`services/\`, \`workers/\`, \`tasks/\`. Event files start with the module's name; a worker's is \`<m>.<use-case>.on.[<context>.]<module>.<event>.ts\`, a task's \`<m>.<use-case>.ts\`, and the class each exports is named after its file. |
+| \`module-files\` | A module has only its own files: \`<m>.module.ts\`, \`<m>.ts\`, \`<m>.fields.ts\`, \`<m>.contract.ts\`, \`<m>.repository.ts\`, \`<m>.api.ts\` (or a \`<m>.routes.ts\` of routes registered by hand), \`<m>.deps.ts\`, \`index.ts\`, tests, and \`events/\`, \`errors/\`, \`attributes/\`, \`services/\`, \`workers/\`, \`tasks/\`. Event files start with the module's name; a worker's is \`<m>.<use-case>.on.[<context>.]<module>.<event>.ts\`, a task's \`<m>.<use-case>.ts\`, and the class each exports is named after its file. |
 | \`module-place\` | A module lives in \`<context>/modules/<module>/\`, with its \`<module>.module.ts\`. |
 | \`module-names\` | A module is named after its folder, in camelCase: \`super('workspaceMember', …)\`; its schedules and rate limits are \`workspaceMember.<name>\`. |
 | \`module-entity\` | One entity per module, in \`<m>.ts\`. A second one is a module of its own (\`newt add module\`), kept by its id. |
@@ -37,17 +37,17 @@ place: the table says where it goes.
 | \`flow-steps\` | In a \`@Flow()\`, \`this.repository\`, \`this.deps\` and \`this.base\` only inside a step; each step named once with a string; no step inside another. |
 | \`worker-one-write\` | A use case a worker runs writes once, and last: send emails before it, save a list with one \`persist([…])\`. A second write is a second worker. |
 
-## Entity, repository, routes and workers
+## Entity, repository, endpoints and workers
 
 | Rule | What it wants |
 |---|---|
 | \`entity-method-params\` | An entity's methods take the object they need written in place, never a type of the contract (a DTO or an input) nor a \`…Props\` type; with two fields or more, one per line. |
 | \`entity-updated\` | A method that calls \`this.change(…)\` also tracks \`<Entity>_Updated\`: \`newt add event <ctx>/<m> updated\`, then \`this.trackEvent(new Note_Updated(this.data))\`. |
 | \`repository-public-methods\` | A repository has no public methods: what a module decides is in its use cases and entity. |
-| \`route-context\` | A route never starts with its context's name, unless it is its module's plural: the router puts \`/<context>/api\` before it. |
-| \`route-parent\` | A route under another module's thing hangs from that module's group: \`deps.workspace.routes.one.get('/notes', …)\`, never \`/workspaces/:workspaceId/notes\`. |
-| \`route-body-unchecked\` | A route hands \`await bodyOf(request)\` to the use case as it came, never cast to a type. |
-| \`route-public-rate-limit\` | A public route that writes takes \`rateLimit: { limit: rateLimits.define(…), by: 'ip' }\`. |
+| \`route-context\` | An endpoint never starts with its context's name, unless it is its module's plural: the router puts \`/<context>/api\` before it. |
+| \`route-parent\` | An endpoint under another module's thing is written on that module's group: \`deps.workspace.api.item.get('/notes', …)\` (or \`api.collection\`), never \`/workspaces/:workspaceId/notes\`. |
+| \`route-body-unchecked\` | An endpoint takes its JSON body by its \`body\` schema, and its handler gets it parsed: never \`request.json()\` or \`bodyOf(request)\` by hand. |
+| \`route-public-rate-limit\` | A public endpoint that writes, public by itself or by its group, takes \`rateLimit: { limit: rateLimits.define(…), by: 'ip' }\`. |
 | \`reaction-own-events\` | A module never runs a worker on its own events: what its save should also do is a flow it defers. |
 | \`reaction-queue\` | Run a use case on an event with a worker (\`newt add worker\`), never a \`subscribe\` handler. |
 

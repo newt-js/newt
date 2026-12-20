@@ -39,7 +39,7 @@ flowchart TD
 - **Module**: one kind of thing inside a context, such as a task or a project.
 - **Use case**: one thing your app does, such as "create a task" or "complete a task". It is a method of its module.
 
-Everything else hangs from a module. An **entity** holds the rules of one task. A **repository** saves and loads tasks. A **route** turns an HTTP request into a call to a use case, and never touches the database.
+Everything else hangs from a module. An **entity** holds the rules of one task. A **repository** saves and loads tasks. An **endpoint** turns an HTTP request into a call to a use case, and never touches the database.
 
 See [contexts and modules](/concepts/contexts-and-modules/) and [use cases](/concepts/use-cases/).
 
@@ -84,7 +84,7 @@ Start with one context. Add a second one when a part of your app has its own dat
 ## What comes in the box
 
 - **`@newt-js/core`**: the framework. Modules, entities, use cases, events, jobs, schedules, files, HTTP, and adapters for SQLite, Postgres and MySQL.
-- **`@newt-js/cli`**: the `newt` command. It creates a project and adds contexts, modules, use cases, routes, events and the rest, each in its place.
+- **`@newt-js/cli`**: the `newt` command. It creates a project and adds contexts, modules, use cases, endpoints, events and the rest, each in its place.
 - **`@newt-js/lint`**: the ESLint rules that hold the shape. It runs with `bun run lint`, and in your editor through its ESLint extension.
 
 ## Next steps

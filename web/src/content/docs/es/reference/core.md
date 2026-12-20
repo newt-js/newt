@@ -734,7 +734,7 @@ Lo que comparten todos los módulos de un contexto.
 
 Miembros: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `site`, `apps`, `files`, `router`, `close()`.
 
-`router` es su `HttpRouter`: la base lo hace en el camino de API y el host de su sitio, con sus opciones `routes`, su base de datos (que guarda las respuestas de las rutas idempotentes) y su reloj. Sus módulos registran en él sus rutas, y su contexto le da sus guards.
+`router` es su `HttpRouter`: la base lo hace en el camino de API y el host de su sitio, con sus opciones `routes`, su base de datos (que guarda las respuestas de las rutas idempotentes) y su reloj. Su contexto monta en él su API (`router.mount`) y le da sus guards.
 
 #### `ContextBase.open`
 

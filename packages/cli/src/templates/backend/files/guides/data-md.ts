@@ -105,7 +105,7 @@ export type NoteSort = z.input<typeof NoteFilter.sortSchema>
   \`z.input\`; the DTO is \`DTO<…>\`, the entity's JSON: each value object as its value (\`NoteId.schema()\` is a
   \`NoteId\` in the entity, a string in its DTO and row). What a use case gives that is not the DTO is
   \`<Module><UseCase>Output\`.
-- The entity and its events import the fields; the module, its routes and its \`index.ts\`, the contract.
+- The entity and its events import the fields; the module, its api and its \`index.ts\`, the contract.
 - Both import only \`zod\`, \`@newt-js/core\`, its own \`attributes/\`, and DTO types of other modules from their
   folder (\`import type { WorkspaceDTO } from '../workspace'\`); the contract also its own fields.
 
@@ -253,7 +253,7 @@ const workspaces = await this.deps.workspace.find({ id: workspaceId.value })
 const note = Note.create({ name, workspace: referenced(workspaces, workspaceId, 'workspace') })
 \`\`\`
 
-An id from elsewhere (a scope, a route's param) is checked first, with this module's own value object:
+An id from elsewhere (a scope, an endpoint's param) is checked first, with this module's own value object:
 \`new WorkspaceId(currentWorkspaceId())\`.
 
 Load all the references of a list in one call (\`{ field: 'id', op: 'in', value: ids }\`), never one call per item.

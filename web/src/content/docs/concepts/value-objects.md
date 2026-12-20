@@ -143,12 +143,12 @@ export class TaskId extends Uuid {
 - `TaskId.generate()` returns a new UUID v7, a `TaskId`.
 - `new TaskId(text)` refuses anything that is not a UUID v7, with `InvalidUuid` (code `invalid_uuid`).
 
-Routes give the use case the path's text as it came; its schema checks it:
+Endpoints give the use case the path's text as it came; its schema checks it:
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-router.post('/tasks/:id/complete-task', async request => {
-  return Response.json(await tasks.completeTask({ id: request.params.id }))
-})
+```ts title="src/contexts/tasks/modules/task/task.api.ts"
+endpoint.post('/tasks/:id/complete-task', {
+  handler: ({ params }) => tasks.completeTask({ id: params.id }),
+}),
 ```
 
 A repository's `find({ id: taskId })` takes the value object as it is.

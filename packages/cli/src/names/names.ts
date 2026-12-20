@@ -66,7 +66,7 @@ export function contextNames(name: string): ContextNames {
 /**
  * Every name a module goes by: `module` (and `name`, for its use cases, events and
  * queues), `type` and `plural` in its code; `table`; `migration`, its table's in a
- * file's name; `path`, its routes'.
+ * file's name; `path`, its endpoints'.
  */
 export type ModuleNames = { folder: string, module: string, name: string, type: string, table: string, migration: string, words: string, plural: string, path: string }
 
@@ -108,7 +108,7 @@ export function moduleNames(folder: string, given?: string): ModuleNames {
   }
   if (CONTEXT_MEMBERS.has(module)) refuse(`its context holds each module as a field, and ${module} is already one of a context's; name it by what it holds`)
   if (folder === 'newt' || folder.startsWith('newt-')) refuse("its table would start with newt_, and those tables are newt's own")
-  if (plural.join('-') === 'files') refuse("its routes would be under /<context>/api/files, where the context's files are served; name it by what it holds")
+  if (plural.join('-') === 'files') refuse("its endpoints would be under /<context>/api/files, where the context's files are served; name it by what it holds")
   if (table.length > MAX_TABLE) refuse(`its table, ${table}, would have more than ${MAX_TABLE} characters, more than databases take`)
   if (type.length > MAX_TYPE) refuse(`its code would call it ${type}, of more than ${MAX_TYPE} characters, too long for lines of 160; name it in fewer words`)
   return {

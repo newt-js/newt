@@ -7,7 +7,7 @@ sidebar:
 
 A use case is one thing your app does, such as creating a task or completing it. In code, it is a method of a module marked with `@UseCase()`.
 
-Routes, workers, scheduled tasks and tests all call use cases. newt runs every call the same way, so retries, rules and traces work everywhere.
+Endpoints, workers, scheduled tasks and tests all call use cases. newt runs every call the same way, so retries, rules and traces work everywhere.
 
 ## A use case
 
@@ -43,7 +43,7 @@ The shape is always the same:
 
 ## What happens on a call
 
-This is what happens when a route, a worker or a test calls `completeTask`:
+This is what happens when an endpoint, a worker or a test calls `completeTask`:
 
 ```mermaid
 sequenceDiagram
@@ -295,7 +295,7 @@ The lint rule `use-case-resolved` refuses a use case that returns an id it keeps
 newt add use-case tasks/task complete-task
 ```
 
-It adds the method to `task.module.ts`, its input to `task.contract.ts`, the input's type to `index.ts` and a test. It refuses the names `count`, `find`, `get`, `paginate` and `search`. To call it over HTTP, add a route with `newt add route`. See [`newt add use-case`](/reference/cli/add-use-case/) and [`newt add route`](/reference/cli/add-route/).
+It adds the method to `task.module.ts`, its input to `task.contract.ts`, the input's type to `index.ts` and a test. It refuses the names `count`, `find`, `get`, `paginate` and `search`. To call it over HTTP, add an endpoint with `newt add route`. See [`newt add use-case`](/reference/cli/add-use-case/) and [`newt add route`](/reference/cli/add-route/).
 
 ```ts title="src/contexts/tasks/modules/task/task.contract.ts"
 export const TaskCompleteTaskInput = z.object({

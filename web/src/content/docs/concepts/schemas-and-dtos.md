@@ -7,7 +7,7 @@ sidebar:
 
 A schema is a [zod](https://zod.dev) description of your data: its fields and their rules. A DTO is the plain object a use case takes or returns, and its type comes from a schema.
 
-Writing the rules once, in the entity's fields, means the entity, the use cases, the routes and the client all agree on what a task is.
+Writing the rules once, in the entity's fields, means the entity, the use cases, the endpoints and the client all agree on what a task is.
 
 ## Two files: fields and contract
 
@@ -16,7 +16,7 @@ Each module keeps its schemas in two files:
 | File | Holds | Who imports it |
 |---|---|---|
 | `<module>.fields.ts` | The core: what the entity is, `<Type>Fields`. | The entity and its events. |
-| `<module>.contract.ts` | The boundary: what crosses the module, its DTO, the input of each use case, its filter and sort. | The module, the routes, the repository and `index.ts`. |
+| `<module>.contract.ts` | The boundary: what crosses the module, its DTO, the input of each use case, its filter and sort. | The module, its endpoints, the repository and `index.ts`. |
 
 The fields say what a task is:
 

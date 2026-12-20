@@ -15,6 +15,10 @@
     "packages/angular": {
       "name": "@newt-js/angular",
       "version": "0.0.0",
+      "devDependencies": {
+        "@newt-js/core": "workspace:*",
+        "zod": "4.3.6",
+      },
     },
     "packages/auth": {
       "name": "@newt-js/auth",

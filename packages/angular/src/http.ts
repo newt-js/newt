@@ -52,8 +52,7 @@ export abstract class Requester {
   protected abstract readonly path: string
 
   protected get<T>(path: string, params: QueryParams = {}): Promise<T> {
-    const query = new URLSearchParams(Object.entries(params).flatMap(([key, value]) => value === undefined ? [] : [[key, String(value)]]))
-    return this.call<T>('GET', query.size ? `${path}?${query}` : path)
+    return this.call<T>('GET', withQuery(path, params))
   }
 
   /** With `headers` of its own, such as an `Idempotency-Key`. */
@@ -73,31 +72,45 @@ export abstract class Requester {
     return this.call<T>('DELETE', path)
   }
 
-  private async call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
-    const hasBody = body !== undefined
-    let response: Response
-    try {
-      response = await fetch(`${(this.constructor as typeof Requester).baseUrl}${this.path}${path}`, {
-        method,
-        headers: { ...hasBody ? { 'content-type': 'application/json' } : {}, ...headers },
-        ...hasBody ? { body: JSON.stringify(body) } : {},
-        credentials: 'include',
-      })
-    } catch (error) {
-      throw new ApiError(0, error instanceof Error ? error.message : 'Request failed')
-    }
-    if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T
-    if (response.status === 401) Requester.onUnauthorized?.()
-    const failed = await response.json().catch(() => null) as Partial<ErrorBody> | null
-    const issues = Array.isArray(failed?.issues) ? failed.issues : []
-    const error = new ApiError(
-      response.status,
-      failed?.error || response.statusText || `Request failed (${response.status})`,
-      failed?.code,
-      // Each issue as zod writes it (`path` and `message`), keyed by its field.
-      issues.flatMap(({ path, message }) => Array.isArray(path) && typeof message === 'string' ? [{ field: path.map(String).join('.'), message }] : []),
-    )
-    if (response.status === 403) Requester.onForbidden?.(error)
-    throw error
+  private call<T>(method: string, path: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
+    return send<T>(method, `${(this.constructor as typeof Requester).baseUrl}${this.path}${path}`, body, headers)
   }
+}
+
+/** A URL with its query: a value left undefined is left out. */
+export function withQuery(url: string, params: QueryParams = {}): string {
+  const query = new URLSearchParams(Object.entries(params).flatMap(([key, value]) => value === undefined ? [] : [[key, String(value)]]))
+  return query.size ? `${url}?${query}` : url
+}
+
+/**
+ * One request to newt's backend, a `Requester`'s or an `apiClient`'s: JSON in and out, the browser's cookies sent, and a
+ * failed answer an `ApiError`, which `Requester.onUnauthorized` and `onForbidden` hear first on a 401 or a 403.
+ */
+export async function send<T>(method: string, url: string, body?: unknown, headers?: Record<string, string>): Promise<T> {
+  const hasBody = body !== undefined
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method,
+      headers: { ...hasBody ? { 'content-type': 'application/json' } : {}, ...headers },
+      ...hasBody ? { body: JSON.stringify(body) } : {},
+      credentials: 'include',
+    })
+  } catch (error) {
+    throw new ApiError(0, error instanceof Error ? error.message : 'Request failed')
+  }
+  if (response.ok) return (response.status === 204 ? undefined : await response.json()) as T
+  const failed = await response.json().catch(() => null) as Partial<ErrorBody> | null
+  const issues = Array.isArray(failed?.issues) ? failed.issues : []
+  const error = new ApiError(
+    response.status,
+    failed?.error || response.statusText || `Request failed (${response.status})`,
+    failed?.code,
+    // Each issue as zod writes it (`path` and `message`), keyed by its field.
+    issues.flatMap(({ path, message }) => Array.isArray(path) && typeof message === 'string' ? [{ field: path.map(String).join('.'), message }] : []),
+  )
+  if (response.status === 401) Requester.onUnauthorized?.()
+  if (response.status === 403) Requester.onForbidden?.(error)
+  throw error
 }

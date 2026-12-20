@@ -82,7 +82,7 @@ Each rule is described in the sections that follow.
 
 A module has only its own files, named after it.
 
-Allowed in `modules/task/`: `task.module.ts`, `task.ts`, `task.fields.ts`, `task.contract.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (what it offers the others), any `*.test.ts`, and the folders `events/`, `errors/`, `attributes/`, `services/`, `workers/` (what it runs on events of other modules: `task.<use-case>.on.<module>.<event>.ts`, or `task.<use-case>.on.<context>.<module>.<event>.ts` for an event of another context), `tasks/` (what it runs at its times: `task.<use-case>.ts`) and `clients/` (what it talks to outside through: `<client>/<client>-client.ts`, and its adapters in `adapters/<adapter>/`). An event's file starts with the module's name. The class a worker's or a task's file exports is named after it.
+Allowed in `modules/task/`: `task.module.ts`, `task.ts`, `task.fields.ts`, `task.contract.ts`, `task.repository.ts`, `task.api.ts` (its endpoints), `task.routes.ts` (routes registered by hand, as `@newt-js/auth`'s modules keep them), `task.deps.ts`, `task-options.ts`, `index.ts` (what it offers the others), any `*.test.ts`, and the folders `events/`, `errors/`, `attributes/`, `services/`, `workers/` (what it runs on events of other modules: `task.<use-case>.on.<module>.<event>.ts`, or `task.<use-case>.on.<context>.<module>.<event>.ts` for an event of another context), `tasks/` (what it runs at its times: `task.<use-case>.ts`) and `clients/` (what it talks to outside through: `<client>/<client>-client.ts`, and its adapters in `adapters/<adapter>/`). An event's file starts with the module's name. The class a worker's or a task's file exports is named after it.
 
 ```txt
 modules/task/helpers.ts                                  wrong: not a file a module has
@@ -126,7 +126,7 @@ A module reaches another module of its context only through its API:
 - its use cases, through the dependency [`newt add deps`](/reference/cli/add-deps/) wires (`this.deps.project.get(...)`), and its events through that same dependency (a worker's `event(deps)` returns `deps.project.events.created`);
 - what its `index.ts` offers, imported from the module's folder (`'../project'`): the type of its module, the types of its contract and events, and its errors as they are, to tell a known error apart with `instanceof` (`newt/module-index` says what it may hold).
 
-Everything else is the module's own: its fields, contract, entity, value objects, repository, routes, workers and services.
+Everything else is the module's own: its fields, contract, entity, value objects, repository, endpoints, workers and services.
 
 ```ts
 // modules/task/task.module.ts
@@ -350,7 +350,7 @@ Save a list with one `persist([…])`. A second write is a second worker.
 
 Why: the first write takes the worker's event as received, so what fails after it is never retried.
 
-## Entity, repository, routes and reactions
+## Entity, repository, endpoints and reactions
 
 ### newt/entity-method-params
 
@@ -403,62 +403,63 @@ Why: decisions live in use cases and entities, not in the repository.
 
 ### newt/route-context
 
-No route a context registers, on its router or a group of it, starts with the context's name: the router already puts `/<context>/api` before every route. A path that starts with its own module's plural is let be: in the context `tasks`, the module `task` answers at `/tasks/api/tasks`.
+No endpoint a context declares, at its API's root or in a group, and no route it registers, on its router or a group of it, starts with the context's name: the router already puts `/<context>/api` before every path. A path that starts with its own module's plural is let be: in the context `tasks`, the module `task` answers at `/tasks/api/tasks`.
 
 ```ts
-// src/contexts/tasks/modules/task/task.routes.ts
-router.get('/tasks/tasks/:id', handle) // wrong: answers at /tasks/api/tasks/tasks/:id
-router.get('/tasks/:id', handle)       // right: answers at /tasks/api/tasks/:id
-router.group('/reports', { middleware }).get('/overdue', handle) // right
+// src/contexts/tasks/modules/task/task.api.ts
+endpoint.get('/tasks/tasks/:id', { handler }) // wrong: answers at /tasks/api/tasks/tasks/:id
+endpoint.get('/tasks/:id', { handler })       // right: answers at /tasks/api/tasks/:id
+group('/reports', { middleware }).get('/overdue', { handler }) // right
 ```
 
 Paths are read through consts, templates and a group's prefix. A path the rule cannot read is let be. Test files are skipped.
 
-Why: the context's prefix already keeps two contexts apart, so its name in the route would only repeat it.
+Why: the context's prefix already keeps two contexts apart, so its name in the path would only repeat it.
 
 ### newt/route-parent
 
-In a `*.routes.ts`, no route or group writes the path of one thing of another module: it hangs from the group that module exposes.
+In a `<module>.api.ts`, no endpoint at the API's root and no group writes the path of another module: it is written on the group that module's api offers, `item` for one of its things, `collection` for its path itself.
 
 ```ts
-// src/contexts/notes/modules/note/note.routes.ts
-router.get('/folders/:folderId/notes', handle)  // wrong: writes folder's path
-deps.folder.routes.one.get('/notes', handle)    // right
+// src/contexts/notes/modules/note/note.api.ts
+endpoint.get('/folders/:folderId/notes', { handler })  // wrong: writes folder's path
+deps.folder.api.item.get('/notes', { handler })        // right
+deps.folder.api.collection.get('/shared', { handler }) // right: /folders/shared
 ```
 
-A module's path is its name in plural. One with an irregular plural is let be.
+A module's path is its name in plural. One with an irregular plural is let be. In a `*.routes.ts`, a route under one thing of another module hangs from its `deps.folder.routes.one`.
 
-Why: a module's path is written once, in it. If it moves, or its group comes to check something, what hangs from it follows. See [Nested resources](/concepts/services-and-deps/#nested-resources).
+Why: a module's path is written once, in it. If it moves, or its group comes to check something, what is written on it follows. See [Nested resources](/concepts/services-and-deps/#nested-resources).
 
 ### newt/route-body-unchecked
 
-In a `*.routes.ts`, the request body is never given a type before something parses it: no `await request.json() as X`, `<X>`, or `const body: X = await request.json()`.
+An endpoint takes its JSON body by its `body` schema, and its handler gets it parsed: in a `*.api.ts`, a handler of an endpoint without `body` never reads `request.json()` or `bodyOf(request)` itself. A form or text body (`request.formData()`, `request.text()`) is read as it is.
 
 ```ts
-router.post('/tasks', async request =>
-  Response.json(
-    await tasks.create((await request.json()) as TaskCreateInput),
-  ),
-) // wrong
+endpoint.post('/tasks', {
+  handler: async ({ request }) => tasks.create(await request.json()),
+}) // wrong
 
-router.post('/tasks', async request =>
-  Response.json(await tasks.create(await bodyOf(request)), {
-    status: 201,
-  }),
-) // right
+endpoint.post('/tasks', {
+  body: TaskCreateInput,
+  status: 201,
+  handler: ({ body }) => tasks.create(body),
+}) // right
 ```
 
-Why: the use case parses the body with its schema; a cast would hide a missing parse.
+In a `*.routes.ts`, the request body is never given a type before something parses it: no `await request.json() as X`, `<X>`, or `const body: X = await request.json()`.
+
+Why: a body read by hand is unchecked, and untyped for the API's clients; a cast would hide a missing parse.
 
 ### newt/route-public-rate-limit
 
-In a `*.routes.ts`, a public route that writes (`post`, `put`, `patch`, `delete`) takes a `rateLimit` among its options. A `get` only reads. Options the rule cannot see (a variable from another file, a spread) are let be.
+A public endpoint that writes (`post`, `put`, `patch`, `delete`), public by itself or by its group, takes a `rateLimit`, its own or its group's. A `get` only reads. Options the rule cannot see (a variable from another file, a spread, another module's group) are let be. In a `*.routes.ts`, it reads a route's options, `router.post(path, handler, { public: true })`, the same way.
 
 ```ts
-router.post('/shared-notes', handler, { public: true }) // wrong
+endpoint.post('/shared-notes', { public: true, handler }) // wrong
 
-const tries = rateLimits.define('note.shares', { limit: 20, windowMs: 60_000 })
-router.post('/shared-notes', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } }) // right
+const shares = rateLimits.define('note.shares', { limit: 20, windowMs: 60_000 })
+endpoint.post('/shared-notes', { public: true, rateLimit: { limit: shares, by: 'ip' }, handler }) // right
 ```
 
 Why: anyone can call it without a session, and each call writes: with no limit, a script fills the database or tries passwords at will.

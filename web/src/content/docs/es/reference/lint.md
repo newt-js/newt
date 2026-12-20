@@ -82,7 +82,7 @@ Cada regla se describe en las secciones siguientes.
 
 Un módulo solo tiene sus propios ficheros, con su nombre.
 
-Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.fields.ts`, `task.contract.ts`, `task.repository.ts`, `task.routes.ts`, `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `attributes/`, `services/`, `workers/` (lo que ejecuta con eventos de otros módulos: `task.<use-case>.on.<module>.<event>.ts`, o `task.<use-case>.on.<context>.<module>.<event>.ts` para un evento de otro contexto), `tasks/` (lo que ejecuta a sus horas: `task.<use-case>.ts`) y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo. La clase que exporta el fichero de un worker o de una tarea programada se llama como él.
+Permitidos en `modules/task/`: `task.module.ts`, `task.ts`, `task.fields.ts`, `task.contract.ts`, `task.repository.ts`, `task.api.ts` (sus endpoints), `task.routes.ts` (rutas registradas a mano, como las guardan los módulos de `@newt-js/auth`), `task.deps.ts`, `task-options.ts`, `index.ts` (lo que ofrece a los demás), cualquier `*.test.ts`, y las carpetas `events/`, `errors/`, `attributes/`, `services/`, `workers/` (lo que ejecuta con eventos de otros módulos: `task.<use-case>.on.<module>.<event>.ts`, o `task.<use-case>.on.<context>.<module>.<event>.ts` para un evento de otro contexto), `tasks/` (lo que ejecuta a sus horas: `task.<use-case>.ts`) y `clients/` (aquello con lo que habla hacia fuera: `<cliente>/<cliente>-client.ts`, y sus adaptadores en `adapters/<adaptador>/`). El fichero de un evento empieza por el nombre del módulo. La clase que exporta el fichero de un worker o de una tarea programada se llama como él.
 
 ```txt
 modules/task/helpers.ts                                  mal: no es un fichero de módulo
@@ -126,7 +126,7 @@ Un módulo llega a otro módulo de su contexto solo a través de su API:
 - sus casos de uso, a través de la dependencia que conecta [`newt add deps`](/es/reference/cli/add-deps/) (`this.deps.project.get(...)`), y sus eventos a través de esa misma dependencia (el `event(deps)` de un worker devuelve `deps.project.events.created`);
 - lo que ofrece su `index.ts`, importado de la carpeta del módulo (`'../project'`): el tipo de su módulo, los tipos de su contrato y de sus eventos, y sus errores tal cual, para distinguir un error conocido con `instanceof` (`newt/module-index` dice qué puede tener).
 
-Todo lo demás es del propio módulo: sus campos, su contrato, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios.
+Todo lo demás es del propio módulo: sus campos, su contrato, su entidad, sus value objects, su repositorio, sus endpoints, sus workers y sus servicios.
 
 ```ts
 // modules/task/task.module.ts
@@ -350,7 +350,7 @@ Una lista se guarda con un solo `persist([…])`. Una segunda escritura es un se
 
 Por qué: la primera escritura da por recibido el evento del worker, así que lo que falle después nunca se reintenta.
 
-## Entidad, repositorio, rutas y reacciones
+## Entidad, repositorio, endpoints y reacciones
 
 ### newt/entity-method-params
 
@@ -403,65 +403,66 @@ Por qué: las decisiones viven en los casos de uso y en las entidades, no en el 
 
 ### newt/route-context
 
-Ninguna ruta que registra un contexto, en su router o en un grupo de él, empieza por el nombre del contexto: el router ya pone `/<contexto>/api` delante de cada ruta. Una ruta que empieza por el plural de su propio módulo sí vale: en el contexto `tasks`, el módulo `task` responde en `/tasks/api/tasks`.
+Ningún endpoint que declara un contexto, en la raíz de su API o en un grupo, ni ninguna ruta que registra, en su router o en un grupo de él, empieza por el nombre del contexto: el router ya pone `/<contexto>/api` delante de cada camino. Un camino que empieza por el plural de su propio módulo sí vale: en el contexto `tasks`, el módulo `task` responde en `/tasks/api/tasks`.
 
 ```ts
-// src/contexts/tasks/modules/task/task.routes.ts
-router.get('/tasks/tasks/:id', handle) // mal: responde en /tasks/api/tasks/tasks/:id
-router.get('/tasks/:id', handle)       // bien: responde en /tasks/api/tasks/:id
-router.group('/reports', { middleware }).get('/overdue', handle) // bien
+// src/contexts/tasks/modules/task/task.api.ts
+endpoint.get('/tasks/tasks/:id', { handler }) // mal: responde en /tasks/api/tasks/tasks/:id
+endpoint.get('/tasks/:id', { handler })       // bien: responde en /tasks/api/tasks/:id
+group('/reports', { middleware }).get('/overdue', { handler }) // bien
 ```
 
-Las rutas se leen a través de constantes, plantillas y el prefijo de un grupo. Una ruta que la regla no puede leer se deja pasar. Los ficheros de test no se revisan.
+Los caminos se leen a través de constantes, plantillas y el prefijo de un grupo. Un camino que la regla no puede leer se deja pasar. Los ficheros de test no se revisan.
 
-Por qué: el prefijo del contexto ya separa dos contextos, así que su nombre en la ruta solo lo repetiría.
+Por qué: el prefijo del contexto ya separa dos contextos, así que su nombre en el camino solo lo repetiría.
 
 ### newt/route-parent
 
-En un `*.routes.ts`, ninguna ruta ni grupo escribe el camino de una cosa de otro módulo: cuelga del grupo que ese módulo expone.
+En un `<módulo>.api.ts`, ningún endpoint en la raíz de la API ni ningún grupo escribe el camino de otro módulo: se escribe en el grupo que ofrece la api de ese módulo, `item` para una de sus cosas, `collection` para su propio camino.
 
 ```ts
-// src/contexts/notes/modules/note/note.routes.ts
-router.get('/folders/:folderId/notes', handle)  // mal: escribe el camino de folder
-deps.folder.routes.one.get('/notes', handle)    // bien
+// src/contexts/notes/modules/note/note.api.ts
+endpoint.get('/folders/:folderId/notes', { handler })  // mal: escribe el camino de folder
+deps.folder.api.item.get('/notes', { handler })        // bien
+deps.folder.api.collection.get('/shared', { handler }) // bien: /folders/shared
 ```
 
-El camino de un módulo es su nombre en plural. Uno que está en otro plural se deja pasar.
+El camino de un módulo es su nombre en plural. Uno que está en otro plural se deja pasar. En un `*.routes.ts`, una ruta bajo una cosa de otro módulo cuelga de su `deps.folder.routes.one`.
 
-Por qué: el camino de un módulo se escribe una vez, en él. Si se mueve, o su grupo pasa a comprobar algo, lo que cuelga de él va detrás. Ver [Recursos anidados](/es/concepts/services-and-deps/#recursos-anidados).
+Por qué: el camino de un módulo se escribe una vez, en él. Si se mueve, o su grupo pasa a comprobar algo, lo que se escribe en él va detrás. Ver [Recursos anidados](/es/concepts/services-and-deps/#recursos-anidados).
 
 ### newt/route-body-unchecked
 
-En un `*.routes.ts`, el cuerpo de la petición nunca recibe un tipo antes de que algo lo valide: nada de `await request.json() as X`, `<X>` o `const body: X = await request.json()`.
+Un endpoint recibe su cuerpo JSON por su schema `body`, y su handler lo recibe ya validado: en un `*.api.ts`, el handler de un endpoint sin `body` nunca lee él mismo `request.json()` ni `bodyOf(request)`. Un cuerpo de formulario o de texto (`request.formData()`, `request.text()`) se lee tal cual.
 
 ```ts
-router.post('/tasks', async request =>
-  Response.json(
-    await tasks.create((await request.json()) as TaskCreateInput),
-  ),
-) // mal
+endpoint.post('/tasks', {
+  handler: async ({ request }) => tasks.create(await request.json()),
+}) // mal
 
-router.post('/tasks', async request =>
-  Response.json(await tasks.create(await bodyOf(request)), {
-    status: 201,
-  }),
-) // bien
+endpoint.post('/tasks', {
+  body: TaskCreateInput,
+  status: 201,
+  handler: ({ body }) => tasks.create(body),
+}) // bien
 ```
 
-Por qué: el caso de uso valida el cuerpo con su schema; un cast escondería que falta esa validación.
+En un `*.routes.ts`, el cuerpo de la petición nunca recibe un tipo antes de que algo lo valide: nada de `await request.json() as X`, `<X>` o `const body: X = await request.json()`.
+
+Por qué: un cuerpo leído a mano llega sin validar, y sin tipos para los clientes de la API; un cast escondería que falta esa validación.
 
 ### newt/route-public-rate-limit
 
-En un `*.routes.ts`, una ruta pública que escribe (`post`, `put`, `patch`, `delete`) lleva un `rateLimit` entre sus opciones. Un `get` solo lee. Las opciones que la regla no ve (una variable de otro fichero, un spread) se dejan estar.
+Un endpoint público que escribe (`post`, `put`, `patch`, `delete`), público por sí mismo o por su grupo, lleva un `rateLimit`, suyo o de su grupo. Un `get` solo lee. Las opciones que la regla no ve (una variable de otro fichero, un spread, el grupo de otro módulo) se dejan estar. En un `*.routes.ts` lee igual las opciones de una ruta, `router.post(path, handler, { public: true })`.
 
 ```ts
-router.post('/shared-notes', handler, { public: true }) // mal
+endpoint.post('/shared-notes', { public: true, handler }) // mal
 
-const tries = rateLimits.define('note.shares', { limit: 20, windowMs: 60_000 })
-router.post('/shared-notes', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } }) // bien
+const shares = rateLimits.define('note.shares', { limit: 20, windowMs: 60_000 })
+endpoint.post('/shared-notes', { public: true, rateLimit: { limit: shares, by: 'ip' }, handler }) // bien
 ```
 
-Por qué: cualquiera la puede llamar sin sesión, y cada llamada escribe: sin límite, un script llena la base de datos o prueba contraseñas a placer.
+Por qué: cualquiera lo puede llamar sin sesión, y cada llamada escribe: sin límite, un script llena la base de datos o prueba contraseñas a placer.
 
 ### newt/reaction-queue
 

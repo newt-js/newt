@@ -5,6 +5,7 @@ import type { Database }          from '../../database/database'
 import { handle }                 from '../body'
 import { corsHeaders }            from '../cors'
 import { withCors }               from '../cors'
+import type { Api }               from '../endpoint/endpoint'
 import { MethodNotAllowed }       from '../errors'
 import { RouteNotFound }          from '../errors'
 import type { KeptAnswer }        from '../idempotency'
@@ -114,6 +115,22 @@ export class HttpRouter {
 
   delete<Path extends string>(path: Path, route: HttpRoute<Path>, options?: RouteOptions): void {
     this.add('DELETE', path, route, options)
+  }
+
+  /**
+   * Mounts a context's API: each endpoint's route, at its method and path, with its options; one written on a group, on
+   * that group of this router's, so it takes its options and middleware as any route of `group`.
+   */
+  mount(api: Api): void {
+    for (const { method, path, route, options, under } of api) {
+      if (!under) {
+        this.add(method, path, route, options)
+        continue
+      }
+      const [first, ...rest] = under.groups
+      const group = rest.reduce<HttpGroup<string>>((outer, { prefix, options }) => outer.group(prefix, options), this.group(first!.prefix, first!.options))
+      group[method.toLowerCase() as Lowercase<HttpMethod>](under.path, route, options)
+    }
   }
 
   group<Prefix extends string>(prefix: Prefix, { middleware, ...options }: GroupOptions<Prefix> = {}): HttpGroup<Prefix> {

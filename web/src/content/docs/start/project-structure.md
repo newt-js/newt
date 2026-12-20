@@ -42,6 +42,7 @@ newthub/
         ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
+            ├── tasks.api.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
@@ -58,7 +59,7 @@ newthub/
                     ├── task.repository.ts
                     ├── task.module.ts
                     ├── task.module.test.ts
-                    ├── task.routes.ts
+                    ├── task.api.ts
                     ├── task.deps.ts
                     ├── events/
                     │   ├── task-created.ts
@@ -88,14 +89,15 @@ flowchart TD
   index[index.ts] --> contexts[contexts.ts]
   contexts --> ctx[tasks.context.ts]
   ctx --> auth[auth.ts]
+  ctx --> api[tasks.api.ts]
   ctx --> task[task.module.ts]
-  task --> routes[task.routes.ts]
+  task --> taskApi[task.api.ts]
   task --> repo[task.repository.ts]
 ```
 
 - `index.ts` has `startBackend`: it opens every context with `openContexts` and serves them with `runContexts`. Run as a program, it starts it on `PORT`.
 - `contexts/contexts.ts` opens each context, one line per context.
-- `tasks.context.ts` says where it answers (`siteOf('tasks')`), opens the database, the files and the router in `open` with `ContextBase.open`, gives the router `authenticate` (`auth.ts`), creates the modules in `initialize`, handing each the ones it uses, and returns the context. A module registers its routes and its workers when it is created.
+- `tasks.context.ts` says where it answers (`siteOf('tasks')`), opens the database, the files and the router in `open` with `ContextBase.open`, gives the router `authenticate` (`auth.ts`), creates the modules in `initialize`, handing each the ones it uses, and returns the context, which mounts its API (`tasks.api.ts`) on the router. A module builds its endpoints (`task.api.ts`) and registers its workers when it is created.
 
 ## Root files
 
@@ -155,12 +157,13 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 | Path | What it is for |
 |---|---|
 | `<context>.context.ts` | opens the context: where it answers, database, router, storage in `open`, modules in `initialize` |
+| `<context>.api.ts` | the context's API: its modules' endpoints, which it mounts, and the type its apps call |
 | `migrations/` | SQL files that create and change the tables |
 | `modules/` | one folder per module |
 | `scopes/` | the context's [scopes](/concepts/actor-and-scope/#scope), such as the current workspace; no command writes it |
 
 - Migrations come in pairs: `<number>_<table>_up.sql` makes the change, `<number>_<table>_down.sql` undoes it. The backend runs the pending ones when it opens the database. See [database and migrations](/concepts/database/).
-- The context's routes live under `/<context>/api/`, and its app, if you [give it one](/guides/app/), at `/<context>`, and other apps or files at paths of their own under it.
+- The context's endpoints live under `/<context>/api/`, and its app, if you [give it one](/guides/app/), at `/<context>`, and other apps or files at paths of their own under it.
 
 ## A module: `modules/<module>/`
 
@@ -173,11 +176,11 @@ Delete `data/` to start again from empty databases. Tests never use it: they run
 | `<module>.contract.ts` | what crosses the module: its DTO, what each use case takes, the filter and the sort |
 | `<module>.repository.ts` | saves and loads tasks |
 | `<module>.module.ts` | the module class: its use cases |
-| `<module>.routes.ts` | the HTTP routes, each calling one use case |
+| `<module>.api.ts` | the HTTP endpoints, each calling one use case, and the groups other modules write theirs on |
 | `<module>.module.test.ts` | the module's tests |
 | `index.ts` | what other modules may import of it: its module's type, the types of its contract, its errors |
 
-See [entities](/concepts/entities/), [schemas and DTOs](/concepts/schemas-and-dtos/), [repositories](/concepts/repositories/), [use cases](/concepts/use-cases/) and [HTTP and routes](/concepts/http/).
+See [entities](/concepts/entities/), [schemas and DTOs](/concepts/schemas-and-dtos/), [repositories](/concepts/repositories/), [use cases](/concepts/use-cases/) and [HTTP and endpoints](/concepts/http/).
 
 ### Files that appear when you need them
 

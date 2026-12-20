@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-A context is one part of your app with its own database, its own routes and its own folder. A module is one kind of thing inside a context, such as a task or a project, with everything your app does with it.
+A context is one part of your app with its own database, its own API and its own folder. A module is one kind of thing inside a context, such as a task or a project, with everything your app does with it.
 
 newt splits a backend this way so each part stays small. You can read, test and change `chat` without opening `tasks`.
 
@@ -18,7 +18,7 @@ Newthub could have three contexts: `tasks`, `chat` and `docs`. Each one owns:
 | Its folder | `src/contexts/tasks/` |
 | Its database | `data/databases/tasks/tasks.sqlite`, or the path in `TASKS_DATABASE` |
 | Its migrations | `src/contexts/tasks/migrations/` |
-| Its routes | under `/tasks/api/` |
+| Its API | under `/tasks/api/` |
 | Its files | its own storage |
 | Its jobs | a queue kept in its own database |
 
@@ -41,7 +41,7 @@ src/contexts/tasks/modules/task/
   task.fields.ts       what a task is: its fields
   task.contract.ts     what crosses it: the DTO, the inputs, the filter
   task.repository.ts   how a task is read and saved
-  task.routes.ts       its HTTP routes
+  task.api.ts          its endpoints
   task.deps.ts         the other modules it uses
   index.ts             what other modules may import of it
   events/              its events, one file each
@@ -59,7 +59,7 @@ Inside a context, a module reaches another in two ways:
 - It calls the other's use cases, which it gets as a dependency. See [Services and dependencies](/concepts/services-and-deps/).
 - It reacts to the other's events. See [Events and subscriptions](/concepts/events/).
 
-That is a module's API, and all another module reaches of it. Of another module it imports only what that module's `index.ts` offers, by its folder: `import type { ProjectDTO } from '../project'`. An `index.ts` offers, name by name, the types of its module, its contract (DTO, inputs, filter, sort) and its events, and its errors (to tell a known error apart). The lint rule `module-imports` refuses the rest: its fields, contract, entity, value objects, repository, routes, workers and services. `module-index` holds what an `index.ts` may offer.
+That is a module's API, and all another module reaches of it. Of another module it imports only what that module's `index.ts` offers, by its folder: `import type { ProjectDTO } from '../project'`. An `index.ts` offers, name by name, the types of its module, its contract (DTO, inputs, filter, sort) and its events, and its errors (to tell a known error apart). The lint rule `module-imports` refuses the rest: its fields, contract, entity, value objects, repository, endpoints, workers and services. `module-index` holds what an `index.ts` may offer.
 
 ## How contexts talk to each other
 
@@ -84,7 +84,7 @@ flowchart TD
   F --> G["Project_Module.initialize"]
   F --> H["Task_Module.initialize"]
   G -->|"given as { project }"| H
-  H --> I["its routes and workers"]
+  H --> I["its endpoints and workers"]
 ```
 
 The backend opens every context listed in `src/contexts/contexts.ts`. `place` is `'configured'`, or `'memory'` for tests:
@@ -127,6 +127,7 @@ export class Tasks_Context extends BoundedContext {
     },
   ) {
     super('tasks', base, modules)
+    base.router.mount(tasksApi(modules))
     this.project = modules.project
     this.task = modules.task
   }
@@ -154,7 +155,7 @@ export class Tasks_Context extends BoundedContext {
 
 `siteOf('tasks')` says where the context answers: its app at `/tasks` and its API at `/tasks/api`, unless `.env` moves them. `open` returns the context itself: `runContexts` reads its router, its site, its apps and its files from its base. Tests call `initialize` with a base of their own, from `testContext`.
 
-Each module's `initialize` makes its repository and the module, which registers its routes and keeps their groups in `routes`. Its workers and tasks are fields of the module, which the context runs when it opens:
+Each module's `initialize` makes its repository and the module, which builds its endpoints and groups and keeps them in `api`; the context's `tasks.api.ts` joins every module's endpoints, and the context mounts them on its router. Its workers and tasks are fields of the module, which the context runs when it opens:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 export class Task_Module extends Module {
@@ -174,7 +175,7 @@ export class Task_Module extends Module {
     created: new DomainEventEmitter(this.bus, Task_Created),
   }
 
-  readonly routes
+  readonly api
 
   private constructor(
     base: ContextBase,
@@ -182,7 +183,7 @@ export class Task_Module extends Module {
     private readonly deps: Task_Deps,
   ) {
     super('task', base, deps)
-    this.routes = registerTaskRoutes(base.router, this, deps)
+    this.api = taskApi(this, deps)
   }
 
 }
@@ -266,4 +267,4 @@ newt add context tasks
 newt add module tasks/task
 ```
 
-`newt add context` writes the context's folder, its `.context.ts`, its migrations folder, its lines in `.env` and `.env.example`, and opens it in `src/contexts/contexts.ts`. `newt add module` writes a module with its entity, its use cases, its routes, its table and its test. See [`newt add context`](/reference/cli/add-context/) and [`newt add module`](/reference/cli/add-module/).
+`newt add context` writes the context's folder, its `.context.ts`, its migrations folder, its lines in `.env` and `.env.example`, and opens it in `src/contexts/contexts.ts`. `newt add module` writes a module with its entity, its use cases, its endpoints, its table and its test, and adds it to `<context>.api.ts`. See [`newt add context`](/reference/cli/add-context/) and [`newt add module`](/reference/cli/add-module/).

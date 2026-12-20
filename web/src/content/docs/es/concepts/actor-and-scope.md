@@ -17,7 +17,7 @@ interface Actor {
 }
 ```
 
-Nunca lo creas a mano en una ruta. El router de cada contexto pregunta a tu *authenticator* quién llama y ejecuta la ruta como ese actor.
+Nunca lo creas a mano en un endpoint. El router de cada contexto pregunta a tu *authenticator* quién llama y ejecuta el endpoint como ese actor.
 
 ### De dónde sale el actor
 
@@ -42,15 +42,15 @@ const base = await ContextBase.open({
 base.router.authenticateWith(authenticate)
 ```
 
-Un `Authenticator` recibe la petición y devuelve `{ userId }`, o `null` si nadie ha iniciado sesión. Tal como se genera devuelve `null`, así que toda ruta privada responde `401`. Lee ahí una cookie de sesión o un token bearer; [Autenticación](/es/guides/authentication/) explica cómo.
+Un `Authenticator` recibe la petición y devuelve `{ userId }`, o `null` si nadie ha iniciado sesión. Tal como se genera devuelve `null`, así que todo endpoint privado responde `401`. Lee ahí una cookie de sesión o un token bearer; [Autenticación](/es/guides/authentication/) explica cómo.
 
-En cada ruta que no es `public`:
+En cada endpoint que no es `public`:
 
 1. El router llama a tu authenticator.
 2. Si devuelve `null`, la petición acaba con `401` y el código de error `not_signed_in`.
-3. Si devuelve un actor, la ruta y todos los casos de uso que llama se ejecutan como ese actor.
+3. Si devuelve un actor, el endpoint y todos los casos de uso que llama se ejecutan como ese actor.
 
-Las rutas públicas (`{ public: true }`) se saltan el authenticator y se ejecutan sin actor. Consulta [HTTP y rutas](/es/concepts/http/).
+Los endpoints públicos (`public: true`) se saltan el authenticator y se ejecutan sin actor. Consulta [HTTP y endpoints](/es/concepts/http/).
 
 ### Leer el actor
 
@@ -82,7 +82,7 @@ async create(input: TaskCreateInput): Promise<TaskDTO> {
 
 `NoActor` es un error de autorización con el código `not_signed_in`. Por HTTP se convierte en un `401`.
 
-Usa `findCurrentActor()` cuando puede haber sesión o no, por ejemplo en una ruta pública.
+Usa `findCurrentActor()` cuando puede haber sesión o no, por ejemplo en un endpoint público.
 
 ### runAsActor
 
@@ -112,10 +112,10 @@ Así viaja el actor desde una petición hasta todo lo que pone en marcha:
 
 ```mermaid
 flowchart TD
-  R[Petición a una ruta privada] --> A{Tu authenticator}
+  R[Petición a un endpoint privado] --> A{Tu authenticator}
   A -- null --> X[401 not_signed_in]
   A -- un actor --> B[runAsActor]
-  B --> C[Ruta y sus casos de uso]
+  B --> C[Endpoint y sus casos de uso]
   C --> D[Casos de uso que llaman: mismo actor]
   C --> E[Evento guardado con el userId]
   E --> F[Job en un worker: sin actor]
@@ -155,22 +155,24 @@ Cada scope guarda su propio valor; dos scopes nunca se mezclan.
 
 ### Fijar un scope por petición
 
-Fíjalo en el middleware del grupo de rutas bajo el equipo. El middleware se ejecuta después del authenticator, así que ahí también conoces al actor:
+Fíjalo en el middleware del grupo de endpoints bajo el equipo. El middleware se ejecuta después del authenticator, así que ahí también conoces al actor:
 
-```ts title="src/contexts/tasks/modules/team/team.routes.ts"
-const one = router.group('/teams/:teamId', {
+```ts title="src/contexts/tasks/modules/team/team.api.ts"
+item: group('/teams/:teamId', {
   middleware: (request, next) => team.run(request.params.teamId, next),
-})
-return { one }
+}),
 ```
 
-Un módulo cuyas rutas van bajo las de un equipo las cuelga de ese grupo, que recibe como dependencia:
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-deps.team.routes.one.get('/tasks', async request =>
-  Response.json(await tasks.paginate({}, pageRequestFrom(request))),
-)
+Un módulo cuyos endpoints van bajo los de un equipo los escribe en ese grupo, que recibe como dependencia:
+
+```ts title="src/contexts/tasks/modules/task/task.api.ts"
+deps.team.api.item.get('/tasks', {
+  query: PageQuery,
+  handler: ({ query }) => tasks.paginate({}, query),
+}),
 ```
+
 
 Quién puede entrar en el equipo se dice una vez, con un guard en el `initialize` del contexto, después de sus módulos. Se ejecuta antes del middleware, y lanza un error para rechazar:
 

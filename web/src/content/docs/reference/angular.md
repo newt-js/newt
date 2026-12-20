@@ -11,13 +11,32 @@ sidebar:
 bun add @newt-js/angular
 ```
 
+## apiClient
+
+`apiClient<API>(baseUrl)` is a client of a context's API, typed from the type its `<context>.api.ts` gives (see [The context's API](/concepts/http/#the-contexts-api)). The app imports that type alone, `import type`, never the server's code. Path segments are properties, a param is a call with its value, and the method is the request:
+
+```ts
+import type { TasksApi } from '../../../tasks.api'
+
+const api = apiClient<TasksApi>(siteOfPage().api)
+const page = await api.tasks.get({ query: { size: 20 } })       // GET /tasks?size=20
+const task = await api.tasks(id).get()                         // GET /tasks/:id
+await api.tasks.post({ body: { name: 'Write the docs' } })     // POST /tasks
+```
+
+- Each request takes `{ query, body, headers }`: `query` and `body` as its endpoint's schemas take them, required when they are, and its answer typed as its handler's.
+- An endpoint that answers a `Response` of its own (a redirect) is not in the client.
+- A failed request is an [`ApiError`](#apierror), as `Requester`'s. `Requester.onUnauthorized` and `onForbidden` hear its 401s and 403s too.
+- `ApiClient<API>` is the client's type: give it to an `InjectionToken`, and derive the DTOs from it, `Awaited<ReturnType<ReturnType<ApiClient<TasksApi>['tasks']>['get']>>`.
+- The API's type brings the backend's files into the app's compilation: its `tsconfig.json` takes `"types": ["bun"]`, `ESNext` in its `lib`, and, with `importHelpers`, `"paths": { "tslib": ["./node_modules/tslib"] }`.
+
 ## Requester
 
-What every API client extends. It says its `path` and one method per request, with `this.get(path, params)`, `this.post(path, body, headers)`, `this.put`, `this.patch` and `this.delete`. It sends and reads JSON, leaves out a query param that is `undefined`, sends the cookies, and turns a failed answer into an `ApiError`.
+What an API client written by hand extends, for an API with no type of its own to call it by, such as `@newt-js/auth`'s. It says its `path` and one method per request, with `this.get(path, params)`, `this.post(path, body, headers)`, `this.put`, `this.patch` and `this.delete`. It sends and reads JSON, leaves out a query param that is `undefined`, sends the cookies, and turns a failed answer into an `ApiError`.
 
 ```ts
 @Injectable({ providedIn: 'root' })
-export class TasksApi extends Requester {
+export class TaskRequests extends Requester {
 
   protected readonly path = '/tasks'
 
@@ -29,8 +48,8 @@ export class TasksApi extends Requester {
 ```
 
 - `Requester.baseUrl`: where every path starts, `/api` unless told. The app sets it when it starts, `Requester.baseUrl = siteOfPage().api`. A subclass that gives its own, `static override baseUrl = '/auth/api'`, calls another context's API.
-- `Requester.onUnauthorized`: called on every 401, wherever the request came from.
-- `Requester.onForbidden`: called with the `ApiError` of every 403.
+- `Requester.onUnauthorized`: called on every 401, of a `Requester` or of an `apiClient`.
+- `Requester.onForbidden`: called with the `ApiError` of every 403, of a `Requester` or of an `apiClient`.
 
 ## ApiError
 

@@ -1,18 +1,18 @@
 ---
 title: Testing
-description: Run the tests newt generates, and write your own for use cases, routes, jobs and scheduled tasks.
+description: Run the tests newt generates, and write your own for use cases, endpoints, jobs and scheduled tasks.
 sidebar:
   order: 2
 ---
 
-newt tests are plain `bun test` files that run your real modules on a database in memory. They exist so you can check a use case, its routes, its jobs and its scheduled tasks in milliseconds, without a server or a database running.
+newt tests are plain `bun test` files that run your real modules on a database in memory. They exist so you can check a use case, its endpoints, its jobs and its scheduled tasks in milliseconds, without a server or a database running.
 
 ## What newt generates
 
 | File | What it tests |
 |---|---|
 | `src/index.test.ts` | The whole backend starts and answers its health route |
-| `<module>.module.test.ts` | One module: its use cases and routes |
+| `<module>.module.test.ts` | One module: its use cases and endpoints |
 | `<value-object>.test.ts` | One value object's rules |
 | `src/test-database.ts` | Not a test: the database the module tests open, on Postgres or MySQL only |
 
@@ -115,7 +115,7 @@ Step by step:
 
 1. `SqliteDatabase.open({ path: ':memory:', migrations })` opens a new, empty SQLite database for each test and runs the context's own migrations on it. Your SQL is tested too.
 2. `testContext(...)` builds the context around that database, with a [test clock](#move-the-clock), a worker that runs jobs only when you ask, and its router at `/tasks/api`.
-3. `Tasks_Context.initialize(context.base)` builds the context's modules and registers their routes, as the real backend does. `composed['task']` reaches the module the context keeps in a private field.
+3. `Tasks_Context.initialize(context.base)` builds the context's modules and mounts its API, as the real backend does. `composed['task']` reaches the module the context keeps in a private field. A test that builds a module itself, without its context, mounts its endpoints on the router: `router.mount([...project.api.endpoints, ...tasks.api.endpoints])`, with those of the modules it uses.
 4. `context.close()` closes the database after each test.
 
 :::note
@@ -156,9 +156,9 @@ Step by step:
 
 `logs.lines` holds every line; `logs.said('warn')` returns the messages of one level (`debug`, `info`, `warn`, `error`).
 
-## Test a route
+## Test an endpoint
 
-`router.answer(request)` runs a request through the router without a server. It returns the response, or `null` when no route takes the path.
+`router.answer(request)` runs a request through the router without a server. It returns the response, or `null` when no endpoint takes the path.
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 function call(method: string, path: string, body?: unknown) {
@@ -169,7 +169,7 @@ function call(method: string, path: string, body?: unknown) {
   return router.answer(new Request(url, init))
 }
 
-test('creates one by its route and reads it by another', async () => {
+test('creates one by its endpoint and reads it by another', async () => {
   const posted = await call('POST', '/tasks', { name: 'Second' })
   expect(posted?.status).toBe(201)
   const { id } = await posted!.json() as { id: string }
@@ -181,7 +181,7 @@ test('creates one by its route and reads it by another', async () => {
 
 The generated test sends them through `call`, with the path under the context's prefix. The host (`backend.test`) can be anything; only the path counts.
 
-To check that a route calls the right use case, spy on it:
+To check that an endpoint calls the right use case, spy on it:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 import { spyOn } from 'bun:test'
@@ -204,7 +204,7 @@ The test router signs everyone in as `tester` while `signedIn` is `true`. It rep
 router.authenticateWith(async () => signedIn ? { userId: 'tester' } : null)
 ```
 
-To test a request from someone not signed in, set `signedIn = false` before the request. Every private route then answers 401:
+To test a request from someone not signed in, set `signedIn = false` before the request. Every private endpoint then answers 401:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.test.ts"
 test.each([

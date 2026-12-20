@@ -17,7 +17,7 @@ const FOLDERS: Record<string, string> = {
 }
 
 /** The files every module may have, named after it. */
-const KINDS = ['module', '', 'fields', 'contract', 'repository', 'routes', 'deps']
+const KINDS = ['module', '', 'fields', 'contract', 'repository', 'api', 'routes', 'deps']
 
 const KEBAB = '[a-z][a-z0-9]*(?:-[a-z0-9]+)*'
 
@@ -40,7 +40,7 @@ function classOf(module: string, folder: string, file: string): string | undefin
 /**
  * Every module is made of the same files, so whoever opens one (a person or an agent)
  * knows where everything is: `<m>.module.ts`, `<m>.ts`, `<m>.fields.ts`, `<m>.contract.ts`,
- * `<m>.repository.ts`, `<m>.routes.ts`, `<m>.deps.ts`,
+ * `<m>.repository.ts`, `<m>.api.ts` (its endpoints), `<m>.routes.ts`, `<m>.deps.ts`,
  * `<m>-options.ts`, `index.ts` (what it offers the others), its tests, and the folders in `FOLDERS`. A module keeps one entity:
  * another is a module of its own. A worker's or a task's file says what it does, and its class is named after it.
  */
@@ -50,7 +50,7 @@ export const moduleFiles: TSESLint.RuleModule<'file' | 'folder' | 'event' | 'wor
     type: 'problem',
     docs: { description: 'A module is made of the files every module has, named after it.' },
     messages: {
-      file: "'{{file}}' is not a file a module has. Move its code to one of them: {{module}}.module.ts (use cases), {{module}}.ts (entity), {{module}}.fields.ts (what the entity is), {{module}}.contract.ts (its DTOs and the input of each use case), {{module}}.repository.ts, {{module}}.routes.ts, {{module}}.deps.ts, {{module}}-options.ts, index.ts (what it offers the others), or a *.test.ts. A module keeps one entity: another is a module of its own.",
+      file: "'{{file}}' is not a file a module has. Move its code to one of them: {{module}}.module.ts (use cases), {{module}}.ts (entity), {{module}}.fields.ts (what the entity is), {{module}}.contract.ts (its DTOs and the input of each use case), {{module}}.repository.ts, {{module}}.api.ts (its endpoints), {{module}}.routes.ts, {{module}}.deps.ts, {{module}}-options.ts, index.ts (what it offers the others), or a *.test.ts. A module keeps one entity: another is a module of its own.",
       folder: "'{{folder}}' is not a folder a module has: its folders are {{folders}}.",
       event: "An event's file is named '{{module}}-<event>.ts', not '{{file}}': rename it.",
       worker: "A worker's file says what it runs and on what: '{{module}}.<use-case>.on.<module>.<event>.ts', or '{{module}}.<use-case>.on.<context>.<module>.<event>.ts' for an event of another context, not '{{file}}'.",

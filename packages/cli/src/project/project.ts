@@ -192,11 +192,11 @@ export async function findModule(given: string | undefined, cwd: string, backend
 
 const kebab = (camel: string) => camel.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)
 
-/** The plural a module was added with, as its routes file names its module (`registerPersonRoutes(router: HttpRouter, people: Person_Module)`); undefined when it does not. */
-async function writtenPlural(folder: string, { folder: module, type }: ModuleNames): Promise<string | undefined> {
-  const file = Bun.file(join(folder, `${module}.routes.ts`))
-  if (!await file.exists()) return undefined
-  const found = new RegExp(`register${type}Routes\\(\\s*\\w+\\s*:\\s*HttpRouter\\s*,\\s*([a-z]\\w*)\\s*:\\s*${type}_Module`).exec(await file.text())
+/** The plural a module was added with, as its api names its module (`personApi(people: Person_Module)`); undefined when it does not. */
+async function writtenPlural(folder: string, { folder: file, module, type }: ModuleNames): Promise<string | undefined> {
+  const api = Bun.file(join(folder, `${file}.api.ts`))
+  if (!await api.exists()) return undefined
+  const found = new RegExp(`function ${module}Api\\(\\s*([a-z]\\w*)\\s*:\\s*${type}_Module`).exec(await api.text())
   return found ? kebab(found[1]!) : undefined
 }
 

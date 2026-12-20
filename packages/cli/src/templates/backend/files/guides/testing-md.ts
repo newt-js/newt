@@ -26,7 +26,7 @@ const TEST_DATABASES: Record<DatabaseKind, TestDatabase> = {
   },
 }
 
-/** docs/newt/testing.md: a module's tests, its routes, and the jobs they make. */
+/** docs/newt/testing.md: a module's tests, its endpoints, and the jobs they make. */
 export function testingMd({ database }: Stores): string {
   const { open, close, note } = TEST_DATABASES[database]
   const parts = { testDatabaseOpen: open, testDatabaseClose: close, testDatabaseNote: note }
@@ -58,9 +58,11 @@ ${parts.testDatabaseOpen}
 ${parts.testDatabaseClose}
 \`\`\`
 
-\`composed['note']\` reaches the module the context keeps in a private field. Test through use cases and routes,
+\`composed['note']\` reaches the module the context keeps in a private field. Test through use cases and endpoints,
 never through a repository. A module given something of outside (a client in memory in place of its own) is built by
-its test instead, with the modules it uses: of those, a test may import \`<m>.module.ts\`.
+its test instead, with the modules it uses: of those, a test may import \`<m>.module.ts\`. Its context mounts no
+endpoints then: the test does, those of the module and of the modules it uses:
+\`router.mount([...workspace.api.endpoints, ...notes.api.endpoints])\`.
 
 ${parts.testDatabaseNote}
 
@@ -81,7 +83,7 @@ test('archives a note once', async () => {
   \`runAsActor({ userId: 'ana' }, () => notes.create(…))\`.
 - An account's scope: \`await workspaceScope.run(workspace.id, () => notes.create({ name: 'First' }))\`.
 
-## Routes
+## Endpoints
 
 \`router.answer(request)\` runs a request through the router, with no server:
 
@@ -98,7 +100,7 @@ const response = await call('POST', \`/workspaces/\${workspace.id}/notes\`, { na
 expect(response?.status).toBe(201)
 \`\`\`
 
-\`signedIn = false\` before a request tests who has not signed in: a private route answers 401.
+\`signedIn = false\` before a request tests who has not signed in: a private endpoint answers 401.
 
 ## Workers, flows and tasks
 

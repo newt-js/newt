@@ -17,11 +17,11 @@ const USAGE = 'newt add module takes the context and the module, as in newt add 
 
 export const ADD_MODULE = defineCommand({
   name: 'add module',
-  summary: 'Adds a module to a context, unpublished: its entity, use cases, routes, table and test',
+  summary: 'Adds a module to a context, unpublished: its entity, use cases, endpoints, table and test',
   args: '<context>/<module>',
   options: {
     backend: BACKEND_OPTION,
-    plural: { type: 'string', value: 'name', description: "Its plural, for its routes and its code, when English's rules miss it: --plural people" },
+    plural: { type: 'string', value: 'name', description: "Its plural, for its endpoints and its code, when English's rules miss it: --plural people" },
   },
   run: async ({ args, cwd, options }) => {
     const [given, ...rest] = args
@@ -45,7 +45,7 @@ export const ADD_MODULE = defineCommand({
       changes: moduleTemplate({ backend: relative(cwd, backend), context: contextName, names, database, migration }),
       nextSteps: [
         `bun test ${join(relative(cwd, backend), CONTEXTS_FOLDER, context, 'modules', module)}`,
-        `its routes ask for a session: write authenticate in ${join(relative(cwd, backend), 'src/auth.ts')} to call them from outside the tests`,
+        `its endpoints ask for a session: write authenticate in ${join(relative(cwd, backend), 'src/auth.ts')} to call them from outside the tests`,
         `other contexts reach it only once ${context} publishes it: newt publish ${context}/${module}`,
       ],
     }

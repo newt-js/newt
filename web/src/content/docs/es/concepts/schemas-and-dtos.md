@@ -7,7 +7,7 @@ sidebar:
 
 Un schema es una descripción en [zod](https://zod.dev) de tus datos: sus campos y sus reglas. Un DTO es el objeto plano que un caso de uso recibe o devuelve, y su tipo sale de un schema.
 
-Escribir las reglas una vez, en los campos de la entidad, hace que la entidad, los casos de uso, las rutas y el cliente estén de acuerdo en qué es una tarea.
+Escribir las reglas una vez, en los campos de la entidad, hace que la entidad, los casos de uso, los endpoints y el cliente estén de acuerdo en qué es una tarea.
 
 ## Dos ficheros: campos y contrato
 
@@ -16,7 +16,7 @@ Cada módulo guarda sus schemas en dos ficheros:
 | Fichero | Guarda | Quién lo importa |
 |---|---|---|
 | `<módulo>.fields.ts` | El núcleo: qué es la entidad, `<Tipo>Fields`. | La entidad y sus eventos. |
-| `<módulo>.contract.ts` | La frontera: lo que cruza el módulo, su DTO, la entrada de cada caso de uso, su filtro y su orden. | El módulo, las rutas, el repositorio e `index.ts`. |
+| `<módulo>.contract.ts` | La frontera: lo que cruza el módulo, su DTO, la entrada de cada caso de uso, su filtro y su orden. | El módulo, sus endpoints, el repositorio e `index.ts`. |
 
 Los campos dicen qué es una tarea:
 

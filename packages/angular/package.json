@@ -29,5 +29,9 @@
   ],
   "exports": {
     ".": "./src/index.ts"
+  },
+  "devDependencies": {
+    "@newt-js/core": "workspace:*",
+    "zod": "4.3.6"
   }
 }

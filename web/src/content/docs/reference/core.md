@@ -734,7 +734,7 @@ What every module of a context shares.
 
 Members: `name`, `platform`, `clock`, `database`, `transactions`, `useCaseRunner`, `bus` (`ContextBus`), `worker`, `schedules`, `rateLimits`, `storage`, `email`, `site`, `apps`, `files`, `router`, `close()`.
 
-`router` is its `HttpRouter`: the base makes it at its site's API path and host, with its `routes` options, its database (which keeps the answers of idempotent routes) and its clock. Its modules register their routes on it, and its context gives it its guards.
+`router` is its `HttpRouter`: the base makes it at its site's API path and host, with its `routes` options, its database (which keeps the answers of idempotent routes) and its clock. Its context mounts its API on it (`router.mount`) and gives it its guards.
 
 #### `ContextBase.open`
 

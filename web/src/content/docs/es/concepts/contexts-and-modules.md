@@ -5,7 +5,7 @@ sidebar:
   order: 1
 ---
 
-Un contexto es una parte de tu app con su propia base de datos, sus propias rutas y su propia carpeta. Un módulo es un tipo de cosa dentro de un contexto, como una tarea o un proyecto, con todo lo que tu app hace con ella.
+Un contexto es una parte de tu app con su propia base de datos, su propia API y su propia carpeta. Un módulo es un tipo de cosa dentro de un contexto, como una tarea o un proyecto, con todo lo que tu app hace con ella.
 
 newt divide un backend así para que cada parte siga siendo pequeña. Puedes leer, probar y cambiar `chat` sin abrir `tasks`.
 
@@ -18,7 +18,7 @@ Newthub podría tener tres contextos: `tasks`, `chat` y `docs`. Cada uno tiene l
 | Su carpeta | `src/contexts/tasks/` |
 | Su base de datos | `data/databases/tasks/tasks.sqlite`, o la ruta de `TASKS_DATABASE` |
 | Sus migraciones | `src/contexts/tasks/migrations/` |
-| Sus rutas | bajo `/tasks/api/` |
+| Su API | bajo `/tasks/api/` |
 | Sus ficheros | su propio almacenamiento |
 | Sus jobs | una cola que vive en su propia base de datos |
 
@@ -41,7 +41,7 @@ src/contexts/tasks/modules/task/
   task.fields.ts       qué es una tarea: sus campos
   task.contract.ts     lo que lo cruza: el DTO, las entradas, el filtro
   task.repository.ts   cómo se lee y se guarda una tarea
-  task.routes.ts       sus rutas HTTP
+  task.api.ts          sus endpoints
   task.deps.ts         los otros módulos que usa
   index.ts             lo que otros módulos pueden importar de él
   events/              sus eventos, un fichero cada uno
@@ -59,7 +59,7 @@ Dentro de un contexto, un módulo llega a otro de dos formas:
 - Llama a los casos de uso del otro, que recibe como dependencia. Ver [Servicios y dependencias](/es/concepts/services-and-deps/).
 - Reacciona a los eventos del otro. Ver [Eventos y suscripciones](/es/concepts/events/).
 
-Esa es la API de un módulo, y todo lo que otro módulo alcanza de él. De otro módulo importa solo lo que ofrece su `index.ts`, por su carpeta: `import type { ProjectDTO } from '../project'`. Un `index.ts` ofrece, nombre a nombre, los tipos de su módulo, de su contrato (DTO, entradas, filtro, orden) y de sus eventos, y sus errores (para distinguir un error conocido). La regla de lint `module-imports` rechaza el resto: sus campos, su contrato, su entidad, sus value objects, su repositorio, sus rutas, sus workers y sus servicios. `module-index` vigila lo que puede ofrecer un `index.ts`.
+Esa es la API de un módulo, y todo lo que otro módulo alcanza de él. De otro módulo importa solo lo que ofrece su `index.ts`, por su carpeta: `import type { ProjectDTO } from '../project'`. Un `index.ts` ofrece, nombre a nombre, los tipos de su módulo, de su contrato (DTO, entradas, filtro, orden) y de sus eventos, y sus errores (para distinguir un error conocido). La regla de lint `module-imports` rechaza el resto: sus campos, su contrato, su entidad, sus value objects, su repositorio, sus endpoints, sus workers y sus servicios. `module-index` vigila lo que puede ofrecer un `index.ts`.
 
 ## Cómo hablan los contextos entre sí
 
@@ -84,7 +84,7 @@ flowchart TD
   F --> G["Project_Module.initialize"]
   F --> H["Task_Module.initialize"]
   G -->|"se pasa como { project }"| H
-  H --> I["sus rutas y workers"]
+  H --> I["sus endpoints y workers"]
 ```
 
 El backend abre cada contexto que aparece en `src/contexts/contexts.ts`. `place` es `'configured'`, o `'memory'` en los tests:
@@ -127,6 +127,7 @@ export class Tasks_Context extends BoundedContext {
     },
   ) {
     super('tasks', base, modules)
+    base.router.mount(tasksApi(modules))
     this.project = modules.project
     this.task = modules.task
   }
@@ -154,7 +155,7 @@ export class Tasks_Context extends BoundedContext {
 
 `siteOf('tasks')` dice dónde responde el contexto: su app en `/tasks` y su API en `/tasks/api`, salvo que `.env` los mueva. `open` devuelve el propio contexto: `runContexts` lee de su base su router, su sitio, sus apps y sus ficheros. Los tests llaman a `initialize` con una base propia, de `testContext`.
 
-El `initialize` de cada módulo crea su repositorio y el módulo, que registra sus rutas y guarda sus grupos en `routes`. Sus workers y sus tareas programadas son campos del módulo, que el contexto pone en marcha al abrirse:
+El `initialize` de cada módulo crea su repositorio y el módulo, que construye sus endpoints y sus grupos y los guarda en `api`; el `tasks.api.ts` del contexto junta los endpoints de cada módulo, y el contexto los monta en su router. Sus workers y sus tareas programadas son campos del módulo, que el contexto pone en marcha al abrirse:
 
 ```ts title="src/contexts/tasks/modules/task/task.module.ts"
 export class Task_Module extends Module {
@@ -174,7 +175,7 @@ export class Task_Module extends Module {
     created: new DomainEventEmitter(this.bus, Task_Created),
   }
 
-  readonly routes
+  readonly api
 
   private constructor(
     base: ContextBase,
@@ -182,7 +183,7 @@ export class Task_Module extends Module {
     private readonly deps: Task_Deps,
   ) {
     super('task', base, deps)
-    this.routes = registerTaskRoutes(base.router, this, deps)
+    this.api = taskApi(this, deps)
   }
 
 }
@@ -266,4 +267,4 @@ newt add context tasks
 newt add module tasks/task
 ```
 
-`newt add context` escribe la carpeta del contexto, su `.context.ts`, su carpeta de migraciones, sus líneas en `.env` y `.env.example`, y lo abre en `src/contexts/contexts.ts`. `newt add module` escribe un módulo con su entidad, sus casos de uso, sus rutas, su tabla y su test. Ver [`newt add context`](/es/reference/cli/add-context/) y [`newt add module`](/es/reference/cli/add-module/).
+`newt add context` escribe la carpeta del contexto, su `.context.ts`, su carpeta de migraciones, sus líneas en `.env` y `.env.example`, y lo abre en `src/contexts/contexts.ts`. `newt add module` escribe un módulo con su entidad, sus casos de uso, sus endpoints, su tabla y su test, y lo añade a `<contexto>.api.ts`. Ver [`newt add context`](/es/reference/cli/add-context/) y [`newt add module`](/es/reference/cli/add-module/).

@@ -42,6 +42,7 @@ newthub/
         ├── contexts.ts
         └── tasks/
             ├── tasks.context.ts
+            ├── tasks.api.ts
             ├── migrations/
             │   ├── 00001_task_up.sql
             │   ├── 00001_task_down.sql
@@ -58,7 +59,7 @@ newthub/
                     ├── task.repository.ts
                     ├── task.module.ts
                     ├── task.module.test.ts
-                    ├── task.routes.ts
+                    ├── task.api.ts
                     ├── task.deps.ts
                     ├── events/
                     │   ├── task-created.ts
@@ -88,14 +89,15 @@ flowchart TD
   index[index.ts] --> contexts[contexts.ts]
   contexts --> ctx[tasks.context.ts]
   ctx --> auth[auth.ts]
+  ctx --> api[tasks.api.ts]
   ctx --> task[task.module.ts]
-  task --> routes[task.routes.ts]
+  task --> taskApi[task.api.ts]
   task --> repo[task.repository.ts]
 ```
 
 - `index.ts` tiene `startBackend`: abre todos los contextos con `openContexts` y los sirve con `runContexts`. Ejecutado como programa, lo arranca en `PORT`.
 - `contexts/contexts.ts` abre cada contexto, una línea por contexto.
-- `tasks.context.ts` dice dónde responde (`siteOf('tasks')`), abre la base de datos, los ficheros y el router en `open` con `ContextBase.open`, le da al router `authenticate` (`auth.ts`), crea los módulos en `initialize`, dando a cada uno los que usa, y devuelve el contexto. Un módulo registra sus rutas y sus workers al crearse.
+- `tasks.context.ts` dice dónde responde (`siteOf('tasks')`), abre la base de datos, los ficheros y el router en `open` con `ContextBase.open`, le da al router `authenticate` (`auth.ts`), crea los módulos en `initialize`, dando a cada uno los que usa, y devuelve el contexto, que monta su API (`tasks.api.ts`) en el router. Un módulo construye sus endpoints (`task.api.ts`) y registra sus workers al crearse.
 
 ## Ficheros de la raíz
 
@@ -155,12 +157,13 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 | Ruta | Para qué sirve |
 |---|---|
 | `<contexto>.context.ts` | abre el contexto: dónde responde, base de datos, router y ficheros en `open`, módulos en `initialize` |
+| `<contexto>.api.ts` | la API del contexto: los endpoints de sus módulos, que monta, y el tipo al que llaman sus apps |
 | `migrations/` | ficheros SQL que crean y cambian las tablas |
 | `modules/` | una carpeta por módulo |
 | `scopes/` | los [scopes](/es/concepts/actor-and-scope/#scope) del contexto, como el espacio de trabajo actual; ningún comando la escribe |
 
 - Las migraciones van por parejas: `<número>_<tabla>_up.sql` hace el cambio y `<número>_<tabla>_down.sql` lo deshace. El backend ejecuta las pendientes al abrir la base de datos. Consulta [base de datos y migraciones](/es/concepts/database/).
-- Las rutas del contexto viven bajo `/<contexto>/api/`, y su app, si [le das una](/es/guides/app/), en `/<contexto>`, y otras apps o ficheros en caminos propios bajo él.
+- Los endpoints del contexto viven bajo `/<contexto>/api/`, y su app, si [le das una](/es/guides/app/), en `/<contexto>`, y otras apps o ficheros en caminos propios bajo él.
 
 ## Un módulo: `modules/<módulo>/`
 
@@ -173,11 +176,11 @@ Borra `data/` para empezar de nuevo con las bases de datos vacías. Los tests nu
 | `<módulo>.contract.ts` | lo que cruza el módulo: su DTO, lo que recibe cada caso de uso, el filtro y el orden |
 | `<módulo>.repository.ts` | guarda y carga tareas |
 | `<módulo>.module.ts` | la clase del módulo: sus casos de uso |
-| `<módulo>.routes.ts` | las rutas HTTP, cada una llama a un caso de uso |
+| `<módulo>.api.ts` | los endpoints HTTP, cada uno llama a un caso de uso, y los grupos en los que otros módulos escriben los suyos |
 | `<módulo>.module.test.ts` | los tests del módulo |
 | `index.ts` | lo que otros módulos pueden importar de él: el tipo de su módulo, los tipos de su contrato, sus errores |
 
-Consulta [entidades](/es/concepts/entities/), [schemas y DTOs](/es/concepts/schemas-and-dtos/), [repositorios](/es/concepts/repositories/), [casos de uso](/es/concepts/use-cases/) y [HTTP y rutas](/es/concepts/http/).
+Consulta [entidades](/es/concepts/entities/), [schemas y DTOs](/es/concepts/schemas-and-dtos/), [repositorios](/es/concepts/repositories/), [casos de uso](/es/concepts/use-cases/) y [HTTP y endpoints](/es/concepts/http/).
 
 ### Ficheros que aparecen cuando los necesitas
 

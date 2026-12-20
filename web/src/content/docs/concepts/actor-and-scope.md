@@ -17,7 +17,7 @@ interface Actor {
 }
 ```
 
-You never create it by hand in a route. Each context's router asks your *authenticator* who calls, and runs the route as that actor.
+You never create it by hand in an endpoint. Each context's router asks your *authenticator* who calls, and runs the endpoint as that actor.
 
 ### Where the actor comes from
 
@@ -42,15 +42,15 @@ const base = await ContextBase.open({
 base.router.authenticateWith(authenticate)
 ```
 
-An `Authenticator` takes the request and returns `{ userId }`, or `null` when nobody is signed in. As generated, it returns `null`, so every private route answers `401`. Read a session cookie or a bearer token there; [Authentication](/guides/authentication/) shows how.
+An `Authenticator` takes the request and returns `{ userId }`, or `null` when nobody is signed in. As generated, it returns `null`, so every private endpoint answers `401`. Read a session cookie or a bearer token there; [Authentication](/guides/authentication/) shows how.
 
-For each route that is not `public`:
+For each endpoint that is not `public`:
 
 1. The router calls your authenticator.
 2. If it returns `null`, the request ends with `401` and the error code `not_signed_in`.
-3. If it returns an actor, the route and every use case it calls run as that actor.
+3. If it returns an actor, the endpoint and every use case it calls run as that actor.
 
-Public routes (`{ public: true }`) skip the authenticator and run with no actor. See [HTTP and routes](/concepts/http/).
+Public endpoints (`public: true`) skip the authenticator and run with no actor. See [HTTP and endpoints](/concepts/http/).
 
 ### Reading the actor
 
@@ -82,7 +82,7 @@ async create(input: TaskCreateInput): Promise<TaskDTO> {
 
 `NoActor` is an unauthorized error with the code `not_signed_in`. Over HTTP it becomes a `401`.
 
-Use `findCurrentActor()` when someone may or may not be signed in, for example on a public route.
+Use `findCurrentActor()` when someone may or may not be signed in, for example on a public endpoint.
 
 ### runAsActor
 
@@ -112,10 +112,10 @@ This is how the actor travels from a request to everything it starts:
 
 ```mermaid
 flowchart TD
-  R[Request to a private route] --> A{Your authenticator}
+  R[Request to a private endpoint] --> A{Your authenticator}
   A -- null --> X[401 not_signed_in]
   A -- an actor --> B[runAsActor]
-  B --> C[Route and its use cases]
+  B --> C[Endpoint and its use cases]
   C --> D[Use cases they call: same actor]
   C --> E[Event saved with the userId]
   E --> F[Job in a worker: no actor]
@@ -155,21 +155,21 @@ Each scope keeps its own value; two scopes never mix.
 
 ### Setting a scope per request
 
-Set it in the middleware of the group of routes under the team. The middleware runs after the authenticator, so the actor is known there too:
+Set it in the middleware of the group of endpoints under the team. The middleware runs after the authenticator, so the actor is known there too:
 
-```ts title="src/contexts/tasks/modules/team/team.routes.ts"
-const one = router.group('/teams/:teamId', {
+```ts title="src/contexts/tasks/modules/team/team.api.ts"
+item: group('/teams/:teamId', {
   middleware: (request, next) => team.run(request.params.teamId, next),
-})
-return { one }
+}),
 ```
 
-A module whose routes are under a team's hangs them from that group, which it is given as a dependency:
+A module whose endpoints are under a team's writes them on that group, which it is given as a dependency:
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-deps.team.routes.one.get('/tasks', async request =>
-  Response.json(await tasks.paginate({}, pageRequestFrom(request))),
-)
+```ts title="src/contexts/tasks/modules/task/task.api.ts"
+deps.team.api.item.get('/tasks', {
+  query: PageQuery,
+  handler: ({ query }) => tasks.paginate({}, query),
+}),
 ```
 
 Who may enter the team is said once, with a guard in the context's `initialize`, after its modules. It runs before the middleware, and throws to refuse:

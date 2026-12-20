@@ -42,7 +42,7 @@ Workers record the queues they serve in `newt_job_queue`, with the time they las
 
 ## The worker
 
-Each context has one worker, `base.worker`, started by [`runContexts`](/concepts/http/#running-the-server) in every instance of your app. It runs inside the same process as your routes.
+Each context has one worker, `base.worker`, started by [`runContexts`](/concepts/http/#running-the-server) in every instance of your app. It runs inside the same process as your endpoints.
 
 The worker:
 
@@ -153,7 +153,7 @@ const creating = base.rateLimits.define('task.create', {
 - The name is `<module>.<name>`, in camelCase, and is defined once per context.
 - `limit` and `windowMs` are whole numbers from 1.
 
-Give it to a route as its `rateLimit` option (see [rate limits in HTTP](/concepts/http/#rate-limits)), or call it yourself:
+Give it to an endpoint as its `rateLimit` option (see [rate limits in HTTP](/concepts/http/#rate-limits)), or call it yourself:
 
 | Method | What it does |
 |---|---|

@@ -11,7 +11,7 @@ import { ${type}NotFound } from './errors/${folder}-not-found'
 import { ${type}_Created } from './events/${folder}-created'
 import { ${type} } from './${folder}'
 import { ${type}_Repository } from './${folder}.repository'
-import { register${type}Routes } from './${folder}.routes'
+import { ${module}Api } from './${folder}.api'
 import { ${type}CreateInput, ${type}Filter, type ${type}DTO, type ${type}Sort } from './${folder}.contract'
 import { ${type}Id } from './attributes/${folder}-id'
 
@@ -25,11 +25,11 @@ ${lines.created}
     created: new DomainEventEmitter(this.bus, ${type}_Created),
   }
 
-  readonly routes
+  readonly api
 
 ${lines.constructor}
 ${lines.super}
-${lines.routes}
+${lines.api}
   }
 
   @UseCase()
@@ -86,13 +86,13 @@ ${fitting(`    const ${module} = ${type}.create(props)`, `    const ${module} =\
 }
 
 /** The lines of a module that change when it starts to take deps: without them, and with them. */
-export function moduleLines({ name, type }: ModuleNames, withDeps: boolean) {
+export function moduleLines({ name, module, type }: ModuleNames, withDeps: boolean) {
   const deps = (text: string) => withDeps ? text : ''
   return {
     initialize: `  static initialize(\n    base: ContextBase,\n${deps(`    deps: ${type}_Deps,\n`)}  ): ${type}_Module {`,
     created: `    const repository = new ${type}_Repository(base)\n${fittedCall('    ', `const module = new ${type}_Module`, ['base', 'repository', ...withDeps ? ['deps'] : []])}`,
     constructor: `  private constructor(\n    base: ContextBase,\n    private readonly repository: ${type}_Repository,\n${deps(`    private readonly deps: ${type}_Deps,\n`)}  ) {`,
     super: `    super('${name}', base${deps(', deps')})`,
-    routes: `    this.routes = register${type}Routes(base.router, this${deps(', deps')})`,
+    api: `    this.api = ${module}Api(this${deps(', deps')})`,
   }
 }

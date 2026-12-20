@@ -1,6 +1,6 @@
 ---
 title: Tu primer proyecto
-description: De una carpeta vacía a un backend en marcha con un contexto, un módulo y sus rutas, sobre SQLite.
+description: De una carpeta vacía a un backend en marcha con un contexto, un módulo y sus endpoints, sobre SQLite.
 sidebar:
   order: 3
 ---
@@ -120,47 +120,49 @@ bunx newt add module tasks/task
   created  src/contexts/tasks/modules/task/task.ts
   created  src/contexts/tasks/modules/task/task.repository.ts
   created  src/contexts/tasks/modules/task/task.module.ts
-  created  src/contexts/tasks/modules/task/task.routes.ts
+  created  src/contexts/tasks/modules/task/task.api.ts
   created  src/contexts/tasks/modules/task/index.ts
   created  src/contexts/tasks/modules/task/task.module.test.ts
   created  src/contexts/tasks/migrations/00001_task_up.sql
   created  src/contexts/tasks/migrations/00001_task_down.sql
   removed  src/contexts/tasks/migrations/.gitkeep (the folder has its migrations now)
   updated  src/contexts/tasks/tasks.context.ts
+  created  src/contexts/tasks/tasks.api.ts
 
 Next steps:
   bun test src/contexts/tasks/modules/task
-  its routes ask for a session: write authenticate in src/auth.ts to call them from outside the tests
+  its endpoints ask for a session: write authenticate in src/auth.ts to call them from outside the tests
   other contexts reach it only once tasks publishes it: newt publish tasks/task
 ```
 
-El módulo trae cinco casos de uso (`create`, `get`, `find`, `paginate`, `count`), una tabla y tres rutas:
+El módulo trae cinco casos de uso (`create`, `get`, `find`, `paginate`, `count`), una tabla y tres endpoints:
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-export function registerTaskRoutes(
-  router: HttpRouter,
-  tasks: Task_Module,
-) {
-  router.post('/tasks', async request => {
-    const body = await bodyOf(request)
-    const created = await tasks.create(body)
-    return Response.json(created, { status: 201 })
-  })
-  router.get('/tasks', async request => {
-    const page = pageRequestFrom(request)
-    return Response.json(await tasks.paginate({}, page))
-  })
-  router.get('/tasks/:id', async request => {
-    const found = await tasks.get(request.params.id)
-    return Response.json(found)
-  })
-  return { one: router.group('/tasks/:taskId') }
+```ts title="src/contexts/tasks/modules/task/task.api.ts"
+export function taskApi(tasks: Task_Module) {
+  return {
+    endpoints: [
+      endpoint.post('/tasks', {
+        body: TaskCreateInput,
+        status: 201,
+        handler: ({ body }) => tasks.create(body),
+      }),
+      endpoint.get('/tasks', {
+        query: PageQuery,
+        handler: ({ query }) => tasks.paginate({}, query),
+      }),
+      endpoint.get('/tasks/:taskId', {
+        handler: ({ params }) => tasks.get(params.taskId),
+      }),
+    ],
+    collection: group('/tasks'),
+    item: group('/tasks/:taskId'),
+  }
 }
 ```
 
-La dirección de una ruta es el contexto, luego `/api` y luego el plural del módulo: `POST /tasks/api/tasks`.
+`tasks.api.ts`, la API del contexto, junta los endpoints de sus módulos, y el contexto la monta en su router. La dirección de un endpoint es el contexto, luego `/api` y luego el plural del módulo: `POST /tasks/api/tasks`.
 
-## Llama a una ruta: el 401
+## Llama a un endpoint: el 401
 
 Intenta crear una tarea:
 
@@ -177,7 +179,7 @@ HTTP/1.1 401 Unauthorized
 {"error":"Sign in first","code":"not_signed_in"}
 ```
 
-Es intencionado. Todas las rutas son privadas salvo que las marques con `{ public: true }`, y una ruta privada necesita saber quién llama. `src/auth.ts` responde a esa pregunta, y el que se genera responde "nadie":
+Es intencionado. Todos los endpoints son privados salvo que los marques con `public: true`, y un endpoint privado necesita saber quién llama. `src/auth.ts` responde a esa pregunta, y el que se genera responde "nadie":
 
 ```ts title="src/auth.ts"
 import type { Authenticator } from '@newt-js/core/http'
@@ -185,14 +187,14 @@ import type { Authenticator } from '@newt-js/core/http'
 export const authenticate: Authenticator = async () => null
 ```
 
-Este es el camino que sigue toda petición a una ruta privada:
+Este es el camino que sigue toda petición a un endpoint privado:
 
 ```mermaid
 sequenceDiagram
   participant Client as curl
   participant Router as router de tasks
   participant Auth as authenticate
-  participant Route as task.routes.ts
+  participant Api as task.api.ts
   participant Task as Task_Module
   Client->>Router: POST /tasks/api/tasks
   Router->>Auth: ¿quién llama?
@@ -201,10 +203,10 @@ sequenceDiagram
     Router-->>Client: 401 not_signed_in
   else un usuario
     Auth-->>Router: { userId }
-    Router->>Route: ejecuta la ruta
-    Route->>Task: create(body)
-    Task-->>Route: la tarea nueva
-    Route-->>Client: 201 y la tarea
+    Router->>Api: valida el cuerpo, ejecuta el handler
+    Api->>Task: create(body)
+    Task-->>Api: la tarea nueva
+    Api-->>Client: 201 y la tarea
   end
 ```
 
@@ -228,7 +230,7 @@ DEV_TOKEN=let-me-in
 Esto deja entrar a cualquiera que conozca el token. Úsalo solo en tu ordenador, y escribe un autenticador de verdad antes de desplegar. Consulta [autenticación](/es/guides/authentication/).
 :::
 
-Reinicia `bun run dev` para que lea el nuevo `.env` y llama a la ruta con el token:
+Reinicia `bun run dev` para que lea el nuevo `.env` y llama al endpoint con el token:
 
 ```sh
 curl -X POST localhost:3000/tasks/api/tasks \

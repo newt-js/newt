@@ -18,10 +18,31 @@ An app takes two packages of newt, installed and imported, never copied:
   nothing. Its styles are one line, \`@import '@newt-js/ui/styles/nova.css';\`, with no Tailwind in the app. An app
   with Tailwind 4 imports \`@newt-js/ui/tailwind/nova.css\` after its own Tailwind instead (README of
   \`@newt-js/ui\`). The theme is \`--ui-*\` variables, set again in the app's CSS.
-- \`@newt-js/angular\`, how it talks to its backend: \`siteOfPage()\` reads the meta tags, and \`main.ts\` sets
-  \`Requester.baseUrl = siteOfPage().api\`. Each API client extends \`Requester\`, with its \`path\` and one method per
-  request; a failed request is an \`ApiError\` (\`status\`, \`message\`, \`code\`, and \`issues\` by field), which
-  \`fieldErrors(error, shown)\` puts on the fields of a form. A list's page is a \`Page<DTO>\`.
+- \`@newt-js/angular\`, how it talks to its backend: \`siteOfPage()\` reads the meta tags, and \`apiClient<API>(url)\`
+  is a client of its context's API, typed from the type its \`<context>.api.ts\` gives (see [http.md](http.md)):
+  path segments are properties, a param a call, and the method the request. A failed request is an \`ApiError\`
+  (\`status\`, \`message\`, \`code\`, and \`issues\` by field), which \`fieldErrors(error, shown)\` puts on the fields of
+  a form.
 
-An app imports only types from its context's modules (\`import type\`, from their \`index.ts\`): never the server's code (no lint).
+\`\`\`ts
+// services/api/api.ts: its context's API, for the app's stores to inject
+import type { WorkApi } from '../../../work.api'
+export type WorkClient = ApiClient<WorkApi>
+export const WORK_API = new InjectionToken<WorkClient>('WORK_API', {
+  providedIn: 'root',
+  factory: () => apiClient<WorkApi>(siteOfPage().api),
+})
+
+// a store
+const page = await this.api.notes.get({ query: { size: 20 } })       // GET /notes?size=20
+const renamed = await this.api.notes(id).patch({ body: { name } })  // PATCH /notes/:id
+\`\`\`
+
+An app imports its context's API by its type alone (\`import type\`), never the server's code (no lint). Its DTOs are
+derived from that client, never copied: \`Awaited<ReturnType<ReturnType<WorkClient['notes']>['get']>>\` is a note.
+That type brings the backend's files into the app's compilation: its tsconfig takes \`"types": ["bun"]\`, \`ESNext\` in
+its \`lib\`, and, with \`importHelpers\`, \`"paths": { "tslib": ["./node_modules/tslib"] }\`. An endpoint that answers a
+\`Response\` of its own is not in the client; an API of another package's (\`@newt-js/auth\`'s) is called with a
+\`Requester\` written by hand, its \`path\` and one method per request, once \`main.ts\` sets
+\`Requester.baseUrl = siteOfPage().api\`.
 `

@@ -1,3 +1,5 @@
+import { z }                from 'zod'
+// --------------------------------------------------------
 import type { PageRequest } from '../../domain/pagination/pagination'
 
 /** What a client sent, not yet checked: a route parses it with its contract before it uses it. */
@@ -16,10 +18,23 @@ export function queryOf(request: Request): Unchecked {
 const DEFAULT_SIZE = 20
 const MAX_SIZE = 100
 
+/** A page's size as a query gives it: 1 to 100, 20 if none, or none that is a number. */
+function sizeOf(given: string | number | undefined): number {
+  const size = Number.parseInt(String(given ?? ''), 10)
+  return Number.isFinite(size) ? Math.min(MAX_SIZE, Math.max(1, size)) : DEFAULT_SIZE
+}
+
+/**
+ * The query of a page, for a list endpoint's `query` to extend: its `size` and `cursor`, never refused, and parsed
+ * into the `PageRequest` its use case takes, `({ query: { q, ...page } }) => notes.paginate({ … }, page)`.
+ */
+export const PageQuery = z.object({
+  size: z.union([z.number(), z.string()]).optional().transform(sizeOf),
+  cursor: z.string().optional().transform(cursor => cursor || undefined),
+})
+
 /** The page a request asks for, by its `size` (1 to 100, 20 if none) and its `cursor`. */
 export function pageRequestFrom(request: Request): PageRequest {
   const params = new URL(request.url).searchParams
-  const size = Number.parseInt(params.get('size') ?? '', 10)
-  const cursor = params.get('cursor') || undefined
-  return { size: Number.isFinite(size) ? Math.min(MAX_SIZE, Math.max(1, size)) : DEFAULT_SIZE, cursor }
+  return { size: sizeOf(params.get('size') ?? undefined), cursor: params.get('cursor') || undefined }
 }

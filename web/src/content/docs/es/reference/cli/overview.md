@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, rutas, eventos y más. newt crea backends: no hay comando para una app de frontend, una app de Angular [hecha](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/ui` y `@newt-js/angular`. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
+`newt` es la línea de comandos que crea un backend y le añade piezas: contextos, módulos, casos de uso, endpoints, eventos y más. newt crea backends: no hay comando para una app de frontend, una app de Angular [hecha](/es/guides/app/#hazla-con-los-paquetes-de-newt) con `@newt-js/ui` y `@newt-js/angular`. Lo usas cada vez que añades una pieza, y escribe el código tal como lo espera el lint de newt.
 
 ## Cómo ejecutarlo
 
@@ -32,9 +32,9 @@ Estas páginas escriben `newt <comando>` para abreviar.
 | [`newt add backend`](/es/reference/cli/add-backend/) | Añade un backend a un monorepo |
 | [`newt add context`](/es/reference/cli/add-context/) | Añade un contexto, con su propia base de datos y sus ficheros |
 | [`newt add auth`](/es/reference/cli/add-auth/) | Añade el auth de newt, el contexto de inicio de sesión de `@newt-js/auth` |
-| [`newt add module`](/es/reference/cli/add-module/) | Añade un módulo: entidad, casos de uso, rutas, tabla, test |
+| [`newt add module`](/es/reference/cli/add-module/) | Añade un módulo: entidad, casos de uso, endpoints, tabla, test |
 | [`newt add use-case`](/es/reference/cli/add-use-case/) | Añade un caso de uso a un módulo |
-| [`newt add route`](/es/reference/cli/add-route/) | Añade una ruta que llama a un caso de uso |
+| [`newt add route`](/es/reference/cli/add-route/) | Añade un endpoint que llama a un caso de uso |
 | [`newt add event`](/es/reference/cli/add-event/) | Añade un evento a un módulo |
 | [`newt add worker`](/es/reference/cli/add-worker/) | Ejecuta un caso de uso cuando ocurre un evento |
 | [`newt add task`](/es/reference/cli/add-task/) | Ejecuta un caso de uso según un cron |

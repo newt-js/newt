@@ -20,7 +20,8 @@ const built = await Bun.build({
 if (!built.success) throw new AggregateError(built.logs, 'The bundle did not build')
 await $`tsc -p tsconfig.build.json`.cwd(import.meta.dir)
 
-const { scripts, files, ...published } = manifest
+// Its tests' packages are not the published one's.
+const { scripts, files, devDependencies, ...published } = manifest
 await Bun.write(join(DIST, 'package.json'), JSON.stringify({
   ...published,
   exports: { '.': { types: './index.d.ts', default: './index.js' } },

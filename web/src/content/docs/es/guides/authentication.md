@@ -1,6 +1,6 @@
 ---
 title: Autenticación
-description: Cómo sabe el backend quién llama, y cómo una ruta es pública o privada.
+description: Cómo sabe el backend quién llama, y cómo un endpoint es público o privado.
 sidebar:
   order: 1
 ---
@@ -31,7 +31,7 @@ interface Actor {
 - Devuelve `null` cuando no.
 - `request` es una `Request` con `request.cookies` (un `Bun.CookieMap`) y `request.params`.
 
-El que se genera devuelve `null`, así que todas las rutas privadas responden 401 hasta que lo escribas.
+El que se genera devuelve `null`, así que todos los endpoints privados responden 401 hasta que lo escribas.
 
 ## Dónde se usa
 
@@ -51,46 +51,47 @@ base.router.authenticateWith(authenticate)
 
 Todos los contextos importan el mismo `authenticate`, así que una función cubre todo el backend. Un contexto puede llamar a `authenticateWith` con otra.
 
-## Rutas privadas y públicas
+## Endpoints privados y públicos
 
-Esto es lo que hace el router con cada petición antes de ejecutar tu ruta:
+Esto es lo que hace el router con cada petición antes de ejecutar tu endpoint:
 
 ```mermaid
 flowchart TD
   req[Petición] --> origin{¿Escritura desde otro origen?}
   origin -->|sí| r403[403 cross_origin_refused]
-  origin -->|no| pub{¿Ruta pública?}
-  pub -->|sí| open[La ruta se ejecuta, sin actor]
+  origin -->|no| pub{¿Endpoint público?}
+  pub -->|sí| open[El endpoint se ejecuta, sin actor]
   pub -->|no| auth[authenticate]
   auth -->|null| r401[401 not_signed_in]
-  auth -->|userId| actor[La ruta se ejecuta como ese actor]
+  auth -->|userId| actor[El endpoint se ejecuta como ese actor]
 ```
 
-Todas las rutas son privadas por defecto. Antes de ejecutar una ruta privada, el router llama al autenticador:
+Todos los endpoints son privados por defecto. Antes de ejecutar un endpoint privado, el router llama al autenticador:
 
-- Devuelve `{ userId }`: la ruta se ejecuta, con ese usuario como [actor](/es/concepts/actor-and-scope/).
-- Devuelve `null`, o no hay autenticador: la ruta no se ejecuta, y la respuesta es un 401.
+- Devuelve `{ userId }`: el endpoint se ejecuta, con ese usuario como [actor](/es/concepts/actor-and-scope/).
+- Devuelve `null`, o no hay autenticador: el endpoint no se ejecuta, y la respuesta es un 401.
 
 ```json
 {"error":"Sign in first","code":"not_signed_in"}
 ```
 
-Marca una ruta como pública para saltarte el autenticador:
+Marca un endpoint como público para saltarte el autenticador:
 
 ```ts
-router.post('/sign-in', signIn, { public: true })
+endpoint.post('/sessions', { public: true, rateLimit: { limit: signIns, by: 'ip' }, body: SignInInput, handler })
 ```
 
-`public` funciona allí donde van las opciones de una ruta:
+`public` funciona allí donde van las opciones de ruta:
 
 | Dónde | Se aplica a |
 |---|---|
-| `router.get(path, route, { public: true })` | una ruta |
-| `router.group(prefix, { public: true })` | todas las rutas del grupo |
-| `ContextBase.open({ routes: { public: true }, ... })` | todas las rutas del router |
+| `endpoint.get(path, { public: true, handler })` | un endpoint |
+| `group(prefix, { public: true })` | todos los endpoints del grupo |
+| `ContextBase.open({ routes: { public: true }, ... })` | todos los endpoints del contexto |
 
-- Una ruta pública no tiene actor. `currentActor()` lanza un error ahí; `findCurrentActor()` devuelve `undefined`.
-- Una ruta pública no puede ser idempotente: el router lanza un error si registras una con `idempotency`.
+- Un endpoint público no tiene actor. `currentActor()` lanza un error ahí; `findCurrentActor()` devuelve `undefined`.
+- Un endpoint público no puede ser idempotente: el router lanza un error si montas uno con `idempotency`.
+- Un endpoint público que escribe lleva un límite de peticiones: la regla de lint [`route-public-rate-limit`](/es/reference/lint/#newtroute-public-rate-limit) lo rechaza sin él.
 
 :::note
 Las rutas que sirven los ficheros locales de un contexto, que `ContextBase.open` añade a su router, son públicas. Sus URLs van firmadas con `FILES_SECRET`, y eso es lo que las deja pasar. Consulta [ficheros](/es/concepts/files/).
@@ -142,7 +143,7 @@ readSessionCookie(request, name, { secure, path, domain })
 - La cookie se llama `__Host-<nombre>` cuando puede: `secure`, en la ruta `/` y sin `domain`. Así ningún otro host, ni ninguna página por `http`, puede plantar una suya.
 - `readSessionCookie` devuelve su valor, o `null`. Léela con las mismas opciones con que se puso, nunca por su nombre.
 
-Una ruta de inicio de sesión pone la cookie, y el autenticador la lee:
+Un endpoint de inicio de sesión pone la cookie, y el autenticador la lee:
 
 ```ts title="src/auth.ts"
 import type { Authenticator } from '@newt-js/core/http'
@@ -160,24 +161,24 @@ export const authenticate: Authenticator = async request => {
 ```
 
 ```ts
-import { bodyOf }           from '@newt-js/core/http'
+import { endpoint }         from '@newt-js/core/http'
 import { setSessionCookie } from '@newt-js/core/http'
 
-router.post(
-  '/sign-in',
-  async request => {
-    const session = await signIn(await bodyOf(request))
+endpoint.post('/sessions', {
+  public: true,
+  rateLimit: { limit: signIns, by: 'ip' },
+  body: SignInInput,
+  handler: async ({ body, request }) => {
+    const session = await sessions.signIn(body)
     setSessionCookie(request, SESSION_COOKIE, session, {
       secure: true,
       maxAgeSeconds: 60 * 60 * 24 * 30,
     })
-    return new Response(null, { status: 204 })
   },
-  { public: true },
-)
+})
 ```
 
-`userOfSession` y `signIn` representan tu propio código: cómo compruebas una contraseña o una sesión lo decides tú.
+No devuelve nada, así que responde 204. `userOfSession` y `sessions.signIn` representan tu propio código: cómo compruebas una contraseña o una sesión lo decides tú.
 
 ### Una sesión para los hosts de todos los contextos
 
@@ -196,7 +197,7 @@ setSessionCookie(request, SESSION_COOKIE, session, {
 - Todos los subdominios de ese dominio reciben la cookie, así que dale solo un dominio cuyos subdominios sean todos tuyos.
 
 :::caution
-Una petición que no sea `GET` desde una página de otro origen se rechaza con un 403 (`cross_origin_refused`), salvo que el `cors` de la ruta permita ese origen y la petición no lleve cookies. Las páginas servidas por el mismo backend no se ven afectadas. Una ruta con `crossOrigin: true` se salta esta comprobación.
+Una petición que no sea `GET` desde una página de otro origen se rechaza con un 403 (`cross_origin_refused`), salvo que el `cors` del endpoint permita ese origen y la petición no lleve cookies. Las páginas servidas por el mismo backend no se ven afectadas. Un endpoint con `crossOrigin: true` se salta esta comprobación.
 :::
 
 ## El auth de newt
@@ -221,20 +222,26 @@ const auth = oidcClient({
 | `verifyLogout({ logoutToken })` | a quién cierra la sesión el aviso de auth por back-channel, y hasta cuándo; o `null` |
 | `signOutUrl({ idToken })` | a dónde mandar al navegador para cerrar también la sesión de auth |
 
-El contexto guarda lo suyo en dos módulos: `user`, que nace la primera vez que alguien entra, con el `sub` de auth como id, y `user-session`, sus sesiones con su propia cookie. Su callback llama a un caso de uso de cada uno, porque cada uno guarda solo su módulo:
+El contexto guarda lo suyo en dos módulos: `user`, que nace la primera vez que alguien entra, con el `sub` de auth como id, y `user-session`, sus sesiones con su propia cookie. Su callback, en `user-session.api.ts`, llama a un caso de uso de cada uno, porque cada uno guarda solo su módulo:
 
 ```ts
-router.get('/user-sessions/callback', async request => {
-  const query = Object.fromEntries(new URL(request.url).searchParams)
-  const pending = readSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
-  clearSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
-  const { user, idToken, returnTo } = await userSessions.finish({ query, pending })
-  const signedIn = await users.signIn(user)
-  const { session, token } = await userSessions.open({ userId: signedIn.id, idToken })
-  setSessionCookie(request, SESSION_COOKIE, token, { secure: SECURE, maxAgeSeconds: secondsUntil(session.expiresAt) })
-  return new Response(null, { status: 302, headers: { location: returnTo } })
-}, { public: true, rateLimit: { limit: callbacks, by: 'ip' } })
+endpoint.get('/user-sessions/callback', {
+  public: true,
+  rateLimit: { limit: callbacks, by: 'ip' },
+  handler: async ({ request }) => {
+    const query = Object.fromEntries(new URL(request.url).searchParams)
+    const pending = readSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
+    clearSessionCookie(request, PENDING_COOKIE, { secure: SECURE })
+    const { user, idToken, returnTo } = await userSessions.finish({ query, pending })
+    const signedIn = await users.signIn(user)
+    const { session, token } = await userSessions.open({ userId: signedIn.id, idToken })
+    setSessionCookie(request, SESSION_COOKIE, token, { secure: SECURE, maxAgeSeconds: secondsUntil(session.expiresAt) })
+    return new Response(null, { status: 302, headers: { location: returnTo } })
+  },
+})
 ```
+
+Responde un `Response` propio, una redirección, así que el cliente de la API de la app lo deja fuera: el navegador va ahí por sí mismo.
 
 Y el router del contexto lee su propia cookie, en lugar de `src/auth.ts`:
 
@@ -247,11 +254,11 @@ base.router.authenticateWith(async request => {
 
 - auth no tiene pantallas: cada app hace las suyas.
 - `POST /user-sessions/backchannel-logout`, público y `crossOrigin`, es donde auth dice a quién cerrar la sesión: cuando se le quita el acceso o cambia su contraseña.
-- El `docs/newt/contexts.md` que se genera en el backend cuenta el resto: dónde va el cliente, sus adaptadores y cada ruta.
+- El `docs/newt/contexts.md` que se genera en el backend cuenta el resto: dónde va el cliente, sus adaptadores y cada endpoint.
 
 ## El actor en tu código
 
-Mientras se ejecuta una ruta privada, el usuario que devolvió el autenticador es el actor actual. Sigue siéndolo en cada `await` y en cada caso de uso que llame la ruta.
+Mientras se ejecuta un endpoint privado, el usuario que devolvió el autenticador es el actor actual. Sigue siéndolo en cada `await` y en cada caso de uso que llame el endpoint.
 
 | Función | Devuelve |
 |---|---|
@@ -271,7 +278,7 @@ Consulta [actor y scope](/es/concepts/actor-and-scope/).
 
 | Error | Estado | `code` | Cuándo |
 |---|---|---|---|
-| `NotSignedIn` | 401 | `not_signed_in` | ruta privada sin sesión |
+| `NotSignedIn` | 401 | `not_signed_in` | endpoint privado sin sesión |
 | `NoActor` | 401 | `not_signed_in` | `currentActor()` sin actor |
 | `CrossOriginRefused` | 403 | `cross_origin_refused` | una escritura desde otro origen |
 

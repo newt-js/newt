@@ -119,7 +119,7 @@ complete(): void {
 `now` comes from `@newt-js/core` and reads the context's clock. `AlreadyDone` is an error made with `newt add error`, and `Task_Completed` and `Task_Updated` events made with `newt add event`. The lint rule `entity-updated` holds that a method that calls `change` tracks `<Entity>_Updated` too, besides the event that names what happened. A use case calls `task.complete()` before `persist` (see [Use cases](/concepts/use-cases/#a-use-case)).
 
 :::tip
-Put the rule in the entity, not in the use case. `complete()` refuses a task already done wherever it is called from: a route, a worker or a test.
+Put the rule in the entity, not in the use case. `complete()` refuses a task already done wherever it is called from: an endpoint, a worker or a test.
 :::
 
 `change` holds these rules:

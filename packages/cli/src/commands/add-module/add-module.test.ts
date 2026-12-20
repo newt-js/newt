@@ -31,8 +31,14 @@ describe('newt add module', () => {
     expect(await Bun.file(join(backend, 'src/contexts/sales/migrations/.gitkeep')).exists()).toBe(false)
     expect(await read(join(backend, 'src/contexts/sales/migrations/00001_order_up.sql'))).toStartWith('CREATE TABLE "order" (')
     const context = await read(join(backend, 'src/contexts/sales/sales.context.ts'))
-    expect(context).toContain("    const order = Order_Module.initialize(base)\n    return new Sales_Context(base, { order })\n  }\n\n  private readonly order: Order_Module\n\n  private constructor(\n    base: ContextBase,\n    modules: {\n      order: Order_Module,\n    },\n  ) {\n    super('sales', base, modules)\n    this.order = modules.order\n  }")
+    expect(context).toContain("    const order = Order_Module.initialize(base)\n    return new Sales_Context(base, { order })\n  }\n\n  private readonly order: Order_Module\n\n  private constructor(\n    base: ContextBase,\n    modules: {\n      order: Order_Module,\n    },\n  ) {\n    super('sales', base, modules)\n    base.router.mount(salesApi(modules))\n    this.order = modules.order\n  }")
     expect(context).toContain("import { Order_Module }   from './modules/order/order.module'")
+    expect(context).toContain("import { salesApi }       from './sales.api'")
+    // Its endpoints in its context's API, whose type the context's apps call it by.
+    const api = await read(join(backend, 'src/contexts/sales/sales.api.ts'))
+    expect(api).toContain('export function salesApi({ order }: {\n  order: Order_Module,\n}) {\n  return [...order.api.endpoints]\n}')
+    expect(api).toContain('export type SalesApi = ReturnType<typeof salesApi>')
+    expect(await read(join(backend, 'src/contexts/sales/modules/order/order.module.ts'))).toContain('    this.api = orderApi(this)')
     expect(await Bun.file(join(backend, 'src/contexts/sales/modules/index.ts')).exists()).toBe(false)
     // What it offers the others, name by name: the type of its module, its DTOs and its errors.
     const index = await read(join(backend, 'src/contexts/sales/modules/order/index.ts'))
@@ -57,7 +63,9 @@ describe('newt add module', () => {
     expect(modules).toContain("    const order = Order_Module.initialize(base)\n    const priceChange = PriceChange_Module.initialize(base)\n    return new Sales_Context(base, { order, priceChange })")
     expect(modules).toContain('    this.order = modules.order\n    this.priceChange = modules.priceChange\n  }')
     expect(modules).toContain("import { PriceChange_Module } from './modules/price-change/price-change.module'")
-    expect(await read(join(backend, 'src/contexts/sales/modules/price-change/price-change.routes.ts'))).toContain("router.post('/price-changes'")
+    expect(await read(join(backend, 'src/contexts/sales/modules/price-change/price-change.api.ts'))).toContain("endpoint.post('/price-changes'")
+    expect(await read(join(backend, 'src/contexts/sales/sales.api.ts'))).toContain('export function salesApi({ order, priceChange }: {\n  order: Order_Module,\n  priceChange: PriceChange_Module,\n}) {\n  return [...order.api.endpoints, ...priceChange.api.endpoints]\n}')
+    expect(modules.match(/base\.router\.mount/g)).toHaveLength(1)
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
 
@@ -115,12 +123,12 @@ describe('newt add module', () => {
   test('a module of an irregular plural, and one given with --plural, which later commands keep', async () => {
     const backend = await backendWithContext()
     await run(ADD_MODULE, ['sales/person'], backend)
-    expect(await read(join(backend, 'src/contexts/sales/modules/person/person.routes.ts'))).toContain("router.get('/people'")
+    expect(await read(join(backend, 'src/contexts/sales/modules/person/person.api.ts'))).toContain("endpoint.get('/people'")
     expect((await run(ADD_MODULE, ['sales/cactus', '--plural', 'cacti'], backend)).code).toBe(0)
-    expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.routes.ts'))).toContain('export function registerCactusRoutes(\n  router: HttpRouter,\n  cacti: Cactus_Module,\n) {')
+    expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.api.ts'))).toContain('export function cactusApi(cacti: Cactus_Module) {')
     expect((await run(ADD_USE_CASE, ['sales/cactus', 'water'], backend)).code).toBe(0)
     expect((await run(ADD_ROUTE, ['sales/cactus', 'water'], backend)).code).toBe(0)
-    expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.routes.ts'))).toContain("router.post('/cacti/:id/water', async request => {\n    return Response.json(await cacti.water({ id: request.params.id }))\n  })")
+    expect(await read(join(backend, 'src/contexts/sales/modules/cactus/cactus.api.ts'))).toContain("      endpoint.post('/cacti/:cactusId/water', {\n        handler: ({ params }) => cacti.water({ id: params.cactusId }),\n      }),")
     expect(await checkGenerated(backend)).toEqual([])
   }, 60_000)
 
@@ -147,9 +155,9 @@ describe('newt add module', () => {
     expect((await read(join(backend, 'src/contexts/sales/sales.context.ts'))).match(/const order =/g)).toHaveLength(1)
   })
 
-  test('says what to do next, and that its routes ask for a session', async () => {
+  test('says what to do next, and that its endpoints ask for a session', async () => {
     const output = await run(ADD_MODULE, ['sales/order', '--dry-run'], await backendWithContext())
-    expect(output.text).toEndWith("Next steps:\n  bun test src/contexts/sales/modules/order\n  its routes ask for a session: write authenticate in src/auth.ts to call them from outside the tests\n  other contexts reach it only once sales publishes it: newt publish sales/order")
+    expect(output.text).toEndWith("Next steps:\n  bun test src/contexts/sales/modules/order\n  its endpoints ask for a session: write authenticate in src/auth.ts to call them from outside the tests\n  other contexts reach it only once sales publishes it: newt publish sales/order")
   })
 
   test("from another folder, points at the backend's own src/auth.ts", async () => {

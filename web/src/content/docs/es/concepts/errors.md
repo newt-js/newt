@@ -114,18 +114,18 @@ Cuándo usar cada uno:
 
 ## Cómo un error lanzado se convierte en respuesta
 
-Así elige newt la respuesta cuando una ruta lanza un error:
+Así elige newt la respuesta cuando un endpoint lanza un error:
 
 ```mermaid
 flowchart TD
-  T[Una ruta lanza] --> K{"¿KnownError con un tipo de la tabla?"}
+  T[Un endpoint lanza] --> K{"¿KnownError con un tipo de la tabla?"}
   K -->|sí| S[El estado de su tipo]
   K -->|no| Z{¿Un ZodError?}
   Z -->|sí| V["400, código validation"]
   Z -->|no| I["Al log, 500, código internal"]
 ```
 
-La opción `onError` de una ruta cambia esto por tu propia respuesta (ver [HTTP y rutas](/es/concepts/http/#opciones-de-ruta)).
+La opción `onError` de un endpoint cambia esto por tu propia respuesta (ver [HTTP y endpoints](/es/concepts/http/#opciones-de-ruta)).
 
 | Qué se lanzó | HTTP | Cuerpo |
 |---|---|---|
@@ -202,7 +202,7 @@ La capa HTTP tiene los suyos, en `@newt-js/core/http`:
 | `UnsupportedMediaType` | `415` | `unsupported_media_type` |
 | `IdempotencyKeyReused` | `422` | `idempotency_key_reused` |
 
-Mira [HTTP y rutas](/es/concepts/http/) para saber cuándo pasa cada uno, y para la opción `onError` de una ruta, que responde a los errores a tu manera.
+Mira [HTTP y endpoints](/es/concepts/http/) para saber cuándo pasa cada uno, y para la opción `onError` de un endpoint, que responde a los errores a tu manera.
 
 ## Los errores de otro módulo
 

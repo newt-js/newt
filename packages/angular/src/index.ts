@@ -1,3 +1,5 @@
+export type { ApiClient }   from './api-client'
+export { apiClient }        from './api-client'
 export type { FieldErrors } from './field-errors'
 export { fieldErrors }      from './field-errors'
 export { ApiError }         from './http'

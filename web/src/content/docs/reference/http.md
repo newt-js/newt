@@ -5,15 +5,58 @@ sidebar:
   order: 2
 ---
 
-`@newt-js/core/http` is the part of newt that turns HTTP requests into calls to your use cases and runs your contexts on a Bun server. You need this page when you write routes or change how the server starts. For the ideas behind it, read [HTTP and routes](/concepts/http/).
+`@newt-js/core/http` is the part of newt that turns HTTP requests into calls to your use cases and runs your contexts on a Bun server. You need this page when you write endpoints or change how the server starts. For the ideas behind it, read [HTTP and endpoints](/concepts/http/).
 
 ```ts
-import { HttpRouter }      from '@newt-js/core/http'
-import { bodyOf }          from '@newt-js/core/http'
+import { endpoint }        from '@newt-js/core/http'
+import { group }           from '@newt-js/core/http'
+import { PageQuery }       from '@newt-js/core/http'
 import { pageRequestFrom } from '@newt-js/core/http'
+import { HttpRouter }      from '@newt-js/core/http'
 import { runContexts }     from '@newt-js/core/http'
 import { siteOf }          from '@newt-js/core/http'
 ```
+
+## Endpoints
+
+A module declares its endpoints in `<module>.api.ts`, its context joins them in `<context>.api.ts`, and the context's router mounts them: see [HTTP and endpoints](/concepts/http/#an-endpoint).
+
+### endpoint
+
+`endpoint.get`, `.post`, `.put`, `.patch` and `.delete`: `(path, spec: EndpointSpec) => Endpoint`. An endpoint at that method and path, at the API's root.
+
+```ts
+endpoint.patch('/tasks/:id', {
+  body: TaskRenameInput.omit({ id: true }),
+  handler: ({ params, body }) => tasks.rename({ id: params.id, ...body }),
+})
+```
+
+`EndpointSpec` is every [route option](#route-options) plus:
+
+| Field | Type | Default | Meaning |
+|---|---|---|---|
+| `body` | zod schema | none | Parses the JSON body before the handler. Not valid → 400 `validation` with its issues. |
+| `query` | zod schema | none | Parses the query string, an object of strings, before the handler. |
+| `status` | `number` | 200, or 204 without an answer | The status of the answer. |
+| `handler` | `(input: EndpointInput) => Output \| Promise<Output>` | required | Calls the use cases. What it returns is answered as JSON; `undefined`, with no body. A `Response` of its own is answered as it is, and is left out of the API's type for its clients. |
+
+`EndpointInput<Path, Query, Body>` is `{ params, query, body, request }`: the path's params, typed from it, the query and the body parsed by their schemas (`undefined` without one), and the [`HttpRequest`](#httprequest) itself.
+
+### group
+
+`group(prefix, options?: GroupOptions<Prefix>) => EndpointGroup<Prefix>`. Endpoints under a common path: the group has the same verbs as `endpoint`, whose paths go under its prefix and whose handlers get its params too, and `group(prefix, options?)`, a group under it. Its options are those of [`HttpGroup`](#httpgroup), `middleware` included, for every endpoint written on it.
+
+```ts
+const item = group('/tasks/:taskId')
+item.get('/comments', { handler: ({ params }) => comments.ofTask(params.taskId) }) // GET /tasks/:taskId/comments
+```
+
+A module's api returns its groups, `collection` and `item`, for the modules under it to write their endpoints on: see [Nested resources](/concepts/services-and-deps/#nested-resources).
+
+### Api
+
+`Api = readonly Endpoint[]`: a context's API, what `<context>.api.ts` returns and `router.mount` takes. Its type, `ReturnType<typeof tasksApi>`, is what its apps' `apiClient` is typed from (see [@newt-js/angular](/reference/angular/)). Each `Endpoint` keeps its method, its path, its route and its options.
 
 ## HttpRouter
 
@@ -51,15 +94,16 @@ base.router.authenticateWith(authenticate)
 | `host` | `readonly string \| undefined` | The host given. |
 | `publicUrl` | `() => string` | Where its routes answer from outside, prefix included: at its `host`, with `PUBLIC_URL`'s scheme, or else at `PUBLIC_URL`. Read on each call. |
 | `authenticateWith` | `(authenticator: Authenticator) => void` | Sets who signs requests in. Without it, every private route answers 401. |
-| `guard` | `(path, guard: RouteGuard<Path>) => void` | Says who may go on at a path and under it: `guard` throws to refuse. Throws if no route is there, or if the path has a `*`. Given in the context's `initialize`, after its modules registered their routes. See [Guards](/concepts/http/#guards). |
-| `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registers a route. Throws if the same method and path are registered twice. |
+| `guard` | `(path, guard: RouteGuard<Path>) => void` | Says who may go on at a path and under it: `guard` throws to refuse. Throws if no route is there, or if the path has a `*`. Given in the context's `initialize`, after its modules. See [Guards](/concepts/http/#guards). |
+| `mount` | `(api: Api) => void` | Registers each endpoint of an API at its method and path, with its options; one written on a group, on that group of this router's. The context calls it in its constructor: `base.router.mount(tasksApi(modules))`. |
+| `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registers a route by hand, as newt's storage and auth do. Throws if the same method and path are registered twice. |
 | `group` | `(prefix, options?: GroupOptions<Prefix>) => HttpGroup<Prefix>` | Routes under a common path that share a middleware and options. |
 | `answer` | `(request: Request) => Promise<Response> \| null` | Answers a request. `null` when no route matches and the path is outside the prefix. |
 | `match` | `(request: Request) => PathPattern \| null` | The pattern of the route a request would reach. |
 | `paths` | `() => string[]` | Every registered path, plus the prefix and `prefix/*`. |
 | `largestBody` | `() => number` | The largest `maxBodyBytes` of its routes. |
 
-`answer` is also how module tests call routes without a server:
+`answer` is also how module tests call endpoints without a server:
 
 ```ts
 const response = await router.answer(
@@ -129,7 +173,7 @@ A group of a group is under it: its path is both, its middleware runs after the 
 
 ## Route options
 
-`RouteOptions` go on a route, a group or the router. A route's own options win over its group's, and a group's over the router's. Rate limits add up instead: see [`rateLimit`](#rate-limits).
+`RouteOptions` go on an endpoint (or a route), a group or the router. An endpoint's own options win over its group's, and a group's over the router's. Rate limits add up instead: see [`rateLimit`](#rate-limits).
 
 | Option | Type | Default | Meaning |
 |---|---|---|---|
@@ -206,7 +250,11 @@ const create = base.rateLimits.define('task.create', {
   limit: 10,
   windowMs: 60_000,
 })
-router.post('/tasks', route, { rateLimit: { limit: create } })
+endpoint.post('/tasks', {
+  body: TaskCreateInput,
+  rateLimit: { limit: create },
+  handler: ({ body }) => tasks.create(body),
+})
 ```
 
 ### Idempotency
@@ -247,30 +295,27 @@ Inside a route, `request.json()` throws 415 `unsupported_media_type` when the `c
 
 | Function | Signature | Returns |
 |---|---|---|
-| `bodyOf` | `(request: Request) => Promise<Unchecked>` | The JSON body, not checked yet: your use case's schema checks it. |
-| `queryOf` | `(request: Request) => Unchecked` | The query string as a plain object. |
-| `pageRequestFrom` | `(request: Request) => PageRequest` | `{ size, cursor }` from `?size=&cursor=`. `size` defaults to 20 and stays between 1 and 100. |
+| `bodyOf` | `(request: Request) => Promise<Unchecked>` | The JSON body, not checked yet, for a route written by hand. An endpoint takes `body` instead. |
+| `queryOf` | `(request: Request) => Unchecked` | The query string as a plain object, for a route written by hand. An endpoint takes `query` instead. |
+| `pageRequestFrom` | `(request: Request) => PageRequest` | `{ size, cursor }` from `?size=&cursor=`, for a route written by hand. `size` defaults to 20 and stays between 1 and 100. |
+| `PageQuery` | zod schema | `size` and `cursor`, both optional, for a list's `query`: `PageQuery.extend({ q: z.string().optional() })`. It refuses neither, and parses them into the `PageRequest` a use case takes, as `pageRequestFrom` does: `({ query: { q, ...page } }) => tasks.search(q, page)`. |
 | `clientIp` | `(request: Request) => string \| null` | The client's IP, as the server saw it (see `trustProxy`). |
 | `requestHost` | `(request: Request) => string \| null` | The host asked for, lower-case (`X-Forwarded-Host` when trusted). |
 
 `Unchecked` is `any`.
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-router.post('/tasks', async request =>
-  Response.json(await tasks.create(await bodyOf(request)), {
-    status: 201,
-  }),
-)
-router.get('/tasks', async request =>
-  Response.json(await tasks.paginate({}, pageRequestFrom(request))),
-)
+```ts title="src/contexts/tasks/modules/task/task.api.ts"
+endpoint.get('/tasks', {
+  query: PageQuery,
+  handler: ({ query }) => tasks.paginate({}, query),
+})
 ```
 
 ## Sign-in
 
 | Export | Signature | What it does |
 |---|---|---|
-| `Authenticator` | `(request: HttpRequest) => Promise<Actor \| null>` | Says who calls. `null` means no one: private routes answer 401 `not_signed_in`. |
+| `Authenticator` | `(request: HttpRequest) => Promise<Actor \| null>` | Says who calls. `null` means no one: private endpoints answer 401 `not_signed_in`. |
 | `bearerAuthenticator` | `(verify: (token: string) => Promise<Actor \| null>) => Authenticator` | Reads `Authorization: Bearer <token>` and passes the token to `verify`. |
 | `setSessionCookie` | `(request, name, value, { secure, maxAgeSeconds, path?, domain? }) => void` | Sets an `HttpOnly`, `SameSite=Lax` cookie. `path` defaults to `/`. It is named `__Host-<name>` when it can be: `secure`, at path `/` and with no `domain`. |
 | `readSessionCookie` | `(request, name, { secure, path?, domain? }) => string \| null` | The value of that cookie, read with the same options; `null` when the browser sent none. |
@@ -496,4 +541,4 @@ HTML pages of a built folder get `x-frame-options: DENY` and a Content-Security-
 | `SECURITY_HEADERS`, `CONTENT_SECURITY_POLICY` | constants | The defaults of [Serve options](#serve-options) and [Frontends](#frontends). |
 | `KeptAnswer` | type | A row of `newt_idempotency_key`. |
 
-The package also exports the types of each section: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `Unchecked`.
+The package also exports the types of each section: `Api`, `Endpoint`, `EndpointSpec`, `EndpointInput`, `EndpointGroup`, `EndpointGroupStep`, `EndpointVerbs`, `EndpointTypes`, `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `Unchecked`.

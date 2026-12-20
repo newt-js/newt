@@ -1,3 +1,5 @@
+import { ASTUtils } from '@typescript-eslint/utils'
+import { TSESLint } from '@typescript-eslint/utils'
 import { TSESTree } from '@typescript-eslint/utils'
 
 /** The package an application imports newt from. */
@@ -111,4 +113,44 @@ export function referenced(node: TSESTree.Node): string | undefined {
 export function keyOf(property: { key: TSESTree.Node }): string | null {
   if (property.key.type === 'Identifier') return property.key.name
   return property.key.type === 'Literal' ? String(property.key.value) : null
+}
+
+/**
+ * What a value is: itself, or, for a name, what the `const` it names was given in its file (`const spec = { … }`).
+ * `undefined` for a name it cannot follow.
+ */
+export function constOf(context: Readonly<TSESLint.RuleContext<string, readonly unknown[]>>, node: TSESTree.Node | undefined): TSESTree.Node | undefined {
+  const value = unwrap(node)
+  if (value?.type !== 'Identifier') return value
+  const variable = ASTUtils.findVariable(context.sourceCode.getScope(value), value.name)
+  const def = variable?.defs.length === 1 ? variable.defs[0]?.node : undefined
+  return def?.type === 'VariableDeclarator' && def.parent.kind === 'const' ? unwrap(def.init ?? undefined) : undefined
+}
+
+/** The verbs an endpoint is written with: `endpoint.get('/contacts', …)`, or a group's, `item.get('/notes', …)`. */
+const VERBS = new Set(['get', 'post', 'put', 'patch', 'delete'])
+
+/**
+ * An endpoint of an API, `endpoint.patch('/contacts/:id', { … })` or a group's `item.get('/notes', { … })`: its method,
+ * its path, the node that writes it, what it says of itself (written in place, or in a `const` of its file when
+ * `context` is given), and whether it is at the API's root (`endpoint.…`),
+ * where its path is the whole of it. `null` for any other call: a router's route takes a function, not an object
+ * with its `handler`.
+ */
+export function endpointOf(node: TSESTree.CallExpression, context?: Readonly<TSESLint.RuleContext<string, readonly unknown[]>>): { method: string, path: string, at: TSESTree.Node, spec: TSESTree.ObjectExpression, root: boolean } | null {
+  const { callee } = node
+  if (!isDotted(callee) || !VERBS.has(callee.property.name)) return null
+  const at = node.arguments[0]
+  const path = textOf(at)
+  const spec = context ? constOf(context, node.arguments[1]) : unwrap(node.arguments[1])
+  if (!at || !path?.startsWith('/') || spec?.type !== 'ObjectExpression') return null
+  const said = spec.properties.some(each => each.type === 'SpreadElement' || (each.type === 'Property' && keyOf(each) === 'handler'))
+  if (!said) return null
+  const root = callee.object.type === 'Identifier' && callee.object.name === 'endpoint'
+  return { method: callee.property.name, path, at, spec, root }
+}
+
+/** Whether a file is where endpoints are declared: a module's `<module>.api.ts`, or its context's `<context>.api.ts`. */
+export function isApiFile(filename: string): boolean {
+  return filename.endsWith('.api.ts')
 }

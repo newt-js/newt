@@ -58,7 +58,7 @@ The app answers at its site's app path, `/tasks` by default, and the API at `/ta
 
 - Files that exist are served as they are. Any other path under `/tasks`, such as `/tasks/board/12`, gets `index.html`, so your app can have its own client-side routes.
 - Until the folder has an `index.html`, `/tasks` answers 503. Dotfiles are never served.
-- `/tasks/api/…` stays the context's API, and `/tasks/health-check` its health: a path there that no route takes is a 404, never the page.
+- `/tasks/api/…` stays the context's API, and `/tasks/health-check` its health: a path there that no endpoint takes is a 404, never the page.
 - Every file is sent with `Cache-Control: no-cache` and an `ETag`: the browser asks again each time, and gets a `304` while the file has not changed.
 - The HTML pages of a built folder get a Content-Security-Policy and `X-Frame-Options: DENY`. Change the policy with the server's `csp` option: see [Frontends](/reference/http/#frontends).
 - Its HTML pages, from a folder or a dev server, say where the app is and where its API is, in `<meta name="newt:app">` and `<meta name="newt:api">`. Read them in the app instead of writing the paths by hand.
@@ -92,7 +92,7 @@ const page = await fetch(`${api}/tasks`).then(response => response.json())
 
 - The browser sends the backend's cookies with these requests, so a session cookie signs them in. See [authentication](/guides/authentication/).
 - A `POST`, `PUT`, `PATCH` or `DELETE` from the page passes the cross-origin check, because it comes from the backend's own origin.
-- Import the types of the context's contracts with `import type`, so the app never copies a DTO by hand, and never imports server code.
+- Better, call it with `apiClient<TasksApi>` of `@newt-js/angular`, typed from the context's API, `tasks.api.ts`: see below. The app imports that type with `import type`, so it never copies a DTO by hand, and never imports server code.
 
 :::tip
 Read the `code` of an error answer, such as `task.not_found`, to decide what the page shows. See [errors](/concepts/errors/).
@@ -103,31 +103,26 @@ Read the `code` of an error answer, such as `task.not_found`, to decide what the
 An Angular app takes two packages of newt, installed and imported, never copied:
 
 - [`@newt-js/ui`](/guides/ui/), its components.
-- [`@newt-js/angular`](/reference/angular/), how it talks to its backend: API clients that extend `Requester` (JSON, query params, an `ApiError` with each field's issues), `fieldErrors` to put those issues on a form's fields, the `Page` of a list, and `siteOfPage()`, which reads the `newt:app` and `newt:api` meta tags.
+- [`@newt-js/angular`](/reference/angular/), how it talks to its backend: `apiClient`, a client of its context's API typed from that API's type (JSON, query params, an `ApiError` with each field's issues), `fieldErrors` to put those issues on a form's fields, the `Page` of a list, and `siteOfPage()`, which reads the `newt:app` and `newt:api` meta tags.
 
-```ts title="src/contexts/tasks/ng/main.ts"
-import { Requester }  from '@newt-js/angular'
-import { siteOfPage } from '@newt-js/angular'
+```ts title="src/contexts/tasks/app/services/api/api.ts"
+import { InjectionToken } from '@angular/core'
+import type { ApiClient } from '@newt-js/angular'
+import { apiClient }      from '@newt-js/angular'
+import { siteOfPage }     from '@newt-js/angular'
+// --------------------------------------------------------
+import type { TasksApi }  from '../../../tasks.api'
 
-Requester.baseUrl = siteOfPage().api
+export type TasksClient = ApiClient<TasksApi>
+
+export const TASKS_API = new InjectionToken<TasksClient>('TASKS_API', {
+  providedIn: 'root',
+  factory: () => apiClient<TasksApi>(siteOfPage().api),
+})
 ```
 
-```ts title="src/contexts/tasks/ng/features/tasks/tasks.api.ts"
-import { Injectable }    from '@angular/core'
-import type { Page }     from '@newt-js/angular'
-import { Requester }     from '@newt-js/angular'
-import type { TaskDTO }  from '../../../modules/task'
+A store injects it and calls the API by its paths: `api.tasks.get({ query: { size: 20 } })` is `GET /tasks?size=20`, `api.tasks(id)['complete-task'].post()` is `POST /tasks/:id/complete-task`. The query, the body and the answer are typed from each endpoint. A DTO is derived from the client, never copied: `Awaited<ReturnType<ReturnType<TasksClient['tasks']>['get']>>` is a task.
 
-@Injectable({ providedIn: 'root' })
-export class TasksApi extends Requester {
-
-  protected readonly path = '/tasks'
-
-  list(params: { status?: string | undefined, cursor?: string | undefined }) {
-    return this.get<Page<TaskDTO>>('', params)
-  }
-
-}
-```
+That type brings the backend's files into the app's compilation, so the app's `tsconfig.json` takes `"types": ["bun"]`, `ESNext` in its `lib`, and, with `importHelpers`, `"paths": { "tslib": ["./node_modules/tslib"] }`.
 
 `newt init` writes a short guide of it for agents, `docs/newt/front.md`. The CLI makes no app yet.

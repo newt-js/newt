@@ -12,6 +12,8 @@ import { typedTester }   from '../../testing/testing'
 import { routeContext }  from './route-context'
 
 const ROUTES = `${MODULE}/price-change.routes.ts`
+const API = `${MODULE}/price-change.api.ts`
+const CONTEXT_API = { filename: '/repo/src/contexts/ws/ws.api.ts', options: [{ folder: '/repo/src/contexts' }] }
 
 tester.run('route-context', asRule(routeContext), {
   valid: [
@@ -26,6 +28,13 @@ tester.run('route-context', asRule(routeContext), {
     { code: "router.get('/ws/price-changes', handle)", filename: '/repo/src/index.ts' },
     { code: "router.get('/tasks/:id', handle)", filename: '/repo/src/contexts/tasks/modules/task/task.routes.ts' },
     { code: "router.get('/categories', handle)", filename: '/repo/src/contexts/categories/modules/category/category.routes.ts' },
+    { code: "endpoint.get('/price-changes/:id', { handler })", filename: API },
+    { code: "endpoint.patch('/wss/price-changes', { handler })", filename: API },
+    { code: "endpoint.get('/tasks/:id', { handler })", filename: '/repo/src/contexts/tasks/modules/task/task.api.ts' },
+    { code: "endpoint.get('/price-changes', { handler })", ...CONTEXT_API },
+    // A group's verbs write under its prefix: '/ws' there is not the context's name at the root.
+    { code: "contact.api.item.get('/ws', { handler })", filename: API },
+    { code: "group('/price-changes/:priceChangeId')", filename: API },
   ],
   invalid: [
     { code: "router.get('/tasks/notes', handle)", filename: '/repo/src/contexts/tasks/modules/note/note.routes.ts', errors: [{ messageId: 'context' }] },
@@ -36,6 +45,9 @@ tester.run('route-context', asRule(routeContext), {
     { code: 'router.get(`/ws`, handle)', filename: ROUTES, errors: [{ messageId: 'context', data: { path: '/ws', context: 'ws', without: '/' } }] },
     { code: "router.group('/ws').get('/price-changes', handle)", filename: ROUTES, errors: [{ messageId: 'context', data: { path: '/ws', context: 'ws', without: '/' } }] },
     { code: "export function register(http: HttpRouter) { http.get('/ws/price-changes', handle) }", filename: ROUTES, errors: [{ messageId: 'context' }] },
+    { code: "endpoint.get('/ws/price-changes', { handler })", filename: API, errors: [{ messageId: 'context', data: { path: '/ws/price-changes', context: 'ws', without: '/price-changes' } }] },
+    { code: "endpoint.delete('/ws', { handler })", ...CONTEXT_API, errors: [{ messageId: 'context', data: { path: '/ws', context: 'ws', without: '/' } }] },
+    { code: "group('/ws/price-changes')", filename: API, errors: [{ messageId: 'context', data: { path: '/ws/price-changes', context: 'ws', without: '/price-changes' } }] },
   ],
 })
 

@@ -152,6 +152,14 @@ describe('the preset of newt', () => {
     expect(await complaints('src/contexts/ws/modules/order/order.routes.ts', routes('await request.json() as OrderPlaceDTO'))).toEqual(['newt/route-body-unchecked'])
   })
 
+  test("takes a module's endpoints in its <module>.api.ts, and its context's API beside it", async () => {
+    const api = (spec: string) => `declare const endpoint: { post(path: string, spec: object): object }\ndeclare const tries: object\nexport const orderApi = () => [endpoint.post('/orders', { ${spec} })]\n`
+    expect(await complaints('src/contexts/ws/modules/order/order.api.ts', api("public: true, rateLimit: { limit: tries, by: 'ip' }, handler: () => null"))).toEqual([])
+    expect(await complaints('src/contexts/ws/modules/order/order.api.ts', api('public: true, handler: () => null'))).toEqual(['newt/route-public-rate-limit'])
+    expect(await complaints('src/contexts/ws/modules/order/order.api.ts', api('handler: async ({ request }: { request: Request }) => request.json()'))).toEqual(['newt/route-body-unchecked'])
+    expect(await complaints('src/contexts/ws/ws.api.ts', "export const wsApi = () => []\n")).toEqual([])
+  })
+
   test('keeps every body in braces, on lines of its own, a guard too', async () => {
     const file = 'src/contexts/ws/modules/brand/brand.module.ts'
     expect(await complaints(file, 'export function f(x: number) {\n  if (x) {\n    return 1\n  }\n  return 2\n}\n')).toEqual([])

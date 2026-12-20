@@ -1,56 +1,75 @@
 ---
-title: HTTP and routes
+title: HTTP and endpoints
 description: How a request reaches a use case, and what newt checks on the way.
 sidebar:
   order: 13
 ---
 
-A route is a function that answers one HTTP method on one path, usually by calling a [use case](/concepts/use-cases/). Routes exist so the outside world can reach your app; the use cases stay free of HTTP.
+An endpoint answers one HTTP method on one path, usually by calling a [use case](/concepts/use-cases/). Endpoints exist so the outside world can reach your app; the use cases stay free of HTTP. A context's endpoints are its API, and its apps call it typed from that API.
 
 Every option named here is listed with its type and default in the [HTTP API reference](/reference/http/).
 
-## A route
+## An endpoint
 
-Each module keeps its routes in `<module>.routes.ts`. This is the task module of a generated project:
+Each module keeps its endpoints in `<module>.api.ts`. This is the task module of a generated project:
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-import type { HttpRouter }  from '@newt-js/core/http'
-import { bodyOf }           from '@newt-js/core/http'
-import { pageRequestFrom }  from '@newt-js/core/http'
-// --------------------------------------------------------
+```ts title="src/contexts/tasks/modules/task/task.api.ts"
+import { endpoint, group, PageQuery } from '@newt-js/core/http'
+import { TaskCreateInput } from './task.contract'
 import type { Task_Module } from './task.module'
 
-export function registerTaskRoutes(
-  router: HttpRouter,
-  tasks: Task_Module,
-) {
-  router.post('/tasks/:id/complete-task', async request => {
-    return Response.json(await tasks.completeTask({ id: request.params.id }))
-  })
-  router.post('/tasks', async request => {
-    const body = await bodyOf(request)
-    const created = await tasks.create(body)
-    return Response.json(created, { status: 201 })
-  })
-  router.get('/tasks', async request => {
-    const page = pageRequestFrom(request)
-    return Response.json(await tasks.paginate({}, page))
-  })
-  router.get('/tasks/:id', async request => {
-    const found = await tasks.get(request.params.id)
-    return Response.json(found)
-  })
-  return { one: router.group('/tasks/:taskId') }
+export function taskApi(tasks: Task_Module) {
+  return {
+    endpoints: [
+      endpoint.post('/tasks/:taskId/complete-task', {
+        handler: ({ params }) => tasks.completeTask({ id: params.taskId }),
+      }),
+      endpoint.post('/tasks', {
+        body: TaskCreateInput,
+        status: 201,
+        handler: ({ body }) => tasks.create(body),
+      }),
+      endpoint.get('/tasks', {
+        query: PageQuery,
+        handler: ({ query }) => tasks.paginate({}, query),
+      }),
+      endpoint.get('/tasks/:taskId', {
+        handler: ({ params }) => tasks.get(params.taskId),
+      }),
+    ],
+    collection: group('/tasks'),
+    item: group('/tasks/:taskId'),
+  }
 }
 ```
 
-A route takes the request and returns a standard `Response`. It does not catch errors: newt turns them into JSON answers (see [Errors](#errors)).
+The module builds it in its constructor, `this.api = taskApi(this)`, and keeps it in `readonly api`.
 
-The function returns the module's groups: `one`, at `/tasks/:taskId`, is where the modules that use `task` hang their routes. See [Nested resources](/concepts/services-and-deps/#nested-resources).
+An endpoint says its method and path, the schemas of what it takes (`body`, `query`), and a handler. The handler gets `{ params, query, body, request }`, parsed and typed, and returns what is answered as JSON: with `status`, 200 by default, or `204` when it returns nothing. A `Response` of its own is answered as it is: only for what JSON can't say, a redirect or a body that is not JSON. The cookies it sets (`setSessionCookie`) and `cache-control: no-store` are added to every answer by the router. It does not catch errors: newt turns them into JSON answers (see [Errors](#errors)).
+
+The function also returns the module's groups: `collection`, at `/tasks`, and `item`, at `/tasks/:taskId`, are where the modules that use `task` write their endpoints. See [Nested resources](/concepts/services-and-deps/#nested-resources).
+
+## The context's API
+
+`<context>.api.ts` joins the endpoints of its modules. `newt add module` adds each module to it:
+
+```ts title="src/contexts/tasks/tasks.api.ts"
+import type { Task_Module } from './modules/task/task.module'
+
+export function tasksApi({ task }: {
+  task: Task_Module,
+}) {
+  return [...task.api.endpoints]
+}
+
+export type TasksApi = ReturnType<typeof tasksApi>
+```
+
+The context mounts it in its constructor, right after `super(...)`: `base.router.mount(tasksApi(modules))`. Its [apps](/guides/app/) call it by the type `TasksApi` alone, with `apiClient<TasksApi>` from [`@newt-js/angular`](/reference/angular/).
 
 ## The router
 
-Each context has one `HttpRouter`, `base.router`. Its `ContextBase` makes it at the `site` the context gives it, and every module registers its routes on it:
+Each context has one `HttpRouter`, `base.router`. Its `ContextBase` makes it at the `site` the context gives it, and the context mounts its API on it:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const site = siteOf('tasks')
@@ -65,46 +84,69 @@ const base = await ContextBase.open({
 base.router.authenticateWith(authenticate)
 ```
 
-- **Prefix.** A context's router puts `/<context>/api` before every path: the route `/tasks` answers at `/tasks/api/tasks`. Since each context has its own prefix, two contexts never take the same path. A route never repeats its context's name, unless it is its module's plural, as `/tasks` of `task` (the [`route-context`](/reference/lint/#newtroute-context) rule checks it). A context's router takes its prefix from its site, `siteOf('<context>').api`, `/<context>/api` unless `.env` moves it; without a site, `/<context>/api` too: see [Where a context answers](/guides/deploy/#where-a-context-answers).
+- **Prefix.** A context's router puts `/<context>/api` before every path: the endpoint `/tasks` answers at `/tasks/api/tasks`. Since each context has its own prefix, two contexts never take the same path. An endpoint never repeats its context's name, unless it is its module's plural, as `/tasks` of `task` (the [`route-context`](/reference/lint/#newtroute-context) rule checks it). A context's router takes its prefix from its site, `siteOf('<context>').api`, `/<context>/api` unless `.env` moves it; without a site, `/<context>/api` too: see [Where a context answers](/guides/deploy/#where-a-context-answers).
 - **Database.** The router keeps the answers of [idempotency keys](#idempotency-keys) in the context's database: the context's `ContextBase` gives its router its database when it makes it.
-- **Defaults.** Any [route option](#route-options) given to the context's base as `routes` applies to all its routes.
+- **Defaults.** Any [route option](#route-options) given to the context's base as `routes` applies to all its endpoints.
 
-Methods: `get`, `post`, `put`, `patch`, `delete`. Registering the same method and path twice throws.
+Methods: `get`, `post`, `put`, `patch`, `delete`, on `endpoint` and on a group. The router has the same methods, to register a route by hand (`router.get(path, request => Response, options)`), as newt's storage and auth do. Registering the same method and path twice throws.
 
 ## Paths and params
 
 | Segment | Matches | Example |
 |---|---|---|
 | `tasks` | that exact text | `/tasks` |
-| `:id` | any one non-empty segment, kept in `request.params.id` | `/tasks/:id` |
+| `:id` | any one non-empty segment, kept in `params.id` | `/tasks/:id` |
 | `*` | one or more segments; only at the end | `/files/*` |
 
-`request.params` is typed from the path: on `'/tasks/:id'` TypeScript knows `request.params.id` is a `string`. Values arrive URL-decoded.
+`params` is typed from the path: on `'/tasks/:id'` TypeScript knows `params.id` is a `string`. Values arrive URL-decoded. An endpoint written on a group gets its group's params too.
 
 When several paths match, the more specific one wins: text beats `:param`, and `:param` beats `*`.
 
 newt also answers these for you:
 
 - `HEAD` on a path with a `GET` runs the `GET` and drops the body.
-- `OPTIONS` on a path whose route has [CORS](#cors) answers the preflight with `204`.
+- `OPTIONS` on a path whose endpoint has [CORS](#cors) answers the preflight with `204`.
 - Another method on a known path answers `405` with an `Allow` header.
 - An unknown path under the prefix answers `404` with code `route_not_found`.
 
 ## Reading the request
 
+An endpoint says what it takes with zod schemas, and newt parses them before its handler runs:
+
+```ts
+endpoint.get('/tasks', {
+  query: PageQuery.extend({ q: z.string().optional() }),
+  handler: ({ query: { q, ...page } }) => tasks.search(q, page),
+})
+endpoint.patch('/tasks/:id', {
+  body: TaskRenameInput.omit({ id: true }),
+  handler: ({ params, body }) => tasks.rename({ id: params.id, ...body }),
+})
+```
+
+| The handler gets | What it is |
+|---|---|
+| `body` | The JSON body, parsed by the `body` schema. Give it the use case's input schema. |
+| `query` | The query string, parsed by the `query` schema. |
+| `params` | The path params. |
+| `request` | The request itself, for its cookies and headers. |
+
+A key repeated in the query keeps its last value, and a number field takes `z.coerce.number()`, since a query is text.
+
+An input that does not match its schema answers `400` with code `validation` and its issues, before the handler runs. Without a schema, `body` and `query` are `undefined`.
+
+Two helpers read the request itself:
+
 | Helper | Gives |
 |---|---|
-| `bodyOf(request)` | The JSON body, untyped. Validate it in the use case with its schema. |
-| `queryOf(request)` | The query string as a plain object of strings, untyped. |
-| `pageRequestFrom(request)` | A page request from `?size=` and `?cursor=`: `size` defaults to 20, kept between 1 and 100. |
-| `request.params` | The path params. |
+| `pageRequestFrom(request)` | A page request from `?size=` and `?cursor=`: `size` defaults to 20, kept between 1 and 100. `PageQuery` is the schema of those two, for a list's `query` to extend, and parses them into the same page request. |
 | `request.cookies` | The cookies, as a `Bun.CookieMap`. Cookies you `set` on it go out with the response. |
 
 The body is checked before your code sees it:
 
-- `bodyOf` (and `request.json()`) wants `content-type: application/json` (or `application/*+json`). Anything else answers `415`.
+- A JSON body wants `content-type: application/json` (or `application/*+json`). Anything else answers `415`.
 - A body that is not valid JSON, or a form that cannot be read, answers `400` with code `malformed_body`.
-- A body over the route's limit answers `413` with code `payload_too_large`. The limit is 1 MiB by default; raise it per route with `maxBodyBytes`.
+- A body over the endpoint's limit answers `413` with code `payload_too_large`. The limit is 1 MiB by default; raise it with `maxBodyBytes`.
 
 ```ts
 router.put('/files/*', request => storage.handler(request), {
@@ -114,12 +156,12 @@ router.put('/files/*', request => storage.handler(request), {
 ```
 
 :::tip
-`bodyOf` does not validate. Parse the input with the use case's schema, as the generated use cases do, so every caller gets the same checks.
+Parse the body with the use case's own input schema, so the endpoint and every other caller get the same checks. Never read `request.json()` by hand: the [`route-body-unchecked`](/reference/lint/#newtroute-body-unchecked) rule refuses it.
 :::
 
 ## Who calls
 
-Routes are private unless you say otherwise. Before a private route runs, the router asks its authenticator who is calling:
+Endpoints are private unless you say otherwise. Before a private endpoint runs, the router asks its authenticator who is calling:
 
 ```ts title="src/auth.ts"
 import type { Authenticator } from '@newt-js/core/http'
@@ -127,41 +169,42 @@ import type { Authenticator } from '@newt-js/core/http'
 export const authenticate: Authenticator = async () => null
 ```
 
-- If it returns an actor (`{ userId }`), the route runs as that [actor](/concepts/actor-and-scope/), and so do the use cases it calls.
-- If it returns `null`, or the router has no authenticator, the route answers `401` with code `not_signed_in`.
+- If it returns an actor (`{ userId }`), the endpoint runs as that [actor](/concepts/actor-and-scope/), and so do the use cases it calls.
+- If it returns `null`, or the router has no authenticator, the endpoint answers `401` with code `not_signed_in`.
 
-The generated authenticator signs no one in, so every private route answers `401` until you write it. See [Authentication](/guides/authentication/) for session cookies and bearer tokens.
+The generated authenticator signs no one in, so every private endpoint answers `401` until you write it. See [Authentication](/guides/authentication/) for session cookies and bearer tokens.
 
-A route that anyone may call takes `public: true`:
+An endpoint that anyone may call takes `public: true`:
 
 ```ts
-router.get('/files/*', request => storage.handler(request), {
+endpoint.get('/tasks/:id/badge', {
   public: true,
+  handler: ({ params }) => tasks.badge(params.id),
 })
 ```
 
 ## Route options
 
-The third argument of `get`, `post`, etc. Give the same options to the router or a group to make them the default.
+An endpoint takes them beside `body`, `query`, `status` and `handler`. Give the same options to a group, or to the context's base as `routes`, to make them the default.
 
 | Option | What it does |
 |---|---|
 | `public` | Skips the authenticator. |
 | `maxBodyBytes` | Body limit in bytes. 1 MiB by default. |
-| `cors` | Lets pages of other origins call the route. See [CORS](#cors). |
+| `cors` | Lets pages of other origins call the endpoint. See [CORS](#cors). |
 | `crossOrigin` | `true` turns off the [origin check](#origin-check). |
 | `rateLimit` | One or more [rate limits](#rate-limits), or `false` for none. |
 | `idempotency` | `true` (or `{ ttlMs }`) keeps answers by [idempotency key](#idempotency-keys). `POST` only. |
 | `onError` | Your own `(error, request) => Response` instead of the [default error answers](#errors). |
 
-A route's options override its group's and router's. Rate limits add up instead (see [Rate limits](#rate-limits)).
+An endpoint's options override its group's and router's. Rate limits add up instead (see [Rate limits](#rate-limits)).
 
 ## Groups and middleware
 
-A group shares a path prefix and options, and its options can take a `middleware`. Without options, the group only puts its prefix before its routes.
+A group shares a path prefix and options, and its options can take a `middleware`. Without options, the group only puts its prefix before its endpoints. `group.group('/path')` is a group under it.
 
 ```ts
-const reports = router.group('/reports', {
+const reports = group('/reports', {
   middleware: async (request, next) => {
     const started = performance.now()
     const response = await next()
@@ -170,10 +213,10 @@ const reports = router.group('/reports', {
   },
 })
 
-reports.get('/overdue', async () => Response.json(await tasks.find({})))
+reports.get('/overdue', { handler: () => tasks.find({}) })
 ```
 
-`/overdue` answers at `/tasks/api/reports/overdue`. The middleware runs after newt's own checks (sign-in, rate limits, idempotency key) and around the route: call `next()` to run it, or return your own `Response` to stop.
+`/overdue` answers at `/tasks/api/reports/overdue`. The router mounts each endpoint on its group. The middleware runs after newt's own checks (sign-in, rate limits, idempotency key) and around the endpoint: call `next()` to run it, or return your own `Response` to stop.
 
 ## Guards
 
@@ -189,11 +232,11 @@ base.router.guard('/projects/:projectId', async request => {
 
 `projectMember.current` looks for the actor among the project's members and throws `ProjectNotFound` (404) when they are not one of them.
 
-- **It covers** `/projects/:projectId` and every route under it, whichever module registers it, before or after the guard. `request.params` has the params of the guard's own path.
+- **It covers** `/projects/:projectId` and every endpoint under it, whichever module declares it, before or after the guard. `request.params` has the params of the guard's own path.
 - **It refuses by throwing.** The error answers as any [error](#errors). What it returns is not read, so a guard that returns something does not compile.
-- **It runs** after sign-in and rate limits, and on public routes too, with no actor.
-- **It leaves alone** a route with a name of its own in place of a param: `/projects/mine` is not a `:projectId`.
-- **It throws when no route is at its path or under it**, so a typo never leaves a path open.
+- **It runs** after sign-in and rate limits, and on public endpoints too, with no actor.
+- **It leaves alone** an endpoint with a name of its own in place of a param: `/projects/mine` is not a `:projectId`.
+- **It throws when no endpoint is at its path or under it**, so a typo never leaves a path open.
 
 When several cover a path, they run in the order they were given.
 
@@ -205,14 +248,14 @@ When who may go on is known by a module that the path's own module cannot use. `
 |---|---|
 | know who calls | the [authenticator](/guides/authentication/) |
 | refuse everything under a path to those who may not enter | a guard |
-| do something around some routes, such as [setting a scope](/concepts/actor-and-scope/#setting-a-scope-per-request) | a group's middleware |
+| do something around some endpoints, such as [setting a scope](/concepts/actor-and-scope/#setting-a-scope-per-request) | a group's middleware |
 | check one action (only an admin renames a project) | the use case |
 
-A guard protects routes, not use cases: a worker or another module calls a use case without passing through it.
+A guard protects endpoints, not use cases: a worker or another module calls a use case without passing through it.
 
 ## What a request goes through
 
-This is the order in which a request meets newt's checks before your route runs:
+This is the order in which a request meets newt's checks before your endpoint runs:
 
 ```mermaid
 flowchart TD
@@ -220,19 +263,20 @@ flowchart TD
   F -->|no| N[404 or 405]
   F -->|yes| B[Body size limit]
   B --> O["Origin check (not GET)"]
-  O --> S["Sign-in (private routes)"]
+  O --> S["Sign-in (private endpoints)"]
   S --> L["Rate limits, if any"]
   L --> G["Guards of its path, if any"]
   G --> I["Idempotency key (POST, if on)"]
   I --> M[Group middleware]
-  M --> H[Your route]
+  M --> P["Body and query schemas"]
+  P --> H[Your handler]
 ```
 
 A check that fails stops the request there and answers its error, as described in the section "Errors". So a caller who is not signed in gets `401` before any rate limit counts it.
 
 ## Errors
 
-When a route throws, newt answers JSON with a status that comes from the error's kind: `400` for `validation`, `404` for `not_found`, `409` for `conflict`, and so on. The body has the error's message and code, and its params if it has any:
+When a handler throws, newt answers JSON with a status that comes from the error's kind: `400` for `validation`, `404` for `not_found`, `409` for `conflict`, and so on. The body has the error's message and code, and its params if it has any:
 
 ```json
 { "error": "Already done", "code": "task.already_done" }
@@ -240,7 +284,7 @@ When a route throws, newt answers JSON with a status that comes from the error's
 
 A zod error answers `400` with code `validation` and the zod `issues`. Anything else answers `500` with code `internal`; the real error goes to the [log](/concepts/logs/), never to the client. [Errors](/concepts/errors/) has the full table of kinds and statuses, newt's own errors, and how to write yours.
 
-Every answer from the router also gets `cache-control: no-store` unless the route sets its own.
+Every answer from the router also gets `cache-control: no-store` unless the endpoint sets its own.
 
 ## Origin check
 
@@ -248,18 +292,18 @@ A browser sends cookies with every request to your site, even from a page on ano
 
 - Requests from your own pages pass.
 - Requests with no `Origin` header (curl, other servers, mobile apps) pass.
-- A request from another origin passes only if the route's [CORS](#cors) allows that origin **and** it carries no cookies.
-- `crossOrigin: true` turns the check off for a route.
+- A request from another origin passes only if the endpoint's [CORS](#cors) allows that origin **and** it carries no cookies.
+- `crossOrigin: true` turns the check off for an endpoint.
 
-`GET` routes are never checked.
+`GET` endpoints are never checked.
 
 :::caution
-A `GET` route must not change anything. Use `POST`, `PUT`, `PATCH` or `DELETE` for changes, so the origin check protects them.
+A `GET` endpoint must not change anything. Use `POST`, `PUT`, `PATCH` or `DELETE` for changes, so the origin check protects them.
 :::
 
 ## CORS
 
-To let pages on other origins call your API, give the context's routes (`routes`) or the route a `cors` option:
+To let pages on other origins call your API, give the context's routes (`routes`) or the endpoint a `cors` option:
 
 ```ts title="src/contexts/tasks/tasks.context.ts"
 const base = await ContextBase.open({
@@ -277,7 +321,7 @@ const base = await ContextBase.open({
 
 ## Rate limits
 
-A rate limit caps how many requests one caller makes in a time window. Define it on the context base, then give it to routes:
+A rate limit caps how many requests one caller makes in a time window. Define it on the context base, then give it to endpoints:
 
 ```ts
 const creating = base.rateLimits.define('task.create', {
@@ -285,16 +329,12 @@ const creating = base.rateLimits.define('task.create', {
   windowMs: 60_000,
 })
 
-router.post(
-  '/tasks',
-  async request =>
-    Response.json(await tasks.create(await bodyOf(request)), {
-      status: 201,
-    }),
-  {
-    rateLimit: { limit: creating },
-  },
-)
+endpoint.post('/tasks', {
+  body: TaskCreateInput,
+  status: 201,
+  rateLimit: { limit: creating },
+  handler: ({ body }) => tasks.create(body),
+})
 ```
 
 A limit is named `<module>.<name>` and takes `limit` (requests) and `windowMs` (the window). `by` says who "one caller" is:
@@ -305,16 +345,29 @@ A limit is named `<module>.<name>` and takes `limit` (requests) and `windowMs` (
 | `'ip'` | client IP |
 | `(request) => string \| null` | your own key; `null` skips the limit for that request |
 
-- Over the limit, the route answers `429` with a `Retry-After` header.
+- Over the limit, the endpoint answers `429` with a `Retry-After` header.
 - Under it, the answer carries `RateLimit-Limit` and `RateLimit-Remaining`.
-- A route's limits add to its group's and router's; `rateLimit: false` removes them all.
+- An endpoint's limits add to its group's and router's; `rateLimit: false` removes them all.
 
-A public route that writes (`POST`, `PUT`, `PATCH`, `DELETE`) must have a rate limit: the lint rule `route-public-rate-limit` refuses it without one. The module hands its routes function the context's `base.rateLimits`, and the limit counts by IP:
+A public endpoint that writes (`POST`, `PUT`, `PATCH`, `DELETE`) must have a rate limit: the lint rule `route-public-rate-limit` refuses it without one. The module hands its api function the context's base, and the limit counts by IP. An api function takes the module, then its deps, then the base, `(tasks, deps, base)`, as `newt add deps` writes them:
 
 ```ts
-// task.module.ts: this.routes = registerTaskRoutes(base.router, this, base.rateLimits)
-const tries = rateLimits.define('task.shares', { limit: 20, windowMs: 60_000 })
-router.post('/shared-tasks', handler, { public: true, rateLimit: { limit: tries, by: 'ip' } })
+// task.module.ts: this.api = taskApi(this, base)
+export function taskApi(tasks: Task_Module, { rateLimits }: ContextBase) {
+  const shares = rateLimits.define('task.shares', { limit: 20, windowMs: 60_000 })
+  return {
+    endpoints: [
+      endpoint.post('/shared-tasks', {
+        public: true,
+        rateLimit: { limit: shares, by: 'ip' },
+        body: TaskShareInput,
+        handler: ({ body }) => tasks.share(body),
+      }),
+    ],
+    collection: group('/tasks'),
+    item: group('/tasks/:taskId'),
+  }
+}
 ```
 
 The counters live in the platform's cluster, so they are shared by every instance when the cluster is shared. See [Jobs and workers](/concepts/jobs-and-workers/) for rate limits in general.
@@ -324,16 +377,12 @@ The counters live in the platform's cluster, so they are shared by every instanc
 A phone loses signal after sending "create task". Did it arrive? If the app sends it again, you get two tasks. An idempotency key fixes that: the client sends the same random `Idempotency-Key` header on every retry, and newt runs the request only once.
 
 ```ts
-router.post(
-  '/tasks',
-  async request =>
-    Response.json(await tasks.create(await bodyOf(request)), {
-      status: 201,
-    }),
-  {
-    idempotency: true,
-  },
-)
+endpoint.post('/tasks', {
+  body: TaskCreateInput,
+  status: 201,
+  idempotency: true,
+  handler: ({ body }) => tasks.create(body),
+})
 ```
 
 - The first answer is kept in the context's database (table `newt_idempotency_key`) for a day; change it with `{ ttlMs }`.
@@ -343,7 +392,7 @@ router.post(
 - Errors and `5xx` answers are not kept: a retry runs again.
 - Answers over 1 MiB and event streams are not kept: a retry answers `409`, code `idempotency_answer_not_kept`.
 
-Rules: `POST` only, private routes only (keys are kept per signed-in user, so newt throws if the route is public), and the router needs the context's database, which its `ContextBase` gives it. A request without the header runs as usual.
+Rules: `POST` only, private endpoints only (keys are kept per signed-in user, so newt throws if the endpoint is public), and the router needs the context's database, which its `ContextBase` gives it. A request without the header runs as usual.
 
 ## Sessions
 
@@ -393,10 +442,10 @@ The full list of `serve` and `runContexts` options is in the [HTTP API reference
 
 ## With the CLI
 
-`newt add route` writes a route that calls an existing use case, and a test for it:
+`newt add route` writes an endpoint that calls an existing use case, in `<module>.api.ts`, and a test for it:
 
 ```sh
 newt add route tasks/task complete-task
 ```
 
-By default it is a `POST` on `/<module plural>/:id/<use case>`, under the context's prefix. Pick another with `--method` and `--path`. A `--path` under another module's, as `--path /projects/:projectId/tasks/:id/complete`, hangs the route from that module's group, `deps.project.routes.one`, once the module uses it (`newt add deps tasks/task project`). See [newt add route](/reference/cli/add-route/).
+By default it is a `POST` on `/<module plural>/:<module>Id/<use case>`, under the context's prefix. Pick another with `--method` and `--path`. A `--path` under another module's, as `--path /projects/:projectId/tasks/:taskId/complete`, writes the endpoint on that module's group, `deps.project.api.item`, once the module uses it (`newt add deps tasks/task project`). See [newt add route](/reference/cli/add-route/). A path under a module of another context is written by hand: that context publishes the module (`newt publish`), and no group of it is at hand.

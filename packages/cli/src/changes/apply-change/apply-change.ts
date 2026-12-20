@@ -41,6 +41,8 @@ import { removeUnchanged }              from '../text-changes/text-changes'
 import { replaceLine }                  from '../text-changes/text-changes'
 import type { VirtualFiles }            from '../virtual-files/virtual-files'
 import { virtualFiles }                 from '../virtual-files/virtual-files'
+import type { WireApiChange }           from '../wire-api/wire-api'
+import { wireApi }                      from '../wire-api/wire-api'
 import type { WireModuleChange }        from '../wire-module/wire-module'
 import { wireModule }                   from '../wire-module/wire-module'
 import { writeFiles }                   from '../write-files/write-files'
@@ -60,6 +62,7 @@ export type FileChange =
   | AppendBlockChange
   | OrderModulesChange
   | WireModuleChange
+  | WireApiChange
   | AddTypePropertyChange
   | AddReturnedItemChange
   | OpenUsedContextsChange
@@ -80,6 +83,7 @@ export function applyChange(change: FileChange, files: VirtualFiles): Promise<Ch
     case 'append-block': return appendBlock(change, files)
     case 'order-modules': return orderModules(change.path, files)
     case 'wire-module': return wireModule(change, files)
+    case 'wire-api': return wireApi(change, files)
     case 'add-type-property': return addTypeProperty(change, files)
     case 'add-returned-item': return addReturnedItem(change, files)
     case 'open-used-contexts': return openUsedContexts(change, files)

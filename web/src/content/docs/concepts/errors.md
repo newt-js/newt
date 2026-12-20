@@ -114,18 +114,18 @@ When to use each:
 
 ## How a thrown error becomes an answer
 
-This is how newt picks the answer when a route throws:
+This is how newt picks the answer when an endpoint throws:
 
 ```mermaid
 flowchart TD
-  T[A route throws] --> K{"KnownError with a kind from the table?"}
+  T[An endpoint throws] --> K{"KnownError with a kind from the table?"}
   K -->|yes| S[Status of its kind]
   K -->|no| Z{A ZodError?}
   Z -->|yes| V["400, code validation"]
   Z -->|no| I["Logged, 500, code internal"]
 ```
 
-A route's `onError` option replaces this with your own answer (see [HTTP and routes](/concepts/http/#route-options)).
+An endpoint's `onError` option replaces this with your own answer (see [HTTP and endpoints](/concepts/http/#route-options)).
 
 | What was thrown | HTTP | Body |
 |---|---|---|
@@ -202,7 +202,7 @@ The HTTP layer has its own, from `@newt-js/core/http`:
 | `UnsupportedMediaType` | `415` | `unsupported_media_type` |
 | `IdempotencyKeyReused` | `422` | `idempotency_key_reused` |
 
-See [HTTP and routes](/concepts/http/) for when each one happens, and for a route's `onError` option, which answers errors your own way.
+See [HTTP and endpoints](/concepts/http/) for when each one happens, and for an endpoint's `onError` option, which answers errors your own way.
 
 ## Another module's errors
 

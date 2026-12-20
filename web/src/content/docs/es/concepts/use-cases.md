@@ -7,7 +7,7 @@ sidebar:
 
 Un caso de uso es una cosa que hace tu app, como crear una tarea o completarla. En código, es un método de un módulo marcado con `@UseCase()`.
 
-Las rutas, los workers, las tareas programadas y los tests llaman a casos de uso. newt ejecuta cada llamada de la misma forma, así que los reintentos, las reglas y las trazas funcionan en todas partes.
+Los endpoints, los workers, las tareas programadas y los tests llaman a casos de uso. newt ejecuta cada llamada de la misma forma, así que los reintentos, las reglas y las trazas funcionan en todas partes.
 
 ## Un caso de uso
 
@@ -43,7 +43,7 @@ La forma es siempre la misma:
 
 ## Qué pasa en una llamada
 
-Esto es lo que pasa cuando una ruta, un worker o un test llama a `completeTask`:
+Esto es lo que pasa cuando un endpoint, un worker o un test llama a `completeTask`:
 
 ```mermaid
 sequenceDiagram
@@ -295,7 +295,7 @@ La regla del lint `use-case-resolved` rechaza un caso de uso que devuelve un id 
 newt add use-case tasks/task complete-task
 ```
 
-Añade el método a `task.module.ts`, su entrada a `task.contract.ts`, el tipo de la entrada a `index.ts` y un test. Rechaza los nombres `count`, `find`, `get`, `paginate` y `search`. Para llamarlo por HTTP, añade una ruta con `newt add route`. Ver [`newt add use-case`](/es/reference/cli/add-use-case/) y [`newt add route`](/es/reference/cli/add-route/).
+Añade el método a `task.module.ts`, su entrada a `task.contract.ts`, el tipo de la entrada a `index.ts` y un test. Rechaza los nombres `count`, `find`, `get`, `paginate` y `search`. Para llamarlo por HTTP, añade un endpoint con `newt add route`. Ver [`newt add use-case`](/es/reference/cli/add-use-case/) y [`newt add route`](/es/reference/cli/add-route/).
 
 ```ts title="src/contexts/tasks/modules/task/task.contract.ts"
 export const TaskCompleteTaskInput = z.object({

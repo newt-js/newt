@@ -103,7 +103,7 @@ readonly events = {
   completed: new DomainEventEmitter(this.bus, Task_Completed),
 }
 
-readonly routes
+readonly api
 
 private constructor(
   base: ContextBase,
@@ -111,7 +111,7 @@ private constructor(
   private readonly deps: Task_Deps,
 ) {
   super('task', base, deps)
-  this.routes = registerTaskRoutes(base.router, this, deps)
+  this.api = taskApi(this, deps)
 }
 ```
 

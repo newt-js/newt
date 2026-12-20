@@ -37,12 +37,12 @@ newt add deps tasks/task project
 ```text
   created  src/contexts/tasks/modules/task/task.deps.ts
   updated  src/contexts/tasks/modules/task/task.module.ts
-  updated  src/contexts/tasks/modules/task/task.routes.ts
+  updated  src/contexts/tasks/modules/task/task.api.ts
   updated  src/contexts/tasks/tasks.context.ts
 
 Next steps:
   call it in a use case of task: this.deps.project
-  when tasks live under a project, hang task's routes from deps.project.routes.one in task.routes.ts, keeping router in its head; newt add route takes such paths, as --path /projects/:projectId/tasks
+  when tasks live under a project, write task's endpoints on deps.project.api.item in task.api.ts; newt add route takes such paths, as --path /projects/:projectId/tasks
   bun test src/contexts/tasks/modules/task
 ```
 
@@ -67,8 +67,8 @@ export type Task_Deps = {
 ```
 
 - `<module>.deps.ts` is created if missing, and gets the module it uses, imported from its `index.ts`.
-- `<module>.module.ts` takes `Task_Deps` in `initialize` and its constructor, keeps it as `this.deps`, and passes it to its routes.
-- `<module>.routes.ts` takes `deps` too, so its routes can hang from the other module's group.
+- `<module>.module.ts` takes `Task_Deps` in `initialize` and its constructor, keeps it as `this.deps`, and passes it to its api: `this.api = taskApi(this, deps)`.
+- `<module>.api.ts` takes `deps` too, in the head of its api function, so its endpoints can be written on the other module's group.
 - `<context>.context.ts` passes the module in, and orders the modules so each starts after the ones it uses.
 
 ## Another context
@@ -82,7 +82,7 @@ newt add deps tasks/task auth
 ```text
   updated  src/contexts/tasks/modules/task/task.deps.ts
   skipped  src/contexts/tasks/modules/task/task.module.ts (up to date)
-  skipped  src/contexts/tasks/modules/task/task.routes.ts (up to date)
+  skipped  src/contexts/tasks/modules/task/task.api.ts (up to date)
   updated  src/contexts/tasks/tasks.context.ts
   updated  src/contexts/contexts.ts
   updated  src/contexts/tasks/modules/notification/notification.module.test.ts
@@ -110,7 +110,7 @@ Next steps:
 ## Next steps
 
 - Call it in a use case: `this.deps.project`, or `this.deps.auth.user` for a module another context publishes.
-- For a module of its context: when the module's entities live under the other's, hang its routes from `deps.<module>.routes.one` in `<module>.routes.ts`, keeping `router` in the head of the routes function. [`newt add route`](/reference/cli/add-route/#under-another-modules-path) takes such paths, as `--path /projects/:projectId/tasks`.
+- For a module of its context: when the module's entities live under the other's, write its endpoints on `deps.<module>.api.item` in `<module>.api.ts`. [`newt add route`](/reference/cli/add-route/#under-another-modules-path) takes such paths, as `--path /projects/:projectId/tasks`.
 - For another context: publish the modules it should reach with [`newt publish`](/reference/cli/publish/).
 - `bun test src/contexts/<context>/modules/<module>`
 

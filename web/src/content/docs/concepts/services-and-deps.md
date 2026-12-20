@@ -102,7 +102,7 @@ This is what `task` may reach of `project`, and what the lint refuses:
 flowchart TD
   T["task module"] -->|"this.deps.project: use cases, events"| P["project.module.ts"]
   T -->|"imports from '../project'"| S["project's index.ts: types of its module, DTOs and events; its errors"]
-  T -.->|"refused by lint"| X["project's fields, contract, entity, repository, value objects, routes, workers, services"]
+  T -.->|"refused by lint"| X["project's fields, contract, entity, repository, value objects, endpoints, workers, services"]
   P -.->|"refused: a cycle"| T
 ```
 
@@ -110,7 +110,7 @@ What the lint checks:
 
 | Rule | What it refuses |
 |---|---|
-| `module-imports` | Importing anything of another module but what its `index.ts` offers: its entity, repository, fields, contract, value objects, routes, workers or services. |
+| `module-imports` | Importing anything of another module but what its `index.ts` offers: its entity, repository, fields, contract, value objects, endpoints, workers or services. |
 | `module-index` | An `index.ts` that offers more than the types of its module, its DTOs and its events, and its errors. |
 | `module-files` | A file or folder a module does not have. `services/` and `<module>.deps.ts` are allowed. |
 | `module-transactions` | A module opening a transaction of its own. |
@@ -129,30 +129,32 @@ Some URLs put one resource inside another: the notes of a folder answer at `/not
 
 So newt follows two rules:
 
-- **A nested route belongs to the module it reads or changes**, and hangs under the group the parent exposes.
+- **A nested endpoint belongs to the module it reads or changes**, and is written on the group the parent exposes.
 - **A parent never uses its children.** It emits events that they follow, and they tell it what it must know through their workers.
 
-### The child hangs its routes under the parent's
+### The child writes its endpoints on the parent's group
 
-Every module's routes function returns its groups, and the module keeps them in `routes`. `folder` exposes `one`, a group at `/folders/:folderId` that does nothing of its own:
+Every module's api function returns its endpoints and its groups, and the module keeps them in `api`. `folder` exposes `collection`, a group at `/folders`, and `item`, a group at `/folders/:folderId`; neither does anything of its own:
 
-```ts title="src/contexts/notes/modules/folder/folder.routes.ts"
-return { one: router.group('/folders/:folderId') }
+```ts title="src/contexts/notes/modules/folder/folder.api.ts"
+collection: group('/folders'),
+item: group('/folders/:folderId'),
 ```
 
-Once `note` uses `folder` (`newt add deps notes/note folder`), its routes function takes its deps, and registers the notes of a folder on that group. `request.params.folderId` is typed:
+Once `note` uses `folder` (`newt add deps notes/note folder`), its api function takes its deps, and writes the notes of a folder on that group. `params.folderId` is typed:
 
-```ts title="src/contexts/notes/modules/note/note.routes.ts"
-export function registerNoteRoutes(
-  router: HttpRouter,
-  notes: Note_Module,
-  deps: Note_Deps,
-) {
-  deps.folder.routes.one.get('/notes', async request => {
-    const page = pageRequestFrom(request)
-    return Response.json(await notes.paginateInFolder(request.params.folderId, page))
-  })
-  // ...
+```ts title="src/contexts/notes/modules/note/note.api.ts"
+export function noteApi(notes: Note_Module, deps: Note_Deps) {
+  return {
+    endpoints: [
+      deps.folder.api.item.get('/notes', {
+        query: PageQuery,
+        handler: ({ params, query }) => notes.paginateInFolder(params.folderId, query),
+      }),
+      // ...
+    ],
+    // ...
+  }
 }
 ```
 
@@ -169,10 +171,11 @@ async paginateInFolder(
 }
 ```
 
-A child exposes its group too, made from its parent's, and its own children hang from it. So the comments of a note hang from `deps.note.routes.one`:
+A child exposes its groups too, made from its parent's, and its own children write theirs on them. So the comments of a note are written on `deps.note.api.item`:
 
-```ts title="src/contexts/notes/modules/note/note.routes.ts"
-return { one: deps.folder.routes.one.group('/notes/:noteId') }
+```ts title="src/contexts/notes/modules/note/note.api.ts"
+collection: deps.folder.api.item.group('/notes'),
+item: deps.folder.api.item.group('/notes/:noteId'),
 ```
 
 The [`route-parent`](/reference/lint/#newtroute-parent) rule checks that no module writes another's path.
@@ -187,7 +190,7 @@ base.router.guard('/folders/:folderId', async request => {
 })
 ```
 
-It covers the folder's own routes and those its children hang, without any module knowing of it.
+It covers the folder's own endpoints and those its children write under it, without any module knowing of it.
 
 ### The parent changes, the children follow
 
@@ -226,7 +229,7 @@ private async countInFolder(step: Step, { folderId }: { folderId: string }): Pro
 }
 ```
 
-The key makes many notes saved at once count once. Composing use cases of several modules is the job of workers and flows: a route only reads and calls.
+The key makes many notes saved at once count once. Composing use cases of several modules is the job of workers and flows: an endpoint only reads and calls.
 
 ## With the CLI
 
@@ -235,4 +238,4 @@ newt add service tasks/task due-dates
 newt add deps tasks/task project
 ```
 
-`newt add service` writes `services/due-dates.ts`, a function on the module's DTO. `newt add deps` writes `task.deps.ts` (or adds a line to it), passes `{ project }` in `Tasks_Context.initialize` and wires the module's constructor and its routes. Given a context instead of a module, it gives the module that whole context. It refuses a module using itself, and a cycle. See [`newt add service`](/reference/cli/add-service/) and [`newt add deps`](/reference/cli/add-deps/).
+`newt add service` writes `services/due-dates.ts`, a function on the module's DTO. `newt add deps` writes `task.deps.ts` (or adds a line to it), passes `{ project }` in `Tasks_Context.initialize` and wires the module's constructor and its api. Given a context instead of a module, it gives the module that whole context. It refuses a module using itself, and a cycle. See [`newt add service`](/reference/cli/add-service/) and [`newt add deps`](/reference/cli/add-deps/).

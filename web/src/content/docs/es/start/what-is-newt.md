@@ -39,7 +39,7 @@ flowchart TD
 - **Módulo**: una clase de cosa dentro de un contexto, como una tarea o un proyecto.
 - **Caso de uso**: una cosa que hace tu aplicación, como "crear una tarea" o "completar una tarea". Es un método de su módulo.
 
-Todo lo demás cuelga de un módulo. Una **entidad** guarda las reglas de una tarea. Un **repositorio** guarda y carga tareas. Una **ruta** convierte una petición HTTP en una llamada a un caso de uso, y nunca toca la base de datos.
+Todo lo demás cuelga de un módulo. Una **entidad** guarda las reglas de una tarea. Un **repositorio** guarda y carga tareas. Un **endpoint** convierte una petición HTTP en una llamada a un caso de uso, y nunca toca la base de datos.
 
 Consulta [contextos y módulos](/es/concepts/contexts-and-modules/) y [casos de uso](/es/concepts/use-cases/).
 
@@ -84,7 +84,7 @@ Empieza con un contexto. Añade un segundo cuando una parte de tu aplicación te
 ## Lo que trae
 
 - **`@newt-js/core`**: el framework. Módulos, entidades, casos de uso, eventos, jobs, tareas programadas, ficheros, HTTP, y adaptadores para SQLite, Postgres y MySQL.
-- **`@newt-js/cli`**: el comando `newt`. Crea un proyecto y añade contextos, módulos, casos de uso, rutas, eventos y lo demás, cada cosa en su sitio.
+- **`@newt-js/cli`**: el comando `newt`. Crea un proyecto y añade contextos, módulos, casos de uso, endpoints, eventos y lo demás, cada cosa en su sitio.
 - **`@newt-js/lint`**: las reglas de ESLint que sostienen la forma. Se ejecuta con `bun run lint`, y en tu editor mediante su extensión de ESLint.
 
 ## Siguientes pasos

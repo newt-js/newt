@@ -5,15 +5,58 @@ sidebar:
   order: 2
 ---
 
-`@newt-js/core/http` es la parte de newt que convierte peticiones HTTP en llamadas a tus casos de uso y ejecuta tus contextos en un servidor de Bun. Te sirve cuando escribes rutas o cambias cómo arranca el servidor. Para las ideas que hay detrás, lee [HTTP y rutas](/es/concepts/http/).
+`@newt-js/core/http` es la parte de newt que convierte peticiones HTTP en llamadas a tus casos de uso y ejecuta tus contextos en un servidor de Bun. Te sirve cuando escribes endpoints o cambias cómo arranca el servidor. Para las ideas que hay detrás, lee [HTTP y endpoints](/es/concepts/http/).
 
 ```ts
-import { HttpRouter }      from '@newt-js/core/http'
-import { bodyOf }          from '@newt-js/core/http'
+import { endpoint }        from '@newt-js/core/http'
+import { group }           from '@newt-js/core/http'
+import { PageQuery }       from '@newt-js/core/http'
 import { pageRequestFrom } from '@newt-js/core/http'
+import { HttpRouter }      from '@newt-js/core/http'
 import { runContexts }     from '@newt-js/core/http'
 import { siteOf }          from '@newt-js/core/http'
 ```
+
+## Endpoints
+
+Un módulo declara sus endpoints en `<módulo>.api.ts`, su contexto los junta en `<contexto>.api.ts`, y el router del contexto los monta: mira [HTTP y endpoints](/es/concepts/http/).
+
+### endpoint
+
+`endpoint.get`, `.post`, `.put`, `.patch` y `.delete`: `(path, spec: EndpointSpec) => Endpoint`. Un endpoint en ese método y camino, en la raíz de la API.
+
+```ts
+endpoint.patch('/tasks/:id', {
+  body: TaskRenameInput.omit({ id: true }),
+  handler: ({ params, body }) => tasks.rename({ id: params.id, ...body }),
+})
+```
+
+`EndpointSpec` es cada [opción de ruta](#opciones-de-ruta) más:
+
+| Campo | Tipo | Por defecto | Qué es |
+|---|---|---|---|
+| `body` | schema de zod | ninguno | Valida el cuerpo JSON antes del handler. Si no es válido → 400 `validation` con sus issues. |
+| `query` | schema de zod | ninguno | Valida la query string, un objeto de strings, antes del handler. |
+| `status` | `number` | 200, o 204 sin respuesta | El estado de la respuesta. |
+| `handler` | `(input: EndpointInput) => Output \| Promise<Output>` | obligatorio | Llama a los casos de uso. Lo que devuelve se responde como JSON; `undefined`, sin cuerpo. Un `Response` propio se responde tal cual, y queda fuera del tipo de la API para sus clientes. |
+
+`EndpointInput<Path, Query, Body>` es `{ params, query, body, request }`: los parámetros del camino, con tipos sacados de él, la query y el cuerpo validados por sus schemas (`undefined` sin schema), y el propio [`HttpRequest`](#httprequest).
+
+### group
+
+`group(prefix, options?: GroupOptions<Prefix>) => EndpointGroup<Prefix>`. Endpoints bajo un camino común: el grupo tiene los mismos verbos que `endpoint`, cuyos caminos van bajo su prefijo y cuyos handlers reciben también sus parámetros, y `group(prefix, options?)`, un grupo dentro de él. Sus opciones son las de [`HttpGroup`](#httpgroup), `middleware` incluido, para cada endpoint escrito en él.
+
+```ts
+const item = group('/tasks/:taskId')
+item.get('/comments', { handler: ({ params }) => comments.ofTask(params.taskId) }) // GET /tasks/:taskId/comments
+```
+
+La api de un módulo devuelve sus grupos, `collection` e `item`, para que los módulos que cuelgan de él escriban en ellos sus endpoints: mira [Recursos anidados](/es/concepts/services-and-deps/#recursos-anidados).
+
+### Api
+
+`Api = readonly Endpoint[]`: la API de un contexto, lo que devuelve `<contexto>.api.ts` y recibe `router.mount`. Su tipo, `ReturnType<typeof tasksApi>`, es del que saca sus tipos el `apiClient` de sus apps (mira [@newt-js/angular](/es/reference/angular/)). Cada `Endpoint` guarda su método, su camino, su ruta y sus opciones.
 
 ## HttpRouter
 
@@ -51,15 +94,16 @@ base.router.authenticateWith(authenticate)
 | `host` | `readonly string \| undefined` | El host dado. |
 | `publicUrl` | `() => string` | Dónde responden sus rutas desde fuera, prefijo incluido: en su `host`, con el esquema de `PUBLIC_URL`, o si no en `PUBLIC_URL`. Se lee en cada llamada. |
 | `authenticateWith` | `(authenticator: Authenticator) => void` | Indica quién identifica las peticiones. Sin él, toda ruta privada responde 401. |
-| `guard` | `(path, guard: RouteGuard<Path>) => void` | Indica quién puede seguir en un camino y en lo que cuelga de él: `guard` lanza un error para rechazar. Lanza un error si no hay ninguna ruta ahí, o si el camino lleva `*`. Se da en el `initialize` del contexto, después de que sus módulos registren sus rutas. Consulta [Guards](/es/concepts/http/#guards). |
-| `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registra una ruta. Lanza un error si el mismo método y ruta se registran dos veces. |
+| `guard` | `(path, guard: RouteGuard<Path>) => void` | Indica quién puede seguir en un camino y en lo que cuelga de él: `guard` lanza un error para rechazar. Lanza un error si no hay ninguna ruta ahí, o si el camino lleva `*`. Se da en el `initialize` del contexto, después de sus módulos. Consulta [Guards](/es/concepts/http/#guards). |
+| `mount` | `(api: Api) => void` | Registra cada endpoint de una API en su método y camino, con sus opciones; uno escrito en un grupo, en ese grupo de este router. El contexto lo llama en su constructor: `base.router.mount(tasksApi(modules))`. |
+| `get` `post` `put` `patch` `delete` | `(path, route: HttpRoute<Path>, options?: RouteOptions) => void` | Registra una ruta a mano, como hacen el almacenamiento y la auth de newt. Lanza un error si el mismo método y ruta se registran dos veces. |
 | `group` | `(prefix, options?: GroupOptions<Prefix>) => HttpGroup<Prefix>` | Rutas bajo un mismo camino que comparten middleware y opciones. |
 | `answer` | `(request: Request) => Promise<Response> \| null` | Responde a una petición. `null` si ninguna ruta coincide y el camino está fuera del prefijo. |
 | `match` | `(request: Request) => PathPattern \| null` | El patrón de la ruta a la que llegaría una petición. |
 | `paths` | `() => string[]` | Todos los caminos registrados, más el prefijo y `prefijo/*`. |
 | `largestBody` | `() => number` | El mayor `maxBodyBytes` de sus rutas. |
 
-Con `answer` también llaman los tests de módulo a las rutas sin servidor:
+Con `answer` también llaman los tests de módulo a los endpoints sin servidor:
 
 ```ts
 const response = await router.answer(
@@ -129,7 +173,7 @@ Un grupo de un grupo va debajo de él: su camino es el de los dos, su middleware
 
 ## Opciones de ruta
 
-Las `RouteOptions` van en una ruta, un grupo o el router. Las de la ruta ganan a las del grupo, y las del grupo a las del router. Los límites de frecuencia, en cambio, se suman: mira [`rateLimit`](#límites-de-frecuencia).
+Las `RouteOptions` van en un endpoint (o una ruta), un grupo o el router. Las del endpoint ganan a las del grupo, y las del grupo a las del router. Los límites de frecuencia, en cambio, se suman: mira [`rateLimit`](#límites-de-frecuencia).
 
 | Opción | Tipo | Por defecto | Qué hace |
 |---|---|---|---|
@@ -206,7 +250,11 @@ const create = base.rateLimits.define('task.create', {
   limit: 10,
   windowMs: 60_000,
 })
-router.post('/tasks', route, { rateLimit: { limit: create } })
+endpoint.post('/tasks', {
+  body: TaskCreateInput,
+  rateLimit: { limit: create },
+  handler: ({ body }) => tasks.create(body),
+})
 ```
 
 ### Idempotencia
@@ -247,30 +295,27 @@ Dentro de una ruta, `request.json()` lanza 415 `unsupported_media_type` si el `c
 
 | Función | Firma | Devuelve |
 |---|---|---|
-| `bodyOf` | `(request: Request) => Promise<Unchecked>` | El cuerpo JSON, sin comprobar: lo comprueba el schema de tu caso de uso. |
-| `queryOf` | `(request: Request) => Unchecked` | La query string como objeto plano. |
-| `pageRequestFrom` | `(request: Request) => PageRequest` | `{ size, cursor }` a partir de `?size=&cursor=`. `size` vale 20 por defecto y se queda entre 1 y 100. |
+| `bodyOf` | `(request: Request) => Promise<Unchecked>` | El cuerpo JSON, sin comprobar, para una ruta escrita a mano. Un endpoint lleva `body` en su lugar. |
+| `queryOf` | `(request: Request) => Unchecked` | La query string como objeto plano, para una ruta escrita a mano. Un endpoint lleva `query` en su lugar. |
+| `pageRequestFrom` | `(request: Request) => PageRequest` | `{ size, cursor }` a partir de `?size=&cursor=`, para una ruta escrita a mano. `size` vale 20 por defecto y se queda entre 1 y 100. |
+| `PageQuery` | schema de zod | `size` y `cursor`, los dos opcionales, para la `query` de una lista: `PageQuery.extend({ q: z.string().optional() })`. No rechaza ninguno, y los parsea en la `PageRequest` que recibe un caso de uso, como `pageRequestFrom`: `({ query: { q, ...page } }) => tasks.search(q, page)`. |
 | `clientIp` | `(request: Request) => string \| null` | La IP del cliente, tal como la vio el servidor (mira `trustProxy`). |
 | `requestHost` | `(request: Request) => string \| null` | El host pedido, en minúsculas (`X-Forwarded-Host` si es de confianza). |
 
 `Unchecked` es `any`.
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-router.post('/tasks', async request =>
-  Response.json(await tasks.create(await bodyOf(request)), {
-    status: 201,
-  }),
-)
-router.get('/tasks', async request =>
-  Response.json(await tasks.paginate({}, pageRequestFrom(request))),
-)
+```ts title="src/contexts/tasks/modules/task/task.api.ts"
+endpoint.get('/tasks', {
+  query: PageQuery,
+  handler: ({ query }) => tasks.paginate({}, query),
+})
 ```
 
 ## Identificación
 
 | Export | Firma | Qué hace |
 |---|---|---|
-| `Authenticator` | `(request: HttpRequest) => Promise<Actor \| null>` | Dice quién llama. `null` es nadie: las rutas privadas responden 401 `not_signed_in`. |
+| `Authenticator` | `(request: HttpRequest) => Promise<Actor \| null>` | Dice quién llama. `null` es nadie: los endpoints privados responden 401 `not_signed_in`. |
 | `bearerAuthenticator` | `(verify: (token: string) => Promise<Actor \| null>) => Authenticator` | Lee `Authorization: Bearer <token>` y pasa el token a `verify`. |
 | `setSessionCookie` | `(request, name, value, { secure, maxAgeSeconds, path?, domain? }) => void` | Pone una cookie `HttpOnly` y `SameSite=Lax`. `path` vale `/` por defecto. Se llama `__Host-<name>` cuando puede: `secure`, en el camino `/` y sin `domain`. |
 | `readSessionCookie` | `(request, name, { secure, path?, domain? }) => string \| null` | El valor de esa cookie, leído con las mismas opciones; `null` si el navegador no envió ninguna. |
@@ -496,4 +541,4 @@ Las páginas HTML de una carpeta compilada llevan `x-frame-options: DENY` y una 
 | `SECURITY_HEADERS`, `CONTENT_SECURITY_POLICY` | constantes | Los valores por defecto de [Opciones de serve](#opciones-de-serve) y [Frontends](#frontends). |
 | `KeptAnswer` | tipo | Una fila de `newt_idempotency_key`. |
 
-El paquete exporta también los tipos de cada sección: `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `Unchecked`.
+El paquete exporta también los tipos de cada sección: `Api`, `Endpoint`, `EndpointSpec`, `EndpointInput`, `EndpointGroup`, `EndpointGroupStep`, `EndpointVerbs`, `EndpointTypes`, `Cors`, `Idempotency`, `HttpRateLimit`, `HttpRouterOptions`, `RouteOptions`, `HttpRequest`, `HttpRoute`, `HttpMethod`, `ParamsOf`, `Middleware`, `RouteGuard`, `GroupOptions`, `ErrorBody`, `ErrorHandler`, `Authenticator`, `SessionCookieOptions`, `Hsts`, `SecurityHeaders`, `ContentSecurityPolicy`, `FrontendMount`, `ServeOptions`, `RunContextsOptions`, `ContextToRun`, `RunningContexts`, `Site`, `Unchecked`.

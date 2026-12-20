@@ -42,7 +42,7 @@ Los workers apuntan las colas que atienden en `newt_job_queue`, con la última v
 
 ## El worker
 
-Cada contexto tiene un worker, `base.worker`, que [`runContexts`](/es/concepts/http/#arrancar-el-servidor) arranca en cada instancia de tu aplicación. Se ejecuta en el mismo proceso que tus rutas.
+Cada contexto tiene un worker, `base.worker`, que [`runContexts`](/es/concepts/http/#arrancar-el-servidor) arranca en cada instancia de tu aplicación. Se ejecuta en el mismo proceso que tus endpoints.
 
 El worker:
 
@@ -153,7 +153,7 @@ const creating = base.rateLimits.define('task.create', {
 - El nombre es `<módulo>.<nombre>`, en camelCase, y se define una vez por contexto.
 - `limit` y `windowMs` son números enteros desde 1.
 
-Pásalo a una ruta en su opción `rateLimit` (consulta [límites de peticiones en HTTP](/es/concepts/http/#límites-de-peticiones)), o llámalo tú:
+Pásalo a un endpoint en su opción `rateLimit` (consulta [límites de peticiones en HTTP](/es/concepts/http/#límites-de-peticiones)), o llámalo tú:
 
 | Método | Qué hace |
 |---|---|

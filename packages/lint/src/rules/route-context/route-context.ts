@@ -2,6 +2,7 @@ import { TSESLint }      from '@typescript-eslint/utils'
 import type { TSESTree } from '@typescript-eslint/utils'
 import { default as ts } from 'typescript'
 // --------------------------------------------------------
+import { endpointOf }    from '../../ast/ast'
 import { isDotted }      from '../../ast/ast'
 import { textOf }        from '../../ast/ast'
 import { ROOT }          from '../../paths/paths'
@@ -80,9 +81,10 @@ function prefixOf(checker: ts.TypeChecker, node: ts.Expression, seen = new Set<t
 
 /**
  * A context's routes do not repeat its name, unless it is its module's plural: its router already serves them under
- * `/shop/api`, so `/shop/orders` would answer at `/shop/api/shop/orders`. Every route a
- * context's files register, on a router or on a group, whose prefix is followed; a path
- * is read through its consts and templates, and one that cannot be read is let be.
+ * `/shop/api`, so `/shop/orders` would answer at `/shop/api/shop/orders`. Every endpoint a context's files declare at
+ * their API's root, `endpoint.get('/shop/orders', …)`, every group of endpoints, `group('/shop')`, and every route they
+ * register, on a router or on a group, whose prefix is followed; a path is read through its consts and templates, and
+ * one that cannot be read is let be.
  */
 export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]> = {
   defaultOptions: [{}],
@@ -121,6 +123,18 @@ export const routeContext: TSESLint.RuleModule<'context', [{ folder?: string }]>
         for (const parameter of node.params) if (isRouterParameter(parameter)) routers.add(parameter.name)
       },
       CallExpression(node: TSESTree.CallExpression) {
+        // An endpoint at the API's root, `endpoint.get('/shop/orders', …)`, or a group of endpoints, `group('/shop')`:
+        // what a group's own verbs write is under its prefix, which is checked instead.
+        const endpoint = endpointOf(node)
+        const grouped = node.callee.type === 'Identifier' && node.callee.name === 'group' ? node.arguments[0] : undefined
+        const at = endpoint?.root ? endpoint.at : grouped
+        const written = endpoint?.root ? endpoint.path : textOf(grouped)
+        if (endpoint || grouped) {
+          if (at && written !== undefined && (written === `/${own}` || written.startsWith(`/${own}/`))) {
+            context.report({ node: at, messageId: 'context', data: { path: written, context: own, without: written.slice(own.length + 1) || '/' } })
+          }
+          return
+        }
         const { callee } = node
         if (!isDotted(callee)) return
         // Without types, a group's prefix is checked in the stead of its routes, which it cannot follow.

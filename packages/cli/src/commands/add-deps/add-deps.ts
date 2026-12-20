@@ -15,8 +15,8 @@ import { contextInitializeCall } from '../../templates/context/files/context-ts'
 import { contextInitializeHead } from '../../templates/context/files/context-ts'
 import { contextOpenHead }       from '../../templates/context/files/context-ts'
 import { contextUsesHead }       from '../../templates/context/files/context-ts'
+import { apiHead }               from '../../templates/module/files/api-ts'
 import { moduleLines }           from '../../templates/module/files/module-ts'
-import { routesHead }            from '../../templates/module/files/routes-ts'
 import { depsTs }                from '../../templates/pieces/deps-ts'
 import { BACKEND_OPTION }        from '../command'
 import { CommandError }          from '../command'
@@ -39,7 +39,7 @@ const USAGE = 'newt add deps takes the module and what it uses: another module o
 /** What the module is given, `key: Type`, and the file that type comes from. */
 type Used = { key: string, type: string, from: string }
 
-/** The changes that give a module what it uses, through its <m>.deps.ts, and that let its code and its routes reach it. */
+/** The changes that give a module what it uses, through its <m>.deps.ts, and that let its code and its endpoints reach it. */
 function moduleChanges({ module, file }: FoundModule, used: Used): FileChange[] {
   const before = moduleLines(module, false)
   const after = moduleLines(module, true)
@@ -47,8 +47,8 @@ function moduleChanges({ module, file }: FoundModule, used: Used): FileChange[] 
   return [
     { action: 'create', path: file('.deps.ts'), content: depsTs(module) },
     { action: 'add-type-property', path: file('.deps.ts'), type: `${module.type}_Deps`, key: used.key, value: used.type, imports: [`import type { ${used.type} } from '${used.from}'`] },
-    ...(['initialize', 'created', 'constructor', 'super', 'routes'] as const).map((line): FileChange => ({ action: 'replace-line', path: file('.module.ts'), line: before[line], with: after[line], imports: deps })),
-    { action: 'replace-line', path: file('.routes.ts'), line: routesHead(module, false), with: routesHead(module, true), imports: deps },
+    ...(['initialize', 'created', 'constructor', 'super', 'api'] as const).map((line): FileChange => ({ action: 'replace-line', path: file('.module.ts'), line: before[line], with: after[line], imports: deps })),
+    { action: 'replace-line', path: file('.api.ts'), line: apiHead(module, false), with: apiHead(module, true), imports: deps },
   ]
 }
 
@@ -66,7 +66,7 @@ async function moduleOfItsContext(found: FoundModule, other: string, cwd: string
     { action: 'add-object-property', path: contextFile, call: `${module.type}_Module.initialize`, argument: 1, key: used.module, value: used.module, imports: [], createArgument: true },
     { action: 'order-modules', path: contextFile },
   ]
-  const under = `when ${module.plural} live under a ${used.words}, hang ${module.folder}'s routes from deps.${used.module}.routes.one in ${module.folder}.routes.ts, keeping router in its head; `
+  const under = `when ${module.plural} live under ${/^[aeiou]/.test(used.words) ? 'an' : 'a'} ${used.words}, write ${module.folder}'s endpoints on deps.${used.module}.api.item in ${module.folder}.api.ts; `
     + `newt add route takes such paths, as --path /${used.path}/:${used.module}Id/${module.path}`
   return { changes, nextSteps: [`call it in a use case of ${module.folder}: this.deps.${used.module}`, under, `bun test ${found.folder}`] }
 }

@@ -14,7 +14,7 @@ const CARD = join(emptyFolder(), 'src/contexts/boards/modules/card')
 mkdirSync(CARD, { recursive: true })
 for (const file of ['card-counter.ts', 'card-counter.repository.ts', 'card-orphan.ts']) writeFileSync(join(CARD, file), '')
 
-const FILES = ['price-change.module.ts', 'price-change.ts', 'price-change.fields.ts', 'price-change.contract.ts', 'price-change.repository.ts', 'price-change.routes.ts', 'price-change.deps.ts', 'price-change-options.ts', 'price-change.test.ts', 'events/price-change-recorded.ts', 'errors/price-not-found.ts', 'attributes/price-change-id.ts', 'services/price-rounding.ts', 'clients/rates/rates-client.ts', 'clients/rates/adapters/ecb/ecb-rates-client.ts']
+const FILES = ['price-change.module.ts', 'price-change.ts', 'price-change.fields.ts', 'price-change.contract.ts', 'price-change.repository.ts', 'price-change.api.ts', 'price-change.routes.ts', 'price-change.deps.ts', 'price-change-options.ts', 'price-change.test.ts', 'events/price-change-recorded.ts', 'errors/price-not-found.ts', 'attributes/price-change-id.ts', 'services/price-rounding.ts', 'clients/rates/rates-client.ts', 'clients/rates/adapters/ecb/ecb-rates-client.ts']
 
 tester.run('module-files', asRule(moduleFiles), {
   valid: [

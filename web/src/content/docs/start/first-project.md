@@ -1,6 +1,6 @@
 ---
 title: Your first project
-description: From an empty folder to a running backend with a context, a module and its routes, on SQLite.
+description: From an empty folder to a running backend with a context, a module and its endpoints, on SQLite.
 sidebar:
   order: 3
 ---
@@ -120,47 +120,49 @@ bunx newt add module tasks/task
   created  src/contexts/tasks/modules/task/task.ts
   created  src/contexts/tasks/modules/task/task.repository.ts
   created  src/contexts/tasks/modules/task/task.module.ts
-  created  src/contexts/tasks/modules/task/task.routes.ts
+  created  src/contexts/tasks/modules/task/task.api.ts
   created  src/contexts/tasks/modules/task/index.ts
   created  src/contexts/tasks/modules/task/task.module.test.ts
   created  src/contexts/tasks/migrations/00001_task_up.sql
   created  src/contexts/tasks/migrations/00001_task_down.sql
   removed  src/contexts/tasks/migrations/.gitkeep (the folder has its migrations now)
   updated  src/contexts/tasks/tasks.context.ts
+  created  src/contexts/tasks/tasks.api.ts
 
 Next steps:
   bun test src/contexts/tasks/modules/task
-  its routes ask for a session: write authenticate in src/auth.ts to call them from outside the tests
+  its endpoints ask for a session: write authenticate in src/auth.ts to call them from outside the tests
   other contexts reach it only once tasks publishes it: newt publish tasks/task
 ```
 
-The module comes with five use cases (`create`, `get`, `find`, `paginate`, `count`), a table, and three routes:
+The module comes with five use cases (`create`, `get`, `find`, `paginate`, `count`), a table, and three endpoints:
 
-```ts title="src/contexts/tasks/modules/task/task.routes.ts"
-export function registerTaskRoutes(
-  router: HttpRouter,
-  tasks: Task_Module,
-) {
-  router.post('/tasks', async request => {
-    const body = await bodyOf(request)
-    const created = await tasks.create(body)
-    return Response.json(created, { status: 201 })
-  })
-  router.get('/tasks', async request => {
-    const page = pageRequestFrom(request)
-    return Response.json(await tasks.paginate({}, page))
-  })
-  router.get('/tasks/:id', async request => {
-    const found = await tasks.get(request.params.id)
-    return Response.json(found)
-  })
-  return { one: router.group('/tasks/:taskId') }
+```ts title="src/contexts/tasks/modules/task/task.api.ts"
+export function taskApi(tasks: Task_Module) {
+  return {
+    endpoints: [
+      endpoint.post('/tasks', {
+        body: TaskCreateInput,
+        status: 201,
+        handler: ({ body }) => tasks.create(body),
+      }),
+      endpoint.get('/tasks', {
+        query: PageQuery,
+        handler: ({ query }) => tasks.paginate({}, query),
+      }),
+      endpoint.get('/tasks/:taskId', {
+        handler: ({ params }) => tasks.get(params.taskId),
+      }),
+    ],
+    collection: group('/tasks'),
+    item: group('/tasks/:taskId'),
+  }
 }
 ```
 
-A route's path is the context, then `/api`, then the module's plural: `POST /tasks/api/tasks`.
+`tasks.api.ts`, the context's API, joins the endpoints of its modules, and the context mounts it on its router. An endpoint's path is the context, then `/api`, then the module's plural: `POST /tasks/api/tasks`.
 
-## Call a route: the 401
+## Call an endpoint: the 401
 
 Try to create a task:
 
@@ -177,7 +179,7 @@ HTTP/1.1 401 Unauthorized
 {"error":"Sign in first","code":"not_signed_in"}
 ```
 
-This is on purpose. Every route is private unless you mark it `{ public: true }`, and a private route needs to know who is calling. `src/auth.ts` answers that question, and the generated one answers "nobody":
+This is on purpose. Every endpoint is private unless you mark it `public: true`, and a private endpoint needs to know who is calling. `src/auth.ts` answers that question, and the generated one answers "nobody":
 
 ```ts title="src/auth.ts"
 import type { Authenticator } from '@newt-js/core/http'
@@ -185,14 +187,14 @@ import type { Authenticator } from '@newt-js/core/http'
 export const authenticate: Authenticator = async () => null
 ```
 
-This is the path every request to a private route takes:
+This is the path every request to a private endpoint takes:
 
 ```mermaid
 sequenceDiagram
   participant Client as curl
   participant Router as tasks router
   participant Auth as authenticate
-  participant Route as task.routes.ts
+  participant Api as task.api.ts
   participant Task as Task_Module
   Client->>Router: POST /tasks/api/tasks
   Router->>Auth: who is calling?
@@ -201,10 +203,10 @@ sequenceDiagram
     Router-->>Client: 401 not_signed_in
   else a user
     Auth-->>Router: { userId }
-    Router->>Route: run the route
-    Route->>Task: create(body)
-    Task-->>Route: the new task
-    Route-->>Client: 201 and the task
+    Router->>Api: parse the body, run the handler
+    Api->>Task: create(body)
+    Task-->>Api: the new task
+    Api-->>Client: 201 and the task
   end
 ```
 
@@ -228,7 +230,7 @@ DEV_TOKEN=let-me-in
 This lets anyone who knows the token in. Use it only on your machine, and write a real authenticator before you deploy. See [authentication](/guides/authentication/).
 :::
 
-Restart `bun run dev` so it reads the new `.env`, then call the route with the token:
+Restart `bun run dev` so it reads the new `.env`, then call the endpoint with the token:
 
 ```sh
 curl -X POST localhost:3000/tasks/api/tasks \

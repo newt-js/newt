@@ -31,14 +31,14 @@ describe('newt add deps', () => {
     expect(await checkGenerated(backend)).toEqual([])
   }, 30_000)
 
-  test("order hangs its routes under invoice's, through the route group of invoice, and its lint, types and tests pass", async () => {
+  test("order writes its endpoints on invoice's item group, and its lint, types and tests pass", async () => {
     const backend = await withInvoice()
     await run(ADD_DEPS, ['sales/order', 'invoice'], backend)
-    const routes = join(backend, SALES, 'modules/order/order.routes.ts')
-    expect(await Bun.file(routes).text()).toContain('export function registerOrderRoutes(\n  router: HttpRouter,\n  orders: Order_Module,\n  deps: Order_Deps,\n) {')
-    expect(await read(backend, 'modules/order/order.module.ts')).toContain('    this.routes = registerOrderRoutes(base.router, this, deps)')
-    const under = "  deps.invoice.routes.one.get('/orders', async request => {\n    return Response.json({ invoice: request.params.invoiceId })\n  })\n"
-    await Bun.write(routes, (await Bun.file(routes).text()).replace('  return { one:', `${under}  return { one:`))
+    const api = join(backend, SALES, 'modules/order/order.api.ts')
+    expect(await Bun.file(api).text()).toContain('export function orderApi(orders: Order_Module, deps: Order_Deps) {')
+    expect(await read(backend, 'modules/order/order.module.ts')).toContain('    this.api = orderApi(this, deps)')
+    const under = "      deps.invoice.api.item.get('/orders', {\n        handler: ({ params }) => ({ invoice: params.invoiceId }),\n      }),\n"
+    await Bun.write(api, (await Bun.file(api).text()).replace('    endpoints: [\n', `    endpoints: [\n${under}`))
     await Bun.write(join(backend, SALES, 'modules/order/order-under-invoice.test.ts'), `import { testContext }    from '@newt-js/core/application/testing'
 import { MemoryCluster }  from '@newt-js/core/cluster/memory'
 import { MemoryDatabase } from '@newt-js/core/database/memory'

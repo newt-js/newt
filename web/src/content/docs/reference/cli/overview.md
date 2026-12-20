@@ -5,7 +5,7 @@ sidebar:
   order: 0
 ---
 
-`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, routes, events and more. newt makes backends: there is no command for a frontend app, an Angular app [built](/guides/app/#build-it-with-newts-packages) on `@newt-js/ui` and `@newt-js/angular`. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
+`newt` is the command line that creates a backend and adds its pieces: contexts, modules, use cases, endpoints, events and more. newt makes backends: there is no command for a frontend app, an Angular app [built](/guides/app/#build-it-with-newts-packages) on `@newt-js/ui` and `@newt-js/angular`. You use it every time you add a piece, and it writes the code the way newt's lint expects it.
 
 ## How to run it
 
@@ -32,9 +32,9 @@ These pages write `newt <command>` for short.
 | [`newt add backend`](/reference/cli/add-backend/) | Adds a backend to a monorepo |
 | [`newt add context`](/reference/cli/add-context/) | Adds a context, with its own database and files |
 | [`newt add auth`](/reference/cli/add-auth/) | Adds newt's auth, the context of sign-in of `@newt-js/auth` |
-| [`newt add module`](/reference/cli/add-module/) | Adds a module: entity, use cases, routes, table, test |
+| [`newt add module`](/reference/cli/add-module/) | Adds a module: entity, use cases, endpoints, table, test |
 | [`newt add use-case`](/reference/cli/add-use-case/) | Adds a use case to a module |
-| [`newt add route`](/reference/cli/add-route/) | Adds a route that calls a use case |
+| [`newt add route`](/reference/cli/add-route/) | Adds an endpoint that calls a use case |
 | [`newt add event`](/reference/cli/add-event/) | Adds an event to a module |
 | [`newt add worker`](/reference/cli/add-worker/) | Runs a use case when an event happens |
 | [`newt add task`](/reference/cli/add-task/) | Runs a use case on a cron |
